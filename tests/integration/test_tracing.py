@@ -5,24 +5,24 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from agentic_extractor.config import Settings, TracingConfig
 from agentic_extractor.pipeline import ExtractionPipeline
-from agentic_extractor.tracing import _expand, trace_url
+from agentic_extractor.tracing import _expand, _key, register_provider, trace_url
 from agentic_extractor.vlm import VlmRequest
 
 _EXPORTER = InMemorySpanExporter()
+_TRACED = TracingConfig(enabled=True, endpoint="memory://tests")
 
 
 @pytest.fixture(scope="module", autouse=True)
 def _provider() -> None:
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(_EXPORTER))
-    trace.set_tracer_provider(provider)  # once per process; later calls are ignored
+    register_provider(_TRACED, provider)
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +35,7 @@ def test_run_is_one_trace_with_agent_and_model_spans(
 ) -> None:
     settings.pipeline.strategy = "hybrid"
     settings.pipeline.review_confidence_threshold = 0.99
+    settings.tracing = _TRACED
 
     def responder(request: VlmRequest) -> dict[str, Any]:
         return {"reviews": []}
@@ -67,3 +68,24 @@ def test_trace_url_and_env_headers(monkeypatch: pytest.MonkeyPatch) -> None:
     assert trace_url(cfg.model_copy(update={"enabled": False}), "abc") is None
     monkeypatch.setenv("SECRET_KEY", "s3cret")
     assert _expand("Basic ${SECRET_KEY}") == "Basic s3cret"
+
+
+def test_a_key_set_later_gets_its_own_exporter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run traced before the key was set must not keep exporting without it."""
+    cfg = TracingConfig(enabled=True, headers={"Authorization": "Basic ${LATER_KEY}"})
+    monkeypatch.delenv("LATER_KEY", raising=False)
+    before = _key(cfg)
+    monkeypatch.setenv("LATER_KEY", "s3cret")
+    assert _key(cfg) != before and "s3cret" not in repr(_key(cfg))
+
+
+def test_a_run_with_tracing_off_exports_nothing(settings: Settings, small_pdf: Any) -> None:
+    """Even after a traced run in the same process (as in a server)."""
+    settings.tracing = _TRACED
+    ExtractionPipeline(settings).run(small_pdf)
+    assert _EXPORTER.get_finished_spans()
+    _EXPORTER.clear()
+    settings.tracing = TracingConfig(enabled=False)
+    result = ExtractionPipeline(settings).run(small_pdf)
+    assert _EXPORTER.get_finished_spans() == ()
+    assert result.report()["trace"]["id"] is None

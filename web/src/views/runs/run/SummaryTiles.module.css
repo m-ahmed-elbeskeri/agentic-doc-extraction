@@ -1,0 +1,40 @@
+/* views/runs/run/SummaryTiles: its own rules (the page's shared ones are in ../runs.module.css). */
+.metric-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.metric-link span {
+  font-size: var(--fs-md);
+  color: var(--muted);
+}
+.metric-link {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 4px;
+  margin: 0 -4px;
+  border-radius: var(--r-xs);
+  text-decoration: none;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 5px;
+}
+.metric-link:hover {
+  background: var(--surface-2);
+  text-decoration: underline solid var(--faint);
+}
+.metric-go {
+  font-size: var(--fs-lg);
+  color: var(--ink);
+  font-weight: 400;
+  margin-left: 2px;
+}
+.metric-link:hover .metric-go {
+  transform: translateX(2px);
+}
+:global(.run-summary) :global(.metric):has(.metric-link) dt::after {
+  color: var(--ink);
+  font-size: var(--fs-2xs);
+  content: none;
+}

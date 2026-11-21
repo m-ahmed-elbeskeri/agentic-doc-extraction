@@ -1,0 +1,160 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+
+import type { EvalCase, RunSummary } from "../../api/types";
+import { makeEvalCase, makeRunMetrics, makeRunSummary } from "../../test/fixtures";
+import {
+  caseFigures,
+  meanF1,
+  meanReview,
+  mistakesFlagged,
+  runFigures,
+  silentOf,
+  totals,
+  worstCases,
+  worstF1,
+} from "./figures";
+
+type SummaryCase = RunSummary["cases"][number];
+/** A run of cases that record only the figures given: what is left out is what an older run
+ *  did not record, so the cases are not filled in from the recording. */
+const summary = (cases: Partial<SummaryCase>[]): RunSummary =>
+  makeRunSummary({
+    name: "r",
+    strategy: "hybrid",
+    config: {},
+    passed: true,
+    created: "",
+    elapsed_s: 0,
+    usd: 0,
+    cases: cases as SummaryCase[],
+  });
+
+describe("run figures", () => {
+  it("judges a run by its worst case", () => {
+    expect(worstF1(summary([{ f1: 0.97 }, { f1: 1 }]))).toBe(0.97);
+  });
+
+  it("reports review load and silent errors only when every case recorded them", () => {
+    expect(meanReview(summary([{ straight_through: 0.8 }, { straight_through: 0.6 }]))).toBeCloseTo(0.7);
+    expect(meanReview(summary([{ straight_through: 0.8 }, {}]))).toBeNull();
+    expect(silentOf(summary([{ silent_errors: 1 }, { silent_errors: 0 }]))).toBe(1);
+    expect(silentOf(summary([{ silent_errors: 1 }, { silent_errors: null }]))).toBeNull();
+  });
+
+  it("has no worst case or means for a run with no cases", () => {
+    const empty = summary([]);
+    expect(worstF1(empty)).toBeNull();
+    expect(meanF1(empty)).toBeNull();
+    expect(runFigures(empty)).toMatchObject({ silent: 0, docs: 0 });
+  });
+
+  it("counts flagged mistakes only when every case recorded them", () => {
+    expect(
+      mistakesFlagged(
+        summary([
+          { errors: 4, errors_flagged: 3 },
+          { errors: 0, errors_flagged: 0 },
+        ]),
+      ),
+    ).toEqual({
+      flagged: 3,
+      errors: 4,
+    });
+    expect(mistakesFlagged(summary([{ errors: 4, errors_flagged: 3 }, { errors: null }]))).toBeNull();
+  });
+});
+
+describe("totals", () => {
+  const kase = (f1: number, usd: number | null, silent: number, review: number | null = 0.5): EvalCase =>
+    makeEvalCase({
+      metrics: {
+        f1,
+        precision: f1,
+        recall: f1,
+        critical_accuracy: 1,
+        mean_char_similarity: 1,
+        correct: 10,
+        expected_fields: 10,
+      },
+      elapsed_s: 2,
+      ops: makeRunMetrics({ review: { straight_through_rate: review }, cost: { usd, estimated: true } }),
+      review_quality: { errors_flagged: 1, errors: 1 + silent, silent_errors: silent },
+    });
+
+  it("averages rates and sums counts, time and cost", () => {
+    const t = totals([kase(1, 0.01, 0), kase(0.9, 0.02, 1)]);
+    expect(t.f1).toBeCloseTo(0.95);
+    expect(t.worstF1).toBe(0.9);
+    expect(t.worstCritical).toBe(1);
+    expect(t.correct).toBe(20);
+    expect(t.elapsed).toBe(4);
+    expect(t.usd).toBeCloseTo(0.03);
+    expect(t.silent).toBe(1);
+    expect(t.estimated).toBe(true);
+  });
+
+  it("leaves cost unpriced if any case is", () => {
+    expect(totals([kase(1, 0.01, 0), kase(1, null, 0)]).usd).toBeNull();
+  });
+
+  it("leaves the review share unrecorded if any case lacks it, rather than counting it as 0", () => {
+    // The run list's mean (meanReview) and the case table's totals now agree on this.
+    expect(totals([kase(1, 0, 0, 0.8), kase(1, 0, 0, null)]).review).toBeNull();
+    expect(totals([kase(1, 0, 0, 0.8), kase(1, 0, 0, 0.6)]).review).toBeCloseTo(0.7);
+  });
+
+  it("reads the same figures from a run's cases and from its summary", () => {
+    const cases = [kase(1, 0.01, 0, 0.8), kase(0.9, 0.02, 1, null)];
+    const listed = summary(
+      cases.map((c) => ({
+        f1: c.metrics.f1,
+        straight_through: c.ops!.review.straight_through_rate,
+        silent_errors: c.review_quality!.silent_errors,
+      })),
+    );
+    expect(totals(cases).review).toBe(meanReview(listed));
+    expect(totals(cases).silent).toBe(silentOf(listed));
+    expect(totals(cases).worstF1).toBe(worstF1(listed));
+  });
+});
+
+describe("caseFigures", () => {
+  it("gives one case the shape of the totals, not recorded where it predates ops metrics", () => {
+    const c = makeEvalCase({
+      metrics: {
+        f1: 0.9,
+        precision: 1,
+        recall: 0.8,
+        critical_accuracy: 1,
+        mean_char_similarity: 0.95,
+        correct: 9,
+        expected_fields: 10,
+      },
+      elapsed_s: 3,
+      ops: undefined, // a run recorded before the review and cost figures
+      review_quality: undefined,
+    });
+    const f = caseFigures(c);
+    expect(f).toMatchObject({ f1: 0.9, correct: 9, expected: 10, docs: 1, ops: false });
+    expect(f.review).toBeNull();
+    expect(f.silent).toBeNull();
+    expect(f.usd).toBeNull();
+  });
+});
+
+describe("worstCases", () => {
+  const scored = (id: string, f1: number, critical: number) =>
+    makeEvalCase({ id, metrics: { f1, critical_accuracy: critical } });
+
+  it("finds the case with the lowest F1 and the one with the lowest critical accuracy, the first of a tie", () => {
+    const cases = [scored("a", 0.99, 0.9), scored("b", 0.9, 1), scored("c", 0.9, 0.9)];
+    const worst = worstCases(cases);
+    expect(worst?.f1.id).toBe("b");
+    expect(worst?.critical.id).toBe("a");
+  });
+
+  it("has none for a run with no cases", () => {
+    expect(worstCases([])).toBeNull();
+  });
+});

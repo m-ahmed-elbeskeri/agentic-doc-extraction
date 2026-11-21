@@ -1,10 +1,16 @@
-"""Command-line interface: ``agx extract | eval | validate | serve | config``."""
+"""Command-line interface: ``agx extract | eval | validate | serve | handoff | config``.
+
+Exit codes: 0 success; 1 a check failed (an eval gate, a waiting hand-off request with
+``handoff --check``); 2 a usage or settings mistake; 3 ``extract --fail-on-error`` found an
+error-level issue in the document.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
 import logging
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,16 +19,52 @@ from typing import Any
 import yaml
 
 from agentic_extractor import __version__
-from agentic_extractor.config import Settings, load_settings
+from agentic_extractor.config import (
+    ENV_CONFIG_FILE,
+    STRATEGIES,
+    TOKEN_VAR,
+    Settings,
+    default_suite,
+    is_loopback,
+    load_dotenv,
+    load_settings,
+    project_root,
+    resolve_paths,
+)
+from agentic_extractor.files import write_text_atomic
+from agentic_extractor.mistakes import USER_MISTAKES, one_line
+from agentic_extractor.registries import check_settings
+
+EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_DOCUMENT_ERRORS = 0, 1, 2, 3
+
+
+class JsonLogFormatter(logging.Formatter):
+    """One JSON object per line (``logging.json_format``), for a log collector."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        entry = {
+            "ts": self.formatTime(record),
+            "level": record.levelname,
+            "logger": record.name,
+            "msg": record.getMessage(),
+        }
+        if record.exc_info:
+            entry["exc"] = self.formatException(record.exc_info)
+        return json.dumps(entry, ensure_ascii=False)
 
 
 def _configure_logging(settings: Settings, verbose: int) -> None:
+    """``-v`` INFO, ``-vv`` DEBUG; else the profile's ``logging.level`` but at least WARNING,
+    so the agents' INFO lines do not bury the output (the scorecard, a run's summary)."""
     level = "DEBUG" if verbose > 1 else ("INFO" if verbose == 1 else settings.logging.level)
+    if not verbose and logging.getLevelName(level) < logging.WARNING:
+        level = "WARNING"
+    handler = logging.StreamHandler(sys.stderr)
     if settings.logging.json_format:
-        fmt = '{"ts":"%(asctime)s","level":"%(levelname)s","logger":"%(name)s","msg":"%(message)s"}'
+        handler.setFormatter(JsonLogFormatter())
     else:
-        fmt = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
-    logging.basicConfig(level=level, format=fmt, stream=sys.stderr, force=True)
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s"))
+    logging.basicConfig(level=level, handlers=[handler], force=True)
     for noisy in ("httpx", "httpx2", "anthropic", "LiteLLM", "litellm", "PIL"):
         logging.getLogger(noisy).setLevel(max(logging.WARNING, logging.getLevelName(level)))
 
@@ -31,7 +73,8 @@ def _settings(args: argparse.Namespace) -> Settings:
     overrides = list(args.set or [])
     if getattr(args, "strategy", None):
         overrides.append(f"pipeline.strategy={args.strategy}")
-    return load_settings(args.config, overrides)
+    # Relative folders are the project's, wherever agx is run from (as the server reads them).
+    return resolve_paths(check_settings(load_settings(args.config, overrides)), project_root())
 
 
 def _common(parser: argparse.ArgumentParser) -> None:
@@ -50,8 +93,7 @@ def _write_json(path: str | None, data: Any, indent: int) -> None:
     if path in (None, "-"):
         sys.stdout.write(text + "\n")
     else:
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(text + "\n", encoding="utf-8")
+        write_text_atomic(Path(path), text + "\n")
 
 
 # --------------------------------------------------------------------------- commands
@@ -80,50 +122,75 @@ def cmd_extract(args: argparse.Namespace) -> int:
                 f"  {issue['severity']:7s} {issue['code']}: {issue['path']} - {issue['message']}",
                 file=sys.stderr,
             )
-    return 2 if args.fail_on_error and summary["issues"]["error"] else 0
+    return EXIT_DOCUMENT_ERRORS if args.fail_on_error and summary["issues"]["error"] else EXIT_OK
 
 
 def cmd_eval(args: argparse.Namespace) -> int:
     from agentic_extractor.evaluation import (
         Suite,
+        UnknownCases,
         load_baseline,
         run_suite,
         to_markdown,
         write_reports,
     )
+    from agentic_extractor.pipeline import ExtractionPipeline
 
     settings = _settings(args)
     _configure_logging(settings, args.verbose)
-    suite = Suite.load(args.suite)
-    out_dir = Path(args.out_dir)
-    result = run_suite(
-        suite,
-        settings,
-        case_ids=args.case or None,
-        baseline=load_baseline(args.baseline) if args.baseline else None,
-        outputs_dir=out_dir / "outputs",
-    )
+    ExtractionPipeline(settings).require_credentials()  # not case after case: exit 2 now
+    if args.update_baseline and args.case and not args.force:
+        # A baseline from some cases would stop CI comparing the others.
+        print(
+            "error: --update-baseline needs every case; drop --case (or add --force)",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
+    suite = Suite.load(args.suite or default_suite())
+    out_dir = args.out_dir or project_root() / "evals" / "reports" / "latest"
+    try:
+        result = run_suite(
+            suite,
+            settings,
+            case_ids=args.case or None,
+            baseline=load_baseline(args.baseline) if args.baseline else None,
+            outputs_dir=out_dir / "outputs",
+        )
+    except UnknownCases as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
     json_path, md_path = write_reports(result, out_dir)
     print(to_markdown(result, show_correct=args.show_correct))
     print(f"reports: {md_path} , {json_path}", file=sys.stderr)
     if args.update_baseline:
-        Path(args.update_baseline).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.update_baseline).write_text(
-            json_path.read_text(encoding="utf-8"), encoding="utf-8"
-        )
+        if not result.passed and not args.force:
+            # A failing run (a gate missed, or a case that crashed and scored as all missing)
+            # would become the bar every later run is compared against.
+            print("baseline NOT updated: this run failed its gates (add --force)", file=sys.stderr)
+            return EXIT_FAILED
+        write_text_atomic(Path(args.update_baseline), json_path.read_text(encoding="utf-8"))
         print(f"baseline updated: {args.update_baseline}", file=sys.stderr)
-    return 0 if result.passed else 1
+    return EXIT_OK if result.passed else EXIT_FAILED
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    from agentic_extractor.schema import validate_document
+    """Both layers of the configured form's contract: its JSON Schema and its typed model."""
+    from agentic_extractor.core.schema import validation_report
+    from agentic_extractor.forms import form_contract, load_template
 
-    doc = json.loads(Path(args.json_file).read_text(encoding="utf-8"))
-    issues = validate_document(doc)
-    for issue in issues:
-        print(f"{issue.path or '$'}: {issue.message}")
-    print("valid" if not issues else f"{len(issues)} schema error(s)", file=sys.stderr)
-    return 1 if issues else 0
+    settings = _settings(args)
+    form = form_contract(load_template(settings.pipeline.template).id)
+    try:
+        doc = json.loads(Path(args.json_file).read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(f"error: {args.json_file} is not a JSON document ({exc})", file=sys.stderr)
+        return EXIT_USAGE
+    report = validation_report(doc, form)
+    for error in report["errors"]:
+        print(f"{error['path']}: {error['message']} ({error['source']})")
+    errors = len(report["errors"])
+    print("valid" if not errors else f"{errors} error(s)", file=sys.stderr)
+    return EXIT_OK if report["valid"] else EXIT_FAILED
 
 
 def cmd_config(args: argparse.Namespace) -> int:
@@ -133,16 +200,25 @@ def cmd_config(args: argparse.Namespace) -> int:
 
 
 def cmd_handoff(args: argparse.Namespace) -> int:
-    from agentic_extractor.vlm.handoff import pending
+    from agentic_extractor.vlm.handoff import keep_answered, pending
 
-    root = args.dir or _settings(args).vlm.handoff_dir
+    vlm = _settings(args).vlm
+    root = args.dir or vlm.handoff_dir
+    if args.keep:
+        if not vlm.handoff_answers:
+            print(
+                "error: --keep needs vlm.handoff_answers (a kept-answers folder)", file=sys.stderr
+            )
+            return EXIT_USAGE
+        moved = keep_answered(root, vlm.handoff_answers[0])
+        print(f"kept {len(moved)} answer(s) in {vlm.handoff_answers[0]}", file=sys.stderr)
     waiting = pending(root)
     for item in waiting:
         print(
             f"{item['folder']}  {item['model']}  {item['schema_name']}  {item['images']} image(s)"
         )
     print(f"{len(waiting)} request(s) waiting for an answer in {root}", file=sys.stderr)
-    return 0
+    return EXIT_FAILED if args.check and waiting else EXIT_OK
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
@@ -151,8 +227,19 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
         from agentic_extractor.server import create_app
     except ImportError:
-        print("the web app needs `pip install agentic-extractor[server]`", file=sys.stderr)
-        return 1
+        print("error: the web app needs `pip install agentic-extractor[server]`", file=sys.stderr)
+        return EXIT_USAGE  # a setup mistake, as a missing file is
+    if not (is_loopback(args.host) or os.environ.get(TOKEN_VAR) or args.insecure):
+        print(
+            f"error: --host {args.host} makes the API reachable from other machines, and it has "
+            f"no authentication: set {TOKEN_VAR} (see docs/DEPLOYMENT.md), or pass --insecure",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
+    if args.config:
+        if not args.config.is_file():
+            raise FileNotFoundError(2, "no such profile", str(args.config))
+        os.environ[ENV_CONFIG_FILE] = str(args.config.resolve())  # read on every request
     logging.basicConfig(level="INFO", format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     print(
         f"Agentic Extractor on http://{args.host}:{args.port}  (API docs: /api/docs)",
@@ -169,38 +256,66 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    strategies = ["auto", "rules", "vlm", "hybrid"]
+    strategies = list(STRATEGIES)
     p = sub.add_parser("extract", help="extract one PDF to JSON")
     p.add_argument("input", type=Path)
     p.add_argument("-o", "--output", help="output JSON path (default: stdout)")
     p.add_argument("-r", "--report", help="write the run report (provenance, issues, trace)")
     p.add_argument("-s", "--strategy", choices=strategies)
-    p.add_argument("--fail-on-error", action="store_true", help="exit 2 if any error issue")
+    p.add_argument("--fail-on-error", action="store_true", help="exit 3 if any error issue")
     _common(p)
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("eval", help="run the golden-set evaluation suite")
-    p.add_argument("--suite", default="evals/suite.yaml")
+    p.add_argument(
+        "--suite",
+        type=Path,
+        help="the eval suite (default: $AGX_SUITE, else evals/suite.yaml in the project)",
+    )
     p.add_argument("-s", "--strategy", choices=strategies)
     p.add_argument("--case", action="append", help="only run this case id (repeatable)")
-    p.add_argument("--out-dir", default="evals/reports/latest")
+    p.add_argument(
+        "--out-dir",
+        type=Path,
+        help="where the reports go (default: evals/reports/latest in the project; a path given "
+        "here is relative to the current folder, as every path typed on the command line is)",
+    )
     p.add_argument("--baseline", help="fail on fields that regressed vs this results JSON")
-    p.add_argument("--update-baseline", metavar="PATH", help="save this run as the baseline")
+    p.add_argument(
+        "--update-baseline",
+        metavar="PATH",
+        help="save this run as the baseline (only a passing run over every case)",
+    )
+    p.add_argument("--force", action="store_true", help="update the baseline even so")
     p.add_argument("--show-correct", action="store_true", help="list correct fields too")
     _common(p)
     p.set_defaults(func=cmd_eval)
 
-    p = sub.add_parser("validate", help="validate a JSON file against the output schema")
+    p = sub.add_parser("validate", help="validate a JSON file against the form's output contract")
     p.add_argument("json_file", type=Path)
+    _common(p)  # -c/--set choose the profile, and so the form
     p.set_defaults(func=cmd_validate)
 
     p = sub.add_parser("serve", help="web app + REST API (needs the [server] extra)")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("-c", "--config", type=Path, help="the app's default profile (sets AGX_CONFIG)")
+    p.add_argument(
+        "--insecure",
+        action="store_true",
+        help="listen on a non-loopback --host without AGX_API_TOKEN (the API is then open "
+        "to anyone who can reach it: inside a container whose port is published on loopback)",
+    )
     p.set_defaults(func=cmd_serve)
 
     p = sub.add_parser("handoff", help="list model requests waiting for a hand-off answer")
     p.add_argument("--dir", help="hand-off folder (default: vlm.handoff_dir)")
+    p.add_argument("--check", action="store_true", help="exit 1 if any request is waiting")
+    p.add_argument(
+        "--keep",
+        action="store_true",
+        help="move answered requests into the first vlm.handoff_answers folder",
+    )
     _common(p)
     p.set_defaults(func=cmd_handoff)
 
@@ -216,7 +331,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = build_parser().parse_args(argv)
-    code: int = args.func(args)
+    load_dotenv(project_root() / ".env")  # keys and folders, as the server reads them
+    try:
+        code: int = args.func(args)
+    except USER_MISTAKES as exc:
+        # A mistake in what was asked for (see mistakes.py), not a crash: one line. Anything
+        # else is a bug and keeps its traceback.
+        print(f"error: {one_line(exc)}", file=sys.stderr)
+        return EXIT_USAGE
     return code
 
 

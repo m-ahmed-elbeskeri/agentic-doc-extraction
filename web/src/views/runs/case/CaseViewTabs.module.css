@@ -1,0 +1,21 @@
+/* views/runs/case/CaseViewTabs: its own rules (the page's shared ones are in ../runs.module.css). */
+.side-sub {
+  min-height: 28px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+/* Where you are on the page (scrolling), as opposed to what is selected: a marker, no fill. */
+/* Sidebar: one selected style (the filled pill); where you are in a long list is a faint marker. */
+:global(.side-link).is-here {
+  border-radius: 0 6px 6px 0;
+  font-weight: 500;
+  color: var(--text);
+  background: none;
+  box-shadow: inset 2px 0 0 var(--line-strong);
+}
+/* The case view title, under a rule. */
+.case-view-title {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}

@@ -4,18 +4,26 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from agentic_extractor.config import Settings
-from agentic_extractor.evaluation.compare import CaseScore, Status, compare_documents
-from agentic_extractor.evaluation.suite import Case, Suite
-from agentic_extractor.metrics import review_quality
+from agentic_extractor.core.schema import validate_document
+from agentic_extractor.core.state import RunStopped
+from agentic_extractor.evaluation.compare import (
+    CaseScore,
+    Status,
+    compare_documents,
+    field_kinds,
+    review_quality,
+)
+from agentic_extractor.evaluation.suite import Case, Suite, Thresholds
+from agentic_extractor.files import write_json_atomic
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
-from agentic_extractor.schema import validate_document
-from agentic_extractor.tracing import configure_tracing, flush, span
+from agentic_extractor.tracing import span, tracing
 
 log = logging.getLogger(__name__)
 
@@ -33,14 +41,17 @@ class CaseResult:
     output: dict[str, Any]
     failures: list[str] = field(default_factory=list)
     regressions: list[str] = field(default_factory=list)
-    vlm_usage: dict[str, Any] = field(default_factory=dict)
-    ops: dict[str, Any] = field(default_factory=dict)
-    review_quality: dict[str, Any] = field(default_factory=dict)
-    trace: dict[str, Any] = field(default_factory=dict)
+    vlm_usage: Mapping[str, Any] = field(default_factory=dict)  # by agent: shapes.ModelUsage
+    ops: Mapping[str, Any] = field(default_factory=dict)  # shapes.RunMetrics; empty if it failed
+    review_quality: Mapping[str, Any] = field(default_factory=dict)  # shapes.ReviewQuality
+    trace: Mapping[str, Any] = field(default_factory=dict)  # shapes.TraceRef
+    gate: str | None = None  # the gate the case was held to; None: it has none for this run
+    thresholds: Thresholds | None = None  # that gate's limits, as the run was judged by them
 
     @property
     def passed(self) -> bool:
-        return not self.failures and not self.regressions
+        """Held to a gate, and met it, with no field regressed."""
+        return self.gate is not None and not self.failures and not self.regressions
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -48,6 +59,8 @@ class CaseResult:
             "input": self.case.input.name,
             "strategy": self.strategy,
             "passed": self.passed,
+            "gate": self.gate,
+            "thresholds": self.thresholds.model_dump() if self.thresholds else None,
             "failures": self.failures,
             "regressions": self.regressions,
             "metrics": self.score.metrics(),
@@ -72,24 +85,41 @@ class SuiteResult:
 
     @property
     def passed(self) -> bool:
+        """Every case was held to a gate and met it (an ungated case is not a pass)."""
         return all(c.passed for c in self.cases)
+
+    @property
+    def gated(self) -> bool:
+        """Whether every case was held to a gate (False: a verdict of NOT GATED)."""
+        return all(c.gate is not None for c in self.cases)
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "suite": self.suite.name,
+            "dataset_name": self.suite.name,
             "strategy": self.strategy,
             "config": self.config,
             "passed": self.passed,
+            "gated": self.gated,
             "cases": [c.to_dict() for c in self.cases],
         }
 
 
 def load_baseline(path: str | Path | None) -> dict[str, dict[str, str]]:
-    """``{case_id: {path: status}}`` from a previous ``SuiteResult.to_dict()`` dump."""
-    if not path or not Path(path).exists():
+    """``{case_id: {path: status}}`` from a previous ``SuiteResult.to_dict()`` dump.
+
+    No path: no regression check. A path that does not exist is a mistake (a renamed baseline
+    would otherwise switch CI's check off without a word): FileNotFoundError.
+    """
+    if not path:
         return {}
+    if not Path(path).is_file():
+        raise FileNotFoundError(f"baseline {path} does not exist")
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     return {case["id"]: {f["path"]: f["status"] for f in case["fields"]} for case in data["cases"]}
+
+
+class UnknownCases(ValueError):
+    """``case_ids`` named cases the suite does not have (a typo would otherwise pass)."""
 
 
 def run_suite(
@@ -100,79 +130,157 @@ def run_suite(
     baseline: dict[str, dict[str, str]] | None = None,
     pipeline_factory: PipelineFactory | None = None,
     outputs_dir: Path | None = None,
+    stop: threading.Event | None = None,
+    progress: Callable[[str], None] | None = None,
 ) -> SuiteResult:
-    factory = pipeline_factory or ExtractionPipeline
-    pipeline = factory(settings)
+    """Extract and score every case (or only ``case_ids``) and apply the quality gates.
+
+    A case whose extraction raises is recorded as a failed case; the others still run. Setting
+    ``stop`` ends the run (with :class:`RunStopped`) before the next case or agent; ``progress``
+    hears which case is running.
+    """
+    known = [c.id for c in suite.cases]
+    if unknown := [i for i in case_ids or [] if i not in known]:
+        raise UnknownCases(
+            f"unknown case(s) {', '.join(unknown)} in suite {suite.name!r} "
+            f"(it has: {', '.join(known)})"
+        )
+    pipeline = (pipeline_factory or ExtractionPipeline)(settings)
     strategy = pipeline.resolve_strategy()
     results: list[CaseResult] = []
-    for case in suite.cases:
-        if case_ids and case.id not in case_ids:
-            continue
+    chosen = [c for c in suite.cases if not case_ids or c.id in case_ids]
+    for number, case in enumerate(chosen, 1):
+        if stop is not None and stop.is_set():
+            raise RunStopped(f"stopped before case {case.id}")
         log.info("eval case %s (%s) with strategy=%s", case.id, case.input.name, strategy)
-        configure_tracing(settings.tracing)
-        with span(
+        if progress is not None:
+            progress(f"case {number} of {len(chosen)}: {case.id}")
+        try:
+            result = _run_case(pipeline, suite, case, strategy, outputs_dir, stop)
+        except RunStopped:
+            raise
+        except Exception as exc:  # one broken case must not hide the others' results
+            log.exception("eval case %s failed", case.id)
+            result = _failed_case(suite, case, strategy, exc)
+        if baseline and case.id in baseline:
+            result.regressions = _regressions(result.score, baseline[case.id])
+        results.append(result)
+    return SuiteResult(suite, strategy, results, _run_config(settings, strategy))
+
+
+def _run_case(
+    pipeline: ExtractionPipeline,
+    suite: Suite,
+    case: Case,
+    strategy: str,
+    outputs_dir: Path | None,
+    stop: threading.Event | None = None,
+) -> CaseResult:
+    with (
+        tracing(pipeline.settings.tracing),
+        span(
             f"eval {case.id}",
             "EVALUATOR",
             **{"agx.case": case.id, "agx.suite": suite.name, "agx.strategy": strategy},
-        ) as case_span:
-            extraction: ExtractionResult = pipeline.run(case.input)
-            golden = json.loads(case.golden.read_text(encoding="utf-8"))
-            score = compare_documents(golden, extraction.document, suite.critical_fields)
-            for key, value in score.metrics().items():
-                if isinstance(value, int | float):
-                    case_span.set_attribute(f"eval.{key}", value)
-        flush()
-        schema_errors = [
-            f"{i.path or '$'}: {i.message}" for i in validate_document(extraction.document)
-        ]
-        report = extraction.report()
-        result = CaseResult(
-            case=case,
-            strategy=strategy,
-            score=score,
-            schema_errors=schema_errors,
-            elapsed_s=extraction.elapsed_s,
-            issue_counts=report["summary"]["issues"],
-            output=extraction.document,
-            vlm_usage=report["vlm_usage"],
-            ops=report["metrics"],
-            trace=report["trace"],
-            review_quality=review_quality(
-                score.fields, report["metrics"]["review"]["flagged_paths"]
-            ),
+        ) as case_span,
+    ):
+        extraction: ExtractionResult = pipeline.run(case.input, stop=stop)
+        golden = json.loads(case.golden.read_text(encoding="utf-8"))
+        score = compare_documents(
+            golden,
+            extraction.document,
+            suite.critical_fields,
+            kinds=field_kinds(extraction.state.template),
         )
-        _apply_gates(result, case, strategy)
-        if baseline and case.id in baseline:
-            result.regressions = [
-                f"{path}: was correct in baseline, now {f.status.value}"
-                for f in score.fields
-                for path in [f.path]
-                if baseline[case.id].get(path) == Status.CORRECT.value
-                and f.status != Status.CORRECT
-            ]
-        if outputs_dir:
-            outputs_dir.mkdir(parents=True, exist_ok=True)
-            (outputs_dir / f"{case.id}.output.json").write_text(
-                json.dumps(extraction.document, indent=2), encoding="utf-8"
-            )
-            (outputs_dir / f"{case.id}.report.json").write_text(
-                json.dumps(report, indent=2, default=str), encoding="utf-8"
-            )
-        results.append(result)
-    config = {
+        for key, value in score.metrics().items():
+            if isinstance(value, int | float):
+                case_span.set_attribute(f"eval.{key}", value)
+    report = extraction.report()
+    result = CaseResult(
+        case=case,
+        strategy=strategy,
+        score=score,
+        schema_errors=[
+            f"{i.path or '$'}: {i.message}"
+            for i in validate_document(extraction.document, extraction.state.form.schema)
+        ],
+        elapsed_s=extraction.elapsed_s,
+        issue_counts=report["summary"]["issues"],
+        output=extraction.document,
+        vlm_usage=report["vlm_usage"],
+        ops=report["metrics"],
+        trace=report["trace"],
+        review_quality=review_quality(score.fields, report["metrics"]["review"]["flagged_paths"]),
+    )
+    _apply_gates(result, case, strategy, pipeline.settings.profile.gate)
+    if outputs_dir:
+        _write_outputs(outputs_dir, case.id, extraction.document, report)
+    return result
+
+
+def _failed_case(suite: Suite, case: Case, strategy: str, exc: Exception) -> CaseResult:
+    """A case whose extraction raised: scored as an empty document, and failed."""
+    try:
+        golden = json.loads(case.golden.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        golden = {}
+    return CaseResult(
+        case=case,
+        strategy=strategy,
+        score=compare_documents(golden, {}, suite.critical_fields, kinds={}),  # nothing to compare
+        schema_errors=[],
+        elapsed_s=0.0,
+        issue_counts={},
+        output={},
+        failures=[f"extraction failed: {type(exc).__name__}: {exc}"],
+    )
+
+
+def _regressions(score: CaseScore, baseline: dict[str, str]) -> list[str]:
+    """Fields the baseline got right that this run does not."""
+    return [
+        f"{f.path}: was correct in baseline, now {f.status.value}"
+        for f in score.fields
+        if baseline.get(f.path) == Status.CORRECT.value and f.status != Status.CORRECT
+    ]
+
+
+def _write_outputs(
+    outputs_dir: Path, case_id: str, document: dict[str, Any], report: Mapping[str, Any]
+) -> None:
+    """The case's output JSON and full extraction report, for the Runs page and debugging."""
+    write_json_atomic(outputs_dir / f"{case_id}.output.json", document, indent=2)
+    write_json_atomic(outputs_dir / f"{case_id}.report.json", report, indent=2, default=str)
+
+
+def _run_config(settings: Settings, strategy: str) -> dict[str, Any]:
+    """What the run used, as the reports and the Runs page show it."""
+    vision = strategy != "rules"
+    return {
         "name": settings.profile.name,
         "description": settings.profile.description,
         "strategy": strategy,
+        "gate": settings.profile.gate or strategy,
         "provider": settings.vlm.provider,
-        "model": settings.vlm.model if strategy != "rules" else None,
-        "effort": settings.vlm.effort if strategy != "rules" else None,
+        "model": settings.vlm.model if vision else None,
+        "effort": settings.vlm.effort if vision else None,
         "tracing": settings.tracing.enabled,
     }
-    return SuiteResult(suite, strategy, results, config)
 
 
-def _apply_gates(result: CaseResult, case: Case, strategy: str) -> None:
-    gate = case.thresholds_for(strategy)
+def _apply_gates(result: CaseResult, case: Case, strategy: str, profile_gate: str | None) -> None:
+    """Hold the case to its gate for the profile (``profile.gate``), else for the strategy.
+
+    A case without that gate is not gated: it does not pass (the run's verdict is NOT GATED and
+    the eval exits 1), so a run is never shown as passing a gate it was not held to.
+    """
+    result.gate, result.thresholds = None, None
+    found = case.gate_for(profile_gate, strategy)
+    if found is None:
+        log.warning("case %s has no gate %r: not gated", case.id, profile_gate or strategy)
+        return
+    result.gate, gate = found
+    result.thresholds = gate
     f1, crit = result.score.f1, result.score.critical_accuracy
     if f1 < gate.min_f1:
         result.failures.append(f"f1 {f1:.3f} < min_f1 {gate.min_f1:.3f}")
@@ -182,3 +290,12 @@ def _apply_gates(result: CaseResult, case: Case, strategy: str) -> None:
         )
     if gate.require_schema_valid and result.schema_errors:
         result.failures.append(f"{len(result.schema_errors)} schema error(s)")
+    silent = result.review_quality.get("silent_errors")
+    if (
+        gate.max_silent_errors is not None
+        and silent is not None
+        and silent > gate.max_silent_errors
+    ):
+        result.failures.append(
+            f"silent_errors {silent} > max_silent_errors {gate.max_silent_errors}"
+        )

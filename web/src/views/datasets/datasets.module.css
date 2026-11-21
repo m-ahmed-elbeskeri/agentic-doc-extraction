@@ -1,0 +1,11 @@
+.critical-patterns {
+  margin-top: 10px;
+}
+.critical-patterns summary,
+.raw-json summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.raw-json {
+  margin-top: 12px;
+}

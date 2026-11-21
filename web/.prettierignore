@@ -1,0 +1,8 @@
+dist
+node_modules
+package-lock.json
+coverage
+test-results
+playwright-report
+# The server writes these (tests/integration/test_api_contract.py), in its own JSON layout.
+src/contract/*.json

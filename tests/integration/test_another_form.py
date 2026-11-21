@@ -1,0 +1,183 @@
+"""Supporting another form, end to end: a made-up one-page membership form, with its own
+layout (a template), output contract (a JSON Schema and a typed model), business rule and
+issue code with its meaning, registered with ``register_form``, extracted by the unchanged
+``ExtractionPipeline`` and scored by a one-case eval suite. Nothing here is AJ Bell's."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from datetime import date
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+import pymupdf
+import pytest
+import yaml
+from pydantic import BaseModel, ConfigDict
+
+from agentic_extractor import ExtractionPipeline
+from agentic_extractor.config import Settings
+from agentic_extractor.core.records import Severity
+from agentic_extractor.core.schema import validate_document
+from agentic_extractor.evaluation import Suite, run_suite
+from agentic_extractor.forms import Finding, FormContract, RuleInputs, register_form
+from agentic_extractor.forms import contract as contracts
+
+FORM_ID = "club_membership"
+
+TEMPLATE = {
+    "id": FORM_ID,
+    "name": "Chess club membership form",
+    "title_options": [],
+    "sections": [{"key": "member", "match": "sectionamember", "title": "Section A - Member"}],
+    "fields": [
+        {"path": "member.full_name", "section": "member", "kind": "text", "label": "fullname",
+         "normalize": "name"},
+        {"path": "member.date_of_birth", "section": "member", "kind": "text",
+         "label": "dateofbirth", "normalize": "date"},
+        {"path": "member.email_address", "section": "member", "kind": "text",
+         "label": "emailaddress", "normalize": "email"},
+    ],
+}  # fmt: skip
+
+SCHEMA = {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "member": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "full_name": {"type": "string"},
+                "date_of_birth": {"type": "string", "format": "date"},
+                "email_address": {"type": "string"},
+            },
+        }
+    },
+}
+
+BORN = date(date.today().year - 10, 3, 14)  # a junior member, whatever the year
+
+# What the form says, top to bottom (PDF points from the top of an A4 page).
+LINES = [
+    (60, "Chess club membership form"),
+    (110, "Section A - Member"),
+    (150, "Full name"),
+    (172, "José Müller"),
+    (220, "Date of birth"),
+    (242, BORN.strftime("%d/%m/%Y")),
+    (290, "Email address"),
+    (312, "jose@chessclub.org"),
+]
+EXPECTED = {
+    "member": {
+        "full_name": "José Müller",
+        "date_of_birth": BORN.isoformat(),
+        "email_address": "jose@chessclub.org",
+    }
+}
+
+
+class Member(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    full_name: str | None = None
+    date_of_birth: date | None = None
+    email_address: str | None = None
+
+
+class Membership(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    member: Member | None = None
+
+
+class ClubCode(StrEnum):
+    MEMBER_UNDER_16 = "MEMBER_UNDER_16"
+
+
+def club_rules(inputs: RuleInputs) -> Iterator[Finding]:
+    """A junior member needs a parent's signature: flag anyone under 16."""
+    born = str(inputs.doc.get("member", {}).get("date_of_birth", ""))
+    if born and (inputs.today - date.fromisoformat(born)).days < 16 * 365:
+        yield Finding(
+            Severity.WARNING,
+            ClubCode.MEMBER_UNDER_16,
+            "the member is under 16",
+            "member.date_of_birth",
+        )
+
+
+@pytest.fixture
+def club_form(tmp_path: Path) -> Iterator[Path]:
+    """The form's files in ``tmp_path`` (the template's path is returned) and its contract
+    registered for the test."""
+    new_pdf: Any = pymupdf.open  # PyMuPDF is untyped
+    pdf = new_pdf()
+    page = pdf.new_page(width=595, height=842)
+    for y, text in LINES:
+        page.insert_text((60, y), text, fontsize=11, fontname="helv")
+    pdf.save(tmp_path / "membership.pdf")
+    pdf.close()
+    (tmp_path / "membership.golden.json").write_text(json.dumps(EXPECTED), encoding="utf-8")
+    schema = tmp_path / "membership.schema.json"
+    schema.write_text(json.dumps(SCHEMA), encoding="utf-8")
+    template = tmp_path / "membership.template.yaml"
+    template.write_text(yaml.safe_dump(TEMPLATE, allow_unicode=True), encoding="utf-8")
+    register_form(
+        FormContract(
+            template_id=FORM_ID,
+            schema_resource=schema,
+            model=Membership,
+            rules=club_rules,
+            codes=ClubCode,
+            meanings={"MEMBER_UNDER_16": "the member is too young to join without a parent"},
+        )
+    )
+    yield template
+    contracts._FORMS.pop(FORM_ID, None)
+
+
+@pytest.fixture
+def club_settings(settings: Settings, club_form: Path) -> Settings:
+    settings.pipeline.template = str(club_form)
+    return settings
+
+
+def test_another_form_is_extracted_by_the_unchanged_pipeline(
+    club_settings: Settings, club_form: Path
+) -> None:
+    result = ExtractionPipeline(club_settings).run(club_form.parent / "membership.pdf")
+    assert result.state.form.template_id == FORM_ID
+    assert result.document == EXPECTED
+    assert validate_document(result.document, result.state.form.schema) == []
+    found = {i["code"]: i for i in result.issues}
+    assert found["MEMBER_UNDER_16"]["path"] == "member.date_of_birth"
+
+
+def test_another_form_has_its_own_one_case_eval_suite(
+    club_settings: Settings, club_form: Path
+) -> None:
+    suite_file = club_form.parent / "suite.yaml"
+    suite_file.write_text(
+        yaml.safe_dump(
+            {
+                "name": "chess-club",
+                "critical_fields": ["member.full_name", "member.date_of_birth"],
+                "cases": [
+                    {
+                        "id": "junior-member",
+                        "input": "membership.pdf",
+                        "golden": "membership.golden.json",
+                        "thresholds": {"rules": {"min_f1": 1.0, "max_silent_errors": 0}},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = run_suite(Suite.load(suite_file), club_settings)
+    case: dict[str, Any] = result.to_dict()["cases"][0]
+    assert result.passed, case
+    assert case["metrics"]["f1"] == 1.0

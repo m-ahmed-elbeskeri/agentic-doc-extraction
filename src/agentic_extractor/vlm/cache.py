@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 from typing import Any
 
+from agentic_extractor.files import read_json_cache, write_json_atomic
 from agentic_extractor.vlm.base import VlmClient, VlmRequest, VlmResponse
 
 log = logging.getLogger(__name__)
@@ -25,16 +25,14 @@ class CachingVlm(VlmClient):
     def complete_json(self, request: VlmRequest) -> VlmResponse:
         key = request.fingerprint(*self.inner.cache_identity())
         path = self.cache_dir / f"{key[:32]}.json"
-        if path.exists():
-            stored = json.loads(path.read_text(encoding="utf-8"))
+        stored = read_json_cache(path)  # a damaged entry is a miss: ask again and rewrite it
+        if isinstance(stored, dict) and "data" in stored and "model" in stored:
             log.debug("vlm cache hit %s", path.name)
             return VlmResponse(
                 stored["data"], stored["model"], stored.get("usage", {}), cached=True
             )
         response = self.inner.complete_json(request)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            json.dumps({"data": response.data, "model": response.model, "usage": response.usage}),
-            encoding="utf-8",
+        write_json_atomic(
+            path, {"data": response.data, "model": response.model, "usage": response.usage}
         )
         return response

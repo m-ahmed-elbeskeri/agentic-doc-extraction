@@ -1,0 +1,22 @@
+{"reviews":[
+{"path":"donor_details.date_of_birth","value":"1980-01-01","confidence":0.95,"reason":"Written 1/1/1980, day-first."},
+{"path":"trustee_details[0].date_of_birth","value":"1990-01-01","confidence":0.95,"reason":"Written 1/1/1990."},
+{"path":"beneficiary_details.date_of_birth","value":"2015-01-01","confidence":0.9,"reason":"Written 1/1/2015; current value was truncated."},
+{"path":"trustee_details[0].surname","value":"Jane","confidence":0.95,"reason":"Surname box reads Jane, as written."},
+{"path":"nominated_bank_account.account_holder_name","value":"Jane Doe","confidence":0.95,"reason":"Reads Jane Doe."},
+{"path":"donor_details.forenames","value":"John","confidence":0.95,"reason":"Forename box reads John."},
+{"path":"donor_details.title","value":"Mr","confidence":0.9,"reason":"All options struck except Mr."},
+{"path":"donor_details.surname","value":"Doe","confidence":0.95,"reason":"Reads DOE."},
+{"path":"donor_details.national_insurance_number","value":"NI324567A","confidence":0.9,"reason":"Reads N1324567A; NINO format makes second char I."},
+{"path":"donor_details.country_of_residence","value":"United Kingdom","confidence":0.95,"reason":"Written UK."},
+{"path":"donor_details.country_of_nationality","value":"United Kingdom","confidence":0.95,"reason":"Written UK."},
+{"path":"trustee_details[0].forenames","value":"Doe","confidence":0.95,"reason":"Forename box reads Doe, as written."},
+{"path":"trustee_details[0].national_insurance_number","value":"NI456789B","confidence":0.85,"reason":"Reads N1456789B; NINO format makes second char I."},
+{"path":"trustee_details[0].permanent_residential_address","value":"456 Main street","confidence":0.9,"reason":"Scribbled-out word omitted."},
+{"path":"trustee_details[0].postcode","value":"M12 3BC","confidence":0.9,"reason":"Reads M12 3BC."},
+{"path":"trustee_details[0].country","value":"United Kingdom","confidence":0.95,"reason":"Written UK."},
+{"path":"trustee_details[0].email_address","value":"jane.doe@example.com","confidence":0.9,"reason":"Reads Jane.doe@example.com, lower-cased."},
+{"path":"beneficiary_details.permanent_residential_address","value":"678 Bridge street","confidence":0.9,"reason":"Reads 678 Bridge street."},
+{"path":"beneficiary_details.country","value":"United Kingdom","confidence":0.95,"reason":"Written UK."},
+{"path":"beneficiary_details.email_address","value":"j.doe@example.com","confidence":0.9,"reason":"Reads J.doe@example.com, lower-cased."}
+]}

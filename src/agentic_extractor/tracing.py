@@ -9,8 +9,10 @@ Spans go out over OTLP/HTTP, so any OpenTelemetry backend works. Three LLM-aware
 * **LangSmith**: ``https://api.smith.langchain.com/otel/v1/traces`` with ``x-api-key``.
 
 Spans carry both the OpenInference attributes Phoenix renders (``openinference.span.kind``)
-and the OpenTelemetry GenAI conventions (``gen_ai.*``) Langfuse and LangSmith read. The
-Anthropic SDK emits its own ``anthropic.messages.create`` span, which nests under ours.
+and the OpenTelemetry GenAI conventions (``gen_ai.*``) Langfuse and LangSmith read.
+
+Tracing is per run: :func:`tracing` wraps a run and every :func:`span` inside it goes to that
+run's destination, so one server can serve runs traced to different places, or not at all.
 
 Extracted values are personal data (names, NI numbers, bank details), so spans hold counts,
 paths, timings and token usage, but not field values, unless ``tracing.capture_content`` is on.
@@ -21,25 +23,37 @@ with tracing disabled, every span is a no-op.
 
 from __future__ import annotations
 
+import contextvars
+import hashlib
 import logging
 import os
 import re
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from opentelemetry import context as otel_context
 from opentelemetry import trace
-from opentelemetry.trace import Span, Status, StatusCode
+from opentelemetry.trace import Span
 
 if TYPE_CHECKING:
+    from opentelemetry.sdk.trace import TracerProvider
+
     from agentic_extractor.config import TracingConfig
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
 
-_registered: dict[str, tuple[Any, ...]] = {}  # the config the global provider was built from
 _ENV_REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+_NO_OP = trace.NoOpTracer()
+
+# One provider per tracing destination, so runs with different tracing settings in one server
+# process each export where they asked to (and a run with tracing off exports nothing). The
+# global OpenTelemetry provider is never set.
+_providers: dict[tuple[Any, ...], TracerProvider] = {}
+_providers_lock = threading.Lock()
+# The tracer of the run in progress on this thread (or the worker threads it starts).
+_active: contextvars.ContextVar[trace.Tracer] = contextvars.ContextVar("agx_tracer", default=_NO_OP)
 
 
 def _expand(value: str) -> str:
@@ -47,58 +61,80 @@ def _expand(value: str) -> str:
     return _ENV_REF.sub(lambda m: os.environ.get(m.group(1), ""), value)
 
 
-def configure_tracing(cfg: TracingConfig) -> bool:
-    """Register a global tracer provider once. Returns True when spans are exported."""
+def _key(cfg: TracingConfig) -> tuple[Any, ...]:
+    """A destination, with its headers as they are sent: a key set after a traced run (from
+    the Settings page) gets a provider of its own instead of the one built without it. The
+    expanded values are hashed, so no secret is kept in the key."""
+    sent = sorted((k, _expand(v)) for k, v in cfg.headers.items())
+    return (
+        cfg.endpoint,
+        cfg.project,
+        cfg.service_name,
+        hashlib.sha256(repr(sent).encode()).hexdigest(),
+        cfg.console,
+    )
+
+
+def register_provider(cfg: TracingConfig, provider: TracerProvider) -> None:
+    """Use ``provider`` for runs with this tracing config (tests use an in-memory exporter)."""
+    with _providers_lock:
+        _providers[_key(cfg)] = provider
+
+
+def _provider_for(cfg: TracingConfig) -> TracerProvider | None:
+    """The provider for this destination, built on first use; None when tracing is off."""
     if not cfg.enabled:
-        return False
-    key = (cfg.endpoint, cfg.project, tuple(sorted(cfg.headers.items())), cfg.console)
-    if "key" in _registered:
-        if _registered["key"] != key:
-            log.warning("tracing already configured; ignoring a different tracing config")
-        return True
-    try:
-        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-        from opentelemetry.sdk.resources import Resource
-        from opentelemetry.sdk.trace import TracerProvider
-        from opentelemetry.sdk.trace.export import (
-            BatchSpanProcessor,
-            ConsoleSpanExporter,
-            SimpleSpanProcessor,
+        return None
+    with _providers_lock:
+        if (cached := _providers.get(_key(cfg))) is not None:
+            return cached
+        try:
+            from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+            from opentelemetry.sdk.resources import Resource
+            from opentelemetry.sdk.trace import TracerProvider
+            from opentelemetry.sdk.trace.export import (
+                BatchSpanProcessor,
+                ConsoleSpanExporter,
+                SimpleSpanProcessor,
+            )
+        except ImportError:
+            log.warning("tracing.enabled is set but the SDK is missing: pip install '.[tracing]'")
+            return None
+        resource = Resource.create(
+            {
+                "service.name": cfg.service_name,
+                "openinference.project.name": cfg.project,  # Phoenix project
+            }
         )
-    except ImportError:
-        log.warning("tracing.enabled is set but the SDK is missing: pip install '.[tracing]'")
-        return False
-
-    resource = Resource.create(
-        {
-            "service.name": cfg.service_name,
-            "openinference.project.name": cfg.project,  # Phoenix project
-        }
-    )
-    provider = TracerProvider(resource=resource)
-    headers = {"x-project-name": cfg.project} | {k: _expand(v) for k, v in cfg.headers.items()}
-    provider.add_span_processor(
-        BatchSpanProcessor(OTLPSpanExporter(endpoint=cfg.endpoint, headers=headers))
-    )
-    if cfg.console:
-        provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
-    trace.set_tracer_provider(provider)
-    _registered["key"] = key
-    log.info("tracing to %s (project %s)", cfg.endpoint, cfg.project)
-    return True
+        provider = TracerProvider(resource=resource)
+        headers = {"x-project-name": cfg.project} | {k: _expand(v) for k, v in cfg.headers.items()}
+        provider.add_span_processor(
+            BatchSpanProcessor(OTLPSpanExporter(endpoint=cfg.endpoint, headers=headers))
+        )
+        if cfg.console:
+            provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+        _providers[_key(cfg)] = provider
+        log.info("tracing to %s (project %s)", cfg.endpoint, cfg.project)
+        return provider
 
 
-def flush() -> None:
-    provider = trace.get_tracer_provider()
-    force_flush = getattr(provider, "force_flush", None)
-    if callable(force_flush):
-        force_flush()
+@contextmanager
+def tracing(cfg: TracingConfig) -> Iterator[None]:
+    """Send the spans made inside this block where ``cfg`` says, flushing them at the end.
 
+    With tracing off (or the SDK missing) every span inside is a no-op.
+    """
+    from agentic_extractor._version import __version__
 
-def tracer() -> trace.Tracer:
-    from agentic_extractor import __version__
-
-    return trace.get_tracer("agentic_extractor", __version__)
+    provider = _provider_for(cfg)
+    current = provider.get_tracer("agentic_extractor", __version__) if provider else _NO_OP
+    token = _active.set(current)
+    try:
+        yield
+    finally:
+        _active.reset(token)
+        if provider is not None:
+            provider.force_flush()
 
 
 @contextmanager
@@ -106,13 +142,9 @@ def span(name: str, kind: str, **attributes: Any) -> Iterator[Span]:
     """A span with an OpenInference kind (CHAIN, AGENT, LLM, EVALUATOR)."""
     attrs = {"openinference.span.kind": kind}
     attrs.update({k: v for k, v in attributes.items() if v is not None})
-    with tracer().start_as_current_span(name, attributes=attrs) as current:
-        try:
-            yield current
-        except Exception as exc:
-            current.record_exception(exc)
-            current.set_status(Status(StatusCode.ERROR, str(exc)))
-            raise
+    # An exception inside is recorded on the span, which is marked as an error, by the SDK.
+    with _active.get().start_as_current_span(name, attributes=attrs) as current:
+        yield current
 
 
 def trace_id_of(current: Span) -> str | None:
@@ -127,14 +159,11 @@ def trace_url(cfg: TracingConfig, trace_id: str | None) -> str | None:
 
 
 def in_current_context(fn: Callable[..., T]) -> Callable[..., T]:
-    """Carry the active span into a worker thread, so parallel calls nest correctly."""
-    ctx = otel_context.get_current()
+    """Carry the run's tracer and active span into a worker thread, so parallel calls nest
+    correctly (both live in context variables, which a thread pool does not copy)."""
+    ctx = contextvars.copy_context()
 
     def run(*args: Any, **kwargs: Any) -> T:
-        token = otel_context.attach(ctx)
-        try:
-            return fn(*args, **kwargs)
-        finally:
-            otel_context.detach(token)
+        return ctx.copy().run(fn, *args, **kwargs)  # one copy per call: calls run in parallel
 
     return run

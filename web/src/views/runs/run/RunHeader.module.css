@@ -1,0 +1,12 @@
+/* views/runs/run/RunHeader: its own rules (the page's shared ones are in ../runs.module.css). */
+/* Run page: header, headline numbers, one case at a time */
+.run-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+.run-header-main {
+  min-width: 0;
+}

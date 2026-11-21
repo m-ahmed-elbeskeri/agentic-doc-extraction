@@ -1,0 +1,14 @@
+{
+  "id": "<job>",
+  "status": "done",
+  "position": null,
+  "created": 1.0,
+  "waited_s": 1.0,
+  "elapsed_s": 1.0,
+  "error": null,
+  "progress": null,
+  "stopping": false,
+  "filename": "DataExtractionSmallForTest.pdf",
+  "profile": "offline.yaml",
+  "kind": "extract"
+}

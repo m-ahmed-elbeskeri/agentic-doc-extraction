@@ -21,6 +21,7 @@ from agentic_extractor.vlm.base import (
     VlmRequest,
     VlmResponse,
     parse_json_object,
+    provider_error,
 )
 
 
@@ -86,7 +87,10 @@ class LiteLlmVlm(VlmClient):
         return params
 
     def complete_json(self, request: VlmRequest) -> VlmResponse:
-        response = self._completion(**self.build_params(request))
+        try:
+            response = self._completion(**self.build_params(request))
+        except Exception as exc:  # LiteLLM maps every provider's errors to its own types
+            raise provider_error(exc, "LiteLLM") from exc
         choice = response.choices[0]
         if getattr(choice, "finish_reason", None) == "length":
             raise VlmError("response truncated; raise vlm.max_tokens")

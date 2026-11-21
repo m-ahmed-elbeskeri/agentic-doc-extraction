@@ -1,0 +1,36 @@
+/* views/runs/case/CasePageRow: its own rules (the page's shared ones are in ../runs.module.css). */
+@keyframes row-flash {
+  0%,
+  25% {
+    background: var(--ink-flash);
+    box-shadow: inset 3px 0 0 var(--ink);
+  }
+  100% {
+    background: var(--ink-soft);
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+.case-page-row:global(.flash) {
+  animation: row-flash 1.2s ease-out;
+}
+.case-page-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.case-page-row:hover {
+  background: var(--surface-2);
+}
+.case-page-row:global(.is-selected) {
+  background: var(--ink-soft);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+.case-page-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}

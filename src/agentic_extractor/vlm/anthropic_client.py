@@ -3,7 +3,8 @@
 * Structured outputs (``output_config.format``) guarantee schema-shaped JSON.
 * Adaptive thinking + configurable ``effort`` for hard handwriting.
 * Server-side refusal fallback (``fallbacks="default"``) so a false-positive safety
-  decline on personal data is retried on a fallback model instead of failing the run.
+  decline on personal data is retried on a fallback model instead of failing the run, sent
+  only to the models that have it (``vlm/models.py``; Claude Haiku 5.5 does not).
 """
 
 from __future__ import annotations
@@ -12,14 +13,18 @@ import os
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
+from agentic_extractor.vlm import missing_credentials
 from agentic_extractor.vlm.base import (
     VlmClient,
+    VlmConfigError,
     VlmError,
     VlmRefusal,
     VlmRequest,
     VlmResponse,
     parse_json_object,
+    provider_error,
 )
+from agentic_extractor.vlm.models import options_for
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
@@ -31,6 +36,10 @@ class AnthropicVlm(VlmClient):
         self.config = config
         self.model = config.model
         if client is None:
+            # Checked before the SDK is built: without a key or a login profile it would fail
+            # only at the first request, with an untyped error.
+            if (why := missing_credentials(config)) is not None:
+                raise VlmConfigError(why)
             import anthropic
 
             kwargs: dict[str, Any] = {
@@ -45,7 +54,16 @@ class AnthropicVlm(VlmClient):
         self._client = client
 
     def cache_identity(self) -> tuple[Any, ...]:
-        return (self.provider, self.model, self.config.effort, self.config.thinking)
+        # Every setting that can change the answer; a change asks the model again.
+        return (
+            self.provider,
+            self.model,
+            self.config.effort,
+            self.config.thinking,
+            self.config.max_tokens,
+            self.config.base_url,
+            self.config.refusal_fallbacks,
+        )
 
     def build_params(self, request: VlmRequest) -> dict[str, Any]:
         content: list[dict[str, Any]] = []
@@ -74,14 +92,23 @@ class AnthropicVlm(VlmClient):
             params["thinking"] = {"type": self.config.thinking}
         return params
 
+    @property
+    def sends_fallbacks(self) -> bool:
+        """Whether requests ask for the server-side refusal fallback: the profile wants it
+        (``vlm.refusal_fallbacks``) and the model has it."""
+        return self.config.refusal_fallbacks and options_for(self.model).server_fallbacks
+
     def complete_json(self, request: VlmRequest) -> VlmResponse:
         params = self.build_params(request)
-        if self.config.refusal_fallbacks:
-            response = self._client.beta.messages.create(
-                betas=[FALLBACK_BETA], fallbacks="default", **params
-            )
-        else:
-            response = self._client.messages.create(**params)
+        try:
+            if self.sends_fallbacks:
+                response = self._client.beta.messages.create(
+                    betas=[FALLBACK_BETA], fallbacks="default", **params
+                )
+            else:
+                response = self._client.messages.create(**params)
+        except Exception as exc:  # after the SDK's own retries
+            raise provider_error(exc, "Anthropic API") from exc
 
         if response.stop_reason == "refusal":
             details = getattr(response, "stop_details", None)

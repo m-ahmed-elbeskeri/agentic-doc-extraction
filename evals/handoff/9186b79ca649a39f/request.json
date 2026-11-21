@@ -1,0 +1,109 @@
+{
+  "schema_name": "extract_donor_details",
+  "system": "You are a specialist agent in a document-processing pipeline for UK financial-services\napplication forms. You read scanned pages (often handwritten in block capitals) and return\nexactly what the applicant wrote, as JSON matching the provided schema.\n\nTranscription rules:\n1. Report what is written in each box. Do not correct, reorder or infer values from other\n   fields: if a forename was written in the Surname box, return it as written. Downstream\n   validation compares fields and flags inconsistencies for a human.\n2. A crossed-out or scribbled-over word is a deletion: leave it out.\n3. Title lines \"Dr / Mr / Mrs / Miss / Ms / Other\": applicants strike through the options\n   that do NOT apply. Return the single option left un-struck, or a value written beside\n   the line. If nothing is struck or written, return null.\n4. Tick boxes: a tick, cross or scribble in the box means selected. For a Yes/No pair,\n   return true when Yes is marked, false when No is marked, null when neither is.\n   A standalone box is true when marked and false when empty.\n5. Dates are UK day-first; return ISO 8601 (YYYY-MM-DD).\n6. Blank boxes are null. Never invent, guess or \"complete\" data that is not on the page.\n7. Disambiguate look-alike glyphs using the field's format: a National Insurance number is\n   2 letters + 6 digits + 1 letter (so \"N1...\" is \"NI...\"); account numbers and sort codes are\n   digits only; postcodes follow UK postcode structure.\n8. Formatting: phone numbers as digits only (keep a leading +); sort code as NN-NN-NN;\n   postcode upper-case with a space before the last three characters; countries as full\n   English names (\"UK\" -> \"United Kingdom\"); email addresses lower-case.\n",
+  "prompt": "Form: AJ Bell Bare trust Dealing account application form\nTask: extract `donor_details` from the attached page image(s): page 1.\nSections in scope: Section B - Details of donor.\n\n\nMachine OCR of the same region is listed below as a hint only. It is often wrong on\nhandwriting and on ticks/strike-throughs - trust the images. Each line is\n`[page] (x, y) text` with x, y as fractions of the page size.\n\n[1] (0.09, 0.05) Section B \u2013 Details of Donor \u2013 the person who made the gift\n[1] (0.08, 0.09) Title\n[1] (0.51, 0.09) Surname\n[1] (0.08, 0.12) Dr / Mr / Mrs / Miss / Ms / Other\n[1] (0.31, 0.11) Mr\n[1] (0.52, 0.11) Doe\n[1] (0.08, 0.14) Forename(s)\n[1] (0.08, 0.16) John\n[1] (0.08, 0.19) Date of birth\n[1] (0.51, 0.19) National Insurance number\n[1] (0.08, 0.21) 1/1/1980\n[1] (0.52, 0.21) NI234567A\n[1] (0.08, 0.24) If the donor has passed away, please leave the residential address blank and tick here\n[1] (0.08, 0.27) Permanent residential address\n[1] (0.08, 0.29) 123 Main Road\n[1] (0.08, 0.34) Postcode\n[1] (0.08, 0.36) L12 3AB\n[1] (0.08, 0.39) Country of residence\n[1] (0.51, 0.39) Country of nationality\n[1] (0.08, 0.41) United Kingdom\n[1] (0.52, 0.41) United Kingdom\n\nAnswer in the required output format. Use null for anything blank.\n",
+  "images": [
+    {
+      "file": "image-1.png",
+      "label": "Page 1:"
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "donor_details": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Dr",
+              "Mr",
+              "Mrs",
+              "Miss",
+              "Ms",
+              "Other",
+              null
+            ]
+          },
+          "surname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "forenames": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date_of_birth": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date, YYYY-MM-DD."
+          },
+          "national_insurance_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permanent_residential_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country_of_residence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country_of_nationality": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deceased": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Indicates if the donor has passed away."
+          }
+        },
+        "required": [
+          "title",
+          "surname",
+          "forenames",
+          "date_of_birth",
+          "national_insurance_number",
+          "permanent_residential_address",
+          "postcode",
+          "country_of_residence",
+          "country_of_nationality",
+          "deceased"
+        ]
+      }
+    },
+    "required": [
+      "donor_details"
+    ],
+    "additionalProperties": false
+  }
+}

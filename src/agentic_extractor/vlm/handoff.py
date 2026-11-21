@@ -4,8 +4,10 @@ The pipeline writes ``<handoff_dir>/<key>/request.json`` plus the request's imag
 and raises :class:`VlmPending` so the run carries on without that answer (the agents already
 treat a failed model call as "no answer"). Whoever stands in for the model, a person or another
 agent, reads the request and writes ``answer.json`` beside it: a JSON object matching the
-request's schema. The next run picks the answer up. Requests are keyed by the same fingerprint
-as the response cache, so an unchanged request is never asked twice.
+request's schema. The next run picks the answer up. A request is kept under the question it
+asks (``VlmRequest.replay_key``: who asks, the prompt template, the fields and pages shown and
+what was shown of each), not its exact bytes, so an unchanged question is never asked twice and
+a library update that changes a crop's pixels still finds its answer.
 
 It exists to exercise the vision pipelines without an API key. Answers given this way are not
 the API, so timings mean nothing. Token counts are estimated from what was sent and returned
@@ -18,6 +20,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import shutil
 import struct
 from pathlib import Path
 from typing import Any
@@ -47,13 +50,24 @@ class HandoffVlm(VlmClient):
     def __init__(self, config: VlmConfig) -> None:
         self.model = config.model
         self.root = Path(config.handoff_dir).expanduser()
+        # Kept answers, read first and never written to (``vlm.handoff_answers``).
+        self.kept = [Path(p).expanduser() for p in config.handoff_answers]
 
     def folder(self, request: VlmRequest) -> Path:
-        return self.root / request.fingerprint(*self.cache_identity())[:16]
+        """Where this question's request is written, and its answer read (see
+        ``VlmRequest.replay``)."""
+        return self.root / self.key(request)
+
+    def key(self, request: VlmRequest) -> str:
+        return request.replay_key(*self.cache_identity())[:16]
 
     def complete_json(self, request: VlmRequest) -> VlmResponse:
+        key = self.key(request)
         folder = self.folder(request)
-        answer = folder / ANSWER
+        answer = next(
+            (d / key / ANSWER for d in [*self.kept, self.root] if (d / key / ANSWER).exists()),
+            folder / ANSWER,
+        )
         if answer.exists():
             text = answer.read_text(encoding="utf-8")
             data = parse_json_object(text)
@@ -81,6 +95,22 @@ def write_request(folder: Path, request: VlmRequest, model: str = "") -> None:
         "schema": request.schema,
     }
     (folder / REQUEST).write_text(json.dumps(body, indent=2), encoding="utf-8")
+
+
+def keep_answered(root: str | Path, kept: str | Path) -> list[str]:
+    """Move every answered request under ``root`` into the kept answers ``kept`` (its
+    ``request.json`` and ``answer.json``; the crop images stay behind and are removed)."""
+    moved = []
+    for answer in sorted(Path(root).expanduser().glob(f"*/{ANSWER}")):
+        source = answer.parent
+        target = Path(kept).expanduser() / source.name
+        target.mkdir(parents=True, exist_ok=True)
+        for name in (REQUEST, ANSWER):
+            if (source / name).exists():
+                (target / name).write_bytes((source / name).read_bytes())
+        shutil.rmtree(source)  # the crops too, and anything else left in the folder
+        moved.append(source.name)
+    return moved
 
 
 def pending(root: str | Path) -> list[dict[str, Any]]:

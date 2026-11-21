@@ -1,0 +1,11 @@
+{
+  "file": "contract.yaml",
+  "name": "Contract",
+  "description": "",
+  "cases": 1,
+  "pages": 1,
+  "fields": 19,
+  "critical_fields": 11,
+  "default": false,
+  "modified": "2000-01-01T00:00:00"
+}

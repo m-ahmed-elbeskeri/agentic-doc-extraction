@@ -1,0 +1,135 @@
+{
+  "file": "suite.yaml",
+  "name": "aj-bell-bare-trust",
+  "description": "Hand-labelled golden set for the AJ Bell bare trust application form.",
+  "critical_fields": [
+    "*.surname",
+    "*.forenames",
+    "*.date_of_birth",
+    "*.national_insurance_number",
+    "trustee_details[*].surname",
+    "trustee_details[*].forenames",
+    "trustee_details[*].date_of_birth",
+    "trustee_details[*].national_insurance_number",
+    "trust_registration_details.HMRC_unique_reference_number",
+    "nominated_bank_account.*",
+    "data_privacy_statement.*_consent"
+  ],
+  "cases": [
+    {
+      "id": "full-scanned-form",
+      "description": "8-page scanned, handwritten application (the primary deliverable).",
+      "tags": [
+        "scanned",
+        "handwriting",
+        "primary"
+      ],
+      "input": "DataExtraction.pdf",
+      "golden": "DataExtraction.golden.json",
+      "pages": 8,
+      "fields": 47,
+      "sections": [
+        "trust_registration_details",
+        "donor_details",
+        "trustee_details",
+        "beneficiary_details",
+        "nominated_bank_account",
+        "security_information",
+        "data_privacy_statement"
+      ],
+      "thresholds": {
+        "rules": {
+          "min_f1": 0.85,
+          "min_critical_accuracy": 0.85,
+          "require_schema_valid": true,
+          "max_silent_errors": 3
+        },
+        "hybrid": {
+          "min_f1": 0.95,
+          "min_critical_accuracy": 0.95,
+          "require_schema_valid": true,
+          "max_silent_errors": 1
+        },
+        "vlm": {
+          "min_f1": 0.9,
+          "min_critical_accuracy": 0.9,
+          "require_schema_valid": true,
+          "max_silent_errors": 1
+        },
+        "cross-check": {
+          "min_f1": 0.85,
+          "min_critical_accuracy": 0.85,
+          "require_schema_valid": true,
+          "max_silent_errors": 0
+        },
+        "cascade": {
+          "min_f1": 1.0,
+          "min_critical_accuracy": 1.0,
+          "require_schema_valid": true,
+          "max_silent_errors": 0
+        },
+        "cascade-live": {
+          "min_f1": 0.95,
+          "min_critical_accuracy": 0.95,
+          "require_schema_valid": true,
+          "max_silent_errors": 0
+        }
+      }
+    },
+    {
+      "id": "small-digital-form",
+      "description": "1-page digital PDF (text layer) covering Sections B and C.",
+      "tags": [
+        "digital",
+        "text-layer",
+        "smoke"
+      ],
+      "input": "DataExtractionSmallForTest.pdf",
+      "golden": "DataExtractionSmallForTest.golden.json",
+      "pages": 1,
+      "fields": 19,
+      "sections": [
+        "donor_details",
+        "trustee_details"
+      ],
+      "thresholds": {
+        "rules": {
+          "min_f1": 1.0,
+          "min_critical_accuracy": 1.0,
+          "require_schema_valid": true,
+          "max_silent_errors": 0
+        },
+        "hybrid": {
+          "min_f1": 1.0,
+          "min_critical_accuracy": 1.0,
+          "require_schema_valid": true,
+          "max_silent_errors": 0
+        },
+        "vlm": {
+          "min_f1": 0.95,
+          "min_critical_accuracy": 0.95,
+          "require_schema_valid": true,
+          "max_silent_errors": 0
+        },
+        "cross-check": {
+          "min_f1": 1.0,
+          "min_critical_accuracy": 1.0,
+          "require_schema_valid": true,
+          "max_silent_errors": 0
+        },
+        "cascade": {
+          "min_f1": 1.0,
+          "min_critical_accuracy": 1.0,
+          "require_schema_valid": true,
+          "max_silent_errors": 0
+        },
+        "cascade-live": {
+          "min_f1": 1.0,
+          "min_critical_accuracy": 1.0,
+          "require_schema_valid": true,
+          "max_silent_errors": 0
+        }
+      }
+    }
+  ]
+}

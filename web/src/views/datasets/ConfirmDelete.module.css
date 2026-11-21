@@ -1,0 +1,17 @@
+/* views/datasets/ConfirmDelete: its own rules (the page's shared ones are in datasets.module.css). */
+button.danger {
+  color: #fff;
+  background: var(--bad);
+  border-color: var(--bad);
+}
+button.danger:hover {
+  background: #8a1f18;
+}
+/* A native modal, drawn as the page's confirm alert. */
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  margin: auto;
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 30%);
+}

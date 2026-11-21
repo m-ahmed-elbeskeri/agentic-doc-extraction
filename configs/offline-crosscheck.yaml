@@ -6,6 +6,7 @@ profile:
   description: >-
     The offline pipeline plus a second OCR read of every handwritten answer. Same values; any
     field the two reads disagree on is flagged, so no mistake goes unnoticed. About 45s slower cold.
+  gate: cross-check  # held to the suite's `cross-check` gate: no silent errors
 pipeline:
   strategy: rules
 ocr:

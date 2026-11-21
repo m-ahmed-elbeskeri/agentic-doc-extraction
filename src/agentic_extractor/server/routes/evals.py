@@ -1,0 +1,146 @@
+"""Running the eval suite and browsing past runs.
+
+POST /api/eval                         queue an eval of the suite (or another dataset:
+                                       {"dataset_file": file}); 202 and a job id, polled at
+                                       GET /api/jobs/{id} like an extraction (with progress)
+GET  /api/eval/runs[/{name}]           past eval runs
+GET  /api/eval/runs/{name}/cases/{id}  a run's extraction report for one case (boxes, checks)
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request
+
+from agentic_extractor.agents.ocr import usable_text_layer
+from agentic_extractor.config import OcrConfig, Settings
+from agentic_extractor.evaluation import Suite, run_suite, write_reports
+from agentic_extractor.evaluation.history import current_names, find_run, list_runs, prune_runs
+from agentic_extractor.pipeline import ExtractionPipeline
+from agentic_extractor.reading.pdf import PdfDocument
+from agentic_extractor.server.context import Ctx, user_mistake
+from agentic_extractor.server.jobs import JobControl
+from agentic_extractor.server.models import CaseReport, EvalRun, EvalRunSummary, JobAccepted
+from agentic_extractor.server.queued import submit
+from agentic_extractor.server.routes.extract import accepted
+from agentic_extractor.server.schemas import EvalBody
+from agentic_extractor.vlm import VlmConfigError
+
+router = APIRouter(prefix="/api/eval")
+
+
+@router.post("", status_code=202, response_model=JobAccepted)
+def evaluate(body: EvalBody, request: Request, ctx: Ctx) -> Any:
+    """Queue an eval of a pipeline on a dataset: 202 with the job, or 429 when the queue is
+    full. Like an extraction it counts against the limit on concurrent work, reports which case
+    it is on, and can be cancelled (DELETE /api/jobs/{id})."""
+    settings = ctx.settings_for(body.profile, body.strategy, body.model, body.overrides)
+    try:  # a profile naming a model it has no key for: refused now, not case by case
+        ExtractionPipeline(settings).require_credentials()
+    except VlmConfigError as exc:
+        raise user_mistake(exc) from exc
+    dataset_file = ctx.suite_file(body.dataset_file)
+    suite = Suite.load(dataset_file)
+    if unknown := sorted(set(body.cases) - {c.id for c in suite.cases}):
+        raise HTTPException(400, f"unknown case(s) {', '.join(unknown)} in {dataset_file.name}")
+    # Unique even for two runs started in the same second.
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:4]}"
+    name = f"app-{stamp}-{Path(body.profile or 'default').stem}"
+    # Read once, now: a folder changed in the Settings page mid-run must not split the run.
+    run_dir = ctx.reports_dir() / name
+    keep = ctx.limits.reports_keep
+    job = submit(
+        ctx.jobs,
+        lambda control: _run_eval(body, settings, suite, dataset_file, run_dir, control, keep),
+        {"filename": dataset_file.name, "profile": body.profile, "kind": "eval", "name": name},
+    )
+    return accepted(request, ctx, job)
+
+
+def _run_eval(
+    body: EvalBody,
+    settings: Settings,
+    suite: Suite,
+    dataset_file: Path,
+    run_dir: Path,
+    control: JobControl,
+    keep: int,
+) -> dict[str, Any]:
+    """The eval, written to ``run_dir`` (its folder name is the run's name); then the oldest
+    runs past the newest ``keep`` are deleted (``AGX_REPORTS_KEEP``)."""
+    result = run_suite(
+        suite,
+        settings,
+        case_ids=body.cases or None,
+        # Per-case extraction reports (boxes, checks, unread areas) for the Runs page.
+        outputs_dir=run_dir / "outputs",
+        stop=control.stop,
+        progress=control.progress,
+    )
+    result.config.update(
+        {
+            "file": body.profile,
+            "overrides": {k: v for k, v in body.overrides.items() if v not in (None, "")},
+            "label": body.label,
+            "dataset_file": dataset_file.name,
+        }
+    )
+    write_reports(result, run_dir)
+    prune_runs(run_dir.parent, keep)
+    return {"name": run_dir.name, **result.to_dict()}
+
+
+@router.get("/runs", response_model=list[EvalRunSummary])
+def eval_runs(ctx: Ctx) -> list[dict[str, Any]]:
+    return list_runs(ctx.reports_dir(), ctx.baselines_dir())
+
+
+@router.get("/runs/{name}", response_model=EvalRun)
+def eval_run(name: str, ctx: Ctx) -> dict[str, Any]:
+    path = find_run(ctx.reports_dir(), ctx.baselines_dir(), name)
+    if path is None:
+        raise HTTPException(404, f"unknown run {name!r}")
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return {"name": name, **current_names(data)}
+
+
+@router.get("/runs/{name}/cases/{case_id}", response_model=CaseReport)
+def eval_run_case(name: str, case_id: str, ctx: Ctx) -> dict[str, Any]:
+    """The extraction report a run kept for one case, with the page sizes to draw it on."""
+    reports = ctx.reports_dir().resolve()
+    run_dir = (reports / name).resolve()
+    path = (run_dir / "outputs" / f"{case_id}.report.json").resolve()
+    if reports not in run_dir.parents or path.parent != run_dir / "outputs":
+        raise HTTPException(404, f"unknown case {case_id!r}")
+    if not path.exists():
+        # A code as well as words: the web app tells this 404 from an unknown case by the code.
+        raise HTTPException(
+            404,
+            {"code": "case_reports_not_kept", "message": "this run did not keep per-case reports"},
+        )
+    report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    pdf = ctx.data_file(report["source"])
+    # The run's own rule for a digital page (its ocr settings), as the OCR agent applied it.
+    saved = (report.get("config") or {}).get("ocr") or {}  # an older run's may hold other keys
+    ocr = OcrConfig.model_validate(
+        {k: saved[k] for k in ("use_text_layer", "min_text_layer_chars") if k in saved}
+    )
+    pages: list[dict[str, Any]] = []
+    with PdfDocument(pdf) as doc:
+        for n in range(1, doc.page_count + 1):
+            width, height = doc.page_size(n)
+            pages.append(
+                {
+                    "number": n,
+                    "width": width,
+                    "height": height,
+                    "text_layer": bool(usable_text_layer(doc, n, ocr)),
+                    "sections": [],
+                }
+            )
+    return {"input": pdf.name, "report": report, "pages": pages}

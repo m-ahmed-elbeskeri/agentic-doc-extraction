@@ -1,0 +1,265 @@
+{
+  "name": "<eval-run>",
+  "dataset_name": "aj-bell-bare-trust",
+  "strategy": "rules",
+  "config": {
+    "name": "Offline",
+    "description": "OCR, template rules and pixel checks. Deterministic, free, no API key. What CI runs.",
+    "strategy": "rules",
+    "gate": "rules",
+    "provider": "anthropic",
+    "model": null,
+    "effort": null,
+    "tracing": false,
+    "file": "offline.yaml",
+    "overrides": {},
+    "label": "contract",
+    "dataset_file": "suite.yaml"
+  },
+  "passed": true,
+  "gated": true,
+  "cases": [
+    {
+      "id": "small-digital-form",
+      "input": "DataExtractionSmallForTest.pdf",
+      "strategy": "rules",
+      "passed": true,
+      "gate": "rules",
+      "thresholds": {
+        "min_f1": 1.0,
+        "min_critical_accuracy": 1.0,
+        "require_schema_valid": true,
+        "max_silent_errors": 0
+      },
+      "failures": [],
+      "regressions": [],
+      "metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "critical_accuracy": 1.0,
+        "mean_char_similarity": 1.0,
+        "expected_fields": 19,
+        "correct": 19,
+        "wrong": 0,
+        "missing": 0,
+        "unexpected": 0
+      },
+      "schema_valid": true,
+      "schema_errors": [],
+      "issue_counts": {
+        "error": 0,
+        "warning": 3,
+        "info": 0
+      },
+      "elapsed_s": 1.0,
+      "vlm_usage": {},
+      "ops": {
+        "latency": {
+          "total_s": 1.0,
+          "per_page_s": 1.0,
+          "pages_per_minute": 1.0,
+          "slowest_agent": {
+            "agent": "<agent>",
+            "s": 1.0
+          }
+        },
+        "pages": {
+          "total": 1,
+          "ocr": 0,
+          "text_layer": 1
+        },
+        "cost": {
+          "model_requests": 0,
+          "cached_requests": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "usd": 0.0,
+          "usd_per_page": 0.0,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 19,
+          "fields_flagged": 3,
+          "straight_through_rate": 0.842,
+          "mean_confidence": 0.998,
+          "repaired_fields": 0,
+          "flagged_paths": [
+            "donor_details.national_insurance_number",
+            "trustee_details[0].national_insurance_number",
+            "trustee_details[0].surname"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 0,
+        "errors_flagged": 0,
+        "silent_errors": 0,
+        "silent_error_paths": [],
+        "error_detection_rate": 1.0,
+        "flag_precision": null,
+        "auto_accept_accuracy": 1.0
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
+      "fields": [
+        {
+          "path": "donor_details.country_of_nationality",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_residence",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.date_of_birth",
+          "expected": "1980-01-01",
+          "predicted": "1980-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.deceased",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.forenames",
+          "expected": "John",
+          "predicted": "John",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.national_insurance_number",
+          "expected": "NI234567A",
+          "predicted": "NI234567A",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.permanent_residential_address",
+          "expected": "123 Main Road",
+          "predicted": "123 Main Road",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.postcode",
+          "expected": "L12 3AB",
+          "predicted": "L12 3AB",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.surname",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.title",
+          "expected": "Mr",
+          "predicted": "Mr",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].date_of_birth",
+          "expected": "1990-01-01",
+          "predicted": "1990-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].forenames",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].national_insurance_number",
+          "expected": "NI456789B",
+          "predicted": "NI456789B",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].permanent_residential_address",
+          "expected": "456 Broad Street",
+          "predicted": "456 Broad Street",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].postcode",
+          "expected": "M12 3BC",
+          "predicted": "M12 3BC",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].surname",
+          "expected": "Jane",
+          "predicted": "Jane",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].telephone_number",
+          "expected": "01234567891",
+          "predicted": "01234567891",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].title",
+          "expected": "Ms",
+          "predicted": "Ms",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        }
+      ]
+    }
+  ]
+}

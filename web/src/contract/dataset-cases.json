@@ -1,0 +1,33 @@
+[
+  {
+    "id": "full-scanned-form",
+    "description": "8-page scanned, handwritten application (the primary deliverable).",
+    "input": "DataExtraction.pdf",
+    "tags": [
+      "scanned",
+      "handwriting",
+      "primary"
+    ],
+    "pages": 8,
+    "fields": 47,
+    "datasets": [
+      "suite.yaml"
+    ]
+  },
+  {
+    "id": "small-digital-form",
+    "description": "1-page digital PDF (text layer) covering Sections B and C.",
+    "input": "DataExtractionSmallForTest.pdf",
+    "tags": [
+      "digital",
+      "text-layer",
+      "smoke"
+    ],
+    "pages": 1,
+    "fields": 19,
+    "datasets": [
+      "suite.yaml",
+      "smoke.yaml"
+    ]
+  }
+]

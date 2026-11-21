@@ -1,0 +1,33 @@
+{
+  "id": "small-digital-form",
+  "description": "1-page digital PDF (text layer) covering Sections B and C.",
+  "input": "DataExtractionSmallForTest.pdf",
+  "document": {
+    "donor_details": {
+      "title": "Mr",
+      "surname": "Doe",
+      "forenames": "John",
+      "date_of_birth": "1980-01-01",
+      "national_insurance_number": "NI234567A",
+      "permanent_residential_address": "123 Main Road",
+      "postcode": "L12 3AB",
+      "country_of_residence": "United Kingdom",
+      "country_of_nationality": "United Kingdom",
+      "deceased": false
+    },
+    "trustee_details": [
+      {
+        "title": "Ms",
+        "surname": "Jane",
+        "forenames": "Doe",
+        "date_of_birth": "1990-01-01",
+        "national_insurance_number": "NI456789B",
+        "permanent_residential_address": "456 Broad Street",
+        "postcode": "M12 3BC",
+        "country": "United Kingdom",
+        "telephone_number": "01234567891"
+      }
+    ]
+  },
+  "annotations": {}
+}

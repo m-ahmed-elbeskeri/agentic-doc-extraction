@@ -1,0 +1,14 @@
+{
+  "reviews": [
+    {"path": "donor_details.forenames", "value": "John", "confidence": 0.95, "reason": "Forename box reads 'John' in handwriting; the field was blank in the rule-based reader."},
+    {"path": "donor_details.title", "value": "Mr", "confidence": 0.95, "reason": "Dr, Mrs, Miss, Ms and Other are struck through; Mr is the only un-struck option."},
+    {"path": "donor_details.surname", "value": "Doe", "confidence": 0.93, "reason": "Surname box reads 'Doe' (written in capitals); matches the current value."},
+    {"path": "donor_details.national_insurance_number", "value": "NI324567A", "confidence": 0.9, "reason": "Written as 'N1324567A'; the second character is the letter I in NINO format (2 letters, 6 digits, 1 letter)."},
+    {"path": "donor_details.country_of_residence", "value": "United Kingdom", "confidence": 0.95, "reason": "Written as 'UK', expanded to the full English country name."},
+    {"path": "donor_details.country_of_nationality", "value": "United Kingdom", "confidence": 0.95, "reason": "Written as 'UK', expanded to the full English country name."},
+    {"path": "trustee_details[0].forenames", "value": "Doe", "confidence": 0.9, "reason": "Forename(s) box for trustee reads 'Doe' as written; it is not a forename but is reported as written per the transcription rules."},
+    {"path": "trustee_details[0].postcode", "value": "M12 3BC", "confidence": 0.9, "reason": "Postcode box reads 'M12 3BC', already in UK postcode structure."},
+    {"path": "trustee_details[0].country", "value": "United Kingdom", "confidence": 0.95, "reason": "Written as 'UK', expanded to the full English country name."},
+    {"path": "beneficiary_details.country", "value": "United Kingdom", "confidence": 0.95, "reason": "Written as 'UK', expanded to the full English country name."}
+  ]
+}

@@ -1,0 +1,79 @@
+/* components/PipelinePicker: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+.picker-facts :global(.mono) {
+  font-size: var(--fs-xs);
+}
+
+.tunables summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--muted);
+  padding: 2px 0;
+}
+.tunables[open] summary {
+  margin-bottom: 8px;
+}
+
+.tunable label {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.tunable:global(.is-changed) label {
+  color: var(--ink);
+  font-weight: 600;
+}
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.picker > select {
+  width: 100%;
+}
+.picker-desc {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.picker-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.tunable-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 14px;
+}
+.tunable-help {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.tunable {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.tunable input[type="text"],
+.tunable input[type="number"],
+.tunable select {
+  width: 100%;
+}
+.tunable input[type="checkbox"] {
+  margin-top: 6px;
+}
+.tunables :global(.link) {
+  margin-top: 8px;
+}
+@media (max-width: 860px) {
+  .tunable-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.changed-count {
+  color: var(--ink);
+}

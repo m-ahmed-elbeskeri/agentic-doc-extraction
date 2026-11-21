@@ -10,8 +10,8 @@ from collections import defaultdict
 from typing import Any
 
 from agentic_extractor.config import OcrConfig
+from agentic_extractor.core.records import RGBImage
 from agentic_extractor.ocr_engines.base import OcrEngine, RawLine
-from agentic_extractor.types import RGBImage
 
 
 class TesseractEngine(OcrEngine):
@@ -30,6 +30,9 @@ class TesseractEngine(OcrEngine):
     @property
     def version(self) -> str:
         return f"tesseract=={self._tess.get_tesseract_version()}"
+
+    def cache_identity(self) -> tuple[object, ...]:
+        return (*super().cache_identity(), self._lang)
 
     def recognize(self, image: RGBImage) -> list[RawLine]:
         data = self._tess.image_to_data(

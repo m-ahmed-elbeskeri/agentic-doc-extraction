@@ -21,10 +21,13 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 
-def one_level(pdfs: list[Path], level: int, dpi: int, workers: int, threads: int | None) -> dict:
-    import psutil
+def one_level(
+    pdfs: list[Path], level: int, dpi: int, workers: int, threads: int | None
+) -> dict[str, Any]:
+    import psutil  # type: ignore[import-untyped]  # a benchmark-only dependency
 
     if threads:
         # ONNX Runtime reads these at session creation; set before the engine loads.
@@ -32,13 +35,14 @@ def one_level(pdfs: list[Path], level: int, dpi: int, workers: int, threads: int
     from agentic_extractor.config import load_settings
     from agentic_extractor.pipeline import ExtractionPipeline
 
-    overrides = {
+    ocr: dict[str, Any] = {"cache_dir": None, "dpi": dpi, "workers": workers}
+    overrides: dict[str, Any] = {
         "pipeline": {"strategy": "rules"},
-        "ocr": {"cache_dir": None, "dpi": dpi, "workers": workers},
+        "ocr": ocr,
         "tracing": {"enabled": False},
     }
     if threads:
-        overrides["ocr"]["rapidocr_options"] = {
+        ocr["rapidocr_options"] = {
             "text_score": 0.3,
             "max_side_len": 2400,
             "intra_op_num_threads": threads,

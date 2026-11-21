@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from agentic_extractor import ExtractionPipeline, load_settings
+from agentic_extractor.agents.base import Agent
 from agentic_extractor.config import Settings
-from agentic_extractor.evaluation import compare_documents
-from agentic_extractor.schema import validate_document
-from agentic_extractor.vlm import VlmError, VlmRequest
+from agentic_extractor.core.records import IssueCode
+from agentic_extractor.core.schema import validate_document
+from agentic_extractor.core.state import RunStopped
+from agentic_extractor.evaluation import Suite, compare_documents, field_kinds, run_suite
+from agentic_extractor.vlm import VlmConfigError, VlmError, VlmRequest
 
 
 def test_digital_pdf_matches_golden_exactly(
@@ -18,7 +24,7 @@ def test_digital_pdf_matches_golden_exactly(
 ) -> None:
     result = ExtractionPipeline(settings).run(small_pdf)
     assert result.document == small_golden
-    assert validate_document(result.document) == []
+    assert validate_document(result.document, result.state.form.schema) == []
     codes = {i["code"] for i in result.issues}
     assert "NAME_ORDER_SUSPECTED" in codes  # trustee wrote forename in the surname box
 
@@ -80,7 +86,13 @@ def test_vlm_strategy_fans_out_one_request_per_section(
     result = ExtractionPipeline(settings, vlm_client=fake).run(small_pdf)
     keys = sorted(r.schema["required"][0] for r in fake.requests)
     assert keys == ["donor_details", "trustee_details"]  # only sections present in the PDF
-    assert compare_documents(small_golden, result.document).f1 == 1.0
+    kinds = field_kinds(result.state.template)
+    assert compare_documents(small_golden, result.document, kinds=kinds).f1 == 1.0
+    # Provenance: each value says which model read it from which pages.
+    surname = result.state.candidates["donor_details.surname"]
+    assert f"read by {fake.model} from page 1" in surname.notes
+    [told] = [m for m in result.state.messages if m.kind == "candidates_proposed"]
+    assert told.payload["pages"] == {"donor_details": [1], "trustee_details": [1]}
 
 
 def test_auto_strategy_falls_back_to_rules_without_credentials(
@@ -102,7 +114,9 @@ def test_missing_file_raises(settings: Settings, tmp_path: Any) -> None:
 def test_scanned_pdf_meets_rules_quality_gate(full_pdf: Any, full_golden: Any) -> None:
     settings = load_settings(overrides={"pipeline": {"strategy": "rules"}}, environ={})
     result = ExtractionPipeline(settings).run(full_pdf)
-    score = compare_documents(full_golden, result.document)
+    score = compare_documents(
+        full_golden, result.document, kinds=field_kinds(result.state.template)
+    )
     assert score.f1 >= 0.80, score.metrics()
     # The tricky, pixel-level answers must be right.
     doc = result.document
@@ -176,3 +190,200 @@ def test_review_cascade_skips_confident_answers_and_survives_failure(
     ).run(small_pdf)
     assert result.document["donor_details"]["deceased"] is True  # the reviewer's answer stands
     assert "VLM_ESCALATION_FAILED" in {i["code"] for i in result.issues}
+
+
+def test_a_failing_reviewer_leaves_the_flagged_fields_for_a_person(
+    settings: Settings, small_pdf: Any, fake_vlm_factory: Any
+) -> None:
+    """Every round's request fails: the offline values stand and stay flagged."""
+    settings.pipeline.strategy = "hybrid"
+    settings.pipeline.review_confidence_threshold = 0.99  # one flagged field: the tick box
+    settings.ocr.cross_check = True
+
+    def down(request: VlmRequest) -> dict[str, Any]:
+        raise VlmError("model unavailable")
+
+    reviewer = fake_vlm_factory(down)
+    result = ExtractionPipeline(settings, vlm_client=reviewer).run(small_pdf)
+    rounds = settings.pipeline.max_review_rounds
+    assert len(reviewer.requests) == rounds  # asked again each round
+    assert not result.state.review.has_answers()
+    flagged = {i["path"] for i in result.issues if i["code"] == "NOT_REVIEWED"}
+    assert "donor_details.deceased" in flagged
+
+
+def test_a_reviewed_field_ends_the_run_unflagged(
+    settings: Settings, small_pdf: Any, fake_vlm_factory: Any
+) -> None:
+    """After a full review round, nothing about a field the model answered is left to check."""
+    settings.pipeline.strategy = "hybrid"
+    settings.pipeline.review_confidence_threshold = 0.99  # one flagged field: the tick box
+    settings.ocr.cross_check = True
+    result = ExtractionPipeline(settings, vlm_client=fake_vlm_factory(_review("true", 0.99))).run(
+        small_pdf
+    )
+    assert result.state.review.answered("donor_details.deceased")
+    assert not [i for i in result.issues if i["path"] == "donor_details.deceased"]
+    cand = result.state.candidates["donor_details.deceased"]
+    assert cand.value is True and "(vlm_reviewer)" in cand.notes[-1]
+
+
+def test_each_strategy_plans_its_agents(settings: Settings, fake_vlm_factory: Any) -> None:
+    settings.ocr.cross_check = True
+    settings.vlm.escalate_model = "strong"
+    fake = fake_vlm_factory(lambda r: {})
+    pipeline = ExtractionPipeline(settings, vlm_client=fake, escalation_client=fake)
+
+    def names(agents: Iterable[Agent]) -> list[str]:
+        return [a.name for a in agents]
+
+    rules = pipeline.plan("rules")
+    assert names(rules.steps) == [
+        "ocr", "layout", "rules_extractor", "normalizer", "reconciler", "ocr_cross_check",
+        "validation",
+    ]  # fmt: skip
+    assert rules.review == []
+    hybrid = pipeline.plan("hybrid")
+    assert names(hybrid.steps) == names(rules.steps)
+    assert names(hybrid.review) == ["vlm_reviewer", "vlm_escalation"]
+    assert names(hybrid.recheck) == ["normalizer", "reconciler", "validation"]
+    vlm = pipeline.plan("vlm")
+    assert names(vlm.steps) == ["ocr", "layout", "vlm_extractor", "normalizer", "validation"]
+
+
+def test_each_message_goes_to_the_agent_that_acts_next(
+    settings: Settings, small_pdf: Any, fake_vlm_factory: Any
+) -> None:
+    settings.pipeline.strategy = "hybrid"
+    settings.pipeline.review_confidence_threshold = 0.99  # one flagged field: the tick box
+    settings.ocr.cross_check = True
+    settings.vlm.escalate_model = "strong"
+    unsure = fake_vlm_factory(_review("true", 0.5))
+    result = ExtractionPipeline(settings, vlm_client=unsure, escalation_client=unsure).run(
+        small_pdf
+    )
+    sent = [(m.sender, m.recipient) for m in result.state.messages if m.sender != "orchestrator"]
+    first_pass = sent[: sent.index(("validation", "vlm_reviewer")) + 1]
+    assert first_pass == [
+        ("ocr", "layout"),
+        ("layout", "rules_extractor"),
+        ("rules_extractor", "normalizer"),
+        ("normalizer", "reconciler"),
+        ("reconciler", "ocr_cross_check"),
+        ("ocr_cross_check", "validation"),
+        ("validation", "vlm_reviewer"),
+    ]
+    review_round = sent[len(first_pass) :]
+    assert ("vlm_escalation", "normalizer") in review_round
+    assert ("reconciler", "validation") in review_round  # no cross-check in a review round
+    # After the last round the checks hand over to the synthesiser, not to another round.
+    assert [r for s, r in sent if s == "validation"][-1] == "synthesizer"
+
+
+def test_a_cascade_stops_reviewing_when_nothing_is_left(
+    settings: Settings, small_pdf: Any, fake_vlm_factory: Any
+) -> None:
+    settings.pipeline.strategy = "hybrid"
+    settings.pipeline.review_confidence_threshold = 0.99  # one flagged field: the tick box
+    settings.pipeline.max_review_rounds = 3
+    settings.vlm.escalate_model = "strong"
+    sure = fake_vlm_factory(_review("true", 0.99))  # nothing below escalate_below
+    result = ExtractionPipeline(settings, vlm_client=sure, escalation_client=sure).run(small_pdf)
+    rounds = [m for m in result.state.messages if m.kind == "review_round"]
+    assert len(rounds) == 1 and len(sure.requests) == 1
+
+
+def test_a_stopped_run_makes_no_further_model_calls(
+    settings: Settings, small_pdf: Any, fake_vlm_factory: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Stopping (a cancelled job) ends the run before its next agent: here, before review."""
+    settings.pipeline.strategy = "hybrid"
+    settings.pipeline.review_confidence_threshold = 0.99  # one field would go to review
+    stop = threading.Event()
+    fake = fake_vlm_factory(lambda request: {"reviews": []})
+    pipeline = ExtractionPipeline(settings, vlm_client=fake)
+    validate = pipeline.plan("hybrid").steps[-1]
+    real = type(validate).__call__
+
+    def stop_after_validation(agent: Any, state: Any) -> None:
+        real(agent, state)
+        stop.set()  # as if the user cancelled while the checks ran
+
+    monkeypatch.setattr(type(validate), "__call__", stop_after_validation)
+    with pytest.raises(RunStopped):
+        pipeline.run(small_pdf, stop=stop)
+    assert fake.requests == []
+
+
+def test_a_stopped_eval_ends_before_its_next_case(settings: Settings) -> None:
+    stop = threading.Event()
+    stop.set()
+    suite = Suite.load(Path(__file__).resolve().parents[2] / "evals" / "suite.yaml")
+    with pytest.raises(RunStopped):
+        run_suite(suite, settings, stop=stop)
+
+
+def test_auto_falls_back_to_the_rules_result_when_the_model_refuses_the_credentials(
+    settings: Settings, small_pdf: Any, fake_vlm_factory: Any
+) -> None:
+    """A stale key: under ``auto`` the run ends as a rules run with a warning, not a crash."""
+    settings.pipeline.review_confidence_threshold = 0.99  # something to review
+    offline = ExtractionPipeline(settings).run(small_pdf)
+
+    def refused(request: VlmRequest) -> dict[str, Any]:
+        raise VlmConfigError("401 invalid x-api-key")
+
+    settings.pipeline.strategy = "auto"
+    result = ExtractionPipeline(settings, vlm_client=fake_vlm_factory(refused)).run(small_pdf)
+    assert result.state.strategy == "rules" and result.document == offline.document
+    [warning] = [i for i in result.state.issues if i.agent == "orchestrator"]
+    assert (
+        warning.code == IssueCode.VLM_REVIEW_FAILED and "401 invalid x-api-key" in warning.message
+    )
+    assert [i.to_dict() for i in result.state.issues if i.agent != "orchestrator"] == offline.issues
+
+    settings.pipeline.strategy = "hybrid"  # asked for by name: the error stops the run
+    with pytest.raises(VlmConfigError):
+        ExtractionPipeline(settings, vlm_client=fake_vlm_factory(refused)).run(small_pdf)
+
+
+def test_a_round_is_addressed_to_the_review_agent_that_has_work() -> None:
+    from agentic_extractor.agents.base import ReviewAgent
+    from agentic_extractor.pipeline import Plan, _first_with_work
+    from tests.conftest import make_state
+
+    class Stub(ReviewAgent):
+        def __init__(self, name: str, work: bool) -> None:
+            super().__init__()
+            self.name, self.work = name, work
+
+        def run(self, state: Any) -> None: ...
+
+        def has_work(self, state: Any) -> bool:
+            return self.work
+
+        def close(self, state: Any) -> None: ...
+
+    state = make_state()
+    escalation_only = Plan(steps=[], review=[Stub("reviewer", False), Stub("escalation", True)])
+    assert _first_with_work(state, escalation_only) == "escalation"
+    both = Plan(steps=[], review=[Stub("reviewer", True), Stub("escalation", True)])
+    assert _first_with_work(state, both) == "reviewer"
+
+
+def test_a_section_request_that_fails_is_reported_and_the_others_still_count(
+    settings: Settings, small_pdf: Any, small_golden: Any, fake_vlm_factory: Any
+) -> None:
+    settings.pipeline.strategy = "vlm"
+
+    def trustees_fail(request: VlmRequest) -> dict[str, Any]:
+        key = request.schema["required"][0]
+        if key == "trustee_details":
+            raise VlmError("rate limited")
+        return {key: small_golden.get(key)}
+
+    result = ExtractionPipeline(settings, vlm_client=fake_vlm_factory(trustees_fail)).run(small_pdf)
+    [failed] = [i for i in result.state.issues if i.code == IssueCode.VLM_FAILED]
+    assert failed.path == "trustee_details" and "rate limited" in failed.message
+    assert result.document["donor_details"]["surname"] == "Doe"  # the other section still read
+    assert not any(p.startswith("trustee_details") for p in result.state.candidates)

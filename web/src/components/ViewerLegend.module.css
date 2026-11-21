@@ -1,0 +1,48 @@
+/* components/ViewerLegend: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+.viewer-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  padding-bottom: 12px;
+}
+.sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border: 1.5px solid;
+}
+.sw-high {
+  border-color: var(--good);
+}
+.sw-mid {
+  border-color: var(--warn-mid);
+}
+.sw-low {
+  border-color: var(--warn-mid);
+  border-style: dashed;
+}
+.sw-out {
+  border-color: var(--bad);
+  border-style: dashed;
+}
+.sw-ok {
+  border-color: var(--good);
+}
+.viewer-legend span {
+  white-space: nowrap;
+}
+.sw-wrong {
+  border-color: var(--bad);
+  background: rgba(163, 39, 31, 0.14);
+}
+.sw-missing {
+  border-color: var(--muted);
+  border-style: dashed;
+}
+.sw-ring {
+  background: none;
+  border: 2px solid var(--ink);
+}

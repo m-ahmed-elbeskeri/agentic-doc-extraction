@@ -13,9 +13,11 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
-import pymupdf
+
+from agentic_extractor.reading.pdf import PdfDocument
 
 BASE = {
     "text_score": 0.3,
@@ -23,7 +25,7 @@ BASE = {
     "intra_op_num_threads": 8,
     "inter_op_num_threads": 1,
 }
-VARIANTS: dict[str, dict] = {
+VARIANTS: dict[str, dict[str, Any]] = {
     "baseline": {},
     "detect at 1600 px": {"det_limit_type": "max", "det_limit_side_len": 1600},
     "detect at 1280 px": {"det_limit_type": "max", "det_limit_side_len": 1280},
@@ -34,17 +36,11 @@ VARIANTS: dict[str, dict] = {
 
 
 def pages(pdf: Path, dpi: int = 200) -> list[np.ndarray]:
-    out = []
-    with pymupdf.open(pdf) as doc:
-        for page in doc:
-            pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csRGB, alpha=False)
-            out.append(
-                np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3).copy()
-            )
-    return out
+    with PdfDocument(pdf) as doc:
+        return [doc.render(n, dpi) for n in range(1, doc.page_count + 1)]
 
 
-def read(engine, images: list[np.ndarray]) -> tuple[float, list[list[str]]]:
+def read(engine: Any, images: list[np.ndarray]) -> tuple[float, list[list[str]]]:
     start = time.perf_counter()
     texts = []
     for img in images:
@@ -58,7 +54,7 @@ def main() -> int:
 
     pdf = Path(sys.argv[1] if len(sys.argv) > 1 else "data/DataExtraction.pdf")
     images = pages(pdf)
-    rows = []
+    rows: list[dict[str, Any]] = []
     baseline: list[list[str]] | None = None
     for name, extra in VARIANTS.items():
         engine = RapidOCR(**{**BASE, **extra})

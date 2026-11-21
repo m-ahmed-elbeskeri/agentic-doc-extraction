@@ -1,0 +1,22 @@
+/* components/Segmented: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.segment {
+  min-height: 28px;
+  border: 0;
+  border-radius: 0;
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+  background: var(--surface);
+}
+.segment + .segment {
+  border-left: 1px solid var(--line-strong);
+}
+.segment:global(.is-active) {
+  background: var(--ink-soft);
+  color: var(--ink);
+}

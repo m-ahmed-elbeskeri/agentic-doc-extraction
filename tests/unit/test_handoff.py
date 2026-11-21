@@ -69,3 +69,52 @@ def test_estimated_usage_counts_images_and_text() -> None:
     usage = estimate_usage(request, "a" * 80)
     # 802 characters of text (the schema serialises as "{}") and 750 x 100 pixels.
     assert usage == {"input_tokens": 201 + 100, "output_tokens": 20, "estimated": 1}
+
+
+def test_a_recorded_answer_is_found_by_the_question_not_its_bytes(tmp_path: Path) -> None:
+    """A library update that changes a crop's pixels, or a reworded issue message, still
+    replays the answer; another field, another asker or another template does not."""
+
+    def ask(png: bytes, why: str, replay: tuple[object, ...]) -> VlmRequest:
+        image = VlmImage(png, "Crop 1 - field `donor_details.surname`:")
+        return VlmRequest("system", f"1. surname - flagged: {why}", (image,), {}, "review", replay)
+
+    question = ("review", "template-1", (("donor_details.surname", 2),))
+    client = HandoffVlm(VlmConfig(provider="handoff", handoff_dir=str(tmp_path), model="m"))
+    first = client.folder(ask(b"\x89PNG one", "LOW_CONFIDENCE: 0.76 < 0.90", question))
+    assert client.folder(ask(b"\x89PNG two", "LOW_CONFIDENCE: 0.761 below 0.9", question)) == first
+    for other in (
+        ("escalation", "template-1", (("donor_details.surname", 2),)),
+        ("review", "template-2", (("donor_details.surname", 2),)),
+        ("review", "template-1", (("donor_details.forenames", 2),)),
+    ):
+        assert client.folder(ask(b"\x89PNG one", "same", other)) != first
+    # A request that declares no question is keyed by everything it sends.
+    assert client.folder(ask(b"\x89PNG one", "a", ())) != client.folder(
+        ask(b"\x89PNG two", "a", ())
+    )
+
+
+def test_kept_answers_are_read_but_new_requests_go_to_the_working_folder(tmp_path: Path) -> None:
+    """A fresh clone replays the published answers without writing into them; a question they
+    do not answer is written to the (git-ignored) working folder, then kept once answered."""
+    from agentic_extractor.vlm.handoff import keep_answered
+
+    kept, work = tmp_path / "kept", tmp_path / "work"
+    config = VlmConfig(
+        provider="handoff", model="m", handoff_dir=str(work), handoff_answers=[str(kept)]
+    )
+    client = HandoffVlm(config)
+    asked = VlmRequest("s", "p", (), {"type": "object"}, "review", ("review", "t", ()))
+    other = VlmRequest("s", "p", (), {"type": "object"}, "review", ("review", "t", ("x",)))
+    (kept / client.key(asked)).mkdir(parents=True)
+    (kept / client.key(asked) / "answer.json").write_text('{"reviews": []}', encoding="utf-8")
+    assert client.complete_json(asked).data == {"reviews": []}
+    with pytest.raises(VlmPending):
+        client.complete_json(other)
+    assert (work / client.key(other) / "request.json").exists()
+    assert not (kept / client.key(other)).exists()  # the kept answers are never written
+
+    (work / client.key(other) / "answer.json").write_text('{"reviews": []}', encoding="utf-8")
+    assert keep_answered(work, kept) == [client.key(other)]
+    assert (kept / client.key(other) / "answer.json").exists() and not list(work.iterdir())

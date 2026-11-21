@@ -1,0 +1,49 @@
+{
+  "schema_name": "extract_nominated_bank_account",
+  "system": "You are a specialist agent in a document-processing pipeline for UK financial-services\napplication forms. You read scanned pages (often handwritten in block capitals) and return\nexactly what the applicant wrote, as JSON matching the provided schema.\n\nTranscription rules:\n1. Report what is written in each box. Do not correct, reorder or infer values from other\n   fields: if a forename was written in the Surname box, return it as written. Downstream\n   validation compares fields and flags inconsistencies for a human.\n2. A crossed-out or scribbled-over word is a deletion: leave it out.\n3. Title lines \"Dr / Mr / Mrs / Miss / Ms / Other\": applicants strike through the options\n   that do NOT apply. Return the single option left un-struck, or a value written beside\n   the line. If nothing is struck or written, return null.\n4. Tick boxes: a tick, cross or scribble in the box means selected. For a Yes/No pair,\n   return true when Yes is marked, false when No is marked, null when neither is.\n   A standalone box is true when marked and false when empty.\n5. Dates are UK day-first; return ISO 8601 (YYYY-MM-DD).\n6. Blank boxes are null. Never invent, guess or \"complete\" data that is not on the page.\n7. Disambiguate look-alike glyphs using the field's format: a National Insurance number is\n   2 letters + 6 digits + 1 letter (so \"N1...\" is \"NI...\"); account numbers and sort codes are\n   digits only; postcodes follow UK postcode structure.\n8. Formatting: phone numbers as digits only (keep a leading +); sort code as NN-NN-NN;\n   postcode upper-case with a space before the last three characters; countries as full\n   English names (\"UK\" -> \"United Kingdom\"); email addresses lower-case.\n",
+  "prompt": "Form: AJ Bell Bare trust Dealing account application form\nTask: extract `nominated_bank_account` from the attached page image(s): page 6.\nSections in scope: Section F - Nominated bank account.\nNotes: Sort code as NN-NN-NN. Keep leading zeros in the account number.\n\nMachine OCR of the same region is listed below as a hint only. It is often wrong on\nhandwriting and on ticks/strike-throughs - trust the images. Each line is\n`[page] (x, y) text` with x, y as fractions of the page size.\n\n[6] (0.09, 0.05) Section F - Nominated bank account\n[6] (0.07, 0.08) In order to make cash withdrawals from your Dealing account, please provide us with details of the bank or building society\n[6] (0.07, 0.10) account into which you would like the monies to be paid. This must be in the name of one of the trustees.\n[6] (0.07, 0.12) Accountholder'sname\n[6] (0.09, 0.14) Jane Dse\n[6] (0.50, 0.17) Sort code\n[6] (0.07, 0.17) Bank/buildingsociety account number\n[6] (0.51, 0.19) 0/-02-03\n[6] (0.08, 0.19) 02088765\n\nAnswer in the required output format. Use null for anything blank.\n",
+  "images": [
+    {
+      "file": "image-1.png",
+      "label": "Page 6:"
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "nominated_bank_account": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account_holder_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "account_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "account_holder_name",
+          "account_number",
+          "sort_code"
+        ]
+      }
+    },
+    "required": [
+      "nominated_bank_account"
+    ],
+    "additionalProperties": false
+  }
+}

@@ -1,0 +1,124 @@
+/* components/PageViewer: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+:global(.page-btn).is-empty {
+  color: var(--faint);
+}
+.box-tip {
+  position: absolute;
+  z-index: 3;
+  transform: translateY(6px);
+  max-width: 320px;
+  pointer-events: none;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 2px 8px rgba(28, 27, 24, 0.12);
+}
+.box-tip-value {
+  font: 500 var(--fs-sm) var(--mono);
+  margin: 2px 0;
+}
+/* Selection is a soft ink halo outside the box; the box keeps its result colour. */
+.box-ring {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  stroke-dasharray: none;
+  stroke-width: 2px;
+  opacity: 1;
+  stroke: var(--ink);
+}
+.viewer-canvas:global(.is-loading) {
+  background: var(--surface-2);
+}
+.viewer-canvas:global(.is-loading) img {
+  opacity: 0;
+}
+.viewer-canvas img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  user-select: none;
+}
+.viewer-pager {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  padding: 12px 0 8px;
+  margin-bottom: 4px;
+}
+.pager-note {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.viewer-canvas {
+  position: relative;
+  width: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.viewer.fit-page .viewer-canvas {
+  width: auto;
+  height: calc(100vh - 172px);
+  max-width: 100%;
+}
+.canvas-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.viewer-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.viewer-overlay:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+:global(.case-page) .viewer {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 0 10px 10px;
+}
+:global(.page-btn).has-issue {
+  position: relative;
+}
+:global(.page-btn).has-issue::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+:global(.page-btn):global(.is-active).has-issue::after {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+:global(.case-page) .viewer.fit-page .viewer-canvas {
+  height: calc(100vh - 190px);
+}
+:global(.case-page) .viewer-pager {
+  top: 84px;
+  z-index: 2;
+  box-shadow: 0 -8px 0 var(--surface);
+}
+@media (max-width: 860px) {
+  .viewer.fit-page .viewer-canvas {
+    width: 100%;
+    height: auto;
+  }
+}

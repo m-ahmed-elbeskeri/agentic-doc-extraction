@@ -1,10 +1,15 @@
-"""A small in-process job queue for extractions.
+"""A small in-process job queue for extractions and evaluations.
 
 A cold scanned form takes about 90 seconds (see docs/DEPLOYMENT.md), longer than the request
-timeout of many load balancers, so the web app submits extractions as jobs and polls for the
-result. Jobs run on a fixed pool of worker threads; OCR inside them is further limited by the
+timeout of many load balancers, so the web app submits work as jobs and polls for the result.
+Jobs run on a fixed pool of worker threads; OCR inside them is further limited by the
 process-wide OCR budget (`ocr.workers`), so a burst of jobs queues instead of overloading the CPU.
 The queue is bounded: when it is full, submitting fails fast and the client is told to retry.
+
+A job can be cancelled. One still queued never runs; one running is asked to stop, and stops at
+its next step (between two agents, or between two eval cases: see ``RunStopped``), so a
+cancelled run makes no further model calls. A job's ``outcome`` is settled by the queue alone:
+waiting on it, or abandoning the wait, never changes the job.
 
 Jobs live in this process's memory, so they are lost on restart and not shared between server
 processes. Running several servers behind a load balancer needs a shared queue (Redis, a
@@ -19,17 +24,39 @@ import time
 import uuid
 from collections import OrderedDict
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from agentic_extractor.core.state import RunStopped
+
 log = logging.getLogger(__name__)
 
-Status = Literal["queued", "running", "done", "failed"]
+Status = Literal["queued", "running", "done", "failed", "cancelled"]
+FINISHED: frozenset[Status] = frozenset({"done", "failed", "cancelled"})
 
 
 class QueueFull(RuntimeError):
     """Too many jobs are waiting; the caller should retry later."""
+
+
+class JobCancelled(RuntimeError):
+    """The job was cancelled before it finished."""
+
+
+class ServerStopping(JobCancelled):
+    """The job did not run, or did not finish, because the server is shutting down."""
+
+
+@dataclass(frozen=True)
+class JobControl:
+    """What running work sees of its job: a flag to stop at, and a place to report progress."""
+
+    stop: threading.Event
+    progress: Callable[[str], None]
+
+
+Work = Callable[[JobControl], dict[str, Any]]
 
 
 @dataclass
@@ -42,6 +69,25 @@ class Job:
     finished: float | None = None
     result: dict[str, Any] | None = None
     error: str | None = None
+    progress: str | None = None  # what the work last reported ("case 2 of 5")
+    # Settled by the queue only (a result, what the work raised, or JobCancelled); callers wait
+    # on it without being able to cancel it (see `server/queued.py`).
+    outcome: Future[dict[str, Any]] = field(default_factory=Future, repr=False)
+    stop: threading.Event = field(default_factory=threading.Event, repr=False)
+    _task: Future[None] | None = field(default=None, repr=False)  # the worker's run of it
+
+    @property
+    def exception(self) -> BaseException | None:
+        """What the job failed with, once it has finished (None while it runs, or if it worked)."""
+        return self.outcome.exception(timeout=0) if self.outcome.done() else None
+
+    def wait(self, timeout: float | None = None) -> bool:
+        """Block until the job has finished; False if ``timeout`` ran out first."""
+        try:
+            self.outcome.exception(timeout=timeout)
+        except TimeoutError:
+            return False
+        return True
 
     def summary(self, position: int | None) -> dict[str, Any]:
         """Everything but the result, which can be large."""
@@ -51,9 +97,11 @@ class Job:
             "status": self.status,
             "position": position,  # jobs ahead of this one, while it is queued
             "created": self.created,
-            "waited_s": round((self.started or now) - self.created, 1),
+            "waited_s": round((self.started or self.finished or now) - self.created, 1),
             "elapsed_s": round((self.finished or now) - self.started, 1) if self.started else None,
             "error": self.error,
+            "progress": self.progress,
+            "stopping": self.status == "running" and self.stop.is_set(),
             **self.meta,
         }
 
@@ -66,25 +114,46 @@ class JobQueue:
         self._jobs: OrderedDict[str, Job] = OrderedDict()
         self._lock = threading.Lock()
 
-    def submit(self, work: Callable[[], dict[str, Any]], meta: dict[str, Any]) -> Job:
+    def submit(self, work: Work, meta: dict[str, Any]) -> Job:
+        """Queue ``work``. After :meth:`shutdown` the job is recorded as failed at once."""
         with self._lock:
             if self._queued() >= self.max_queued:
                 raise QueueFull(f"{self.max_queued} jobs are already waiting")
             job = Job(id=uuid.uuid4().hex[:16], meta=meta)
             self._jobs[job.id] = job
             self._trim()
-        self._pool.submit(self._run, job, work)
+        try:
+            job._task = self._pool.submit(self._run, job, work)
+        except RuntimeError:  # the pool was shut down: never leave the job queued for ever
+            with self._lock:
+                if job.status == "queued":  # (unless shutdown has failed it already)
+                    stopping = ServerStopping("the server is stopping")
+                    self._finish(job, "failed", error=str(stopping), exception=stopping)
         return job
 
     def get(self, job_id: str) -> Job | None:
         with self._lock:
             return self._jobs.get(job_id)
 
+    def cancel(self, job: Job) -> bool:
+        """Stop ``job``: a queued one never runs, a running one stops at its next step.
+
+        False if it had already finished. A running job keeps the status ``running`` (with
+        ``stopping`` in its summary) until its work notices; then it is ``cancelled``.
+        """
+        with self._lock:
+            if job.status in FINISHED:
+                return False
+            job.stop.set()
+            if job.status == "queued" and job._task is not None and job._task.cancel():
+                self._finish(job, "cancelled", error="cancelled before it ran")
+        return True
+
     def position(self, job: Job) -> int | None:
         """How many queued jobs were submitted before this one (None once it has started)."""
-        if job.status != "queued":
-            return None
         with self._lock:
+            if job.status != "queued":
+                return None
             ahead = 0
             for other in self._jobs.values():
                 if other.id == job.id:
@@ -98,32 +167,72 @@ class JobQueue:
 
     def stats(self) -> dict[str, int]:
         with self._lock:
-            counts = {"queued": 0, "running": 0, "done": 0, "failed": 0}
+            counts = dict.fromkeys(("queued", "running", "done", "failed", "cancelled"), 0)
             for job in self._jobs.values():
                 counts[job.status] += 1
             return {**counts, "max_queued": self.max_queued}
 
     def shutdown(self) -> None:
+        """Stop taking work: queued jobs fail, running ones are asked to stop."""
         self._pool.shutdown(wait=False, cancel_futures=True)
+        with self._lock:
+            for job in self._jobs.values():
+                if job.status == "queued":
+                    stopping = ServerStopping("the server stopped before this job ran")
+                    self._finish(job, "failed", error=str(stopping), exception=stopping)
+                elif job.status == "running":
+                    job.stop.set()
 
     # ------------------------------------------------------------------ internals
-    def _run(self, job: Job, work: Callable[[], dict[str, Any]]) -> None:
-        job.status, job.started = "running", time.time()
+    def _run(self, job: Job, work: Work) -> None:
+        with self._lock:  # a job's status changes under the lock its readers take
+            if job.status != "queued":  # failed by a shutdown while the worker picked it up
+                return
+            if job.stop.is_set():  # cancelled as the worker picked it up: never start it
+                self._finish(job, "cancelled", error="cancelled before it ran")
+                return
+            job.status, job.started = "running", time.time()
+
+        def report(text: str) -> None:
+            with self._lock:
+                job.progress = text
+
         try:
-            job.result = work()
-            job.status = "done"
+            result = work(JobControl(job.stop, report))
+        except RunStopped:
+            with self._lock:
+                self._finish(job, "cancelled", error="cancelled while it ran")
         except Exception as exc:  # reported to the client, not raised in a worker thread
             log.exception("job %s failed", job.id)
-            job.error = getattr(exc, "detail", None) or str(exc) or type(exc).__name__
-            job.status = "failed"
-        finally:
-            job.finished = time.time()
+            with self._lock:
+                error = getattr(exc, "detail", None) or str(exc) or type(exc).__name__
+                self._finish(job, "failed", error=str(error), exception=exc)
+        else:
+            with self._lock:
+                job.result = result
+                self._finish(job, "done")
+
+    def _finish(
+        self,
+        job: Job,
+        status: Status,
+        *,
+        error: str | None = None,
+        exception: BaseException | None = None,
+    ) -> None:
+        """Record how ``job`` ended and settle its outcome. Called with the lock held."""
+        job.status, job.finished, job.error = status, time.time(), error
+        if status == "done":
+            assert job.result is not None
+            job.outcome.set_result(job.result)
+        else:
+            job.outcome.set_exception(exception or JobCancelled(error or status))
 
     def _queued(self) -> int:
         return sum(1 for j in self._jobs.values() if j.status == "queued")
 
     def _trim(self) -> None:
         """Forget the oldest finished jobs beyond `keep`; never one still queued or running."""
-        finished = [j.id for j in self._jobs.values() if j.status in ("done", "failed")]
+        finished = [j.id for j in self._jobs.values() if j.status in FINISHED]
         for job_id in finished[: max(0, len(self._jobs) - self.keep)]:
             del self._jobs[job_id]

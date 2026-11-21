@@ -1,0 +1,33 @@
+/* components/RunsTable: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+:global(.table) .pick input {
+  margin-top: 3px;
+}
+:global(.table) .pick {
+  width: 30px;
+  padding-right: 0;
+}
+:global(.runs-table) td.run-cell a {
+  overflow-wrap: anywhere;
+}
+/* Runs table: names and labels stay on one line (full text on hover); the run name gets room. */
+:global(.runs-table) td.clip {
+  max-width: 24ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:global(.runs-table) td.run-cell {
+  min-width: 24ch;
+  max-width: 34ch;
+}
+
+.compare-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+  padding: 0 0 6px;
+}
+.compare-bar:global(.is-active) {
+  border-bottom: 1px solid var(--line);
+}

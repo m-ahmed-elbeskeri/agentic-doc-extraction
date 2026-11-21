@@ -1,0 +1,16 @@
+/* views/runs/run/ResultsTable: its own rules (the page's shared ones are in ../runs.module.css). */
+.gate-rule {
+  margin-top: 2px;
+  white-space: nowrap;
+}
+:global(.results) tr.totals td {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-strong);
+  font-weight: 500;
+}
+:global(.results) td.strong {
+  font-weight: 600;
+}
+:global(.results) tr.totals td:first-child {
+  background: var(--surface-2);
+}

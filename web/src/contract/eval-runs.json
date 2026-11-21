@@ -1,0 +1,84 @@
+[
+  {
+    "name": "<eval-run>",
+    "baseline": false,
+    "strategy": "rules",
+    "dataset_name": "aj-bell-bare-trust",
+    "config": {
+      "name": "Offline",
+      "description": "OCR, template rules and pixel checks. Deterministic, free, no API key. What CI runs.",
+      "strategy": "rules",
+      "gate": "rules",
+      "provider": "anthropic",
+      "model": null,
+      "effort": null,
+      "tracing": false,
+      "file": "offline.yaml",
+      "overrides": {},
+      "label": "contract",
+      "dataset_file": "suite.yaml"
+    },
+    "passed": true,
+    "gated": true,
+    "elapsed_s": 1.0,
+    "usd": 0.0,
+    "usd_estimated": false,
+    "created": "2000-01-01T00:00:00",
+    "cases": [
+      {
+        "id": "small-digital-form",
+        "f1": 1.0,
+        "critical_accuracy": 1.0,
+        "elapsed_s": 1.0,
+        "usd": 0.0,
+        "silent_errors": 0,
+        "trace_url": null,
+        "straight_through": 0.842,
+        "needs_person": true,
+        "errors": 0,
+        "errors_flagged": 0
+      }
+    ]
+  },
+  {
+    "name": "baseline:rules",
+    "baseline": true,
+    "strategy": "rules",
+    "dataset_name": "aj-bell-bare-trust",
+    "config": {},
+    "passed": true,
+    "gated": true,
+    "elapsed_s": 1.0,
+    "usd": null,
+    "usd_estimated": false,
+    "created": "2000-01-01T00:00:00",
+    "cases": [
+      {
+        "id": "full-scanned-form",
+        "f1": 0.8696,
+        "critical_accuracy": 0.8889,
+        "elapsed_s": 1.0,
+        "usd": null,
+        "silent_errors": null,
+        "trace_url": null,
+        "straight_through": null,
+        "needs_person": null,
+        "errors": null,
+        "errors_flagged": null
+      },
+      {
+        "id": "small-digital-form",
+        "f1": 1.0,
+        "critical_accuracy": 1.0,
+        "elapsed_s": 1.0,
+        "usd": null,
+        "silent_errors": null,
+        "trace_url": null,
+        "straight_through": null,
+        "needs_person": null,
+        "errors": null,
+        "errors_flagged": null
+      }
+    ]
+  }
+]

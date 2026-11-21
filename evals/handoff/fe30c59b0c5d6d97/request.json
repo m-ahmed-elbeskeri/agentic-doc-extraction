@@ -1,0 +1,194 @@
+{
+  "schema_name": "extract_beneficiary_details",
+  "system": "You are a specialist agent in a document-processing pipeline for UK financial-services\napplication forms. You read scanned pages (often handwritten in block capitals) and return\nexactly what the applicant wrote, as JSON matching the provided schema.\n\nTranscription rules:\n1. Report what is written in each box. Do not correct, reorder or infer values from other\n   fields: if a forename was written in the Surname box, return it as written. Downstream\n   validation compares fields and flags inconsistencies for a human.\n2. A crossed-out or scribbled-over word is a deletion: leave it out.\n3. Title lines \"Dr / Mr / Mrs / Miss / Ms / Other\": applicants strike through the options\n   that do NOT apply. Return the single option left un-struck, or a value written beside\n   the line. If nothing is struck or written, return null.\n4. Tick boxes: a tick, cross or scribble in the box means selected. For a Yes/No pair,\n   return true when Yes is marked, false when No is marked, null when neither is.\n   A standalone box is true when marked and false when empty.\n5. Dates are UK day-first; return ISO 8601 (YYYY-MM-DD).\n6. Blank boxes are null. Never invent, guess or \"complete\" data that is not on the page.\n7. Disambiguate look-alike glyphs using the field's format: a National Insurance number is\n   2 letters + 6 digits + 1 letter (so \"N1...\" is \"NI...\"); account numbers and sort codes are\n   digits only; postcodes follow UK postcode structure.\n8. Formatting: phone numbers as digits only (keep a leading +); sort code as NN-NN-NN;\n   postcode upper-case with a space before the last three characters; countries as full\n   English names (\"UK\" -> \"United Kingdom\"); email addresses lower-case.\n",
+  "prompt": "Form: AJ Bell Bare trust Dealing account application form\nTask: extract `beneficiary_details` from the attached page image(s): page 5, page 6.\nSections in scope: Section E - Details of beneficiary.\n\n\nMachine OCR of the same region is listed below as a hint only. It is often wrong on\nhandwriting and on ticks/strike-throughs - trust the images. Each line is\n`[page] (x, y) text` with x, y as fractions of the page size.\n\n[5] (0.08, 0.05) Section E - Details of beneficiary\n[5] (0.07, 0.08) Please provide details of the named beneficiary for this bare trust. We'll need to see some identification for the child - this\n[5] (0.07, 0.09) oe   o   o e ss    sd   a\n[5] (0.07, 0.11) certified by an appropriate person who is not a family member (i.e. bank official, councillor, minister of religion, dentist,\n[5] (0.07, 0.12) solicitor, lawyer, chartered/certified accountant, police officer or teacher). For a complete list of who can certify your\n[5] (0.07, 0.13) documents, please view ajbell.co.uk/faq/ive-been-asked-send-you-documents-who-can-certify-them.\n[5] (0.07, 0.16) The certifiermust:\n[5] (0.10, 0.17) Write'Certified by me' on thesame side of thepage as thecopy\n[5] (0.10, 0.19) Sign and date the document\n[5] (0.10, 0.21) Printtheirfullnameunderthesignature\n[5] (0.10, 0.23) Add their occupation, address and telephone number\n[5] (0.50, 0.26) Surname\n[5] (0.07, 0.26) Title\n[5] (0.07, 0.28) Dr /Mr / Mrs T Miss / Ms / Other\n[5] (0.53, 0.28) Janice\n[5] (0.07, 0.31) Forename(s)\n[5] (0.12, 0.33) Doe\n[5] (0.50, 0.35) National Insurancenumber\n[5] (0.07, 0.35) Date of birth\n[5] (0.10, 0.37) 1/2015\n[5] (0.07, 0.40) Permanent residential address\n[5] (0.11, 0.42) 678 Bxidge street\n[5] (0.50, 0.47) Country\n[5] (0.07, 0.47) Postcode\n[5] (0.12, 0.49) M124CD\n[5] (0.56, 0.49) UK\n[5] (0.07, 0.52) If the beneficiary has been resident at this address for less than three years, please provide their previous address(es) on a\n[5] (0.07, 0.53) separatesheetofpaperand attachittothisapplication.\n[5] (0.07, 0.56) Daytime telephone number\n[5] (0.51, 0.58) (If phone number is non-UK, providefull dialling code)\n[5] (0.10, 0.58) 01234789234\n[5] (0.07, 0.61) Email address\n[5] (0.09, 0.63) T.doe @ e xamp le.\n[5] (0.29, 0.63) Com\n[5] (0.07, 0.65) Were you born in the UK? And are you solely a UK citizen, solely a UK national and solely resident in the UK for tax purposes?\n[5] (0.07, 0.67) To tick Yes, all need to apply.\n[5] (0.11, 0.70) Yes (If 'Yes', please continue to section F)\n[5] (0.52, 0.70) No (If 'No', please complete below)\n[5] (0.07, 0.73) Only complete if your country of birth, residency, nationality or citizenship is non-UK\n[5] (0.50, 0.75) Nationality\n[5] (0.07, 0.75) Country of birth\n[5] (0.50, 0.80) Second country of residencefor taxpurposes (if applicable)\n[5] (0.07, 0.80) Country of residence for taxpurposes\n[5] (0.50, 0.85) Second country of citizenship (if applicable)\n[5] (0.07, 0.85) Country of citizenship\n[5] (0.07, 0.90) Please list all your nationalities and countries of citizenship and tax residency. lf you're a national of more than one\n[5] (0.07, 0.91) country, please provide your further nationalities and identification numbers on a separate sheet and attach it to this\n[5] (0.07, 0.92) application. If you're a citizen or tax resident of more than two countries, please list all details on a separate sheet of paper\n[5] (0.07, 0.94) and attach it to this application.\n[5] (0.91, 0.96) 5\n[5] (0.07, 0.96) AJ Bell BaretrustDealing account applicationform\n\nAnswer in the required output format. Use null for anything blank.\n",
+  "images": [
+    {
+      "file": "image-1.png",
+      "label": "Page 5:"
+    },
+    {
+      "file": "image-2.png",
+      "label": "Page 6:"
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "beneficiary_details": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Dr",
+              "Mr",
+              "Mrs",
+              "Miss",
+              "Ms",
+              "Other",
+              null
+            ]
+          },
+          "surname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "forenames": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date_of_birth": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date, YYYY-MM-DD."
+          },
+          "national_insurance_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permanent_residential_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "telephone_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Email address."
+          },
+          "born_in_uk": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "not_born_in_uk": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "country_of_birth": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nationality": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id_number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type_of_number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "passport_number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "primary_residence": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "primary country of residence for tax purposes"
+              },
+              "secondary_residence": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "secondary country of residence for tax purposes"
+              },
+              "country_of_citizenship": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "second_country_of_citizenship": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "country_of_birth",
+              "nationality",
+              "id_number",
+              "type_of_number",
+              "passport_number",
+              "primary_residence",
+              "secondary_residence",
+              "country_of_citizenship",
+              "second_country_of_citizenship"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "surname",
+          "forenames",
+          "date_of_birth",
+          "national_insurance_number",
+          "permanent_residential_address",
+          "postcode",
+          "country",
+          "telephone_number",
+          "email_address",
+          "born_in_uk",
+          "not_born_in_uk"
+        ]
+      }
+    },
+    "required": [
+      "beneficiary_details"
+    ],
+    "additionalProperties": false
+  }
+}

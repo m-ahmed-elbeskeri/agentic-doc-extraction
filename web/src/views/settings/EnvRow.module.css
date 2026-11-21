@@ -1,0 +1,53 @@
+/* views/settings/EnvRow: its own rules (the page's shared ones are in settings.module.css). */
+.env-edit > input,
+.env-edit > select {
+  flex: 1;
+  min-width: 200px;
+}
+.env-edit :global(.check) {
+  white-space: nowrap;
+  flex: none;
+}
+.env-path :global(.mono) {
+  font-size: var(--fs-xs);
+}
+.env-row {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 560px);
+  justify-content: start;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.env-name,
+.env-title :global(.small) {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.env-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.env-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.env-edit [role="status"] {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.env-path {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .env-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}

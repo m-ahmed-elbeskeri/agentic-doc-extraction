@@ -1,0 +1,100 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { api, ApiError } from "../../api/client";
+import * as queries from "../../api/queries";
+import { makeDatasetInfo, makeExtract } from "../../test/fixtures";
+import { SaveCase, suggestCaseId } from "./SaveCase";
+
+const DATASETS = [
+  makeDatasetInfo({ file: "suite.yaml", name: "Golden set", default: true }),
+  makeDatasetInfo({ file: "scans.yaml", name: "Scans", default: false }),
+];
+const result = makeExtract({ run_id: "run-7", filename: "Donor Form 2.pdf", golden: null });
+
+function open() {
+  vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
+  render(<SaveCase result={result} />);
+  fireEvent.click(screen.getByRole("button", { name: "Save as a labelled case" }));
+}
+const field = (name: string) => screen.getByRole<HTMLInputElement>("textbox", { name: new RegExp(`^${name}`) });
+
+describe("suggestCaseId", () => {
+  it("makes a case id from the file name, in the server's characters", () => {
+    expect(suggestCaseId("Donor Form 2.pdf")).toBe("donor-form-2");
+    expect(suggestCaseId("__scan__.PDF")).toBe("scan");
+  });
+});
+
+describe("SaveCase", () => {
+  it("says the label is the extraction as it stands, and saves the run's document to the dataset chosen", async () => {
+    open();
+    expect(screen.getByText(/this extraction's output as it stands/)).toBeTruthy();
+    const dataset = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Dataset" });
+    await waitFor(() => expect(dataset.value).toBe("suite.yaml")); // the default to start with
+    fireEvent.change(dataset, { target: { value: "scans.yaml" } });
+    expect(field("Case id").value).toBe("donor-form-2");
+    fireEvent.change(field("Case id"), { target: { value: "donor-2" } });
+    fireEvent.change(field("Description"), { target: { value: "  A second donor  " } });
+    const add = vi.spyOn(api, "addCase").mockResolvedValue({
+      case_id: "donor-2",
+      golden: "golden/donor-2.golden.json",
+      input: "x.pdf",
+      dataset_file: "scans.yaml",
+    });
+    const invalidate = vi.spyOn(queries, "invalidateDatasets");
+    fireEvent.click(screen.getByRole("button", { name: "Save case" }));
+
+    const link = await screen.findByRole<HTMLAnchorElement>("link", { name: "Open the case in Datasets" });
+    expect(link.getAttribute("href")).toBe("#/datasets/scans.yaml?case=donor-2");
+    expect(add).toHaveBeenCalledWith({
+      document: result.document,
+      dataset_file: "scans.yaml",
+      case_id: "donor-2",
+      description: "A second donor",
+      run_id: "run-7",
+    });
+    expect(invalidate).toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toMatch(/golden\/donor-2\.golden\.json/);
+  });
+
+  it("shows the server's objection in its own words: a taken or bad case id", async () => {
+    open();
+    await screen.findByRole("option", { name: /Golden set/ });
+    vi.spyOn(api, "addCase").mockRejectedValue(
+      new ApiError(409, "case id 'donor-form-2' already exists in suite.yaml"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save case" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("case id 'donor-form-2' already exists in suite.yaml");
+    expect(screen.queryByRole("link", { name: "Open the case in Datasets" })).toBeNull();
+  });
+
+  it("lists the schema's errors when the server refuses the document (422)", async () => {
+    open();
+    await screen.findByRole("option", { name: /Golden set/ });
+    const report = { valid: false, errors: [{ path: "donor_details.dob", message: "not a date", source: "pydantic" }] };
+    vi.spyOn(api, "addCase").mockRejectedValue(new ApiError(422, report));
+    fireEvent.click(screen.getByRole("button", { name: "Save case" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/schema rejects this document/);
+    expect(alert.textContent).toMatch(/donor_details\.dob: not a date/);
+  });
+});
+
+describe("SaveCase disclosure", () => {
+  it("stays one button that says whether the form is open, moving focus in and back out", async () => {
+    vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
+    const user = userEvent.setup();
+    render(<SaveCase result={result} />);
+    const toggle = screen.getByRole("button", { name: "Save as a labelled case" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("form", { name: "Save as a labelled case" })).toBeNull(); // hidden
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Dataset" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle);
+  });
+});

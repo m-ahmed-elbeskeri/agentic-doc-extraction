@@ -1,16 +1,27 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from agentic_extractor.config import Settings
-from agentic_extractor.evaluation.compare import Status
-from agentic_extractor.metrics import flagged_paths, review_quality, run_metrics
-from agentic_extractor.types import FieldCandidate, Issue, Severity
+from agentic_extractor.core.records import FieldCandidate, Issue, IssueCode, Severity
+from agentic_extractor.evaluation.compare import FieldResult, Status, review_quality
+from agentic_extractor.forms.aj_bell_bare_trust import BareTrustCode
+from agentic_extractor.metrics import flagged_paths, run_metrics
+from agentic_extractor.pipeline import ExtractionPipeline
+from agentic_extractor.vlm.prices import Prices, prices_for
 
 
-def _state(*, usage: dict | None = None, settings: Settings | None = None) -> SimpleNamespace:
+def scored(path: str, status: Status) -> FieldResult:
+    """A scored field: only its path and status matter here."""
+    return FieldResult(path, None, None, status, 0.0, critical=False)
+
+
+def _state(
+    *, usage: dict[str, Any] | None = None, settings: Settings | None = None
+) -> SimpleNamespace:
     return SimpleNamespace(
         pages=[SimpleNamespace(has_text_layer=False), SimpleNamespace(has_text_layer=True)],
         candidates={
@@ -20,9 +31,9 @@ def _state(*, usage: dict | None = None, settings: Settings | None = None) -> Si
             "a.z": FieldCandidate("a.z", None, 0.0, "rules"),
         },
         issues=[
-            Issue(Severity.INFO, "LOW_CONFIDENCE", "low", "a.y"),
-            Issue(Severity.INFO, "BENEFICIARY_ADULT", "fyi", "a.x"),
-            Issue(Severity.WARNING, "MISSING_FIELD", "none read", "a.z"),
+            Issue(Severity.WARNING, IssueCode.LOW_CONFIDENCE, "low", "a.y"),
+            Issue(Severity.INFO, BareTrustCode.BENEFICIARY_ADULT, "fyi", "a.x"),
+            Issue(Severity.WARNING, IssueCode.MISSING_FIELD, "none read", "a.z"),
         ],
         timings={"ocr": 3.0, "layout": 0.5},
         usage=usage or {},
@@ -61,6 +72,8 @@ def test_cost_counts_billed_tokens_only() -> None:
             "billed_input_tokens": 1_000_000,
             "billed_output_tokens": 100_000,
             "model": "claude-opus-5-5",
+            "price_input_per_mtok": 4.0,  # recorded with the usage, as the agent priced it
+            "price_output_per_mtok": 20.0,
         }
     }
     cost = run_metrics(_state(usage=usage), 1.0)["cost"]  # type: ignore[arg-type]
@@ -81,7 +94,7 @@ def test_unpriced_model_reports_none() -> None:
 
 
 def test_review_quality_separates_caught_and_silent_errors() -> None:
-    f = lambda path, status: SimpleNamespace(path=path, status=status)  # noqa: E731
+    f = scored
     fields = [
         f("ok.flagged", Status.CORRECT),
         f("ok.clean", Status.CORRECT),
@@ -97,3 +110,29 @@ def test_review_quality_separates_caught_and_silent_errors() -> None:
     assert rq["error_detection_rate"] == pytest.approx(0.667, abs=1e-3)
     assert rq["flag_precision"] == pytest.approx(0.667, abs=1e-3)
     assert rq["auto_accept_accuracy"] == 0.5  # ok.clean right, bad.silent wrong
+
+
+def test_an_issue_on_a_section_flags_every_field_in_it() -> None:
+    from agentic_extractor.metrics import is_flagged
+
+    flagged = {"trustee_details[0]", "donor_details.surname"}
+    assert is_flagged("trustee_details[0].email_address", flagged)
+    assert is_flagged("donor_details.surname", flagged)
+    assert not is_flagged("trustee_details[1].email_address", flagged)
+    assert not is_flagged("donor_details.surname_at_birth", flagged)  # a prefix, not a parent
+    wrong = scored("trustee_details[0].email_address", Status.WRONG)
+    assert review_quality([wrong], ["trustee_details[0]"])["silent_errors"] == 0
+
+
+def test_a_model_is_priced_at_its_own_list_price_unless_the_profile_says_otherwise() -> None:
+    assert prices_for("claude-sonnet-5-5") == Prices(2.0, 10.0)
+    assert prices_for("anthropic/claude-haiku-5-5") == Prices(0.10, 0.50)  # LiteLLM's name
+    assert prices_for("claude-opus-5-5", 0, 0) == Prices(0, 0)  # an explicit price wins
+    assert prices_for("gemini/gemini-3-pro") == Prices(None, None)  # unpriced, not Opus's price
+
+
+def test_switching_the_model_switches_the_price(settings: Settings) -> None:
+    settings.vlm.model = "claude-sonnet-5-5"
+    assert ExtractionPipeline(settings)._prices() == Prices(2.0, 10.0)
+    settings.vlm.model = "claude-haiku-5-5"
+    assert ExtractionPipeline(settings)._prices() == Prices(0.10, 0.50)

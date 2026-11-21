@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from agentic_extractor.agents.base import Agent
-from agentic_extractor.state import DocumentState
-from agentic_extractor.types import Severity
+from agentic_extractor.core.records import IssueCode, Severity
+from agentic_extractor.core.state import DocumentState
 
 
 class LayoutAgent(Agent):
     name = "layout"
+    role = "Finds each form section on the pages, and pages that are not the form"
 
     def run(self, state: DocumentState) -> None:
         template = state.template
@@ -53,14 +54,13 @@ class LayoutAgent(Agent):
             self.issue(
                 state,
                 Severity.ERROR,
-                "TEMPLATE_MISMATCH",
+                IssueCode.TEMPLATE_MISMATCH,
                 f"no section of template {template.id!r} was recognised in this document",
             )
         attachments = sorted({p.number for p in state.pages} - state.form_pages)
         summary = "; ".join(f"p{n}: {', '.join(s) or '-'}" for n, s in routing.items())
-        state.send(
-            self.name,
-            "extraction",
+        self.tell(
+            state,
             "sections_routed",
             summary,
             {"routing": routing, "missing_sections": missing, "attachment_pages": attachments},

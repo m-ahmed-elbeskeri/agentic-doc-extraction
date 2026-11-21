@@ -6,19 +6,47 @@
     "fields_extracted": 46,
     "issues": {
       "error": 2,
-      "warning": 7,
-      "info": 6
+      "warning": 18,
+      "info": 0
     },
     "needs_human_review": true,
-    "elapsed_s": 1.4
+    "elapsed_s": 1.1
   },
   "issues": [
+    {
+      "severity": "warning",
+      "code": "DATE_AMBIGUOUS",
+      "message": "repaired from a reading that fits more than one date: check the day and month on the page",
+      "path": "donor_details.date_of_birth",
+      "agent": "normalizer"
+    },
+    {
+      "severity": "warning",
+      "code": "DATE_AMBIGUOUS",
+      "message": "repaired from a reading that fits more than one date: check the day and month on the page",
+      "path": "trustee_details[0].date_of_birth",
+      "agent": "normalizer"
+    },
     {
       "severity": "error",
       "code": "INVALID_FORMAT",
       "message": "date value '1/2015' is not valid after normalisation",
       "path": "beneficiary_details.date_of_birth",
       "agent": "normalizer"
+    },
+    {
+      "severity": "warning",
+      "code": "NAME_RECONCILED",
+      "message": "read 'tane', repaired to 'jane' to agree with 3 other field(s); check it against the page",
+      "path": "trustee_details[0].surname",
+      "agent": "reconciler"
+    },
+    {
+      "severity": "warning",
+      "code": "NAME_RECONCILED",
+      "message": "read 'dse', repaired to 'doe' to agree with 8 other field(s); check it against the page",
+      "path": "nominated_bank_account.account_holder_name",
+      "agent": "reconciler"
     },
     {
       "severity": "error",
@@ -44,7 +72,7 @@
     {
       "severity": "warning",
       "code": "MISSING_FIELD",
-      "message": "no forenames was read for this person",
+      "message": "No forename was read for this person",
       "path": "donor_details.forenames",
       "agent": "validation"
     },
@@ -70,45 +98,52 @@
       "agent": "validation"
     },
     {
-      "severity": "info",
+      "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.53 < 0.75",
+      "message": "confidence 0.531 below 0.75",
       "path": "donor_details.country_of_nationality",
       "agent": "validation"
     },
     {
-      "severity": "info",
+      "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.51 < 0.75",
+      "message": "confidence 0.511 below 0.75",
       "path": "trustee_details[0].country",
       "agent": "validation"
     },
     {
-      "severity": "info",
+      "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.73 < 0.75",
+      "message": "confidence 0.731 below 0.75",
       "path": "trustee_details[0].email_address",
       "agent": "validation"
     },
     {
-      "severity": "info",
+      "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.43 < 0.75",
+      "message": "confidence 0.430 below 0.75",
       "path": "beneficiary_details.date_of_birth",
       "agent": "validation"
     },
     {
-      "severity": "info",
+      "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.72 < 0.75",
+      "message": "confidence 0.717 below 0.75",
       "path": "beneficiary_details.country",
       "agent": "validation"
     },
     {
-      "severity": "info",
+      "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.64 < 0.75",
+      "message": "confidence 0.641 below 0.75",
       "path": "beneficiary_details.email_address",
+      "agent": "validation"
+    },
+    {
+      "severity": "warning",
+      "code": "LOW_CONFIDENCE",
+      "message": "confidence 0.749 below 0.75",
+      "path": "nominated_bank_account.account_holder_name",
       "agent": "validation"
     },
     {
@@ -425,7 +460,8 @@
       ],
       "kind": "date",
       "notes": [
-        "'/' read as '1': 1111 -> 1/1/"
+        "'/' read as '1': 1111 -> 1/1/",
+        "ambiguous date, could also be: 1980-11-11"
       ],
       "repairs": 1
     },
@@ -542,8 +578,8 @@
       "path": "nominated_bank_account.account_holder_name",
       "value": "Jane Doe",
       "raw": "Jane Dse",
-      "confidence": 0.85,
-      "source": "rules_extractor",
+      "confidence": 0.749,
+      "source": "reconciler",
       "page": 6,
       "bbox": [
         0.0919,
@@ -726,7 +762,8 @@
       ],
       "kind": "date",
       "notes": [
-        "'/' read as '1': 1111 -> 1/1/"
+        "'/' read as '1': 1111 -> 1/1/",
+        "ambiguous date, could also be: 1990-11-11"
       ],
       "repairs": 1
     },
@@ -879,8 +916,8 @@
       "path": "trustee_details[0].surname",
       "value": "Jane",
       "raw": "Tane",
-      "confidence": 0.958,
-      "source": "rules_extractor",
+      "confidence": 0.85,
+      "source": "reconciler",
       "page": 2,
       "bbox": [
         0.523,
@@ -1364,7 +1401,7 @@
     },
     {
       "sender": "layout",
-      "recipient": "extraction",
+      "recipient": "rules_extractor",
       "kind": "sections_routed",
       "summary": "p1: trust; p2: trust, donor, trustee_1; p3: trustee_1, trustee_2; p4: trustee_2; p5: trustee_2, beneficiary; p6: beneficiary, bank, security, declarations; p7: declarations, privacy, signature_1, signature_2; p8: signature_2, appendix",
       "payload": {
@@ -1420,7 +1457,7 @@
     },
     {
       "sender": "normalizer",
-      "recipient": "validation",
+      "recipient": "reconciler",
       "kind": "normalized",
       "summary": "normalised 49 candidates; 6 OCR repairs, 1 still invalid",
       "payload": {
@@ -1432,24 +1469,32 @@
       "sender": "reconciler",
       "recipient": "validation",
       "kind": "reconciled",
-      "summary": "cross-field name consensus: 2 token repair(s)",
+      "summary": "cross-field name consensus: 2 token repair(s): trustee_details[0].surname (tane -> jane); nominated_bank_account.account_holder_name (dse -> doe)",
       "payload": {
-        "fixes": 2
+        "fixes": 2,
+        "fields": [
+          "trustee_details[0].surname (tane -> jane)",
+          "nominated_bank_account.account_holder_name (dse -> doe)"
+        ]
       }
     },
     {
       "sender": "validation",
-      "recipient": "reviewer",
+      "recipient": "synthesizer",
       "kind": "validated",
-      "summary": "2 errors, 6 warnings, 6 info; 7 field(s) queued for review",
+      "summary": "2 errors, 17 warnings, 0 info; 11 field(s) queued for review",
       "payload": {
         "counts": {
           "error": 2,
-          "warning": 6,
-          "info": 6
+          "warning": 17,
+          "info": 0
         },
         "review_queue": [
+          "donor_details.date_of_birth",
+          "trustee_details[0].date_of_birth",
           "beneficiary_details.date_of_birth",
+          "trustee_details[0].surname",
+          "nominated_bank_account.account_holder_name",
           "donor_details.forenames",
           "donor_details.country_of_nationality",
           "trustee_details[0].country",
@@ -1481,23 +1526,23 @@
     }
   ],
   "timings_s": {
-    "ocr": 1.326,
+    "ocr": 1.036,
     "layout": 0.01,
-    "rules_extractor": 0.042,
+    "rules_extractor": 0.044,
     "normalizer": 0.001,
     "reconciler": 0.0,
-    "validation": 0.009,
-    "synthesizer": 0.007
+    "validation": 0.006,
+    "synthesizer": 0.002
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 1.4,
-      "per_page_s": 0.17,
-      "pages_per_minute": 343.9,
+      "total_s": 1.1,
+      "per_page_s": 0.14,
+      "pages_per_minute": 435.7,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 1.33
+        "s": 1.04
       }
     },
     "pages": {
@@ -1512,13 +1557,15 @@
       "output_tokens": 0,
       "usd": 0.0,
       "usd_per_page": 0.0,
-      "priced": true
+      "priced": true,
+      "estimated": false
     },
     "review": {
+      "needs_person": true,
       "fields_extracted": 46,
-      "fields_flagged": 10,
-      "straight_through_rate": 0.783,
-      "mean_confidence": 0.858,
+      "fields_flagged": 13,
+      "straight_through_rate": 0.717,
+      "mean_confidence": 0.853,
       "repaired_fields": 8,
       "flagged_paths": [
         "beneficiary_details.country",
@@ -1527,9 +1574,12 @@
         "beneficiary_details.surname",
         "data_privacy_statement.trustee_signatures[0].signature",
         "donor_details.country_of_nationality",
+        "donor_details.date_of_birth",
         "donor_details.forenames",
         "donor_details.national_insurance_number",
+        "nominated_bank_account.account_holder_name",
         "trustee_details[0].country",
+        "trustee_details[0].date_of_birth",
         "trustee_details[0].email_address",
         "trustee_details[0].national_insurance_number",
         "trustee_details[0].surname"
@@ -1543,30 +1593,34 @@
   "config": {
     "profile": {
       "name": "Defaults",
-      "description": ""
+      "description": "",
+      "gate": null
     },
     "pipeline": {
       "strategy": "rules",
       "template": "aj_bell_bare_trust",
       "max_review_rounds": 1,
-      "review_confidence_threshold": 0.75
+      "review_confidence_threshold": 0.75,
+      "review_override_confidence": 0.0
     },
     "ocr": {
       "engine": "rapidocr",
       "dpi": 200,
       "use_text_layer": true,
       "min_text_layer_chars": 40,
-      "workers": 4,
+      "workers": 2,
+      "threads_per_worker": null,
       "cache_dir": ".cache/ocr",
       "tesseract_lang": "eng",
-      "reread_regions": false,
       "reread_dpi": 300,
+      "cross_check": false,
       "rapidocr_options": {
         "text_score": 0.3,
         "max_side_len": 2400
-      }
+      },
+      "options": {}
     },
-    "vision": {
+    "marks": {
       "dark_level": 110,
       "pen_max_gray": 190,
       "pen_min_blue_shift": 7,
@@ -1594,9 +1648,16 @@
       "refusal_fallbacks": true,
       "temperature": null,
       "litellm_options": {},
+      "options": {},
+      "handoff_dir": ".agx_handoff",
+      "handoff_answers": [],
       "cache_dir": ".cache/vlm",
-      "price_input_per_mtok": 4.0,
-      "price_output_per_mtok": 20.0
+      "price_input_per_mtok": null,
+      "price_output_per_mtok": null,
+      "escalate_model": null,
+      "escalate_below": 0.9,
+      "escalate_price_input_per_mtok": null,
+      "escalate_price_output_per_mtok": null
     },
     "normalization": {
       "title_case_names": true,
@@ -1639,9 +1700,11 @@
       "email_domain_min_similarity": 0.8
     },
     "validation": {
-      "strict_nino_prefix": false,
-      "trustee_min_age": 18,
-      "beneficiary_max_age": 18
+      "aj_bell_bare_trust": {
+        "strict_nino_prefix": false,
+        "trustee_min_age": 18,
+        "beneficiary_max_age": 18
+      }
     },
     "output": {
       "indent": 2

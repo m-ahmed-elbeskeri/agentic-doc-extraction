@@ -1,7 +1,8 @@
 """BAML provider (optional extra ``[baml]``): typed functions + schema-aligned parsing.
 
 Each extraction group maps to a typed BAML function defined in ``baml_src/functions.baml``
-(e.g. ``ExtractDonorDetails -> DonorDetails``). BAML renders the output format into the
+(e.g. ``ExtractDonorDetails -> DonorDetails``), named by its form
+(``FormContract.baml_functions``). BAML renders the output format into the
 prompt and parses the reply with schema-aligned parsing, which repairs and coerces imperfect
 JSON (trailing prose, unquoted keys, "yes" for true...) into the declared types instead of
 failing - a useful safety net for smaller or local VLMs.
@@ -19,18 +20,30 @@ import os
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
-from agentic_extractor.vlm.base import VlmClient, VlmError, VlmRequest, VlmResponse
+from agentic_extractor.forms import form_contract, forms
+from agentic_extractor.vlm.base import VlmClient, VlmError, VlmRequest, VlmResponse, provider_error
 
-FUNCTIONS = {
-    "extract_trust_registration_details": "ExtractTrustRegistrationDetails",
-    "extract_donor_details": "ExtractDonorDetails",
-    "extract_trustee_details": "ExtractTrusteeDetails",
-    "extract_beneficiary_details": "ExtractBeneficiaryDetails",
-    "extract_nominated_bank_account": "ExtractNominatedBankAccount",
-    "extract_security_information": "ExtractSecurityInformation",
-    "extract_data_privacy_statement": "ExtractDataPrivacyStatement",
-    "review": "ReviewFields",
-}
+# Request schema name -> BAML function, for the requests every form makes.
+GENERIC_FUNCTIONS: dict[str, str] = {"review": "ReviewFields"}
+
+
+def baml_function(request_name: str, template_id: str = "") -> str | None:
+    """The BAML function that answers ``request_name``: a generic one, or the one the form
+    names for it (``FormContract.baml_functions``); None if none does.
+
+    The request's form (``template_id``) is asked; without one every form is, and two forms
+    naming different functions for one request is an error rather than a guess.
+    """
+    if request_name in GENERIC_FUNCTIONS:
+        return GENERIC_FUNCTIONS[request_name]
+    if template_id:
+        return form_contract(template_id).baml_functions.get(request_name)
+    named = {f.baml_functions[request_name] for f in forms() if request_name in f.baml_functions}
+    if len(named) > 1:
+        raise VlmError(f"forms name different BAML functions for {request_name!r}: {sorted(named)}")
+    return next(iter(named), None)
+
+
 DEFAULT_KEY_ENV = {
     "anthropic": "ANTHROPIC_API_KEY",
     "openai": "OPENAI_API_KEY",
@@ -65,7 +78,14 @@ class BamlVlm(VlmClient):
         self.registry = self._registry(config)
 
     def cache_identity(self) -> tuple[Any, ...]:
-        return (self.provider, self.model, self.config.base_url)
+        # Every setting that can change the answer: switching BAML backends re-asks.
+        return (
+            self.provider,
+            self.model,
+            self.config.baml_provider,
+            self.config.base_url,
+            self.config.max_tokens,
+        )
 
     def _registry(self, cfg: VlmConfig) -> Any:
         options: dict[str, Any] = {"model": cfg.model}
@@ -82,7 +102,7 @@ class BamlVlm(VlmClient):
         return registry
 
     def complete_json(self, request: VlmRequest) -> VlmResponse:
-        name = FUNCTIONS.get(request.schema_name)
+        name = baml_function(request.schema_name, request.template_id)
         if name is None:
             raise VlmError(f"no BAML function for request {request.schema_name!r}")
         images = [self._baml.Image.from_base64("image/png", img.b64) for img in request.images]
@@ -101,7 +121,7 @@ class BamlVlm(VlmClient):
                 baml_options={"client_registry": self.registry, "collectors": [collector]},
             )
         except Exception as exc:  # BAML raises its own validation / client error types
-            raise VlmError(f"BAML {name} failed: {exc}") from exc
+            raise provider_error(exc, f"BAML {name}") from exc
         data = _plain(result)
         key = "reviews" if name == "ReviewFields" else request.schema_name.removeprefix("extract_")
         usage = getattr(getattr(collector, "last", None), "usage", None)

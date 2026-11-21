@@ -4,44 +4,25 @@ from __future__ import annotations
 
 import difflib
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from agentic_extractor.paths import flatten
+from agentic_extractor.config import NormalizationConfig
+from agentic_extractor.core.paths import flatten
+from agentic_extractor.core.records import Kind
+from agentic_extractor.core.shapes import ReviewQuality
+from agentic_extractor.core.template import FormTemplate
+from agentic_extractor.metrics import is_flagged
+from agentic_extractor.reading.normalize import norm_country
 
-_COUNTRY_ALIASES = {
-    "uk": "united kingdom",
-    "gb": "united kingdom",
-    "great britain": "united kingdom",
-    "england": "united kingdom",
-    "usa": "united states",
-    "us": "united states",
-}
-_ALNUM_FIELDS = {
-    "national_insurance_number",
-    "postcode",
-    "sort_code",
-    "account_number",
-    "telephone_number",
-    "existing_account_number",
-    "HMRC_unique_reference_number",
-    "id_number",
-    "passport_number",
-}
-_COUNTRY_FIELDS = {
-    "country",
-    "country_of_residence",
-    "country_of_nationality",
-    "country_of_birth",
-    "nationality",
-    "primary_residence",
-    "secondary_residence",
-    "primary_citizenship",
-    "secondary_citizenship",
-    "country_of_citizenship",
-    "second_country_of_citizenship",
-}
+# Kinds compared on their letters and digits alone (and a leading +): identifiers and numbers.
+_IDENTIFIER_KINDS: frozenset[Kind] = frozenset(
+    {"nino", "postcode", "sort_code", "account_number", "phone", "account_ref", "reference"}
+)
+# Country names are compared after the normaliser's aliases ("UK" is "United Kingdom").
+_NORMALIZATION = NormalizationConfig()
 
 
 class Status(StrEnum):
@@ -51,19 +32,24 @@ class Status(StrEnum):
     UNEXPECTED = "unexpected"  # predicted but not expected (hallucination / spill-over)
 
 
-def canonical(path: str, value: Any) -> Any:
+def field_kinds(template: FormTemplate) -> dict[str, Kind]:
+    """Each output path of ``template`` and its kind: what :func:`compare_documents` needs to
+    compare a field as what it is (an identifier, a country, an email address, text)."""
+    return {path: spec.normalize for spec in template.fields for path in spec.path}
+
+
+def canonical(kind: Kind, value: Any) -> Any:
     """Comparison form: tolerant of case/spacing/punctuation, strict on content."""
     if value is None or isinstance(value, bool):
         return value
-    leaf = path.rsplit(".", 1)[-1]
     text = str(value).strip()
-    if leaf in _ALNUM_FIELDS:
+    if kind in _IDENTIFIER_KINDS:
         return re.sub(r"[^A-Za-z0-9+]", "", text).upper()
-    if leaf in {"email_address"}:
+    if kind == "email":
         return text.lower()
-    if leaf in _COUNTRY_FIELDS:
-        low = re.sub(r"[^a-z ]", "", text.lower()).strip()
-        return _COUNTRY_ALIASES.get(low, low)
+    if kind == "country":
+        named = norm_country(text, _NORMALIZATION).value
+        return re.sub(r"[^a-z ]", "", str(named).lower()).strip()
     return re.sub(r"[\s.,;:]+", " ", text.casefold()).strip()
 
 
@@ -153,8 +139,14 @@ def glob_to_regex(pattern: str) -> re.Pattern[str]:
 
 
 def compare_documents(
-    expected: dict[str, Any], predicted: dict[str, Any], critical_patterns: list[str] | None = None
+    expected: dict[str, Any],
+    predicted: dict[str, Any],
+    critical_patterns: list[str] | None = None,
+    *,
+    kinds: Mapping[str, Kind],
 ) -> CaseScore:
+    """Each field of either document scored against ``expected``. ``kinds`` gives a path's
+    kind (see :func:`field_kinds`); a path it does not name is compared as text."""
     patterns = [glob_to_regex(p) for p in critical_patterns or []]
     exp = {p: v for p, v in flatten(expected) if v is not None}
     pred = {p: v for p, v in flatten(predicted) if v is not None}
@@ -167,8 +159,37 @@ def compare_documents(
         elif path not in exp:
             status, sim = Status.UNEXPECTED, 0.0
         else:
-            ce, cp = canonical(path, e), canonical(path, p)
+            kind = kinds.get(path, "text")
+            ce, cp = canonical(kind, e), canonical(kind, p)
             status = Status.CORRECT if ce == cp else Status.WRONG
             sim = 1.0 if ce == cp else difflib.SequenceMatcher(None, str(ce), str(cp)).ratio()
         score.fields.append(FieldResult(path, e, p, status, sim, critical))
     return score
+
+
+def review_quality(fields: Iterable[FieldResult], flagged: Iterable[str]) -> ReviewQuality:
+    """How well the review queue lines up with the real errors, against ground truth.
+
+    ``fields`` are scored field results (``path`` and ``status``); ``flagged`` the paths the
+    run asked a human to check. A wrong, missing or unexpected field that was not flagged is a
+    *silent error*: it would be accepted without anyone looking.
+    """
+    flagged_set = set(flagged)
+    fields = list(fields)
+    marked = {f.path for f in fields if is_flagged(f.path, flagged_set)}
+    errors = [f for f in fields if f.status != Status.CORRECT]
+    caught = [f for f in errors if f.path in marked]
+    false_alarms = [f for f in fields if f.status == Status.CORRECT and f.path in marked]
+    unflagged = [f for f in fields if f.path not in marked and f.status != Status.MISSING]
+    unflagged_correct = sum(1 for f in unflagged if f.status == Status.CORRECT)
+    raised = len(caught) + len(false_alarms)
+    return {
+        "errors": len(errors),
+        "errors_flagged": len(caught),
+        "silent_errors": len(errors) - len(caught),
+        "silent_error_paths": [f.path for f in errors if f.path not in marked],
+        "error_detection_rate": round(len(caught) / len(errors), 3) if errors else 1.0,
+        # Of the flags, how many found an error: None when there was no error to find.
+        "flag_precision": round(len(caught) / raised, 3) if raised and errors else None,
+        "auto_accept_accuracy": round(unflagged_correct / len(unflagged), 3) if unflagged else 1.0,
+    }

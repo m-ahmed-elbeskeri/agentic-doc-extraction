@@ -1,0 +1,83 @@
+/* The Playground (views/playground): its own layout, and what several of its components share;
+   each component's own rules are in its own module beside it. Classes used elsewhere are :global. */
+.summary :global(.metric) dd:not(:global(.metric-sub)) {
+  font: 500 var(--fs-2xl)/1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+/* In the summary, metrics are an inline stat row under a rule, not boxed tiles. */
+.summary :global(.metrics) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 24px;
+  padding-top: 12px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.summary :global(.metric) {
+  background: none;
+  padding: 0;
+}
+@media (max-width: 860px) {
+  .summary :global(.metrics) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+  }
+}
+
+/* ================================================================== playground summary */
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 28px;
+  align-items: start;
+}
+.sev {
+  display: inline-block;
+  font: 500 var(--fs-xs) var(--sans);
+  color: var(--text);
+}
+.sev::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--muted);
+}
+.sev::first-letter {
+  text-transform: uppercase;
+}
+.field-name .sev {
+  margin-left: 6px;
+}
+/* Both columns stay in view while the page scrolls, so a field and its box are visible together. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.field-name {
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+@media (max-width: 1200px) {
+  /* ================================================================== responsive */
+  .split,
+  .summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- the previous result, while a new extraction runs (views/playground/index.tsx) ---- */
+.previous-note {
+  margin: 0;
+  color: var(--muted);
+}
+.split.is-previous {
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}

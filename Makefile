@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 UV ?= uv
 
-.PHONY: help install lint format typecheck test test-all eval baseline extract web serve dev-web baml docker docker-run check clean
+.PHONY: help install lint format typecheck test test-all eval eval-gates baseline extract web serve dev-web baml docker docker-run check check-py clean
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -12,32 +12,46 @@ install: ## Python env (all extras + dev) and web deps
 	$(UV) sync --all-extras
 	cd web && npm ci
 
-lint: ## ruff lint + format check
-	$(UV) run ruff check src tests
-	$(UV) run ruff format --check src tests
+lint: ## ruff, ESLint + Stylelint, and both format checks (as CI)
+	$(UV) run ruff check src tests scripts
+	$(UV) run ruff format --check src tests scripts
+	cd web && npm run lint && npm run format:check
 
 format: ## auto-format and fix
-	$(UV) run ruff format src tests
-	$(UV) run ruff check --fix src tests
+	$(UV) run ruff format src tests scripts
+	$(UV) run ruff check --fix src tests scripts
 
 typecheck: ## mypy --strict + tsc
 	$(UV) run mypy
 	cd web && npm run typecheck
 
-test: ## fast tests (no full-scan OCR)
+test: ## fast tests (no full-scan OCR) + web unit tests
 	$(UV) run pytest -m "not slow"
+	cd web && npm test
 
 test-all: ## all tests incl. the 8-page OCR run
-	$(UV) run pytest --cov
+	$(UV) run pytest -m "" --cov
 
 eval: ## offline golden-set eval with gates + regression check
 	$(UV) run agx eval --strategy rules --baseline evals/baselines/rules.json
 
+CHECK_DIR := evals/reports/check
+eval-gates: eval ## as CI: + cross-check and cascade gates, nothing waiting, output/ up to date
+	$(UV) run agx eval -c configs/offline-crosscheck.yaml --out-dir $(CHECK_DIR)/cross-check
+	$(UV) run agx eval -c configs/handoff-cascade.yaml --out-dir $(CHECK_DIR)/cascade
+	$(UV) run agx handoff -c configs/handoff-cascade.yaml --check
+	$(UV) run agx extract data/DataExtraction.pdf -s rules -o $(CHECK_DIR)/DataExtraction.json -r $(CHECK_DIR)/DataExtraction.report.json
+	$(UV) run python scripts/check_output.py $(CHECK_DIR)/DataExtraction.json $(CHECK_DIR)/DataExtraction.report.json
+	$(UV) run agx extract data/DataExtraction.pdf -c configs/handoff-cascade.yaml -o $(CHECK_DIR)/cascade.json -r $(CHECK_DIR)/cascade.report.json
+	$(UV) run python scripts/check_output.py $(CHECK_DIR)/cascade.json $(CHECK_DIR)/cascade.report.json DataExtraction.cascade
+	$(UV) run agx handoff -c configs/handoff-cascade.yaml --check
+
 baseline: ## accept the current offline eval as the new regression baseline
 	$(UV) run agx eval --strategy rules --update-baseline evals/baselines/rules.json
 
-extract: ## produce the submission JSON + run report
+extract: ## the deliverables: offline (the default) and the cascade, from the kept answers
 	$(UV) run agx extract data/DataExtraction.pdf -o output/DataExtraction.json -r output/DataExtraction.report.json
+	$(UV) run agx extract data/DataExtraction.pdf -c configs/handoff-cascade.yaml -o output/DataExtraction.cascade.json -r output/DataExtraction.cascade.report.json
 
 web: ## build the React app into the Python package
 	cd web && npm ci && npm run build
@@ -54,10 +68,17 @@ baml: ## regenerate the typed BAML client from baml_src/
 docker: ## build the image
 	docker build -t agentic-extractor .
 
-docker-run: ## run the web app from the image
-	docker run --rm -p 8000:8000 -e ANTHROPIC_API_KEY agentic-extractor
+docker-run: ## run the web app from the image (on this machine only: 127.0.0.1:8000)
+	docker run --rm -p 127.0.0.1:8000:8000 -e ANTHROPIC_API_KEY -e AGX_API_TOKEN agentic-extractor
 
-check: lint typecheck test eval ## everything CI runs (minus docker)
+check: lint typecheck test eval-gates ## what CI runs, except docker, the slow OCR test and the browser e2e
+
+check-py: ## the Python side only (no Node): ruff, format check, mypy, fast tests, the gated evals
+	$(UV) run ruff check src tests scripts
+	$(UV) run ruff format --check src tests scripts
+	$(UV) run mypy
+	$(UV) run pytest -m "not slow"
+	$(MAKE) eval-gates
 
 clean: ## remove caches and build output
 	rm -rf .cache evals/reports .mypy_cache .ruff_cache .pytest_cache htmlcov coverage.xml web/dist src/agentic_extractor/server/static

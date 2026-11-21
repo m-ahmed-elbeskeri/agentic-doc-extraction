@@ -1,0 +1,21 @@
+/* views/datasets/DatasetList: its own rules (the page's shared ones are in datasets.module.css). */
+/* The datasets list: one line per dataset; a long path or description opens when clicked. */
+.datasets-table td {
+  white-space: nowrap;
+}
+.datasets-table td.ds-name {
+  max-width: 44ch;
+}
+.datasets-table td.ds-name :global(.expand-text) {
+  max-width: 24ch;
+}
+.datasets-table td.ds-desc {
+  width: 100%;
+  max-width: 0; /* takes the room left, never more: the text is cut to it */
+}
+.datasets-table td :global(.expand-text):global(.is-open) {
+  max-width: none;
+}
+.datasets-table td.ds-desc:has(:global(.is-open)) {
+  white-space: normal;
+}

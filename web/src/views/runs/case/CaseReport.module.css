@@ -1,0 +1,58 @@
+/* views/runs/case/CaseReport: its own rules (the page's shared ones are in ../runs.module.css). */
+@media (max-width: 860px) {
+  .case :global(.card-head) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.case-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.case-counts :global(.count) b {
+  color: var(--c);
+}
+.case-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 2px;
+}
+/* Case card: header, then the grid unboxed with its readout beside it. */
+.case-head {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.case-head .case-counts {
+  gap: 16px;
+}
+/* The case's name is an h2 (under the run's h1) drawn as it was as an h3: the h3 margins, and
+   not the .card h2 letter-spacing. Two classes, to outrank .card h2. */
+.case .case-title {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  margin: 20px 0 8px;
+  letter-spacing: inherit;
+}
+.case-counts :global(.count).is-zero,
+.case-counts :global(.count).is-zero b {
+  color: var(--faint);
+  font-weight: 400;
+}
+.case-body:focus,
+.case-body tr:focus {
+  outline: none;
+}
+.case-body {
+  min-height: 0;
+  scroll-margin-top: 52px;
+}
+:global(.has-side) .case-body {
+  scroll-margin-top: 12px;
+}

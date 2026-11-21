@@ -1,0 +1,23 @@
+/* views/playground/FieldList: its own rules (the page's shared ones are in playground.module.css). */
+/* ================================================================== keys */
+.kbd-hint {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.list-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  scroll-margin-top: 80px;
+}
+.field-group + .field-group {
+  margin-top: 16px;
+}
+.field-group-head {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  padding: 4px 6px 6px;
+  border-bottom: 1px solid var(--line-strong);
+}

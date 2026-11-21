@@ -1,0 +1,12 @@
+/* components/Pager: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+/* ---- the page image, hidden until it has loaded ---- */
+.pager :global(.label) {
+  margin-right: 6px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}

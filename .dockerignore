@@ -14,3 +14,6 @@ output
 *.egg-info
 coverage.xml
 htmlcov
+# The hand-off answers are shipped, not the crops they were asked about (as in .gitignore).
+evals/handoff/*/*.png
+.env

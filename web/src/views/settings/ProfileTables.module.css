@@ -1,0 +1,4 @@
+/* views/settings/ProfileTables: its own rules (the page's shared ones are in settings.module.css). */
+.profiles-table td:global(.mono) {
+  white-space: nowrap;
+}

@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from agentic_extractor.config import NormalizationConfig
-from agentic_extractor.normalize import normalize, smart_title
+from agentic_extractor.reading.normalize import normalize, smart_title
 
 CFG = NormalizationConfig()
 
@@ -157,3 +157,35 @@ def test_normalisers_are_idempotent(kind: str) -> None:
     }
     once = normalize(kind, samples[kind], CFG).value
     assert normalize(kind, once, CFG).value == once
+
+
+def test_every_field_kind_has_a_normaliser() -> None:
+    from typing import get_args
+
+    from agentic_extractor.core.records import Kind
+    from agentic_extractor.reading.normalize import NORMALIZERS
+
+    assert set(get_args(Kind)) == set(NORMALIZERS)
+
+
+def test_a_blank_tick_box_answer_is_unknown_not_no() -> None:
+    assert normalize("bool", "", CFG).value is None
+    assert normalize("bool", "  ", CFG).value is None
+    assert normalize("bool", "no", CFG).value is False
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected", "repaired"),
+    [
+        ("José Müller", "José Müller", False),  # letters of any script are kept
+        ("ŁUKASZ DĄBROWSKI", "Łukasz Dąbrowski", False),
+        ("J0hn", "John", True),  # a digit is OCR's misreading of a letter
+        ("Jane#", "Jane", True),  # anything else is dropped, and said so
+    ],
+)
+def test_a_name_keeps_its_letters_and_repairs_out_loud(
+    raw: str, expected: str, repaired: bool
+) -> None:
+    result = normalize("name", raw, CFG)
+    assert result.value == expected and result.ok
+    assert bool(result.repairs) is repaired

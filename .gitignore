@@ -17,6 +17,8 @@ htmlcov/
 .cache/
 .agx_handoff/
 evals/reports/
+# Hand-off answers are kept (evals/handoff/<key>/answer.json and request.json), not the crops.
+evals/handoff/*/*.png
 
 # Web
 web/node_modules/

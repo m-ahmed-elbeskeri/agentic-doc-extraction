@@ -1,0 +1,192 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { MockInstance } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { api, ApiError } from "../../api/client";
+import { JOB_CANCELLED } from "../../api/pollJob";
+import { invalidateDatasets } from "../../api/queries";
+import type { Dataset, JobStatus, RunSummary } from "../../api/types";
+import { createJobs, JobsContext } from "../../session/jobs";
+import {
+  makeDataset,
+  makeDatasetCase,
+  makeDatasetInfo,
+  makeEvalResult,
+  makeJob,
+  makeMeta,
+  makeProfile,
+  makeRunSummary,
+} from "../../test/fixtures";
+import { Evaluate } from ".";
+
+beforeEach(() => {
+  history.replaceState(null, "", "/#/evaluate");
+  localStorage.clear();
+});
+
+const meta = makeMeta({ profiles: [makeProfile({ file: "offline.yaml", name: "Offline", values: {} })], tunables: [] });
+const info = (file: string, isDefault: boolean) =>
+  makeDatasetInfo({ file, name: file.replace(".yaml", ""), description: "", cases: 2, default: isDefault });
+const dataset = (file: string, ids: string[]): Dataset =>
+  makeDataset({
+    file,
+    name: file.replace(".yaml", ""),
+    cases: ids.map((id) => makeDatasetCase({ id, pages: 1, fields: 3 })),
+  });
+const DATASETS: Record<string, Dataset> = {
+  "suite.yaml": dataset("suite.yaml", ["a", "b"]),
+  "other.yaml": dataset("other.yaml", ["x", "y", "z"]),
+};
+
+/** An earlier run of the Offline profile on `dataset`. */
+const past = (name: string, dataset: string, elapsed: number, cases: RunSummary["cases"] = []) =>
+  makeRunSummary({ name, config: { file: "offline.yaml", dataset_file: dataset }, elapsed_s: elapsed, usd: 0, cases });
+
+function renderEvaluate(runs: RunSummary[] = []) {
+  vi.spyOn(api, "datasets").mockResolvedValue([info("suite.yaml", true), info("other.yaml", false)]);
+  vi.spyOn(api, "dataset").mockImplementation(async (file) => {
+    const found = DATASETS[file ?? "suite.yaml"];
+    if (!found) throw new Error(`unknown dataset ${file}`);
+    return found;
+  });
+  vi.spyOn(api, "runs").mockResolvedValue(runs);
+  const evaluate = vi.spyOn(api, "evaluateJob").mockResolvedValue(makeEvalResult({ name: "run-1" }));
+  const onOpenRun = vi.fn();
+  const page = (
+    <JobsContext.Provider value={createJobs()}>
+      <Evaluate meta={meta} onOpenRun={onOpenRun} />
+    </JobsContext.Provider>
+  );
+  render(page);
+  return { evaluate, onOpenRun, page };
+}
+/** Hold the evaluation job: the test reports its summaries and ends it, as the server would. */
+function holdJob(evaluate: MockInstance<typeof api.evaluateJob>) {
+  let update!: (job: JobStatus) => void;
+  let end!: (failure: unknown) => void;
+  evaluate.mockImplementation(
+    (_body, onUpdate) =>
+      new Promise((_resolve, reject) => {
+        update = (job) => onUpdate?.(job);
+        end = reject;
+      }),
+  );
+  return { update: (job: JobStatus) => update(job), end: (failure: unknown) => end(failure) };
+}
+/** The summary under the setup, once the dataset is in: its name and case count. */
+const summary = (text: RegExp) => screen.findByText(text);
+const runButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Run evaluation" });
+
+describe("Evaluate", () => {
+  it("runs every case of the chosen dataset, naming none", async () => {
+    const { evaluate, onOpenRun } = renderEvaluate();
+    expect(await summary(/suite: 2 cases · Offline/)).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull(); // no cases to pick
+    fireEvent.click(runButton());
+    await waitFor(() => expect(onOpenRun).toHaveBeenCalledWith("run-1"));
+    const sent = evaluate.mock.calls[0]?.[0];
+    expect(sent).toMatchObject({ dataset_file: "suite.yaml", profile: "offline.yaml" });
+    expect(sent).not.toHaveProperty("cases");
+  });
+
+  it("runs another dataset once it is chosen, counting its cases", async () => {
+    const { evaluate } = renderEvaluate();
+    await summary(/suite: 2 cases/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Dataset" }), { target: { value: "other.yaml" } });
+    expect(await summary(/other: 3 cases/)).toBeTruthy();
+    fireEvent.click(runButton());
+    await waitFor(() => expect(evaluate).toHaveBeenCalled());
+    expect(evaluate.mock.calls[0]?.[0]).toMatchObject({ dataset_file: "other.yaml" });
+  });
+
+  it("says what the running evaluation was asked to do, whatever the pickers show on return", async () => {
+    const { evaluate, page } = renderEvaluate();
+    holdJob(evaluate);
+    await summary(/suite: 2 cases/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Dataset" }), { target: { value: "other.yaml" } });
+    await summary(/other: 3 cases/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Run label" }), { target: { value: "night" } });
+    fireEvent.click(runButton());
+    expect(await screen.findByText(`Running Offline on other, labelled "night"`)).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe(""); // this run's, now gone
+    cleanup(); // leave the page, the job still running in App's jobs, and come back
+    render(page);
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe(""); // the form afresh
+    expect(await screen.findByText(`Running Offline on other, labelled "night"`)).toBeTruthy();
+  });
+
+  it("cannot run a dataset with no cases", async () => {
+    renderEvaluate();
+    vi.mocked(api.dataset).mockResolvedValue(dataset("suite.yaml", []));
+    act(() => invalidateDatasets());
+    expect(await summary(/suite: 0 cases/)).toBeTruthy();
+    expect(runButton().getAttribute("aria-disabled")).toBe("true"); // off, but still focusable
+  });
+
+  it("shows the job's place in the queue, then the case it is on", async () => {
+    const { evaluate } = renderEvaluate();
+    const held = holdJob(evaluate);
+    await summary(/suite: 2 cases/);
+    fireEvent.click(runButton());
+    act(() => held.update(makeJob({ id: "e1", kind: "eval", status: "queued", position: 2 })));
+    expect(screen.getByRole("button", { name: /Queued, 2 ahead/ })).toBeTruthy();
+    expect(screen.getByText("Waiting in the queue")).toBeTruthy();
+    act(() => held.update(makeJob({ id: "e1", kind: "eval", status: "running", progress: "case 1 of 2: small" })));
+    expect(screen.getByRole("button", { name: /Running/ })).toBeTruthy();
+    expect(screen.getByText("case 1 of 2: small")).toBeTruthy();
+  });
+
+  it("cancels the job on the server, says it is stopping, then that it was cancelled", async () => {
+    const { evaluate, onOpenRun } = renderEvaluate();
+    const held = holdJob(evaluate);
+    const cancel = vi.spyOn(api, "cancelJob").mockResolvedValue(makeJob({ status: "running", stopping: true }));
+    await summary(/suite: 2 cases/);
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(runButton());
+    act(() => held.update(makeJob({ id: "e1", kind: "eval", status: "running" })));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(cancel).toHaveBeenCalledWith("e1");
+    // Still running until the server stops it: no second run can start meanwhile.
+    expect(screen.getByRole("button", { name: /Stopping/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: "Cancel" }).getAttribute("aria-disabled")).toBe("true");
+    await act(async () => held.end(new ApiError(200, "cancelled while it ran", JOB_CANCELLED)));
+    expect(screen.getByText(/Cancelled: the evaluation stopped, and no run was saved/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(onOpenRun).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull(); // a cancel is not a failure
+  });
+
+  it("estimates from the last run of the pipeline on this dataset's file", async () => {
+    // Newest first: the run on another dataset of the same name must not be taken.
+    renderEvaluate([past("elsewhere", "other.yaml", 99), past("here", "suite.yaml", 12)]);
+    expect(await screen.findByText(/last run of this pipeline took 12/)).toBeTruthy();
+  });
+
+  it("scales the estimate to the dataset's case count when the last run scored fewer", async () => {
+    const one = makeRunSummary().cases.slice(0, 1);
+    renderEvaluate([past("subset", "suite.yaml", 10, one)]);
+    expect(
+      await screen.findByText(/about 20(.0)? ?s and .* for 2 cases, by the last run of this pipeline/),
+    ).toBeTruthy();
+  });
+
+  it("shows a failed dataset and a failed run, both", async () => {
+    const { evaluate } = renderEvaluate();
+    await summary(/suite: 2 cases/);
+    evaluate.mockRejectedValue(new Error("the run failed"));
+    fireEvent.click(screen.getByRole("button", { name: "Run evaluation" }));
+    expect(await screen.findByText("the run failed")).toBeTruthy();
+    vi.mocked(api.dataset).mockRejectedValue(new Error("other.yaml is unreadable"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Dataset" }), { target: { value: "other.yaml" } });
+    expect(await screen.findByText("Could not load the dataset: other.yaml is unreadable")).toBeTruthy();
+    expect(screen.getByText("the run failed")).toBeTruthy();
+  });
+
+  it("loads the runs again on each visit, for runs made from the command line", async () => {
+    const { page } = renderEvaluate();
+    await waitFor(() => expect(api.runs).toHaveBeenCalledTimes(1));
+    cleanup();
+    render(page);
+    await waitFor(() => expect(api.runs).toHaveBeenCalledTimes(2));
+  });
+});

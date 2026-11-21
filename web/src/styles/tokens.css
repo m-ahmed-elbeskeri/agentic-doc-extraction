@@ -1,0 +1,47 @@
+/*
+  Agentic Extractor UI.
+  Flat, light, paper-toned. One accent: ballpoint blue, the colour of the pen ink the
+  extractor looks for. Status colours are for status only. Sizes come from the --fs-* and --r-* tokens.
+*/
+
+/* Design tokens: colours, type scale, radii. */
+
+:root {
+  --bg: #f4f3ef;
+  --surface: #fcfbf8;
+  --surface-2: #efede7;
+  --line: #e0dcd2;
+  --line-strong: #c4beb1;
+  --text: #1c1b18;
+  --muted: #5e5a51;
+  --faint: #736d61;
+  --ink: #1f3f99;
+  --ink-hover: #18327c;
+  --ink-soft: #e7ecf7;
+  --ink-flash: #cfd9f2;
+  --good: #2c6a3a;
+  --good-soft: #e2eee3;
+  --good-mid: #9fbfa5;
+  --warn: #8f5c0b;
+  --warn-soft: #f4e9d5;
+  --warn-mid: #b07a12;
+  --bad: #a3271f;
+  --bad-soft: #f6e2df;
+  --bad-line: #e4b8b2;
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --fs-2xl: 22px;
+  --fs-3xl: 26px;
+  --r-xs: 3px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --control-h: 32px;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Menlo", "Consolas", monospace;
+  color-scheme: light;
+}

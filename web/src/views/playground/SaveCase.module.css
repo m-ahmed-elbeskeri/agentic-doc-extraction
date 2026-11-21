@@ -1,0 +1,32 @@
+/* views/playground/SaveCase: its own rules (the page's shared ones are in playground.module.css). */
+/* ---- save the result as a labelled case (SaveCase, under Ground truth) ---- */
+.save-case {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.save-case form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-self: stretch;
+}
+.save-case form[hidden] {
+  display: none;
+}
+.save-case :global(.form-grid) {
+  align-self: stretch;
+}
+.save-case :global(.alert) ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.save-case-foot {
+  display: flex;
+  gap: 8px;
+  align-self: flex-end;
+}

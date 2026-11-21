@@ -1,0 +1,88 @@
+/* views/runs/run/CompareBar: its own rules (the page's shared ones are in ../runs.module.css). */
+.compare-control select {
+  min-width: 280px;
+}
+.compare-bar-run select {
+  max-width: 460px;
+}
+@media (max-width: 860px) {
+  .compare-control select {
+    min-width: 0;
+  }
+}
+@media (max-width: 600px) {
+  .compare-bar-run select {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+.compare-bar-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: -4px;
+}
+.compare-bar-run .compare-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.compare-bar-run .compare-control select {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 860px) {
+  .compare-control {
+    width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .compare-bar-run .compare-control {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+  }
+}
+.compare-list dt {
+  font-weight: 600;
+}
+.compare-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.compare-info p {
+  margin: 0;
+}
+/* Compare: actions beside the picker, A/B and differences as a short key list. */
+.compare-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+/* Why the compared run is missing, level with the Stop comparing button beside it. */
+.compare-error {
+  align-self: center;
+}
+.compare-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.compare-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 14px;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .compare-list {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+import logging
+import os
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 from agentic_extractor.config import Settings, load_settings
+from agentic_extractor.core.records import BBox, FieldCandidate, Kind, Page
+from agentic_extractor.core.state import DocumentState
+from agentic_extractor.forms import form_contract, load_template
 from agentic_extractor.vlm import VlmClient, VlmRequest, VlmResponse
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,12 +33,48 @@ def full_pdf() -> Path:
 
 @pytest.fixture(scope="session")
 def small_golden() -> dict[str, Any]:
-    return json.loads((GOLDEN / "DataExtractionSmallForTest.golden.json").read_text("utf-8"))
+    golden: dict[str, Any] = json.loads(
+        (GOLDEN / "DataExtractionSmallForTest.golden.json").read_text("utf-8")
+    )
+    return golden
 
 
 @pytest.fixture(scope="session")
 def full_golden() -> dict[str, Any]:
-    return json.loads((GOLDEN / "DataExtraction.golden.json").read_text("utf-8"))
+    golden: dict[str, Any] = json.loads((GOLDEN / "DataExtraction.golden.json").read_text("utf-8"))
+    return golden
+
+
+@pytest.fixture(autouse=True)
+def _logging_restored() -> Iterator[None]:
+    """The CLI replaces the root logger's handlers (``basicConfig(force=True)``) with one on
+    the stderr pytest captures and later closes: put the originals back after each test."""
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
+    yield
+    for handler in root.handlers:
+        if handler not in handlers:
+            handler.close()
+    root.handlers[:] = handlers
+    root.setLevel(level)
+
+
+@pytest.fixture(autouse=True)
+def _environ_restored() -> Iterator[None]:
+    """Each test leaves os.environ as it found it (the CLI loads the project's .env; the
+    Settings API sets variables), so no test sees another's."""
+    saved = dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(saved)
+
+
+@pytest.fixture(autouse=True)
+def _no_api_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A developer's AGX_API_TOKEN must not make the server tests' writes 401, and the test
+    client's host name (``testserver``) is answered."""
+    monkeypatch.delenv("AGX_API_TOKEN", raising=False)
+    monkeypatch.setenv("AGX_ALLOWED_HOSTS", "testserver")
 
 
 @pytest.fixture
@@ -46,6 +88,47 @@ def settings(tmp_path: Path) -> Settings:
         },
         environ={},
     )
+
+
+def make_state(
+    values: Mapping[str, tuple[Any, Kind]] | None = None,
+    *,
+    conf: float = 0.95,
+    settings: Settings | None = None,
+    pages: int = 0,
+    boxes: Mapping[str, BBox] | None = None,
+    source: str = "test",
+) -> DocumentState:
+    """A blackboard as the agents before the one under test would have left it, without a PDF.
+
+    ``values`` maps output paths to ``(value, normaliser kind)``. Every template section counts
+    as found. ``pages`` adds that many blank white page images (for agents that crop), and a
+    path in ``boxes`` gets that bounding box on page 1, as if the rules extractor had read it.
+    """
+    template = load_template("aj_bell_bare_trust")
+    state = DocumentState(
+        Path("x.pdf"), settings or Settings(), template, form_contract(template.id)
+    )
+    state.sections_found = [s.key for s in state.template.sections]
+    state.pages = [
+        Page(number=n, image=np.full((400, 300, 3), 255, dtype=np.uint8))
+        for n in range(1, pages + 1)
+    ]
+    boxes = boxes or {}
+    for path, (value, kind) in (values or {}).items():
+        box = boxes.get(path)
+        state.candidates[path] = FieldCandidate(
+            path, value, conf, source, kind=kind, page=1 if box else None, bbox=box
+        )
+    return state
+
+
+def issue_codes(state: DocumentState) -> dict[str, set[str | None]]:
+    """``{code: {paths}}`` of the issues on the blackboard."""
+    out: dict[str, set[str | None]] = {}
+    for issue in state.issues:
+        out.setdefault(issue.code, set()).add(issue.path)
+    return out
 
 
 class FakeVlm(VlmClient):

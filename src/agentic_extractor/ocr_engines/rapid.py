@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import os
-import threading
+import queue
 from importlib.metadata import version as pkg_version
 from typing import Any
 
 from agentic_extractor.config import OcrConfig
+from agentic_extractor.core.records import RGBImage
 from agentic_extractor.ocr_engines.base import OcrEngine, RawLine
-from agentic_extractor.types import RGBImage
 
 
 class RapidOcrEngine(OcrEngine):
@@ -17,23 +17,25 @@ class RapidOcrEngine(OcrEngine):
 
     def __init__(self, config: OcrConfig) -> None:
         self._config = config
-        self._local = threading.local()  # one ONNX session set per worker thread
+        # Idle ONNX session sets. A RapidOCR instance is used by one thread at a time, so a call
+        # takes one (or builds one when all are busy) and puts it back. They outlive the worker
+        # threads of any one run, so later documents reuse them instead of reloading the models.
+        self._idle: queue.SimpleQueue[Any] = queue.SimpleQueue()
 
     @property
     def version(self) -> str:
         return f"rapidocr-onnxruntime=={pkg_version('rapidocr-onnxruntime')}"
 
-    def _engine(self) -> Any:
-        engine = getattr(self._local, "engine", None)
-        if engine is None:
-            from rapidocr_onnxruntime import RapidOCR
+    def cache_identity(self) -> tuple[object, ...]:
+        return (*super().cache_identity(), self._config.rapidocr_options)
 
-            # Pass-through of RapidOCR config keys (global keys as-is, detector keys
-            # prefixed `det_`, recogniser keys `rec_`), e.g. {"text_score": 0.3}.
-            options = {**self._threads(), **self._config.rapidocr_options}
-            engine = RapidOCR(**options)
-            self._local.engine = engine
-        return engine
+    def _new_session(self) -> Any:
+        from rapidocr_onnxruntime import RapidOCR
+
+        # Pass-through of RapidOCR config keys (global keys as-is, detector keys
+        # prefixed `det_`, recogniser keys `rec_`), e.g. {"text_score": 0.3}.
+        options = {**self._threads(), **self._config.rapidocr_options}
+        return RapidOCR(**options)
 
     def _threads(self) -> dict[str, int]:
         """Bounded ONNX threads: by default every session uses all cores, so a few workers
@@ -43,7 +45,14 @@ class RapidOcrEngine(OcrEngine):
         return {"intra_op_num_threads": per, "inter_op_num_threads": 1}
 
     def recognize(self, image: RGBImage) -> list[RawLine]:
-        result, _elapsed = self._engine()(image)
+        try:
+            session = self._idle.get_nowait()
+        except queue.Empty:
+            session = self._new_session()
+        try:
+            result, _elapsed = session(image)
+        finally:
+            self._idle.put(session)
         lines: list[RawLine] = []
         for box, text, score in result or []:
             xs = [float(p[0]) for p in box]

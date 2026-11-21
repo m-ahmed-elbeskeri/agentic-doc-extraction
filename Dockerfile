@@ -6,7 +6,7 @@
 #   runtime  - slim, non-root image serving the web app + API (or running the CLI)
 #
 #   docker build -t agentic-extractor .
-#   docker run --rm -p 8000:8000 agentic-extractor                 # web app on :8000
+#   docker run --rm -p 127.0.0.1:8000:8000 agentic-extractor       # web app on this machine
 #   docker run --rm agentic-extractor extract data/DataExtraction.pdf -s rules
 
 # ----------------------------------------------------------------------------- web
@@ -45,7 +45,10 @@ RUN mkdir -p /app/.cache /app/output /app/evals/reports && chown -R agx:agx /app
 # --chown on COPY (not a later `chown -R`, which would duplicate every file into a new layer).
 COPY --chown=agx:agx --from=builder /app/.venv /app/.venv
 COPY --chown=agx:agx configs ./configs
-COPY --chown=agx:agx evals/suite.yaml ./evals/suite.yaml
+COPY --chown=agx:agx evals/suite.yaml evals/smoke.yaml ./evals/
+# The kept model answers behind the hand-off profiles (configs/handoff-*.yaml); the crops they
+# were asked about are left out (.dockerignore), as in git.
+COPY --chown=agx:agx evals/handoff ./evals/handoff
 COPY --chown=agx:agx evals/golden ./evals/golden
 COPY --chown=agx:agx evals/baselines ./evals/baselines
 COPY --chown=agx:agx data ./data
@@ -59,6 +62,9 @@ USER agx
 RUN python -c "import rapidocr_onnxruntime, agentic_extractor.server; print('ok')"
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
-  CMD curl -fsS http://127.0.0.1:8000/api/meta >/dev/null || exit 1
+  CMD curl -fsS http://127.0.0.1:8000/api/health >/dev/null || exit 1
 ENTRYPOINT ["agx"]
-CMD ["serve", "--host", "0.0.0.0", "--port", "8000"]
+# Inside the container the server must listen on 0.0.0.0 for the published port to reach it,
+# so it is started with --insecure (no token needed). Publish the port on the host's loopback
+# (-p 127.0.0.1:8000:8000, as docker-compose.yml does), or set AGX_API_TOKEN before exposing it.
+CMD ["serve", "--host", "0.0.0.0", "--port", "8000", "--insecure"]

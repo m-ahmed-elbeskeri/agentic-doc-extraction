@@ -1,0 +1,59 @@
+{
+  "model": "claude-haiku-5-5",
+  "schema_name": "extract_security_information",
+  "system": "You are a specialist agent in a document-processing pipeline for UK financial-services\napplication forms. You read scanned pages (often handwritten in block capitals) and return\nexactly what the applicant wrote, as JSON matching the provided schema.\n\nTranscription rules:\n1. Report what is written in each box. Do not correct, reorder or infer values from other\n   fields: if a forename was written in the Surname box, return it as written. Downstream\n   validation compares fields and flags inconsistencies for a human.\n2. A crossed-out or scribbled-over word is a deletion: leave it out.\n3. Title lines \"Dr / Mr / Mrs / Miss / Ms / Other\": applicants strike through the options\n   that do NOT apply. Return the single option left un-struck, or a value written beside\n   the line. If nothing is struck or written, return null.\n4. Tick boxes: a tick, cross or scribble in the box means selected. For a Yes/No pair,\n   return true when Yes is marked, false when No is marked, null when neither is.\n   A standalone box is true when marked and false when empty.\n5. Dates are UK day-first; return ISO 8601 (YYYY-MM-DD).\n6. Blank boxes are null. Never invent, guess or \"complete\" data that is not on the page.\n7. Disambiguate look-alike glyphs using the field's format: a National Insurance number is\n   2 letters + 6 digits + 1 letter (so \"N1...\" is \"NI...\"); account numbers and sort codes are\n   digits only; postcodes follow UK postcode structure.\n8. Formatting: phone numbers as digits only (keep a leading +); sort code as NN-NN-NN;\n   postcode upper-case with a space before the last three characters; countries as full\n   English names (\"UK\" -> \"United Kingdom\"); email addresses lower-case.\n",
+  "prompt": "Form: AJ Bell Bare trust Dealing account application form\nTask: extract `security_information` from the attached page image(s): page 6.\nSections in scope: Section G - Username and security questions.\n\n\nMachine OCR of the same region is listed below as a hint only. It is often wrong on\nhandwriting and on ticks/strike-throughs - trust the images. Each line is\n`[page] (x, y) text` with x, y as fractions of the page size.\n\n[6] (0.08, 0.24) Section G - Username and security question for your online account\n[6] (0.07, 0.28) Create the username for the applicant\n[6] (0.07, 0.30) o   s\n[6] (0.07, 0.32) Please enter the username in the box below. If the username is already in use then we will suggest some alternatives for you.\n[6] (0.07, 0.34) For your security, please ensure that you memorise the username.\n[6] (0.07, 0.36) Username\n[6] (0.10, 0.38) Janedoetrusfee\n[6] (0.07, 0.40) If you want to discuss your account over the telephone, we may also ask you to answer the two questions below. Please tell us:\n[6] (0.07, 0.43) Yourmother'smaidenname\n[6] (0.50, 0.43) The name of your first school\n[6] (0.52, 0.45) S+.PauIPoimary School,liverpo\n[6] (0.11, 0.45) Lucy Doe\n\nAnswer in the required output format. Use null for anything blank.\n",
+  "images": [
+    {
+      "file": "image-1.png",
+      "label": "Page 6:"
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "security_information": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "security_questions": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mother_maiden_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "first_school_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "mother_maiden_name",
+              "first_school_name"
+            ]
+          }
+        },
+        "required": [
+          "username",
+          "security_questions"
+        ]
+      }
+    },
+    "required": [
+      "security_information"
+    ],
+    "additionalProperties": false
+  }
+}

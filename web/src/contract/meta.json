@@ -1,0 +1,1398 @@
+{
+  "version": "<version>",
+  "strategies": [
+    "auto",
+    "rules",
+    "vlm",
+    "hybrid"
+  ],
+  "profiles": [
+    {
+      "file": "baml-claude.yaml",
+      "name": "Hybrid, Claude via BAML",
+      "description": "Hybrid pipeline with typed BAML functions and schema-aligned parsing.",
+      "strategy": "hybrid",
+      "provider": "baml",
+      "model": "claude-opus-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": false,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "baml",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "baml-ollama.yaml",
+      "name": "Hybrid, local Ollama via BAML",
+      "description": "Hybrid pipeline against a local open-weights VLM. Nothing leaves the machine.",
+      "strategy": "hybrid",
+      "provider": "baml",
+      "model": "qwen2.5vl:7b",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "qwen2.5vl:7b",
+        "vlm.provider": "baml",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "default.yaml",
+      "name": "Defaults",
+      "description": "Every setting at its default: the offline rules strategy (no model, nothing leaves the machine).",
+      "strategy": "rules",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [],
+        "recheck": [],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "handoff-cascade.yaml",
+      "name": "Hybrid cascade, hand-off",
+      "description": "Offline first; Haiku reviews the flagged crops and its unsure answers go to Sonnet. Re-run until nothing is waiting. Timing means nothing here; cost is an estimate.",
+      "strategy": "hybrid",
+      "provider": "handoff",
+      "model": "claude-haiku-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "ocr_cross_check",
+            "role": "A second, independent OCR read; a disagreement flags the field"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          },
+          {
+            "name": "vlm_escalation",
+            "role": "A stronger model re-reads the answers the reviewer was unsure of"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-haiku-5-5",
+        "vlm.provider": "handoff",
+        "vlm.effort": null,
+        "pipeline.review_confidence_threshold": 0.9,
+        "pipeline.max_review_rounds": 2,
+        "ocr.dpi": 200,
+        "ocr.cross_check": true,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "handoff-hybrid.yaml",
+      "name": "Hybrid, hand-off review",
+      "description": "Offline first, then the flagged fields go out as image crops to be answered by hand or by another agent. Re-run until nothing is waiting. Timing means nothing here; cost is an estimate.",
+      "strategy": "hybrid",
+      "provider": "handoff",
+      "model": "claude-opus-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "handoff",
+        "vlm.effort": null,
+        "pipeline.review_confidence_threshold": 0.9,
+        "pipeline.max_review_rounds": 2,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "handoff-vlm.yaml",
+      "name": "Hand-off reads everything",
+      "description": "The vision pipeline with no API: requests are written to a folder and answered by hand or by another agent. Re-run until nothing is waiting. Timing means nothing here; cost is an estimate.",
+      "strategy": "vlm",
+      "provider": "handoff",
+      "model": "claude-opus-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "vlm_extractor",
+            "role": "A vision model reads each section from its page images"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [],
+        "recheck": [],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "handoff",
+        "vlm.effort": null,
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "hybrid-cascade.yaml",
+      "name": "Hybrid cascade, Claude",
+      "description": "Offline first; Haiku rechecks flagged fields as image crops and passes the answers it is unsure of to Sonnet. About half the cost of Sonnet reviewing everything.",
+      "strategy": "hybrid",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "ocr_cross_check",
+            "role": "A second, independent OCR read; a disagreement flags the field"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          },
+          {
+            "name": "vlm_escalation",
+            "role": "A stronger model re-reads the answers the reviewer was unsure of"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": false,
+      "values": {
+        "vlm.model": "claude-haiku-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": null,
+        "pipeline.review_confidence_threshold": 0.9,
+        "pipeline.max_review_rounds": 2,
+        "ocr.dpi": 200,
+        "ocr.cross_check": true,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "hybrid-claude.yaml",
+      "name": "Hybrid, Claude",
+      "description": "Offline first, then Claude rechecks flagged fields and any read below 0.9 confidence, as image crops. Up to 2 review rounds.",
+      "strategy": "hybrid",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": false,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.9,
+        "pipeline.max_review_rounds": 2,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "litellm-gemini.yaml",
+      "name": "Hybrid, Gemini via LiteLLM",
+      "description": "Hybrid pipeline with Gemini 2.5 Pro.",
+      "strategy": "hybrid",
+      "provider": "litellm",
+      "model": "gemini/gemini-2.5-pro",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": false,
+      "values": {
+        "vlm.model": "gemini/gemini-2.5-pro",
+        "vlm.provider": "litellm",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "litellm-ollama.yaml",
+      "name": "Hybrid, local Ollama via LiteLLM",
+      "description": "Hybrid pipeline with a local Qwen2.5-VL served by Ollama.",
+      "strategy": "hybrid",
+      "provider": "litellm",
+      "model": "ollama/qwen2.5vl:7b",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "ollama/qwen2.5vl:7b",
+        "vlm.provider": "litellm",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "litellm-openai.yaml",
+      "name": "Hybrid, OpenAI via LiteLLM",
+      "description": "Hybrid pipeline with an OpenAI vision model (gpt-4.1).",
+      "strategy": "hybrid",
+      "provider": "litellm",
+      "model": "gpt-4.1",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": false,
+      "values": {
+        "vlm.model": "gpt-4.1",
+        "vlm.provider": "litellm",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "offline-300dpi.yaml",
+      "name": "Offline, 300 dpi",
+      "description": "Offline pipeline with pages rendered at 300 dpi instead of 200.",
+      "strategy": "rules",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [],
+        "recheck": [],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 300,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "offline-crosscheck.yaml",
+      "name": "Offline + cross-check",
+      "description": "The offline pipeline plus a second OCR read of every handwritten answer. Same values; any field the two reads disagree on is flagged, so no mistake goes unnoticed. About 45s slower cold.",
+      "strategy": "rules",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "ocr_cross_check",
+            "role": "A second, independent OCR read; a disagreement flags the field"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [],
+        "recheck": [],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": true,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "offline.yaml",
+      "name": "Offline",
+      "description": "OCR, template rules and pixel checks. Deterministic, free, no API key. What CI runs.",
+      "strategy": "rules",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [],
+        "recheck": [],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    },
+    {
+      "file": "tracing-langfuse.yaml",
+      "name": "Tracing to Langfuse",
+      "description": "Default pipeline, with every run traced to Langfuse over OTLP.",
+      "strategy": "rules",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "tracing": true,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [],
+        "recheck": [],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "tracing-langfuse.yaml"
+      }
+    },
+    {
+      "file": "tracing-langsmith.yaml",
+      "name": "Tracing to LangSmith",
+      "description": "Default pipeline, with every run traced to LangSmith over OTLP.",
+      "strategy": "rules",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "tracing": true,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [],
+        "recheck": [],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "tracing-langsmith.yaml"
+      }
+    },
+    {
+      "file": "tracing-phoenix.yaml",
+      "name": "Tracing to Phoenix",
+      "description": "Default pipeline, with every run traced to a local Arize Phoenix.",
+      "strategy": "rules",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "tracing": true,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [],
+        "recheck": [],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": true,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "tracing-phoenix.yaml"
+      }
+    },
+    {
+      "file": "vlm-claude.yaml",
+      "name": "Claude reads everything",
+      "description": "Claude extracts every section from page images, one parallel request per section.",
+      "strategy": "vlm",
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "vlm_extractor",
+            "role": "A vision model reads each section from its page images"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [],
+        "recheck": [],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": false,
+      "values": {
+        "vlm.model": "claude-opus-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": "high",
+        "pipeline.review_confidence_threshold": 0.75,
+        "pipeline.max_review_rounds": 1,
+        "ocr.dpi": 200,
+        "ocr.cross_check": false,
+        "tracing": "off"
+      }
+    }
+  ],
+  "profile_order": [
+    "offline.yaml",
+    "hybrid-cascade.yaml",
+    "vlm-claude.yaml",
+    "default.yaml"
+  ],
+  "default_profile": null,
+  "tunables": [
+    {
+      "key": "vlm.model",
+      "label": "Model",
+      "type": "text",
+      "group": "Model",
+      "model_only": true
+    },
+    {
+      "key": "vlm.provider",
+      "label": "Provider",
+      "type": "select",
+      "options": [
+        "anthropic",
+        "litellm",
+        "baml",
+        "handoff"
+      ],
+      "group": "Model",
+      "model_only": true
+    },
+    {
+      "key": "vlm.effort",
+      "label": "Effort",
+      "type": "select",
+      "options": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "group": "Model",
+      "help": "Claude only: how much the model reasons before answering.",
+      "model_only": true
+    },
+    {
+      "key": "pipeline.review_confidence_threshold",
+      "label": "Review below confidence",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "group": "Pipeline",
+      "help": "Hybrid: fields under this confidence get a second look from the model.",
+      "model_only": true
+    },
+    {
+      "key": "pipeline.max_review_rounds",
+      "label": "Review rounds",
+      "type": "number",
+      "min": 0,
+      "max": 5,
+      "step": 1,
+      "group": "Pipeline",
+      "model_only": true
+    },
+    {
+      "key": "ocr.dpi",
+      "label": "OCR resolution (dpi)",
+      "type": "number",
+      "min": 100,
+      "max": 400,
+      "step": 50,
+      "group": "OCR",
+      "model_only": false
+    },
+    {
+      "key": "ocr.cross_check",
+      "label": "Cross-check: a second OCR read",
+      "type": "bool",
+      "group": "OCR",
+      "help": "Re-read each handwritten answer from its own crop; where the two reads disagree, the field is flagged (no silent errors on the golden set, about 45s slower).",
+      "model_only": false
+    },
+    {
+      "key": "tracing",
+      "label": "Send traces to",
+      "type": "select",
+      "options": [
+        {
+          "value": "off",
+          "label": "Nowhere"
+        },
+        {
+          "value": "tracing-langfuse.yaml",
+          "label": "Langfuse"
+        },
+        {
+          "value": "tracing-langsmith.yaml",
+          "label": "LangSmith"
+        },
+        {
+          "value": "tracing-phoenix.yaml",
+          "label": "Phoenix"
+        }
+      ],
+      "group": "Tracing",
+      "help": "Export OpenTelemetry spans for this run (destinations: configs/tracing-*.yaml).",
+      "model_only": false
+    }
+  ],
+  "tracing": {
+    "enabled": false,
+    "endpoint": "http://localhost:6006/v1/traces"
+  },
+  "samples": [
+    "DataExtraction.pdf",
+    "DataExtractionSmallForTest.pdf"
+  ],
+  "default_sample": "DataExtraction.pdf",
+  "vlm": {
+    "provider": "anthropic",
+    "model": "claude-opus-5-5",
+    "credentials": false
+  },
+  "template": {
+    "id": "aj_bell_bare_trust",
+    "name": "AJ Bell Bare trust Dealing account application form",
+    "sections": [
+      {
+        "key": "trust",
+        "title": "Section A - Details of trust and registration"
+      },
+      {
+        "key": "donor",
+        "title": "Section B - Details of donor"
+      },
+      {
+        "key": "trustee_1",
+        "title": "Section C - First individual trustee"
+      },
+      {
+        "key": "trustee_2",
+        "title": "Section D - Second individual trustee"
+      },
+      {
+        "key": "beneficiary",
+        "title": "Section E - Details of beneficiary"
+      },
+      {
+        "key": "bank",
+        "title": "Section F - Nominated bank account"
+      },
+      {
+        "key": "security",
+        "title": "Section G - Username and security questions"
+      },
+      {
+        "key": "declarations",
+        "title": "Section H - Declarations"
+      },
+      {
+        "key": "privacy",
+        "title": "Data privacy statement & communications"
+      },
+      {
+        "key": "signature_1",
+        "title": "Trustee 1 signature block"
+      },
+      {
+        "key": "signature_2",
+        "title": "Trustee 2 signature block"
+      },
+      {
+        "key": "appendix",
+        "title": "Next steps / nationality table"
+      }
+    ],
+    "groups": {
+      "trust_registration_details": "Trust registration",
+      "donor_details": "Donor",
+      "trustee_details[0]": "Trustee 1",
+      "trustee_details[1]": "Trustee 2",
+      "beneficiary_details": "Beneficiary",
+      "nominated_bank_account": "Bank account",
+      "security_information": "Security",
+      "data_privacy_statement": "Consent and signatures"
+    },
+    "labels": {
+      "trustee_signatures": "Signature",
+      "not_born_in_uk": "Non-UK",
+      "HMRC_unique_reference_number": "HMRC reference (URN)",
+      "security_questions": ""
+    },
+    "acronyms": [
+      "aj",
+      "hmrc",
+      "ni",
+      "uk"
+    ],
+    "fields": 90
+  },
+  "folders": {
+    "configs_dir": "configs",
+    "suite_dir": "evals",
+    "reports_dir": "evals/reports"
+  }
+}

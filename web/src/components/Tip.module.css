@@ -1,0 +1,52 @@
+/* components/Tip: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+:global(.table) th button:global(.sort).has-tip {
+  cursor: pointer;
+}
+/* ---- header tooltips (components/Tip.tsx: Tip, Th) ---- */
+.has-tip {
+  text-decoration: underline dotted var(--faint);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.has-tip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+.tip-pop {
+  position: fixed;
+  z-index: 1000;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  background: var(--text);
+  color: var(--surface);
+  font: 400 var(--fs-sm)/1.45 var(--sans);
+  text-transform: none;
+  letter-spacing: normal;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+.tip-pop[hidden] {
+  display: none;
+}
+
+/* A tooltip trigger is a button for keyboard focus, but reads as the text it explains. */
+button.tip-trigger {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: help;
+}
+button.tip-trigger:hover {
+  background: none;
+}

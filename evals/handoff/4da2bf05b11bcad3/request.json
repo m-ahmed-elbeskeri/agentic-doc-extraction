@@ -1,0 +1,149 @@
+{
+  "model": "claude-opus-5-5",
+  "schema_name": "review",
+  "system": "You are a specialist agent in a document-processing pipeline for UK financial-services\napplication forms. You read scanned pages (often handwritten in block capitals) and return\nexactly what the applicant wrote, as JSON matching the provided schema.\n\nTranscription rules:\n1. Report what is written in each box. Do not correct, reorder or infer values from other\n   fields: if a forename was written in the Surname box, return it as written. Downstream\n   validation compares fields and flags inconsistencies for a human.\n2. A crossed-out or scribbled-over word is a deletion: leave it out.\n3. Title lines \"Dr / Mr / Mrs / Miss / Ms / Other\": applicants strike through the options\n   that do NOT apply. Return the single option left un-struck, or a value written beside\n   the line. If nothing is struck or written, return null.\n4. Tick boxes: a tick, cross or scribble in the box means selected. For a Yes/No pair,\n   return true when Yes is marked, false when No is marked, null when neither is.\n   A standalone box is true when marked and false when empty.\n5. Dates are UK day-first; return ISO 8601 (YYYY-MM-DD).\n6. Blank boxes are null. Never invent, guess or \"complete\" data that is not on the page.\n7. Disambiguate look-alike glyphs using the field's format: a National Insurance number is\n   2 letters + 6 digits + 1 letter (so \"N1...\" is \"NI...\"); account numbers and sort codes are\n   digits only; postcodes follow UK postcode structure.\n8. Formatting: phone numbers as digits only (keep a leading +); sort code as NN-NN-NN;\n   postcode upper-case with a space before the last three characters; countries as full\n   English names (\"UK\" -> \"United Kingdom\"); email addresses lower-case.\n",
+  "prompt": "Form: AJ Bell Bare trust Dealing account application form\nYou are the review agent. The validation agent flagged the fields below as doubtful.\nEach field has a labelled image crop of the region where its answer is written (with the\nprinted label for context), the value the rule-based reader produced, and why it was\nflagged.\n\n1. `donor_details.date_of_birth` (format: date) - current value: '1980-01-01' - flagged: DATE_AMBIGUOUS: a repaired date reads as more than one valid date; LOW_CONFIDENCE: a value was read with low confidence\n2. `trustee_details[0].date_of_birth` (format: date) - current value: '1990-01-01' - flagged: DATE_AMBIGUOUS: a repaired date reads as more than one valid date; LOW_CONFIDENCE: a value was read with low confidence\n3. `beneficiary_details.date_of_birth` (format: date) - current value: '1/2015' - flagged: INVALID_FORMAT: a value does not fit its format (date, NI number, sort code, ...); SCHEMA_VIOLATION: the document breaks the output JSON Schema; LOW_CONFIDENCE: a value was read with low confidence\n4. `trustee_details[0].surname` (format: name) - current value: 'Jane' - flagged: NAME_RECONCILED: a name was repaired to agree with the form elsewhere; NAME_ORDER_SUSPECTED: first and last names look swapped; LOW_CONFIDENCE: a value was read with low confidence\n5. `nominated_bank_account.account_holder_name` (format: name) - current value: 'Jane Doe' - flagged: NAME_RECONCILED: a name was repaired to agree with the form elsewhere; LOW_CONFIDENCE: a value was read with low confidence\n6. `donor_details.forenames` (format: name) - current value: None - flagged: MISSING_FIELD: a required answer is blank\n7. `donor_details.title` (format: text) - current value: 'Mr' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n8. `donor_details.surname` (format: name) - current value: 'Doe' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n9. `donor_details.national_insurance_number` (format: nino) - current value: 'NI324567A' - flagged: NINO_PREFIX_NOT_ISSUED: nino_prefix_not_issued; LOW_CONFIDENCE: a value was read with low confidence\n10. `donor_details.country_of_residence` (format: country) - current value: 'United Kingdom' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n11. `donor_details.country_of_nationality` (format: country) - current value: 'United Kingdom' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n12. `trustee_details[0].forenames` (format: name) - current value: 'Doe' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n13. `trustee_details[0].national_insurance_number` (format: nino) - current value: 'NI456789B' - flagged: NINO_PREFIX_NOT_ISSUED: nino_prefix_not_issued; LOW_CONFIDENCE: a value was read with low confidence\n14. `trustee_details[0].permanent_residential_address` (format: address) - current value: '456 Main Street' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n15. `trustee_details[0].postcode` (format: postcode) - current value: 'M12 3BC' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n16. `trustee_details[0].country` (format: country) - current value: 'United Kingdom' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n17. `trustee_details[0].email_address` (format: email) - current value: 'tan.doe@example.com' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n18. `beneficiary_details.permanent_residential_address` (format: address) - current value: '678 Bxidge Street' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n19. `beneficiary_details.country` (format: country) - current value: 'United Kingdom' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n20. `beneficiary_details.email_address` (format: email) - current value: 't.doe@example.com' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n\nFor every field, look at its crop and return the value actually written there, following\nthe transcription rules. Return values as strings (\"true\"/\"false\" for tick boxes, ISO dates\nfor dates) or null if the box is blank. If the current value is right, return it unchanged.\nGive a confidence between 0 and 1 and a short reason.\n",
+  "images": [
+    {
+      "file": "image-1.png",
+      "label": "Crop 1 - field `donor_details.date_of_birth`:"
+    },
+    {
+      "file": "image-2.png",
+      "label": "Crop 2 - field `trustee_details[0].date_of_birth`:"
+    },
+    {
+      "file": "image-3.png",
+      "label": "Crop 3 - field `beneficiary_details.date_of_birth`:"
+    },
+    {
+      "file": "image-4.png",
+      "label": "Crop 4 - field `trustee_details[0].surname`:"
+    },
+    {
+      "file": "image-5.png",
+      "label": "Crop 5 - field `nominated_bank_account.account_holder_name`:"
+    },
+    {
+      "file": "image-6.png",
+      "label": "Crop 6 - field `donor_details.forenames`:"
+    },
+    {
+      "file": "image-7.png",
+      "label": "Crop 7 - field `donor_details.title`:"
+    },
+    {
+      "file": "image-8.png",
+      "label": "Crop 8 - field `donor_details.surname`:"
+    },
+    {
+      "file": "image-9.png",
+      "label": "Crop 9 - field `donor_details.national_insurance_number`:"
+    },
+    {
+      "file": "image-10.png",
+      "label": "Crop 10 - field `donor_details.country_of_residence`:"
+    },
+    {
+      "file": "image-11.png",
+      "label": "Crop 11 - field `donor_details.country_of_nationality`:"
+    },
+    {
+      "file": "image-12.png",
+      "label": "Crop 12 - field `trustee_details[0].forenames`:"
+    },
+    {
+      "file": "image-13.png",
+      "label": "Crop 13 - field `trustee_details[0].national_insurance_number`:"
+    },
+    {
+      "file": "image-14.png",
+      "label": "Crop 14 - field `trustee_details[0].permanent_residential_address`:"
+    },
+    {
+      "file": "image-15.png",
+      "label": "Crop 15 - field `trustee_details[0].postcode`:"
+    },
+    {
+      "file": "image-16.png",
+      "label": "Crop 16 - field `trustee_details[0].country`:"
+    },
+    {
+      "file": "image-17.png",
+      "label": "Crop 17 - field `trustee_details[0].email_address`:"
+    },
+    {
+      "file": "image-18.png",
+      "label": "Crop 18 - field `beneficiary_details.permanent_residential_address`:"
+    },
+    {
+      "file": "image-19.png",
+      "label": "Crop 19 - field `beneficiary_details.country`:"
+    },
+    {
+      "file": "image-20.png",
+      "label": "Crop 20 - field `beneficiary_details.email_address`:"
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "reviews": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "enum": [
+                "donor_details.date_of_birth",
+                "trustee_details[0].date_of_birth",
+                "beneficiary_details.date_of_birth",
+                "trustee_details[0].surname",
+                "nominated_bank_account.account_holder_name",
+                "donor_details.forenames",
+                "donor_details.title",
+                "donor_details.surname",
+                "donor_details.national_insurance_number",
+                "donor_details.country_of_residence",
+                "donor_details.country_of_nationality",
+                "trustee_details[0].forenames",
+                "trustee_details[0].national_insurance_number",
+                "trustee_details[0].permanent_residential_address",
+                "trustee_details[0].postcode",
+                "trustee_details[0].country",
+                "trustee_details[0].email_address",
+                "beneficiary_details.permanent_residential_address",
+                "beneficiary_details.country",
+                "beneficiary_details.email_address"
+              ]
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "confidence": {
+              "type": "number"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "value",
+            "confidence",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "reviews"
+    ],
+    "additionalProperties": false
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "EvalRequest": {
+    "additionalProperties": false,
+    "properties": {
+      "dataset_file": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Dataset File"
+      },
+      "strategy": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Strategy"
+      },
+      "cases": {
+        "default": [],
+        "items": {
+          "type": "string"
+        },
+        "title": "Cases",
+        "type": "array"
+      },
+      "profile": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Profile"
+      },
+      "model": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Model"
+      },
+      "overrides": {
+        "additionalProperties": true,
+        "default": {},
+        "title": "Overrides",
+        "type": "object"
+      },
+      "label": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Label"
+      }
+    },
+    "title": "EvalBody",
+    "type": "object"
+  },
+  "NewCase": {
+    "additionalProperties": false,
+    "description": "A golden label to save (PUT /api/dataset/{id}) or a new case from a run (POST).",
+    "properties": {
+      "document": {
+        "additionalProperties": true,
+        "title": "Document",
+        "type": "object"
+      },
+      "dataset_file": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Dataset File"
+      },
+      "case_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Case Id"
+      },
+      "description": {
+        "default": "",
+        "title": "Description",
+        "type": "string"
+      },
+      "run_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Run Id"
+      }
+    },
+    "required": [
+      "document"
+    ],
+    "title": "DatasetBody",
+    "type": "object"
+  },
+  "DatasetEdit": {
+    "additionalProperties": false,
+    "description": "A dataset to create or the new state of one being edited.",
+    "properties": {
+      "file": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "File"
+      },
+      "name": {
+        "title": "Name",
+        "type": "string"
+      },
+      "description": {
+        "default": "",
+        "title": "Description",
+        "type": "string"
+      },
+      "critical_fields": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Critical Fields"
+      },
+      "cases": {
+        "default": [],
+        "items": {
+          "type": "string"
+        },
+        "title": "Cases",
+        "type": "array"
+      }
+    },
+    "required": [
+      "name"
+    ],
+    "title": "DatasetMeta",
+    "type": "object"
+  },
+  "EnvEdit": {
+    "additionalProperties": false,
+    "properties": {
+      "value": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Value"
+      },
+      "persist": {
+        "default": false,
+        "title": "Persist",
+        "type": "boolean"
+      }
+    },
+    "title": "EnvBody",
+    "type": "object"
+  },
+  "ValidateRequest": {
+    "additionalProperties": false,
+    "properties": {
+      "document": {
+        "additionalProperties": true,
+        "title": "Document",
+        "type": "object"
+      }
+    },
+    "required": [
+      "document"
+    ],
+    "title": "ValidateBody",
+    "type": "object"
+  }
+}

@@ -1,0 +1,24 @@
+[
+  {
+    "file": "suite.yaml",
+    "name": "aj-bell-bare-trust",
+    "description": "Hand-labelled golden set for the AJ Bell bare trust application form.",
+    "cases": 2,
+    "pages": 9,
+    "fields": 66,
+    "critical_fields": 11,
+    "default": true,
+    "modified": "2000-01-01T00:00:00"
+  },
+  {
+    "file": "smoke.yaml",
+    "name": "smoke",
+    "description": "Quick check on the digital form only (no OCR), for iterating on a pipeline.",
+    "cases": 1,
+    "pages": 1,
+    "fields": 19,
+    "critical_fields": 11,
+    "default": false,
+    "modified": "2000-01-01T00:00:00"
+  }
+]

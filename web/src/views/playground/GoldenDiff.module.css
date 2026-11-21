@@ -1,0 +1,26 @@
+/* views/playground/GoldenDiff: its own rules (the page's shared ones are in playground.module.css). */
+.golden-table td:global(.mono) {
+  overflow-wrap: anywhere;
+}
+.golden-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+  color: var(--muted);
+}
+.golden-summary b {
+  color: var(--text);
+}
+.golden-summary span b {
+  color: var(--c);
+}
+.golden-table col.c-field {
+  width: 32%;
+}
+.golden-table col.c-val {
+  width: 27%;
+}
+.golden-table col.c-res {
+  width: 96px;
+}

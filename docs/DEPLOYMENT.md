@@ -44,7 +44,9 @@ fields and F1 0.870):
    workers of four, with half the CPU.
 2. **One OCR budget per process.** `ocr.workers` is shared by every document in flight, so
    concurrent requests queue for an OCR slot instead of fighting for cores. Memory stays flat
-   as concurrency grows.
+   as concurrency grows. The count is one per process (`ocr_engines/budget.py`), shared by
+   page OCR and the cross-check's re-reads, and by every profile: two profiles with different
+   `ocr.workers` share one count rather than getting a budget each.
 
 A machine like this one sustains about **5.5 scanned pages a minute**, roughly 40 eight-page
 forms an hour. More concurrency does not add throughput; it adds latency, so put a queue in
@@ -71,6 +73,19 @@ that changes the text read (anything that does needs the eval to judge it):
 
 ## Running it
 
+- **Python 3.11 or 3.12.** `requires-python` stops at 3.13 because the pinned OCR engine,
+  `rapidocr-onnxruntime` 1.4.4, ships no wheels for 3.13; the Docker image uses 3.12.
+- **Disk: the caches grow, the eval runs do not.** `.cache/ocr` (a few KB a page or crop) and
+  `.cache/vlm` (one model answer per distinct request) keep every document ever read and are
+  never pruned: they are what makes a repeat free. Delete them to forget documents or reclaim
+  space (they refill on the next run). The hand-off folder (`.agx_handoff`) holds each
+  question until its answer is kept (`agx handoff --keep`). The eval runs the web app saves
+  in `evals/reports/` are pruned after each run to the newest `AGX_REPORTS_KEEP` (default
+  100); runs saved by `agx eval` and the baselines are never deleted.
+- **The Anthropic SDK is a core dependency, not an extra.** It is imported only when a Claude
+  model is called, so offline and hand-off runs never load it, but it stays installed by
+  default: every model profile shipped here and `--strategy auto` use Claude, and making it an
+  extra would turn "set a key" into "reinstall with `[anthropic]`" for the common case.
 - **One OCR budget per machine.** Run one server process per machine (or per container with
   dedicated cores) and set `AGX__OCR__WORKERS` and `AGX__OCR__THREADS_PER_WORKER` so that
   workers × threads equals the physical cores it may use. In a container, set them
@@ -84,7 +99,9 @@ that changes the text read (anything that does needs the eval to judge it):
   `GET /api/jobs/{id}` reports `queued` (with its position), `running`, `done` (with the full
   result) or `failed` (with the error). Bad input (not a PDF, an unknown profile) is refused
   when the job is submitted. The web app's Playground uses it, so a scan never rides on one
-  long request. `/api/extract` stays for scripts and digital PDFs.
+  long request. `/api/extract` stays for scripts and digital PDFs: it waits for its job and
+  answers `409` if the job is cancelled (`DELETE /api/jobs/{id}`) and `503` if the server
+  shuts down first.
 
   ```sh
   curl -F file=@scan.pdf -F profile=hybrid-claude.yaml localhost:8000/api/jobs
@@ -99,8 +116,99 @@ that changes the text read (anything that does needs the eval to judge it):
   processes. Several servers behind a load balancer need a shared queue (Redis, a database
   table or a cloud queue) behind the same two endpoints; `server/jobs.py` is the one class to
   replace.
+- **The Settings page behind a proxy: set `AGX_ENV_EDIT=0`.** The page can change API keys
+  and folders, which only a client on the server's own machine may do. That is judged by the
+  connection's address, so behind a reverse proxy on the same host (nginx, Caddy, a sidecar)
+  every request looks local. Set `AGX_ENV_EDIT=0` there (or `1` to allow it outright);
+  forwarded headers are not trusted, since any client can send them. The folders it sets
+  must be inside the project folder unless the server was started with
+  `AGX_ALLOW_EXTERNAL_PATHS=1` (the app cannot set that switch itself).
+- **A machine with several users: set `AGX_API_TOKEN`.** "Local" means any process on the
+  machine, not only you: on a shared host (a jump box, a lab machine, a container host with
+  other tenants) every user who can reach `127.0.0.1:8000` can run extractions, read results
+  and change the Settings page's keys and folders. Set `AGX_API_TOKEN` there
+  ([Authentication](#authentication)); there is no default token.
+- **Uploads and memory.** A request whose `Content-Length` is over `AGX_MAX_UPLOAD_MB`
+  (default 50, plus 1 MB for the form fields) is refused with `413` before its body is read;
+  a body sent without a length (chunked) is read and then refused. Put the same limit on a
+  reverse proxy in front (`client_max_body_size 51m` in nginx). A PDF of more than
+  `AGX_MAX_PAGES` pages (default 50) gets `413`, and so does a run whose page images would
+  take more than `AGX_MAX_IMAGE_MB` (default 2048): the OCR agent keeps every page at
+  `ocr.dpi` for the run (about 11 MB a page at 200 dpi). The app's controls are checked on the
+  server too (`ocr.dpi` 100-400, review rounds 0-5, ...). These limits, `AGX_UPLOAD_KEEP_DAYS`,
+  `AGX_JOB_WORKERS` and `AGX_JOB_QUEUE` are read once at start-up: a bad value stops the
+  server with a message naming it (`server/limits.py`). Uploads are kept in `.cache/uploads`
+  (always as `.pdf`) for `AGX_UPLOAD_KEEP_DAYS` (default 7) so their pages can be shown
+  again, then deleted on a later upload; the page images of a run whose upload is gone
+  answer `410`.
 - **Scaling out.** Throughput scales with machines, not with concurrency on one machine:
   N machines like this one handle about N × 40 scanned forms an hour.
 - **GPU.** RapidOCR runs on ONNX Runtime, which has CUDA and DirectML providers
   (`use_cuda` / `use_dml` in `ocr.rapidocr_options`). Not measured here (no GPU), but OCR
   is the whole cost, so that is where a GPU would pay off.
+
+## Authentication
+
+Out of the box the API has no authentication, so it listens on this machine only:
+`agx serve` binds `127.0.0.1`, and `docker compose up`, `make docker-run` and the CI smoke
+test publish the container's port on the host's loopback (`-p 127.0.0.1:8000:8000`). Inside
+the container the server must bind `0.0.0.0` for the port mapping to reach it, so the image
+starts it with `--insecure`; publishing the port on all interfaces (`-p 8000:8000`) would put
+an open API on the network. `agx serve --host <anything but loopback>` refuses to start
+without `AGX_API_TOKEN` unless given `--insecure`.
+
+The host and cross-site guards below are no substitute for a token: the host check reads only
+the `Host` header, which any non-browser client sets as it likes, and a request with no
+`Origin` header (curl, a script) passes the cross-site check. Anything that can reach the port
+from another machine can therefore call the API unless a token is set. Before letting anyone
+else reach it (another `--host`, a different port mapping, a reverse proxy), set one:
+
+- **`AGX_API_TOKEN`** (in the environment, the project's `.env`, or the shell running
+  `docker compose`, which passes it through). When it is set, every `/api` request needs it,
+  reads as well as writes: jobs and their results, runs, case reports, page images, datasets
+  and the Settings listing all hold personal data, and `/api/meta` names the sample PDFs and
+  the server's folders. `/api/meta` and the API's docs (`/api/docs`, `/api/openapi.json`)
+  need it too: only `POST`/`DELETE /api/session`, `GET /api/health` (which says nothing but
+  `{"status": "ok"}`, for the container's health check) and the web app's own files are open. Unset
+  or empty, nothing is checked.
+- **Two ways to send it.** `Authorization: Bearer <token>` on any request, or the
+  `agx_session` cookie. `POST /api/session` with the bearer header sets the cookie
+  (HttpOnly, SameSite=Strict, Path=/api, Secure over HTTPS, gone when the browser closes);
+  `DELETE /api/session` clears it and needs no token. The cookie exists for page images,
+  which the browser loads with `<img src>` and so cannot send a header. It holds an HMAC of
+  the token rather than the token, so it opens the API but never reveals the token, and it
+  stops working when the token changes. Both are compared in constant time.
+- **Refused requests** get `401` (with `WWW-Authenticate: Bearer`) and a `detail` saying
+  whether the token was missing or wrong, before anything is run, written or read.
+- **The web app's contract.** On any `401` (the first is usually `/api/meta`, as the app
+  starts) it asks the user for the token, calls
+  `POST /api/session` with `Authorization: Bearer <token>`, and retries the request. It
+  keeps the token in the browser session and goes on sending the bearer header on its own
+  fetches; the cookie covers the images.
+- **The Settings page** shows whether the token is set, never any part of it, and cannot
+  change it (`GET /api/env` lists it with `editable: false`): set it where the server starts.
+- **The token is not TLS.** It travels in clear over plain HTTP; serve the app behind HTTPS
+  (a reverse proxy) wherever the network between browser and server is not trusted.
+
+```sh
+curl -H "Authorization: Bearer $AGX_API_TOKEN" -F file=@scan.pdf localhost:8000/api/jobs
+curl -H "Authorization: Bearer $AGX_API_TOKEN" localhost:8000/api/jobs/291cb9a1322a49f0
+```
+
+### Host names and cross-site requests
+
+Two guards hold with or without a token (`server/guards.py`):
+
+- **Only this machine's names are answered.** A request whose `Host` is not `127.0.0.1`,
+  `localhost` or `[::1]` gets `400`, so a web page cannot reach the server through a name it
+  controls that resolves here (DNS rebinding). The Docker image works as it is: the published
+  port is reached as `localhost:8000` (or `127.0.0.1:8000`, as its health check does). Behind a
+  reverse proxy or on a real host name, list the names in **`AGX_ALLOWED_HOSTS`** (comma
+  separated; `*.example.com` matches subdomains; `*` turns the check off).
+- **No cross-site writes.** A browser sends a form POST to any site without asking first, so
+  any page the user opens could otherwise queue paid extractions (`POST /api/jobs` is a
+  multipart form). A request other than a GET, HEAD or OPTIONS is refused with `403` when the
+  browser marks it `Sec-Fetch-Site: cross-site`, or when its `Origin` is not the server's own
+  (the `Host` it was sent to). Scripts and curl send neither header and are not affected. A
+  reverse proxy must pass the original `Host` on (`proxy_set_header Host $host` in nginx), or
+  the app's own writes look cross-site.

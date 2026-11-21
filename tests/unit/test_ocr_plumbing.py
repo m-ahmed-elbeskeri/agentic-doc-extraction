@@ -1,0 +1,201 @@
+"""OCR plumbing: the process-wide budget, shared engines, answer re-reads and atomic caches."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from agentic_extractor.agents.regions import AnswerRegionReader, answer_region
+from agentic_extractor.config import OcrConfig
+from agentic_extractor.core.records import BBox, RGBImage
+from agentic_extractor.core.template import Match
+from agentic_extractor.files import write_json_atomic
+from agentic_extractor.ocr_engines import LazyOcrEngine, shared_engine
+from agentic_extractor.ocr_engines.base import OcrEngine, RawLine
+from agentic_extractor.ocr_engines.budget import OcrBudget
+
+
+class ScriptedEngine(OcrEngine):
+    """Returns the same lines for every image, and counts calls."""
+
+    name = "scripted"
+
+    def __init__(self, lines: list[RawLine]) -> None:
+        self.lines = lines
+        self.calls = 0
+
+    def recognize(self, image: RGBImage) -> list[RawLine]:
+        self.calls += 1
+        return list(self.lines)
+
+
+def test_budget_is_shared_by_callers_with_different_limits() -> None:
+    budget = OcrBudget()
+    peak = 0
+    lock = threading.Lock()
+
+    def work(limit: int) -> None:
+        nonlocal peak
+        with budget.slot(limit):
+            with lock:
+                peak = max(peak, budget.busy)
+            time.sleep(0.02)
+
+    threads = [threading.Thread(target=work, args=(2 if i % 2 else 3,)) for i in range(12)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert peak <= 3  # one count across both limits, never 2 + 3
+    assert budget.busy == 0
+
+
+def test_shared_engine_is_one_object_per_engine_configuration() -> None:
+    a = shared_engine(OcrConfig(dpi=200, cross_check=True))
+    b = shared_engine(OcrConfig(dpi=300))  # dpi and cross-check do not change the engine
+    c = shared_engine(OcrConfig(workers=3))
+    assert a is b and a is not c and isinstance(a, LazyOcrEngine)
+
+
+def test_lazy_engine_builds_nothing_until_used() -> None:
+    # Settings refuse an unknown engine (below); built past that check, the lazy engine still
+    # does nothing until it is used.
+    engine = LazyOcrEngine(OcrConfig.model_construct(engine="no-such-engine"))
+    with pytest.raises(ValueError, match="unknown OCR engine"):  # using it does
+        engine.recognize(np.zeros((4, 4, 3), dtype=np.uint8))
+
+
+def test_an_unknown_engine_is_refused_when_the_settings_are_checked() -> None:
+    from agentic_extractor.config import ConfigError, load_settings
+    from agentic_extractor.registries import check_settings
+
+    with pytest.raises(ConfigError, match="unknown OCR engine 'no-such-engine'"):
+        check_settings(load_settings(overrides=["ocr.engine=no-such-engine"], environ={}))
+    known = check_settings(load_settings(overrides=["ocr.engine=tesseract"], environ={}))
+    assert known.ocr.engine == "tesseract"
+
+
+def test_answer_region_pads_and_clamps() -> None:
+    region = answer_region(BBox(0.0, 0.5, 0.999, 0.6))
+    assert region.x0 == 0.0 and region.x1 == 1.0
+    assert region.y0 == 0.5 - 0.025 and region.y1 == 0.6 + 0.025
+
+
+def test_region_reader_filters_labels_and_caches(tmp_path: Path, small_pdf: Path) -> None:
+    engine = ScriptedEngine(
+        [
+            RawLine("Surname", 0, 0, 10, 5, 0.99),  # a printed label the crop caught
+            RawLine("Doe", 0, 10, 10, 15, 0.9),
+        ]
+    )
+    config = OcrConfig(cache_dir=str(tmp_path / "ocr"))
+    labels = [Match(match="surname")]
+    box = BBox(0.2, 0.2, 0.4, 0.25)
+    with AnswerRegionReader(config, engine, small_pdf, labels) as reader:
+        assert [ln["text"] for ln in reader.read_answer(1, box)] == ["Doe"]
+        assert [ln["text"] for ln in reader.read_answer(1, box)] == ["Doe"]
+        cache_file = reader.cache_file(1, answer_region(box))
+    assert engine.calls == 1  # the second read came from the cache
+    assert cache_file is not None and len(json.loads(cache_file.read_text("utf-8"))) == 2
+
+
+def test_atomic_write_replaces_whole_files_and_leaves_no_temp(tmp_path: Path) -> None:
+    target = tmp_path / "deep" / "entry.json"
+    write_json_atomic(target, {"a": 1})
+    write_json_atomic(target, [1, 2, 3])
+    assert json.loads(target.read_text("utf-8")) == [1, 2, 3]
+    assert [p.name for p in target.parent.iterdir()] == ["entry.json"]
+
+
+def test_a_registered_engine_can_replace_a_built_in() -> None:
+    from agentic_extractor import ocr_engines
+
+    built_in = ocr_engines._REGISTRY["tesseract"]
+    try:
+        ocr_engines.register("tesseract")(lambda cfg: _Recorder())
+        assert isinstance(ocr_engines.create_engine(OcrConfig(engine="tesseract")), _Recorder)
+    finally:
+        ocr_engines._REGISTRY["tesseract"] = built_in
+    with pytest.raises(ValueError, match="registered"):
+        ocr_engines.create_engine(OcrConfig(engine="nope"))
+
+
+class _Recorder(OcrEngine):
+    name = "recorder"
+    version = "1"
+
+    def recognize(self, image: RGBImage) -> list[RawLine]:
+        return []
+
+
+def test_any_engine_setting_that_changes_the_reading_changes_the_cache_key() -> None:
+    from agentic_extractor.ocr_engines import cache_key
+
+    class Engine(_Recorder):
+        def __init__(self, lang: str) -> None:
+            self.lang = lang
+
+        def cache_identity(self) -> tuple[object, ...]:
+            return (*super().cache_identity(), self.lang)
+
+    where = ("file-hash", 1, 200)
+    assert cache_key(Engine("eng"), *where) == cache_key(Engine("eng"), *where)
+    assert cache_key(Engine("eng"), *where) != cache_key(Engine("deu"), *where)
+    assert cache_key(Engine("eng"), *where) != cache_key(Engine("eng"), "file-hash", 2, 200)
+
+
+def test_a_damaged_cache_entry_reads_as_a_miss(tmp_path: Path) -> None:
+    from agentic_extractor.files import read_json_cache
+
+    entry = tmp_path / "page.json"
+    assert read_json_cache(entry) is None and read_json_cache(None) is None
+    entry.write_text('[{"text": "cut off', encoding="utf-8")
+    assert read_json_cache(entry) is None
+    write_json_atomic(entry, [{"text": "whole"}])
+    assert read_json_cache(entry) == [{"text": "whole"}]
+
+
+def test_the_ocr_agent_reads_a_page_without_a_text_layer_and_caches_it(
+    tmp_path: Path, small_pdf: Path
+) -> None:
+    """The OCR path (not the text layer), fast: a fake engine, the small PDF read as a scan."""
+    from agentic_extractor.agents.ocr import OcrAgent
+    from tests.conftest import make_state
+
+    engine = ScriptedEngine([RawLine("Surname", 100, 200, 300, 240, 0.8)])
+    config = OcrConfig(use_text_layer=False, dpi=72, cache_dir=str(tmp_path / "ocr"))
+
+    def read() -> list[str]:
+        state = make_state()
+        state.source = small_pdf
+        OcrAgent(config, engine)(state)
+        [page] = state.pages
+        assert not page.has_text_layer and page.image.shape[2] == 3
+        [line] = page.lines
+        assert line.confidence == 0.8 and 0 < line.bbox.x0 < line.bbox.x1 < 1
+        return [ln.text for ln in page.lines]
+
+    assert read() == ["Surname"] and engine.calls == 1
+    assert len(list((tmp_path / "ocr").glob("*.json"))) == 1  # the page's lines, cached
+    assert read() == ["Surname"] and engine.calls == 1  # the second run reads the cache
+
+
+def test_a_stopped_run_stops_between_pages(tmp_path: Path, full_pdf: Path) -> None:
+    """Stop is checked between pages and before each page's OCR, not only between agents."""
+    from agentic_extractor.agents.ocr import OcrAgent
+    from agentic_extractor.core.state import RunStopped
+    from tests.conftest import make_state
+
+    engine = ScriptedEngine([RawLine("x", 0, 0, 10, 10, 0.9)])
+    state = make_state()
+    state.source = full_pdf
+    state.stop = threading.Event()
+    state.stop.set()
+    with pytest.raises(RunStopped):
+        OcrAgent(OcrConfig(dpi=72, cache_dir=str(tmp_path / "ocr")), engine)(state)
+    assert engine.calls == 0 and not state.pages

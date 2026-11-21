@@ -6,14 +6,15 @@
 profile:
   name: Defaults             # shown in the web app
   description: >-
-    Every setting at its default. Auto strategy: hybrid when a key is set, otherwise offline.
+    Every setting at its default: the offline rules strategy (no model, nothing leaves the machine).
 
 pipeline:
   # rules  - offline: OCR + template layout rules + pixel checks (no API key needed)
   # vlm    - a vision-language model reads each section (one parallel request per section)
   # hybrid - rules first, then the VLM reviews only the fields validation flagged
-  # auto   - hybrid when VLM credentials are available, otherwise rules
-  strategy: auto
+  # auto   - hybrid when VLM credentials are available, otherwise rules (opt-in: it sends
+  #          crops to the provider whenever a key is set)
+  strategy: rules
   template: aj_bell_bare_trust      # packaged template name or a path to a template YAML
   max_review_rounds: 1              # hybrid: validate -> review -> re-validate loops
   review_confidence_threshold: 0.75 # candidates below this are queued for review
@@ -28,14 +29,14 @@ ocr:
   threads_per_worker: null          # ONNX threads per worker; null = physical cores / workers
   cache_dir: .cache/ocr             # null disables the OCR cache
   tesseract_lang: eng
-  reread_regions: false             # experimental 2nd OCR pass; off: no gain on the golden set
-  reread_dpi: 300
+  reread_dpi: 300                   # the cross-check's second read renders crops at this dpi
   cross_check: false                # second read of each handwritten answer; disagreement -> review
   rapidocr_options:                 # passed straight to RapidOCR()
     text_score: 0.3
     max_side_len: 2400
+  options: {}                       # a plug-in OCR engine's own settings
 
-vision:                             # tick boxes / strike-throughs / signatures (0-255 levels)
+marks:                              # pen marks: tick boxes / strike-throughs / signatures (0-255 levels; was vision:)
   dark_level: 110
   pen_max_gray: 190
   pen_min_blue_shift: 7             # ballpoint ink is bluer than toner (B-R)
@@ -63,15 +64,17 @@ vlm:
   refusal_fallbacks: true           # anthropic server-side refusal fallback
   temperature: null                 # litellm only
   litellm_options: {}               # extra kwargs for litellm.completion()
+  options: {}                       # a plug-in provider's own settings
   handoff_dir: .agx_handoff         # handoff only: requests written here, answer.json read back
+  handoff_answers: []               # handoff only: folders of kept answers, read first, never written
   cache_dir: .cache/vlm             # identical requests are never re-billed; null disables
-  price_input_per_mtok: 4.0         # USD per million tokens, for the cost metric (Claude Opus 5.5);
-  price_output_per_mtok: 20.0       #   null = unpriced. Set these when you change the model
+  price_input_per_mtok: null        # USD per million tokens, for the cost metric. null = the
+  price_output_per_mtok: null       #   model's list price (vlm/prices.py), unpriced if unlisted
   # Review cascade (hybrid): the reviewer passes answers below escalate_below confidence to an
   # escalation agent that re-reads them with escalate_model. null = no cascade.
   escalate_model: null
   escalate_below: 0.9
-  escalate_price_input_per_mtok: null
+  escalate_price_input_per_mtok: null   # null = escalate_model's list price
   escalate_price_output_per_mtok: null
 
 normalization:
@@ -112,10 +115,12 @@ normalization:
   - example.com
   email_domain_min_similarity: 0.8
 
+# The form's own rules' settings (forms/aj_bell_bare_trust/settings.py); none are generic.
 validation:
-  strict_nino_prefix: false         # true: unissued NINO prefixes are errors, not warnings
-  trustee_min_age: 18
-  beneficiary_max_age: 18
+  aj_bell_bare_trust:               # each form's own checks, under its template id
+    strict_nino_prefix: false       # true: unissued NINO prefixes are errors, not warnings
+    trustee_min_age: 18
+    beneficiary_max_age: 18
 
 output:
   indent: 2

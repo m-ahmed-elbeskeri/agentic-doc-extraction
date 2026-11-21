@@ -1,0 +1,23 @@
+.prose p {
+  margin: 0 0 8px;
+  max-width: 820px;
+}
+.prose ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.prose li {
+  margin-bottom: 4px;
+}
+/* The Settings page (views/settings), scoped to it as a CSS Module; .mono and .small are the
+   app's global helpers. */
+
+/* ---- environment groups and paths ---- */
+.env-group h3 {
+  margin: 4px 0;
+}
+
+/* ================================================================== settings */
+.env-group + .env-group {
+  margin-top: 8px;
+}

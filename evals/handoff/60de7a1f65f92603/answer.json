@@ -1,0 +1,24 @@
+{
+  "reviews": [
+    {"path": "donor_details.date_of_birth", "value": "1980-11-11", "confidence": 0.6, "reason": "Crop shows day-first date written as 11/11/1980; repaired value 1980-01-01 is not what is written."},
+    {"path": "trustee_details[0].date_of_birth", "value": "1990-01-01", "confidence": 0.8, "reason": "Crop shows 1/1/1990 written day-first."},
+    {"path": "beneficiary_details.date_of_birth", "value": "2015-11-11", "confidence": 0.6, "reason": "Crop shows a full day-month-year date written as 11/11/2015; the partial value 1/2015 is incomplete."},
+    {"path": "trustee_details[0].surname", "value": "Jane", "confidence": 0.9, "reason": "Surname box contains Jane, as written; left as written per transcription rules."},
+    {"path": "nominated_bank_account.account_holder_name", "value": "Jane Doe", "confidence": 0.9, "reason": "Account holder name box reads Jane Doe."},
+    {"path": "donor_details.forenames", "value": "John", "confidence": 0.85, "reason": "Forename(s) box on the page reads John, so the blank value is missing data from the crop."},
+    {"path": "donor_details.title", "value": "Mr", "confidence": 0.9, "reason": "Only Mr is left un-struck on the title line."},
+    {"path": "donor_details.surname", "value": "Doe", "confidence": 0.9, "reason": "Surname box reads DOE in block capitals."},
+    {"path": "donor_details.national_insurance_number", "value": "NI324567A", "confidence": 0.8, "reason": "NINO box reads NI324567A; the N1 glyph is read as NI per the NINO format."},
+    {"path": "donor_details.country_of_residence", "value": "United Kingdom", "confidence": 0.9, "reason": "Written as UK, expanded to the full English name."},
+    {"path": "donor_details.country_of_nationality", "value": "United Kingdom", "confidence": 0.9, "reason": "Written as UK, expanded to the full English name."},
+    {"path": "trustee_details[0].forenames", "value": "Doe", "confidence": 0.8, "reason": "Forenames box reads Doe, as written; not corrected from other fields."},
+    {"path": "trustee_details[0].national_insurance_number", "value": "NI456789B", "confidence": 0.85, "reason": "NINO box reads NI456789B in the NINO format."},
+    {"path": "trustee_details[0].permanent_residential_address", "value": "456 Main street", "confidence": 0.8, "reason": "Scribbled-out word between Main and street is a deletion and is left out."},
+    {"path": "trustee_details[0].postcode", "value": "M12 3BC", "confidence": 0.9, "reason": "Postcode reads M12 3BC, which fits UK postcode structure."},
+    {"path": "trustee_details[0].country", "value": "United Kingdom", "confidence": 0.9, "reason": "Written as UK, expanded to the full English name."},
+    {"path": "trustee_details[0].email_address", "value": "jane.doe@example.com", "confidence": 0.85, "reason": "Email reads Jane.doe@example.com; lower-cased per the email rule."},
+    {"path": "beneficiary_details.permanent_residential_address", "value": "678 Bridge street", "confidence": 0.85, "reason": "Address reads 678 Bridge street; the current value misreads Bridge."},
+    {"path": "beneficiary_details.country", "value": "United Kingdom", "confidence": 0.9, "reason": "Written as UK, expanded to the full English name."},
+    {"path": "beneficiary_details.email_address", "value": "j.doe@example.com", "confidence": 0.85, "reason": "Email reads J.doe@example.com; lower-cased per the email rule."}
+  ]
+}

@@ -1,0 +1,209 @@
+/* Elements, cards, text helpers, loading states and motion. Page layout is in shell.css. */
+
+/* ================================================================== base */
+* {
+  box-sizing: border-box;
+}
+html {
+  scrollbar-gutter: stable;
+}
+html,
+body,
+#root {
+  min-height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--fs-md)/1.5 var(--sans);
+}
+::selection {
+  background: var(--ink-soft);
+}
+a {
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+}
+h3 {
+  font-size: var(--fs-md);
+  margin: 20px 0 8px;
+}
+b,
+strong {
+  font-weight: 600;
+}
+code,
+.mono {
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+.small,
+.small .mono,
+.mono.small,
+.small code {
+  font-size: var(--fs-xs);
+}
+.small {
+  font-size: var(--fs-sm);
+}
+.muted {
+  color: var(--muted);
+}
+.null {
+  color: var(--faint);
+}
+.tone-bad {
+  color: var(--bad);
+}
+.tone-good {
+  color: var(--good);
+}
+.label {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--muted);
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.row.gap {
+  gap: 8px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.boot {
+  padding: 24px 28px;
+  color: var(--muted);
+  font: var(--fs-md) var(--sans);
+}
+/* ================================================================== surfaces */
+/* Every section is a card with its heading in .card-head (h2, 16px) and any meta on the right. */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 16px 20px;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.card h2 {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.card h2.mono {
+  font-weight: 500;
+  font-size: var(--fs-md);
+}
+.alert {
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--bad-line);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.alert.subtle {
+  font-size: var(--fs-sm);
+  margin-bottom: 12px;
+}
+.hint-text {
+  color: var(--warn);
+}
+.skeleton {
+  height: 12px;
+  margin: 10px 0;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+}
+.skeleton.short {
+  width: 40%;
+}
+kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  margin-right: 2px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--r-xs);
+  font: var(--fs-2xs)/16px var(--sans);
+  text-align: center;
+  background: var(--surface);
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes row-flash {
+  0%,
+  25% {
+    background: var(--ink-flash);
+    box-shadow: inset 3px 0 0 var(--ink);
+  }
+  100% {
+    background: var(--ink-soft);
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+@keyframes box-flash {
+  0% {
+    stroke-width: 6px;
+    fill: rgba(31, 63, 153, 0.35);
+  }
+  100% {
+    stroke-width: 2.6px;
+    fill: rgba(31, 63, 153, 0.16);
+  }
+}
+/* ================================================================== more text helpers */
+/* After the cards and empty states, so a faint or warning line inside one keeps its colour. */
+.nowrap {
+  white-space: nowrap;
+}
+.faint {
+  color: var(--faint);
+}
+.tone-warn {
+  color: var(--warn);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.alert.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  color: var(--text);
+}

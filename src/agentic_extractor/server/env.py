@@ -3,15 +3,19 @@
 Only names on :data:`ENV_VARS` can be read or written through the API, values are never sent
 back (only a masked preview), and writes are accepted from the local machine only unless
 ``AGX_ENV_EDIT=1``. A value can be kept for this server process or saved to the project's
-``.env`` (git-ignored), which the server loads at start-up.
+``.env`` (git-ignored), which the server loads at start-up. Names on :data:`READ_ONLY` are
+shown (whether they are set) but never written.
 """
 
 from __future__ import annotations
 
 import os
-import re
+import threading
 from pathlib import Path
 from typing import Any
+
+from agentic_extractor.config import DOTENV_LINE, load_dotenv, read_dotenv
+from agentic_extractor.files import write_text_atomic
 
 ENV_VARS: list[dict[str, Any]] = [
     {
@@ -49,6 +53,13 @@ ENV_VARS: list[dict[str, Any]] = [
         "group": "App",
         "secret": False,
         "help": "Config profile used when none is chosen, e.g. configs/hybrid-claude.yaml.",
+    },
+    {
+        "name": "AGX_API_TOKEN",
+        "group": "App",
+        "secret": True,
+        "help": "When set, every API request needs this token (Authorization: Bearer, or the "
+        "app's session cookie). Set it where the server starts, not here.",
     },
 ]
 # Where the app reads and writes. Relative paths are relative to the project root; each is read
@@ -105,37 +116,19 @@ PATH_VARS: list[dict[str, Any]] = [
     },
 ]
 ENV_VARS += [{**v, "group": "Paths", "secret": False} for v in PATH_VARS]
-ALLOWED = {v["name"] for v in ENV_VARS}
-_LINE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
-
-
-def _parse(path: Path) -> dict[str, str]:
-    values: dict[str, str] = {}
-    if not path.exists():
-        return values
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.lstrip().startswith("#"):
-            continue
-        if m := _LINE.match(line):
-            raw = m.group(2)
-            if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "'\"":
-                raw = raw[1:-1]
-            values[m.group(1)] = raw
-    return values
-
-
-def load_dotenv(path: Path) -> list[str]:
-    """Load ``KEY=value`` lines into ``os.environ`` without overriding what is already set."""
-    loaded = []
-    for name, value in _parse(path).items():
-        if name not in os.environ:
-            os.environ[name] = value
-            loaded.append(name)
-    return loaded
+# Shown but never written through the API: the API token guards the API itself.
+READ_ONLY = frozenset({"AGX_API_TOKEN"})
+ALLOWED = {v["name"] for v in ENV_VARS} - READ_ONLY
+_DOTENV_LOCK = threading.Lock()
+PATH_DEFAULTS: dict[str, str] = {v["name"]: v["default"] for v in PATH_VARS}
+# Set where the server starts (never from the app): lets Settings point a folder outside the
+# project, which otherwise it may not (an editable Settings page would reach any folder).
+EXTERNAL_PATHS_VAR = "AGX_ALLOW_EXTERNAL_PATHS"
 
 
 def mask(value: str) -> str:
-    return f"{value[:4]}...{value[-2:]}" if len(value) > 12 else "set"
+    """A secret's preview: its last four characters, enough to tell two keys apart."""
+    return f"...{value[-4:]}" if len(value) > 12 else "set"
 
 
 def resolve(root: Path, raw: str) -> Path:
@@ -144,12 +137,32 @@ def resolve(root: Path, raw: str) -> Path:
     return (path if path.is_absolute() else root / path).resolve()
 
 
+def path_from_env(root: Path, name: str) -> Path:
+    """Where path variable ``name`` points now: its value, else its default in PATH_VARS."""
+    return resolve(root, os.environ.get(name) or PATH_DEFAULTS[name])
+
+
 def check_path(root: Path, name: str, value: str) -> str | None:
-    """Why ``value`` is not usable for path variable ``name``, or None when it is."""
+    """Why ``value`` is not usable for path variable ``name``, or None when it is.
+
+    ``AGX_CONFIG`` must name a profile in the configs folder: a path anywhere else would let
+    the Settings page point the server at any YAML file on the machine.
+    """
+    if name == "AGX_CONFIG":
+        configs = path_from_env(root, "AGX_CONFIGS_DIR")
+        path = resolve(root, value)
+        if path.parent != configs or path.suffix not in {".yaml", ".yml"} or not path.is_file():
+            return f"AGX_CONFIG must name a .yaml profile in {configs.name}/"
+        return None
     spec = next((v for v in PATH_VARS if v["name"] == name), None)
     if spec is None:
         return None
     path = resolve(root, value)
+    if os.environ.get(EXTERNAL_PATHS_VAR) != "1" and not path.is_relative_to(root.resolve()):
+        return (
+            f"{name} must be inside the project folder ({root.resolve()}); set "
+            f"{EXTERNAL_PATHS_VAR}=1 where the server starts to allow folders elsewhere"
+        )
     if spec["must_exist"] and not path.exists():
         return f"{path} does not exist"
     if path.exists() and (path.is_dir() != (spec["kind"] == "dir")):
@@ -157,8 +170,12 @@ def check_path(root: Path, name: str, value: str) -> str | None:
     return None
 
 
-def describe(dotenv: Path, root: Path | None = None) -> list[dict[str, Any]]:
-    saved = _parse(dotenv)
+def describe(
+    dotenv: Path, root: Path | None = None, *, editable: bool = True
+) -> list[dict[str, Any]]:
+    """Every variable on :data:`ENV_VARS`, masked; ``editable`` says whether this request may
+    change it (never a :data:`READ_ONLY` one; none when the request may not edit at all)."""
+    saved = read_dotenv(dotenv)
     out = []
     for var in ENV_VARS:
         value = os.environ.get(var["name"])
@@ -168,8 +185,9 @@ def describe(dotenv: Path, root: Path | None = None) -> list[dict[str, Any]]:
         item = {
             **var,
             "set": value is not None and value != "",
-            "preview": (mask(value) if var["secret"] else value) if value else None,
+            "preview": _preview(var, value),
             "source": source,
+            "editable": editable and var["name"] not in READ_ONLY,
         }
         if "kind" in var and root is not None:
             effective = resolve(root, value or var["default"])
@@ -177,6 +195,14 @@ def describe(dotenv: Path, root: Path | None = None) -> list[dict[str, Any]]:
             item["exists"] = effective.exists()
         out.append(item)
     return out
+
+
+def _preview(var: dict[str, Any], value: str | None) -> str | None:
+    if not value:
+        return None
+    if var["name"] in READ_ONLY:
+        return "set"  # none of the token, ever: it opens the whole API
+    return mask(value) if var["secret"] else value
 
 
 def write(dotenv: Path, name: str, value: str | None, *, persist: bool) -> None:
@@ -189,8 +215,12 @@ def write(dotenv: Path, name: str, value: str | None, *, persist: bool) -> None:
         os.environ[name] = value
     if not persist:
         return
-    lines = dotenv.read_text(encoding="utf-8").splitlines() if dotenv.exists() else []
-    kept = [ln for ln in lines if not ((m := _LINE.match(ln)) and m.group(1) == name)]
-    if value is not None:
-        kept.append(f"{name}={value}")
-    dotenv.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    with _DOTENV_LOCK:  # two requests saving at once: neither loses the other's line
+        lines = dotenv.read_text(encoding="utf-8").splitlines() if dotenv.exists() else []
+        kept = [ln for ln in lines if not ((m := DOTENV_LINE.match(ln)) and m.group(1) == name)]
+        if value is not None:
+            kept.append(f"{name}={value}")
+        write_text_atomic(dotenv, "\n".join(kept) + "\n")
+
+
+__all__ = ["ALLOWED", "ENV_VARS", "describe", "load_dotenv", "write"]

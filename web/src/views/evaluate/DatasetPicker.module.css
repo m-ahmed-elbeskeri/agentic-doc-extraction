@@ -1,0 +1,4 @@
+/* views/evaluate/DatasetPicker: its own rules. */
+.dataset-picker select {
+  max-width: 100%;
+}

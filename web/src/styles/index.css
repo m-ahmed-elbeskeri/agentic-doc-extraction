@@ -1,0 +1,10 @@
+/* The global styles, general first: later files may refine earlier ones. They sit in one cascade
+   layer, so the CSS Module beside a page or a component, which is unlayered, wins over them
+   whatever order the bundle loads them in. */
+@import "./tokens.css" layer(base);
+@import "./base.css" layer(base);
+@import "./shell.css" layer(base);
+@import "./controls.css" layer(base);
+@import "./tables.css" layer(base);
+@import "./status.css" layer(base);
+@import "./viewer.css" layer(base);

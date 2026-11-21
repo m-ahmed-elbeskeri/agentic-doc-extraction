@@ -1,0 +1,36 @@
+/* views/playground/ResultPanels: its own rules (the page's shared ones are in playground.module.css). */
+.viewer-card,
+.panel {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+}
+.viewer-card {
+  overflow: auto;
+  padding-top: 0;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+@media (max-width: 1200px) {
+  .viewer-card,
+  .panel {
+    position: static;
+    max-height: none;
+  }
+}
+.panel {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 24px);
+}
+.panel-body {
+  overflow: auto;
+  padding: 12px 16px 16px;
+  flex: 1;
+}
+@media (max-width: 1200px) {
+  .panel {
+    height: auto;
+  }
+}

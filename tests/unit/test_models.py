@@ -7,8 +7,9 @@ from typing import Any, get_args
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from agentic_extractor.models import BareTrustApplication
-from agentic_extractor.schema import load_schema, resolve_refs
+from agentic_extractor.core.schema import resolve_refs
+from agentic_extractor.forms import form_contract
+from agentic_extractor.forms.aj_bell_bare_trust.model import BareTrustApplication
 
 
 def _model_class(annotation: Any) -> type[BaseModel] | None:
@@ -44,14 +45,16 @@ def _model_paths(model: type[BaseModel], prefix: str = "") -> set[str]:
 
 
 def test_model_and_contract_have_identical_structure() -> None:
-    schema = resolve_refs(load_schema(), load_schema())
+    schema = form_contract("aj_bell_bare_trust").schema
+    schema = resolve_refs(schema, schema)
     assert _model_paths(BareTrustApplication) == _schema_paths(schema)
 
 
 def test_golden_documents_validate_and_roundtrip(full_golden: Any, small_golden: Any) -> None:
     for doc in (full_golden, small_golden):
         model = BareTrustApplication.model_validate(doc)
-        assert model.to_json_dict() == doc  # explicit nulls kept, absent keys stay absent
+        dumped = model.model_dump(mode="json", exclude_unset=True)
+        assert dumped == doc  # explicit nulls kept, absent keys stay absent
 
 
 @pytest.mark.parametrize(
@@ -82,7 +85,7 @@ def test_nullable_fields_accept_null() -> None:
 def test_baml_types_match_the_pydantic_model() -> None:
     """BAML is a third copy of the schema (baml_src/application.baml); keep it in lockstep."""
     pytest.importorskip("baml_py")
-    from agentic_extractor import models
+    from agentic_extractor.forms.aj_bell_bare_trust import model as models
     from agentic_extractor.vlm.baml_client import types as baml_types
 
     names = [

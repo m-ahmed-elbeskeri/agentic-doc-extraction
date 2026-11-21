@@ -1,0 +1,256 @@
+/* Controls: buttons, inputs, selects, checkboxes, tabs, setup forms and their footers. */
+/* ---- links drawn as buttons ---- */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+a.button:hover {
+  background: var(--surface-2);
+}
+a.button.primary-link {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+a.button.primary-link:hover {
+  background: var(--ink-hover);
+}
+a.button.small {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+}
+
+/* ================================================================== controls */
+select,
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+/* min-height, not height: a control whose content wraps grows instead of overflowing. */
+button {
+  min-height: var(--control-h);
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-weight: 500;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--surface-2);
+}
+button:disabled,
+button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* Off but focusable (components/SafeButton): a busy run button keeps its busy look. */
+button[aria-disabled="true"][aria-busy="true"],
+button[aria-busy="true"] {
+  opacity: 0.8;
+  cursor: progress;
+}
+button.primary {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+button.primary:hover {
+  background: var(--ink-hover);
+}
+button.link {
+  min-height: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+button.link:hover {
+  background: none;
+  color: var(--ink-hover);
+}
+select {
+  appearance: none;
+  height: var(--control-h);
+  padding: 0 30px 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%235e5a51' stroke-width='1.4'/%3E%3C/svg%3E")
+    no-repeat right 9px center / 11px;
+}
+input[type="text"],
+input[type="number"],
+input[type="password"] {
+  height: var(--control-h);
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+input[type="radio"] {
+  accent-color: var(--ink);
+  margin: 0;
+}
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  vertical-align: -2px;
+}
+input[type="checkbox"]:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+input[type="checkbox"]:checked::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  margin-top: -2px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stack-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stack-field input,
+.stack-field select {
+  width: 100%;
+}
+.inline-field select,
+.inline-field input {
+  flex: 1;
+  min-width: 0;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* ================================================================== setup panels */
+.setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  padding: 0;
+}
+.setup-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+  min-width: 0;
+}
+.setup-col + .setup-col {
+  border-left: 1px solid var(--line);
+}
+.setup-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+.setup-foot button.primary {
+  margin-left: auto;
+  min-width: 140px;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tab {
+  min-height: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  padding: 9px 8px 8px;
+  margin-bottom: -1px;
+}
+.tab:hover {
+  background: none;
+  color: var(--text);
+}
+.tab.is-active {
+  color: var(--text);
+  border-bottom-color: var(--ink);
+}
+.tab-count {
+  margin-left: 6px;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+  font-weight: 400;
+}
+@media (max-width: 860px) {
+  .setup {
+    grid-template-columns: 1fr;
+  }
+  .setup-col + .setup-col {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .setup-foot {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---- form layout shared by the dataset form and the Playground's Save as a case ---- */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 720px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  /* Phone width: the run title gets the whole line, the compare picker stacks under its label. */
+}

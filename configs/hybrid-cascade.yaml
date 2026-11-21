@@ -7,6 +7,7 @@ profile:
   description: >-
     Offline first; Haiku rechecks flagged fields as image crops and passes the answers it is
     unsure of to Sonnet. About half the cost of Sonnet reviewing everything.
+  gate: cascade-live  # no silent errors; F1 at least 0.95 (the hand-off run is held to 1.000)
 ocr:
   # A second, independent OCR read of each handwritten answer; where it disagrees with the
   # first, the field goes to review even if the first read was confident (experiment 13).
@@ -18,11 +19,12 @@ pipeline:
 vlm:
   provider: anthropic
   model: claude-haiku-5-5
+  # null sends nothing, so each model runs at its own default: adaptive thinking on both, at
+  # effort medium on Haiku 5.5 and high on Sonnet 5.5 (vlm/models.py). Thinking tokens are
+  # billed as output, so a live run costs more than the hand-off figures, which count none
+  # (docs/EVALUATION.md calls them a lower bound). Haiku 5.5 gets no refusal fallback (it has
+  # none); Sonnet 5.5 does.
   effort: null
   thinking: null
-  price_input_per_mtok: 0.10
-  price_output_per_mtok: 0.50
   escalate_model: claude-sonnet-5-5
   escalate_below: 0.9
-  escalate_price_input_per_mtok: 2.0
-  escalate_price_output_per_mtok: 10.0

@@ -1,0 +1,12 @@
+{"reviews":[
+{"path":"donor_details.date_of_birth","value":"1980-01-01","confidence":0.95,"reason":"Written 1/1/1980"},
+{"path":"trustee_details[0].date_of_birth","value":"1990-01-01","confidence":0.95,"reason":"Written 1/1/1990"},
+{"path":"beneficiary_details.date_of_birth","value":"2015-01-01","confidence":0.9,"reason":"Written 1/1/2015"},
+{"path":"donor_details.permanent_residential_address","value":"123 Main Rd,","confidence":0.9,"reason":"Written 123 Main Rd,"},
+{"path":"trustee_details[0].national_insurance_number","value":"NI456789B","confidence":0.9,"reason":"Reads NI456789B; N1 read as NI per NINO format"},
+{"path":"trustee_details[0].permanent_residential_address","value":"456 Main street","confidence":0.85,"reason":"Scribbled-out word between Main and street omitted as deletion"},
+{"path":"beneficiary_details.permanent_residential_address","value":"678 Bridge street","confidence":0.9,"reason":"Written 678 Bridge street"},
+{"path":"beneficiary_details.email_address","value":"j.doe@example.com","confidence":0.95,"reason":"Written J.doe@example.com, lower-cased"},
+{"path":"security_information.username","value":"Janedoetrustee","confidence":0.9,"reason":"Written Janedoetrustee"},
+{"path":"security_information.security_questions.first_school_name","value":"St. Paul Primary school, liverpool","confidence":0.9,"reason":"Transcribed as written"}
+]}

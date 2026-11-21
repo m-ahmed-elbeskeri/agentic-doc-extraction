@@ -1,0 +1,17 @@
+/* views/runs/run/RunVerdict: its own rules (the page's shared ones are in ../runs.module.css). */
+/* One link style in the header. */
+.run-verdict :global(.link) {
+  font-size: var(--fs-md);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgba(31, 63, 153, 0.35);
+  text-underline-offset: 2px;
+}
+.run-verdict {
+  margin: 6px 0 0;
+  font-size: var(--fs-md);
+  color: var(--muted);
+}
+.verdict-miss {
+  color: var(--bad);
+}

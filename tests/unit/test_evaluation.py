@@ -1,27 +1,42 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from agentic_extractor.evaluation import Status, Suite, compare_documents, to_markdown
+from agentic_extractor.config import RunStrategy, Settings
+from agentic_extractor.core.records import Kind
+from agentic_extractor.evaluation import (
+    Status,
+    Suite,
+    UnknownCases,
+    compare_documents,
+    field_kinds,
+    run_suite,
+    to_markdown,
+    write_reports,
+)
 from agentic_extractor.evaluation.compare import canonical, glob_to_regex
 from agentic_extractor.evaluation.runner import CaseResult, SuiteResult, _apply_gates, load_baseline
+from agentic_extractor.forms import load_template
+from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
 
 ROOT = Path(__file__).resolve().parents[2]
+KINDS = field_kinds(load_template("aj_bell_bare_trust"))
 
 
 def test_identical_documents_score_perfectly(full_golden: dict[str, Any]) -> None:
-    score = compare_documents(full_golden, full_golden, ["*.surname"])
+    score = compare_documents(full_golden, full_golden, ["*.surname"], kinds=KINDS)
     assert score.f1 == score.precision == score.recall == score.critical_accuracy == 1.0
 
 
 def test_statuses_and_metrics() -> None:
     expected = {"a": {"x": "1", "y": "2", "z": None}}
     predicted = {"a": {"x": "1", "y": "3", "w": "4"}}
-    score = compare_documents(expected, predicted)
+    score = compare_documents(expected, predicted, kinds={})
     by_path = {f.path: f.status for f in score.fields}
     assert by_path == {"a.x": Status.CORRECT, "a.y": Status.WRONG, "a.w": Status.UNEXPECTED}
     # null in golden == absent: a.z is neither missing nor expected
@@ -31,28 +46,39 @@ def test_statuses_and_metrics() -> None:
 
 
 def test_missing_field_lowers_recall_only() -> None:
-    score = compare_documents({"a": {"x": "1", "y": "2"}}, {"a": {"x": "1"}})
+    score = compare_documents({"a": {"x": "1", "y": "2"}}, {"a": {"x": "1"}}, kinds={})
     assert score.precision == 1.0
     assert score.recall == 0.5
 
 
 @pytest.mark.parametrize(
-    ("path", "a", "b"),
+    ("kind", "a", "b"),
     [
-        ("donor_details.country_of_residence", "UK", "United Kingdom"),
-        ("donor_details.surname", "DOE", "doe"),
-        ("donor_details.permanent_residential_address", "123 Main Rd,", "123 main rd"),
-        ("donor_details.national_insurance_number", "NI 32 45 67 A", "ni324567a"),
-        ("nominated_bank_account.sort_code", "01-02-03", "010203"),
+        ("country", "UK", "United Kingdom"),
+        ("country", "Scotland", "united kingdom"),  # the normaliser's aliases
+        ("name", "DOE", "doe"),
+        ("address", "123 Main Rd,", "123 main rd"),
+        ("nino", "NI 32 45 67 A", "ni324567a"),
+        ("sort_code", "01-02-03", "010203"),
+        ("email", "Jane@Example.com", "jane@example.com"),
     ],
 )
-def test_canonical_tolerates_formatting(path: str, a: str, b: str) -> None:
-    assert canonical(path, a) == canonical(path, b)
+def test_canonical_tolerates_formatting(kind: Kind, a: str, b: str) -> None:
+    assert canonical(kind, a) == canonical(kind, b)
 
 
 def test_canonical_is_strict_on_content() -> None:
-    p = "donor_details.date_of_birth"
-    assert canonical(p, "1980-01-01") != canonical(p, "1980-01-02")
+    assert canonical("date", "1980-01-01") != canonical("date", "1980-01-02")
+    assert canonical("text", "01-02-03") != canonical("text", "010203")  # only identifiers
+
+
+def test_fields_are_compared_by_their_kind_in_the_template() -> None:
+    assert KINDS["nominated_bank_account.sort_code"] == "sort_code"
+    assert KINDS["trustee_details[1].not_born_in_uk.nationality"] == "country"
+    golden = {"nominated_bank_account": {"sort_code": "01-02-03"}}
+    read = {"nominated_bank_account": {"sort_code": "010203"}}
+    assert compare_documents(golden, read, kinds=KINDS).f1 == 1.0
+    assert compare_documents(golden, read, kinds={}).f1 == 0.0  # as text, they differ
 
 
 def test_critical_glob() -> None:
@@ -88,13 +114,13 @@ def _result(expected: dict[str, Any], predicted: dict[str, Any], min_f1: float) 
     res = CaseResult(
         case,
         "rules",
-        compare_documents(expected, predicted),
+        compare_documents(expected, predicted, kinds={}),
         [],
         0.1,
         {"error": 0, "warning": 0, "info": 0},
         predicted,
     )
-    _apply_gates(res, case, "rules")
+    _apply_gates(res, case, "rules", None)
     return res
 
 
@@ -105,6 +131,28 @@ def test_gates_fail_below_threshold() -> None:
     assert "min_f1" in failing.failures[0]
 
 
+def test_silent_errors_can_be_gated() -> None:
+    suite = Suite.model_validate(
+        {
+            "name": "t",
+            "cases": [
+                {
+                    "id": "c",
+                    "input": "x.pdf",
+                    "golden": "g.json",
+                    "thresholds": {"rules": {"max_silent_errors": 0}},
+                }
+            ],
+        }
+    )
+    case = suite.cases[0]
+    doc = {"a": {"x": "1"}}
+    res = CaseResult(case, "rules", compare_documents(doc, doc, kinds={}), [], 0.1, {}, doc)
+    res.review_quality = {"silent_errors": 1}
+    _apply_gates(res, case, "rules", None)
+    assert res.failures == ["silent_errors 1 > max_silent_errors 0"]
+
+
 def test_markdown_report_and_baseline_roundtrip(tmp_path: Path) -> None:
     res = _result({"a": {"x": "1", "y": "2"}}, {"a": {"x": "1", "y": "9"}}, 0.0)
     suite_result = SuiteResult(Suite(name="t", cases=[res.case]), "rules", [res])
@@ -113,3 +161,65 @@ def test_markdown_report_and_baseline_roundtrip(tmp_path: Path) -> None:
     dump = tmp_path / "r.json"
     dump.write_text(json.dumps(suite_result.to_dict()), encoding="utf-8")
     assert load_baseline(dump) == {"c": {"a.x": "correct", "a.y": "wrong"}}
+    assert load_baseline(None) == {}  # no baseline asked for: no regression check
+    with pytest.raises(FileNotFoundError, match="does not exist"):
+        load_baseline(tmp_path / "renamed.json")  # asked for but gone: never silently off
+
+
+class _BrokenPipeline(ExtractionPipeline):
+    """Fails on every case: a pipeline that cannot read its input."""
+
+    def __init__(self, settings: Settings | None = None) -> None:
+        self.settings = settings or Settings()
+
+    def resolve_strategy(self) -> RunStrategy:
+        return "rules"
+
+    def run(self, pdf_path: str | Path, *, stop: threading.Event | None = None) -> ExtractionResult:
+        raise RuntimeError(f"cannot read {Path(pdf_path).name}")
+
+
+def test_unknown_case_ids_are_refused_before_anything_runs() -> None:
+    suite = Suite.load(ROOT / "evals" / "suite.yaml")
+    with pytest.raises(UnknownCases, match="small-digtal-form"):
+        run_suite(
+            suite, Settings(), case_ids=["small-digtal-form"], pipeline_factory=_BrokenPipeline
+        )
+
+
+def test_a_case_that_raises_is_recorded_as_a_failure(tmp_path: Path) -> None:
+    suite = Suite.load(ROOT / "evals" / "suite.yaml")
+    result = run_suite(suite, Settings(), pipeline_factory=_BrokenPipeline)
+    assert not result.passed and len(result.cases) == len(suite.cases)  # every case still ran
+    failed = result.cases[0]
+    assert failed.failures == [
+        f"extraction failed: RuntimeError: cannot read {failed.case.input.name}"
+    ]
+    assert failed.score.recall == 0.0 and failed.output == {}
+    write_reports(result, tmp_path)  # a failed case still renders in both reports
+    assert "gate failed: extraction failed" in (tmp_path / "eval_report.md").read_text("utf-8")
+
+
+def test_a_named_profile_gate_never_falls_back_to_a_weaker_one() -> None:
+    """A typo in profile.gate, or a case without the profile's stricter gate, leaves the case
+    ungated (not a pass), instead of holding it to its strategy's gate."""
+    res = _result({"a": {"x": "1"}}, {"a": {"x": "1"}}, 0.0)
+    _apply_gates(res, res.case, "rules", "crosscheck")  # the real gate is "cross-check"
+    assert res.gate is None and not res.passed
+    suite_result = SuiteResult(Suite(name="t", cases=[res.case]), "rules", [res])
+    assert not suite_result.gated and not suite_result.passed
+    assert "NOT GATED" in to_markdown(suite_result) and "no gate" in to_markdown(suite_result)
+
+
+def test_a_case_records_the_limits_it_was_judged_by() -> None:
+    """CaseResult.thresholds: the gate's limits when it has one, None when not gated."""
+    suite = Suite.load(ROOT / "evals" / "smoke.yaml")
+    result = run_suite(suite, Settings(), case_ids=["small-digital-form"])
+    [case] = result.cases
+    gate = case.case.gate_for(None, "rules")
+    assert gate is not None and case.thresholds == gate[1]
+    assert case.to_dict()["thresholds"] == gate[1].model_dump()
+    other = Settings()
+    other.profile.gate = "no-such-gate"  # a profile gate the case does not have
+    ungated = run_suite(suite, other, case_ids=["small-digital-form"])
+    assert ungated.cases[0].thresholds is None and ungated.cases[0].to_dict()["thresholds"] is None

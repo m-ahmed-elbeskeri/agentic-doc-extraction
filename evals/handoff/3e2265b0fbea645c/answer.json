@@ -1,0 +1,31 @@
+{
+  "trustee_details": [
+    {
+      "title": "Ms",
+      "surname": "Jane",
+      "forenames": "Doe",
+      "date_of_birth": "1990-01-01",
+      "national_insurance_number": "NI456789B",
+      "permanent_residential_address": "456 Broad Street",
+      "postcode": "M12 3BC",
+      "country": "United Kingdom",
+      "telephone_number": "01234567891",
+      "email_address": null,
+      "existing_aj_bell_account": null,
+      "existing_account_number": null,
+      "born_in_uk": null,
+      "solely_uk_citizen": null,
+      "not_born_in_uk": {
+        "country_of_birth": null,
+        "nationality": null,
+        "id_number": null,
+        "type_of_number": null,
+        "passport_number": null,
+        "primary_residence": null,
+        "secondary_residence": null,
+        "primary_citizenship": null,
+        "secondary_citizenship": null
+      }
+    }
+  ]
+}

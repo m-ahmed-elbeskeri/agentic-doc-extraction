@@ -1,0 +1,77 @@
+"""Guards for a server on this machine: which host names it answers, and no cross-site writes.
+
+* **Host names.** Only requests whose ``Host`` is ``127.0.0.1``, ``localhost`` or ``[::1]`` are
+  answered (400 otherwise), so a web page cannot reach the server through a name it controls
+  that resolves to this machine (DNS rebinding). ``AGX_ALLOWED_HOSTS`` adds names, comma
+  separated (``extract.example.com``, ``*.example.com``); ``*`` turns the check off.
+* **Cross-site writes.** A browser sends a form POST (``multipart/form-data``) to any site
+  without asking it first, so any page the user opens could queue paid extractions. A request
+  that is not a GET, HEAD or OPTIONS is refused with 403 when the browser says it comes from
+  another site (``Sec-Fetch-Site: cross-site``) or its ``Origin`` is not this server (the
+  ``Host`` it was sent to). Requests without either header (curl, scripts) are not browsers'
+  and pass.
+
+Both apply whether or not an API token is set (``server/auth.py``); ``server/app.py`` adds
+them, the host check through Starlette's ``TrustedHostMiddleware``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from urllib.parse import urlsplit
+
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from agentic_extractor.config import LOOPBACK_HOSTS
+
+HOSTS_VAR = "AGX_ALLOWED_HOSTS"
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def allowed_hosts() -> list[str]:
+    """The host names the server answers: this machine's, plus ``AGX_ALLOWED_HOSTS``."""
+    extra = [h.strip().lower() for h in os.environ.get(HOSTS_VAR, "").split(",") if h.strip()]
+    return [*LOOPBACK_HOSTS, *extra]
+
+
+def cross_site_reason(method: str, headers: dict[str, str]) -> str | None:
+    """Why a request is refused as cross-site, or None when it may go on."""
+    if method in SAFE_METHODS:
+        return None
+    if headers.get("sec-fetch-site", "").lower() == "cross-site":
+        return "a request from another site may not change anything here"
+    origin = headers.get("origin")
+    if origin is None:
+        return None
+    own = headers.get("host", "").lower()
+    if origin == "null" or urlsplit(origin).netloc.lower() != own:
+        return f"a request from {origin} may not change anything here"
+    return None
+
+
+class CrossSiteGuard:
+    """ASGI middleware refusing cross-site writes (see the module docstring)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope["headers"]}
+            reason = cross_site_reason(scope["method"], headers)
+            if reason is not None:
+                body = json.dumps({"detail": reason}).encode()
+                await send(
+                    {
+                        "type": "http.response.start",
+                        "status": 403,
+                        "headers": [
+                            (b"content-type", b"application/json"),
+                            (b"content-length", str(len(body)).encode()),
+                        ],
+                    }
+                )
+                await send({"type": "http.response.body", "body": body})
+                return
+        await self.app(scope, receive, send)

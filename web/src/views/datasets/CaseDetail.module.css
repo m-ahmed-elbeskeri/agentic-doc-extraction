@@ -1,0 +1,83 @@
+/* views/datasets/CaseDetail: its own rules (the page's shared ones are in datasets.module.css). */
+:global(.row).between {
+  justify-content: space-between;
+  align-items: baseline;
+}
+:global(.row).between h3 {
+  margin-top: 0;
+} /* The Datasets pages (views/datasets): list, detail, create and edit, scoped to them as a CSS
+   Module. */ /* ---- dataset detail headings and a loading page ---- */
+.dataset-detail h3:first-child {
+  margin-top: 0;
+}
+.dataset-page.is-loading {
+  opacity: 0.35;
+} /* ================================================================== dataset */
+.dataset-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.dataset-detail > :first-child {
+  position: sticky;
+  top: 12px;
+  align-self: start;
+}
+.dataset-page {
+  display: block;
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.annotations {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.annotation {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 8px 10px;
+  cursor: pointer;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+}
+.annotation + .annotation {
+  border-top: 1px solid var(--line);
+}
+.annotation:hover {
+  background: var(--surface-2);
+}
+.annotation-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+}
+.dataset-detail td :global(.mono) {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1200px) {
+  .dataset-detail {
+    grid-template-columns: 1fr;
+  }
+  .dataset-detail > :first-child {
+    position: static;
+    max-height: none;
+  }
+}

@@ -78,6 +78,42 @@ def test_anthropic_request_shape_uses_structured_outputs_and_fallbacks() -> None
     assert content[-1] == {"type": "text", "text": "extract"}
 
 
+@pytest.mark.parametrize("provider", ["anthropic", "litellm"])
+def test_a_provider_error_becomes_a_vlm_error(provider: str) -> None:
+    """The agents catch VlmError, so a network or rate-limit error leaves the offline values."""
+
+    def down(**params: Any) -> Any:
+        raise ConnectionError("connection reset")
+
+    if provider == "anthropic":
+        messages = SimpleNamespace(create=down)
+        client: Any = AnthropicVlm(
+            VlmConfig(), SimpleNamespace(messages=messages, beta=SimpleNamespace(messages=messages))
+        )
+    else:
+        client = LiteLlmVlm(VlmConfig(provider="litellm", model="gpt-4.1"), completion=down)
+    with pytest.raises(VlmError, match="connection reset"):
+        client.complete_json(REQUEST)
+
+
+def test_a_request_the_provider_will_never_accept_stops_the_run() -> None:
+    """A bad key or an unknown model is a setup mistake, not a model that is down."""
+    from agentic_extractor.vlm import VlmConfigError
+
+    class Unauthorised(Exception):
+        status_code = 401
+
+    def refuse(**params: Any) -> Any:
+        raise Unauthorised("invalid x-api-key")
+
+    messages = SimpleNamespace(create=refuse)
+    client = AnthropicVlm(
+        VlmConfig(), SimpleNamespace(messages=messages, beta=SimpleNamespace(messages=messages))
+    )
+    with pytest.raises(VlmConfigError, match="invalid x-api-key"):
+        client.complete_json(REQUEST)
+
+
 def test_anthropic_without_fallbacks_uses_ga_endpoint() -> None:
     client = fake_anthropic('{"a": null}')
     AnthropicVlm(
@@ -86,6 +122,39 @@ def test_anthropic_without_fallbacks_uses_ga_endpoint() -> None:
     call = client.messages.calls[0]
     assert "betas" not in call and "thinking" not in call
     assert call["output_config"] == {"format": {"type": "json_schema", "schema": REQUEST.schema}}
+
+
+@pytest.mark.parametrize(
+    ("model", "fallbacks"),
+    [
+        ("claude-opus-5-5", True),
+        ("claude-sonnet-5-5", True),
+        ("anthropic/claude-opus-5", True),  # a provider prefix is ignored
+        ("claude-haiku-5-5", False),  # no server-side fallback: a fallbacks list is a 400
+        ("claude-some-future-model", False),  # unknown: the conservative request
+    ],
+)
+def test_fallbacks_are_sent_only_to_models_that_have_them(model: str, fallbacks: bool) -> None:
+    client = fake_anthropic('{"a": null}')
+    AnthropicVlm(VlmConfig(model=model), client).complete_json(REQUEST)
+    [call] = client.messages.calls  # the beta and GA endpoints share one fake
+    assert ("fallbacks" in call, "betas" in call) == (fallbacks, fallbacks)
+    if fallbacks:
+        assert call["betas"] == [FALLBACK_BETA] and call["fallbacks"] == "default"
+
+
+@pytest.mark.parametrize("model", ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
+def test_thinking_null_leaves_the_models_default_and_never_sends_disabled(model: str) -> None:
+    """vlm.thinking: null sends no thinking value at all (each model then runs adaptive
+    thinking); none of these models is ever sent thinking "disabled", which Opus 5.5 and
+    Sonnet 5.5 refuse with a 400."""
+    client = fake_anthropic('{"a": null}')
+    AnthropicVlm(VlmConfig(model=model, thinking=None, effort=None), client).complete_json(REQUEST)
+    [call] = client.messages.calls
+    assert "thinking" not in call and "effort" not in call["output_config"]
+    adaptive = fake_anthropic('{"a": null}')
+    AnthropicVlm(VlmConfig(model=model), adaptive).complete_json(REQUEST)
+    assert adaptive.messages.calls[0]["thinking"] == {"type": "adaptive"}
 
 
 @pytest.mark.parametrize(("stop", "exc"), [("refusal", VlmRefusal), ("max_tokens", VlmError)])
@@ -141,6 +210,18 @@ def test_cache_avoids_repeat_calls(tmp_path: Path) -> None:
     assert stored["data"] == {"a": "z"}
 
 
+def test_a_damaged_cache_entry_is_asked_again(tmp_path: Path) -> None:
+    client = fake_anthropic('{"a": "z"}')
+    cached = CachingVlm(AnthropicVlm(VlmConfig(), client), tmp_path)
+    cached.complete_json(REQUEST)
+    entry = next(tmp_path.glob("*.json"))
+    entry.write_text('{"data": ', encoding="utf-8")  # cut off mid-write
+    again = cached.complete_json(REQUEST)
+    assert again.data == {"a": "z"} and not again.cached
+    assert len(client.beta.messages.calls) == 2
+    assert json.loads(entry.read_text("utf-8"))["data"] == {"a": "z"}  # repaired
+
+
 def test_fingerprint_depends_on_images_and_model() -> None:
     other = VlmRequest(
         REQUEST.system, REQUEST.prompt, (VlmImage(b"other", "Page 1:"),), REQUEST.schema
@@ -166,6 +247,8 @@ def test_credentials_detection(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     assert not credentials_available(VlmConfig())
+    (tmp_path / ".config" / "anthropic").mkdir(parents=True)  # a profile folder, maybe stale
+    assert not credentials_available(VlmConfig())  # is not a key: auto stays offline
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     assert credentials_available(VlmConfig())
     assert credentials_available(
@@ -209,10 +292,133 @@ def test_baml_adapter_rejects_unknown_requests() -> None:
 
 
 def test_every_extraction_group_has_a_baml_function() -> None:
-    from agentic_extractor.template import load_template
-    from agentic_extractor.vlm.baml_adapter import FUNCTIONS
+    from agentic_extractor.forms import load_template
+    from agentic_extractor.vlm.baml_adapter import baml_function
     from agentic_extractor.vlm.baml_client import b
 
     for group in load_template("aj_bell_bare_trust").vlm_groups:
-        name = FUNCTIONS[f"extract_{group.key}"]
-        assert callable(getattr(b, name)), name
+        name = baml_function(f"extract_{group.key}")
+        assert name is not None and callable(getattr(b, name)), group.key
+    assert baml_function("review") == "ReviewFields"
+    assert baml_function("extract_no_such_section") is None
+
+
+def test_two_forms_naming_different_baml_functions_for_one_request_is_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import dataclasses
+
+    from agentic_extractor.forms import contract, form_contract
+    from agentic_extractor.vlm.baml_adapter import baml_function
+
+    original = form_contract("aj_bell_bare_trust")
+    other = dataclasses.replace(
+        original, template_id="other_form", baml_functions={"extract_donor_details": "Other"}
+    )
+    monkeypatch.setitem(contract._FORMS, "other_form", other)
+    with pytest.raises(VlmError, match="different BAML functions"):
+        baml_function("extract_donor_details")
+
+
+def test_a_registered_provider_is_used_and_an_unknown_one_refused() -> None:
+    from agentic_extractor import vlm
+
+    class Echo(vlm.VlmClient):
+        provider, model = "echo", "echo-1"
+
+        def complete_json(self, request: VlmRequest) -> vlm.VlmResponse:
+            return vlm.VlmResponse({"echo": request.schema_name}, self.model, {})
+
+    vlm.register_provider("echo", vlm.Provider(lambda cfg: Echo(), lambda cfg: True))
+    try:
+        config = VlmConfig(provider="echo", cache_dir=None)
+        assert vlm.credentials_available(config)
+        assert vlm.create_vlm_client(config).complete_json(REQUEST).data == {
+            "echo": REQUEST.schema_name
+        }
+    finally:
+        vlm._PROVIDERS.pop("echo")
+    from agentic_extractor.config import ConfigError, Settings
+    from agentic_extractor.registries import check_settings
+
+    with pytest.raises(ConfigError, match="unknown provider 'echo'"):
+        check_settings(Settings(vlm=VlmConfig(provider="echo")))
+
+
+def test_the_adapter_without_any_credentials_is_a_setup_mistake(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """No key and no `ant auth login` profile: refused when the client is built, before the
+    SDK would fail at the first request with an untyped error."""
+    from agentic_extractor.vlm import VlmConfigError
+
+    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    with pytest.raises(VlmConfigError, match="no credentials"):
+        AnthropicVlm(VlmConfig())
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    assert AnthropicVlm(VlmConfig()).model == "claude-opus-5-5"  # built; nothing sent yet
+
+
+@pytest.mark.parametrize(
+    ("status", "fatal"),
+    [
+        (401, True),
+        (403, True),
+        (404, True),
+        (400, False),
+        (413, False),
+        (422, False),
+        (429, False),
+        (500, False),
+    ],
+)
+def test_only_a_setup_mistake_stops_the_run(status: int, fatal: bool) -> None:
+    """401/403/404 fail every request alike; a 400/413/422 is about one request (too many
+    images, a refused schema), so its fields get VLM_REVIEW_FAILED and the run goes on."""
+    from agentic_extractor.vlm import VlmConfigError
+    from agentic_extractor.vlm.base import provider_error
+
+    class Refused(Exception):
+        status_code = status
+
+    error = provider_error(Refused("no"), "Anthropic API")
+    assert isinstance(error, VlmConfigError) is fatal
+    assert isinstance(error, VlmError) is not fatal
+
+
+def test_a_lazy_client_builds_the_registered_provider_once_on_first_use(tmp_path: Path) -> None:
+    """The production path: LazyVlm -> create_vlm_client -> the provider's build, wrapped in
+    the response cache and tracing; nothing is built until the first request."""
+    from agentic_extractor import vlm
+
+    built: list[VlmConfig] = []
+
+    class Stub(vlm.VlmClient):
+        provider, model = "stub", "stub-1"
+        calls = 0
+
+        def cache_identity(self) -> tuple[Any, ...]:
+            return ("stub",)
+
+        def complete_json(self, request: VlmRequest) -> vlm.VlmResponse:
+            Stub.calls += 1
+            return vlm.VlmResponse({"a": "x"}, self.model, {"input_tokens": 1})
+
+    def build(config: VlmConfig) -> vlm.VlmClient:
+        built.append(config)
+        return Stub()
+
+    vlm.register_provider("stub", vlm.Provider(build, lambda cfg: True))
+    try:
+        config = VlmConfig(provider="stub", model="stub-1", cache_dir=str(tmp_path / "cache"))
+        lazy = vlm.LazyVlm(lambda: vlm.create_vlm_client(config), "stub", "stub-1")
+        assert built == []  # constructing it builds nothing
+        first = lazy.complete_json(REQUEST)
+        again = lazy.complete_json(REQUEST)  # the same request: answered from the cache
+        assert first.data == again.data == {"a": "x"}
+        assert len(built) == 1 and Stub.calls == 1 and again.cached
+        assert list((tmp_path / "cache").rglob("*.json"))
+    finally:
+        vlm._PROVIDERS.pop("stub")

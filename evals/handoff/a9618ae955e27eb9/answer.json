@@ -1,0 +1,13 @@
+{"reviews":[
+{"path":"donor_details.date_of_birth","value":"1980-01-01","confidence":0.95,"reason":"Written 1/1/1980"},
+{"path":"trustee_details[0].date_of_birth","value":"1990-01-01","confidence":0.95,"reason":"Written 1/1/1990"},
+{"path":"beneficiary_details.date_of_birth","value":"2015-01-01","confidence":0.93,"reason":"Written 1/1/2015, day-first"},
+{"path":"donor_details.forenames","value":"John","confidence":0.97,"reason":"Forename box reads John"},
+{"path":"donor_details.national_insurance_number","value":"NI324567A","confidence":0.92,"reason":"N1 read as NI per NINO format"},
+{"path":"trustee_details[0].forenames","value":"Doe","confidence":0.95,"reason":"Written as Doe in forename box; transcribed as written"},
+{"path":"trustee_details[0].national_insurance_number","value":"NI456789B","confidence":0.9,"reason":"N1 read as NI per NINO format; digits 456789"},
+{"path":"trustee_details[0].permanent_residential_address","value":"456 Main street","confidence":0.9,"reason":"Scribbled-out word between Main and street is a deletion"},
+{"path":"trustee_details[0].email_address","value":"jane.doe@example.com","confidence":0.93,"reason":"Reads Jane.doe@example.com, lower-cased"},
+{"path":"beneficiary_details.permanent_residential_address","value":"678 Bridge street","confidence":0.95,"reason":"Reads 678 Bridge street"},
+{"path":"beneficiary_details.email_address","value":"j.doe@example.com","confidence":0.93,"reason":"Reads J.doe@example.com, lower-cased"}
+]}

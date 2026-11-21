@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from agentic_extractor.evaluation.compare import Status
-from agentic_extractor.evaluation.runner import SuiteResult
+from agentic_extractor.evaluation.runner import CaseResult, SuiteResult
 
 _LABEL = {
     Status.CORRECT: "correct",
@@ -24,88 +24,103 @@ def _fmt(value: Any) -> str:
     return text.replace("|", "\\|")
 
 
+_SCORES_HEADER = [
+    "| case | F1 | precision | recall | critical acc. | char sim. | correct / expected"
+    " | schema | time | gate |",
+    "|---|---|---|---|---|---|---|---|---|---|",
+]
+_OPS_HEADER = [
+    "| case | time | s / page | model cost | per 1,000 docs | fields not flagged |"
+    " needs a person | errors flagged | silent errors | flag precision |",
+    "|---|---|---|---|---|---|---|---|---|---|",
+]
+_OPS_LEGEND = (
+    "Fields not flagged = extracted fields with no error, warning or low-confidence flag. "
+    "Needs a person = the document still has a warning or error for someone to check. "
+    "Silent errors = wrong, missing or unexpected fields nobody is asked to check."
+)
+
+
 def to_markdown(result: SuiteResult, *, show_correct: bool = True) -> str:
-    verdict = "PASSED" if result.passed else "FAILED"
+    verdict = "PASSED" if result.passed else "FAILED" if result.gated else "NOT GATED"
     lines = [
         f"## Extraction eval — `{result.suite.name}` — strategy `{result.strategy}` — {verdict}",
         "",
-        "| case | F1 | precision | recall | critical acc. | char sim. | correct / expected"
-        " | schema | time | gate |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        *_SCORES_HEADER,
+        *(_score_row(case) for case in result.cases),
     ]
-    for case in result.cases:
-        m = case.score.metrics()
-        lines.append(
-            f"| `{case.case.id}` | **{m['f1']:.3f}** | {m['precision']:.3f} | {m['recall']:.3f} | "
-            f"{m['critical_accuracy']:.3f} | {m['mean_char_similarity']:.3f} | "
-            f"{m['correct']} / {m['expected_fields']} | "
-            f"{'valid' if not case.schema_errors else f'{len(case.schema_errors)} errors'} | "
-            f"{case.elapsed_s:.1f}s | {'pass' if case.passed else 'FAIL'} |"
-        )
     ops_cases = [c for c in result.cases if c.ops and c.review_quality]
-    ops_lines: list[str] = [
-        "",
-        "| case | time | s / page | model cost | per 1,000 docs | straight-through |"
-        " errors flagged | silent errors | flag precision |",
-        "|---|---|---|---|---|---|---|---|---|",
-    ]
-    for case in ops_cases:
-        lat, cost, rev = case.ops["latency"], case.ops["cost"], case.ops["review"]
-        rq = case.review_quality
-        usd = (
-            "unpriced"
-            if cost["usd"] is None
-            else "$0"
-            if cost["usd"] == 0
-            else f"${cost['usd']:.4f}"
-        )
-        approx = "≈" if cost.get("estimated") and cost["usd"] else ""
-        thousand = (
-            "unpriced"
-            if cost["usd"] is None
-            else "$0"
-            if cost["usd"] == 0
-            else f"{approx}${cost['usd'] * 1000:,.2f}"
-        )
-        usd = f"{approx}{usd}" if usd.startswith("$") and usd != "$0" else usd
-        ops_lines.append(
-            f"| `{case.case.id}` | {lat['total_s']:.1f}s | {lat['per_page_s'] or 0:.1f}s | "
-            f"{usd} | {thousand} | "
-            f"{(rev['straight_through_rate'] or 0):.0%} | "
-            f"{rq['errors_flagged']} / {rq['errors']} | {rq['silent_errors']} | "
-            f"{rq['flag_precision']:.0%} |"
-        )
-    ops_lines += [
-        "",
-        "Straight-through = extracted fields with no error, warning or low-confidence flag. "
-        "Silent errors = wrong, missing or unexpected fields nobody is asked to check.",
-    ]
     if ops_cases:
-        lines += ops_lines
+        lines += ["", *_OPS_HEADER, *(_ops_row(case) for case in ops_cases), "", _OPS_LEGEND]
     for case in result.cases:
-        lines += ["", f"### `{case.case.id}` — {case.case.description}", ""]
-        for failure in case.failures:
-            lines.append(f"- gate failed: {failure}")
-        for reg in case.regressions:
-            lines.append(f"- regression: {reg}")
-        if case.vlm_usage:
-            for agent, usage in case.vlm_usage.items():
-                lines.append(
-                    f"- VLM `{agent}`: {usage['requests']} request(s) ({usage['cached']} cached), "
-                    f"{usage['input_tokens']} in / {usage['output_tokens']} out tokens, "
-                    f"model `{usage['model']}`"
-                )
-        rows = [f for f in case.score.fields if show_correct or f.status != Status.CORRECT]
-        if rows:
-            lines += ["", "| field | expected | predicted | result |", "|---|---|---|---|"]
-            for f in rows:
-                crit = " (critical)" if f.critical else ""
-                lines.append(
-                    f"| `{f.path}`{crit} | {_fmt(f.expected)} | {_fmt(f.predicted)} | "
-                    f"{_LABEL[f.status]} |"
-                )
+        lines += _case_section(case, show_correct=show_correct)
     lines += ["", "(critical) = identity, money-movement or consent field."]
     return "\n".join(lines) + "\n"
+
+
+def _score_row(case: CaseResult) -> str:
+    m = case.score.metrics()
+    schema = "valid" if not case.schema_errors else f"{len(case.schema_errors)} errors"
+    return (
+        f"| `{case.case.id}` | **{m['f1']:.3f}** | {m['precision']:.3f} | {m['recall']:.3f} | "
+        f"{m['critical_accuracy']:.3f} | {m['mean_char_similarity']:.3f} | "
+        f"{m['correct']} / {m['expected_fields']} | {schema} | "
+        f"{case.elapsed_s:.1f}s | {_verdict(case)} |"
+    )
+
+
+def _verdict(case: CaseResult) -> str:
+    """pass or FAIL against the case's gate, or "no gate" when it was not held to one."""
+    if case.gate is None:
+        return "no gate"
+    return f"pass ({case.gate})" if case.passed else "FAIL"
+
+
+def _ops_row(case: CaseResult) -> str:
+    lat, cost, rev = case.ops["latency"], case.ops["cost"], case.ops["review"]
+    rq = case.review_quality
+    estimated = bool(cost.get("estimated"))
+    per_thousand = None if cost["usd"] is None else cost["usd"] * 1000
+    return (
+        f"| `{case.case.id}` | {lat['total_s']:.1f}s | {lat['per_page_s'] or 0:.1f}s | "
+        f"{_fmt_usd(cost['usd'], estimated, '.4f')} | "
+        f"{_fmt_usd(per_thousand, estimated, ',.2f')} | "
+        f"{(rev['straight_through_rate'] or 0):.0%} | "
+        f"{'yes' if rev.get('needs_person') else 'no'} | "
+        f"{rq['errors_flagged']} / {rq['errors']} | {rq['silent_errors']} | "
+        f"{'n/a' if rq['flag_precision'] is None else format(rq['flag_precision'], '.0%')} |"
+    )
+
+
+def _fmt_usd(usd: float | None, estimated: bool, spec: str) -> str:
+    """``unpriced``, ``$0``, ``$0.0145`` or, for estimated token counts, ``≈$0.0145``."""
+    if usd is None:
+        return "unpriced"
+    if usd == 0:
+        return "$0"
+    return f"{'≈' if estimated else ''}${usd:{spec}}"
+
+
+def _case_section(case: CaseResult, *, show_correct: bool) -> list[str]:
+    lines = ["", f"### `{case.case.id}` — {case.case.description}", ""]
+    lines += [f"- gate failed: {failure}" for failure in case.failures]
+    lines += [f"- regression: {reg}" for reg in case.regressions]
+    for agent, usage in case.vlm_usage.items():
+        lines.append(
+            f"- VLM `{agent}`: {usage['requests']} request(s) ({usage['cached']} cached), "
+            f"{usage['input_tokens']} in / {usage['output_tokens']} out tokens, "
+            f"model `{usage['model']}`"
+        )
+    rows = [f for f in case.score.fields if show_correct or f.status != Status.CORRECT]
+    if rows:
+        lines += ["", "| field | expected | predicted | result |", "|---|---|---|---|"]
+        for f in rows:
+            crit = " (critical)" if f.critical else ""
+            lines.append(
+                f"| `{f.path}`{crit} | {_fmt(f.expected)} | {_fmt(f.predicted)} | "
+                f"{_LABEL[f.status]} |"
+            )
+    return lines
 
 
 def write_reports(result: SuiteResult, out_dir: Path) -> tuple[Path, Path]:

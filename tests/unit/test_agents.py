@@ -3,31 +3,16 @@
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
-from typing import Any
+
+import pytest
 
 from agentic_extractor.agents import ReconciliationAgent, ValidationAgent
-from agentic_extractor.agents.synthesizer import build_document
-from agentic_extractor.agents.validator import age_on, nino_prefix_issued
-from agentic_extractor.config import Settings
-from agentic_extractor.state import DocumentState
-from agentic_extractor.template import load_template
-from agentic_extractor.types import FieldCandidate
-
-
-def make_state(values: dict[str, tuple[Any, str]], conf: float = 0.95) -> DocumentState:
-    state = DocumentState(Path("x.pdf"), Settings(), load_template("aj_bell_bare_trust"))
-    state.sections_found = [s.key for s in state.template.sections]
-    for path, (value, kind) in values.items():
-        state.candidates[path] = FieldCandidate(path, value, conf, "test", kind=kind)
-    return state
-
-
-def codes(state: DocumentState) -> dict[str, set[str | None]]:
-    out: dict[str, set[str | None]] = {}
-    for issue in state.issues:
-        out.setdefault(issue.code, set()).add(issue.path)
-    return out
+from agentic_extractor.core.document import build_document
+from agentic_extractor.core.records import BBox, FieldCandidate, IssueCode, Severity
+from agentic_extractor.forms import form_contract
+from agentic_extractor.forms.aj_bell_bare_trust.context import age_on
+from agentic_extractor.forms.aj_bell_bare_trust.field_rules import nino_prefix_issued
+from tests.conftest import issue_codes, make_state
 
 
 # ------------------------------------------------------------------ reconciler
@@ -45,6 +30,37 @@ def test_reconciler_repairs_single_ocr_slip_with_cross_field_evidence() -> None:
     cand = state.candidates["trustee_details[0].surname"]
     assert cand.value == "Jane"
     assert any("reconciled 'tane' -> 'jane'" in n for n in cand.notes)
+    assert cand.source == "reconciler" and cand.repairs == 1  # who changed it, as a repair
+
+
+def test_reconciler_records_no_repair_that_changes_nothing() -> None:
+    """In ``tane123@x.com`` the token ``tane`` is followed by a digit, where no word boundary
+    falls: the replacement cannot apply, so nothing is revised or flagged."""
+    state = make_state(
+        {
+            "trustee_details[0].email_address": ("tane123@x.com", "email"),
+            "nominated_bank_account.account_holder_name": ("Jane Doe", "name"),
+            "data_privacy_statement.trustee_signatures[0].name": ("Jane Doe", "name"),
+        }
+    )
+    ReconciliationAgent()(state)
+    cand = state.candidates["trustee_details[0].email_address"]
+    assert cand.value == "tane123@x.com" and cand.repairs == 0 and cand.source != "reconciler"
+    assert "NAME_RECONCILED" not in issue_codes(state)
+
+
+def test_reconciler_never_overrides_a_models_answer() -> None:
+    # A model read "Tane" on the page; a repeated OCR slip elsewhere must not undo that.
+    state = make_state(
+        {
+            "trustee_details[0].surname": ("Tane", "name"),
+            "nominated_bank_account.account_holder_name": ("Jane Doe", "name"),
+            "data_privacy_statement.trustee_signatures[0].name": ("Jane Doe", "name"),
+        }
+    )
+    state.review.record("trustee_details[0].surname", 0.99, "Tane")
+    ReconciliationAgent()(state)
+    assert state.candidates["trustee_details[0].surname"].value == "Tane"
 
 
 def test_reconciler_leaves_genuinely_different_names_alone() -> None:
@@ -76,26 +92,27 @@ def test_validator_business_rules() -> None:
         }
     )
     ValidationAgent(today=date(2025, 6, 1))(state)
-    found = codes(state)
+    found = issue_codes(state)
     assert "trustee_details[0].national_insurance_number" in found["NINO_PREFIX_NOT_ISSUED"]
     assert "trustee_details[0].date_of_birth" in found["DATE_IN_FUTURE"]
     assert "ACCOUNT_NUMBER_MISSING" in found
     assert "ACCOUNT_HOLDER_NOT_TRUSTEE" in found
     assert "SIGNATURE_MISSING" in found
     assert "trustee_details[0].surname" in found["NAME_ORDER_SUSPECTED"]
-    assert "trustee_details[0].date_of_birth" in state.review_queue
+    assert "trustee_details[0].date_of_birth" in state.review.queue
 
 
 def test_validator_low_confidence_queues_review() -> None:
-    state = make_state({"donor_details.surname": ("Doe", "name")}, conf=0.4)
+    path = "donor_details.surname"
+    state = make_state({path: ("Doe", "name")}, conf=0.4, boxes={path: BBox(0.1, 0.1, 0.5, 0.2)})
     ValidationAgent()(state)
-    assert state.review_queue == ["donor_details.surname"]
+    assert state.review.queue == (path,)  # it has a place on the page to show a model
 
 
 def test_validator_schema_errors_are_reported() -> None:
     state = make_state({"donor_details.date_of_birth": ("31/31/1980", "date")})
     ValidationAgent()(state)
-    assert "SCHEMA_VIOLATION" in codes(state)
+    assert "SCHEMA_VIOLATION" in issue_codes(state)
 
 
 def test_nino_prefix_rules() -> None:
@@ -125,12 +142,23 @@ def test_synthesis_prunes_blank_records_and_keeps_meaningful_nulls() -> None:
         "trustee_details[1].surname": FieldCandidate("trustee_details[1].surname", None, 1, "t"),
         "not_in_schema.x": FieldCandidate("not_in_schema.x", "y", 1, "t"),
     }
-    doc = build_document(cands)
+    doc = build_document(cands, form_contract("aj_bell_bare_trust").schema)
     assert doc == {
         "trustee_details": [{"surname": "Jane"}],
         "beneficiary_details": {"surname": "Janice", "national_insurance_number": None},
     }
     assert list(doc) == ["trustee_details", "beneficiary_details"]  # schema order
+
+
+def test_a_blank_record_before_a_filled_one_keeps_the_records_numbered() -> None:
+    """Trustee 2 filled in with trustee 1 blank: the output still says trustee_details[1], as
+    the report's checks and boxes do, and as its signature trustee_signatures[1] does."""
+    cands = {
+        "trustee_details[1].surname": FieldCandidate("trustee_details[1].surname", "Roe", 1, "t"),
+        "trustee_details[2].surname": FieldCandidate("trustee_details[2].surname", None, 1, "t"),
+    }
+    doc = build_document(cands, form_contract("aj_bell_bare_trust").schema)
+    assert doc == {"trustee_details": [{}, {"surname": "Roe"}]}
 
 
 def test_synthesizer_quarantines_contract_violations() -> None:
@@ -144,16 +172,45 @@ def test_synthesizer_quarantines_contract_violations() -> None:
     )
     SynthesisAgent()(state)
     assert state.output == {"beneficiary_details": {"surname": "Janice"}}
-    assert "QUARANTINED" in codes(state)
+    assert "QUARANTINED" in issue_codes(state)
     assert state.candidates["beneficiary_details.date_of_birth"].value == "1/2015"  # kept in report
 
 
+def test_a_violation_no_value_can_fix_is_reported_not_emitted_silently(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A schema rule about the shape (`required`, `minItems`) cannot be fixed by leaving out
+    one value: the synthesiser says so with an error instead of passing it off as valid."""
+    from agentic_extractor.agents import SynthesisAgent, synthesizer
+    from agentic_extractor.core.records import Issue
+
+    shape = Issue(Severity.ERROR, IssueCode.SCHEMA_VIOLATION, "'donor_details' is required", "")
+    monkeypatch.setattr(synthesizer, "validate_document", lambda doc, schema: [shape])
+    state = make_state({"beneficiary_details.surname": ("Janice", "name")})
+    SynthesisAgent()(state)
+    errors = [i for i in state.issues if i.code == IssueCode.SCHEMA_VIOLATION]
+    assert len(errors) == 1 and errors[0].severity == Severity.ERROR
+    assert "'donor_details' is required" in errors[0].message
+
+
 def test_validator_flags_missing_identity_fields_it_could_locate() -> None:
-    from agentic_extractor.types import BBox
+    from agentic_extractor.core.records import BBox
 
     state = make_state({"donor_details.surname": ("Doe", "name")})
     state.regions["donor_details.forenames"] = (2, BBox(0.1, 0.1, 0.9, 0.15))
     ValidationAgent()(state)
-    found = codes(state)
+    found = issue_codes(state)
     assert found["MISSING_FIELD"] == {"donor_details.forenames"}  # DOB has no region: not flagged
-    assert "donor_details.forenames" in state.review_queue
+    assert "donor_details.forenames" in state.review.queue
+
+
+def test_every_agent_says_what_it_does_for_the_pipeline_diagram() -> None:
+    from agentic_extractor import agents
+    from agentic_extractor.agents.base import Agent, ReviewAgent
+
+    concrete = [
+        cls
+        for cls in vars(agents).values()
+        if isinstance(cls, type) and issubclass(cls, Agent) and cls not in (Agent, ReviewAgent)
+    ]
+    assert len(concrete) >= 11 and all(cls.role for cls in concrete)

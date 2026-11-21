@@ -5,11 +5,11 @@ name: LLM eval
 on:
   workflow_dispatch:
     inputs:
-      strategy:
-        description: Strategy to evaluate
+      profile:
+        description: Profile to evaluate (the recommended cascade, or a model reading every page)
         type: choice
-        options: [hybrid, vlm]
-        default: hybrid
+        options: [hybrid-cascade, vlm-claude]
+        default: hybrid-cascade
   schedule:
     - cron: "0 6 * * 1"
 
@@ -22,7 +22,7 @@ jobs:
     env:
       UV_FROZEN: "1"
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      STRATEGY: ${{ inputs.strategy || 'hybrid' }}
+      PROFILE: ${{ inputs.profile || 'hybrid-cascade' }}
     steps:
       - name: Skip without credentials
         if: env.ANTHROPIC_API_KEY == ''
@@ -37,13 +37,13 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1
           uv sync --extra litellm --extra baml
-      - name: Eval (${{ env.STRATEGY }})
+      - name: Eval (${{ env.PROFILE }}, held to the profile's gate)
         if: env.ANTHROPIC_API_KEY != ''
-        run: uv run agx eval --config configs/hybrid-claude.yaml --strategy "$STRATEGY" --out-dir llm-eval
+        run: uv run agx eval --config "configs/$PROFILE.yaml" --out-dir llm-eval
       - if: always() && env.ANTHROPIC_API_KEY != ''
         run: cat llm-eval/eval_report.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always() && env.ANTHROPIC_API_KEY != ''
         uses: actions/upload-artifact@v4
         with:
-          name: llm-eval-${{ env.STRATEGY }}
+          name: llm-eval-${{ env.PROFILE }}
           path: llm-eval/

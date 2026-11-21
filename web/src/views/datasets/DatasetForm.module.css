@@ -1,0 +1,69 @@
+/* views/datasets/DatasetForm: its own rules (the page's shared ones are in datasets.module.css). */
+.dataset-form textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  resize: vertical;
+}
+.dataset-form textarea:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.case-pick input[type="checkbox"] {
+  width: 15px;
+  flex: none;
+  margin-top: 3px;
+}
+.form-foot {
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.dataset-form legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.case-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+/* ---- datasets: list, detail, create/edit ---- */
+.dataset-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.dataset-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.case-pick {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+.case-pick:hover {
+  border-color: var(--line-strong);
+}
+.case-pick.is-on {
+  border-color: var(--ink);
+  background: var(--ink-soft);
+}
+.case-pick-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}

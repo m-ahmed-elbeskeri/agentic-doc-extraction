@@ -1,0 +1,78 @@
+/* views/playground/Summary: its own rules (the page's shared ones are in playground.module.css). */
+.summary-line {
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.summary-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.summary-review {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.summary-review :global(.label) + .attention {
+  margin-bottom: 8px;
+}
+.attention {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.attention li {
+  border-top: 1px solid var(--line);
+}
+.attention-item {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 0.9fr) minmax(0, 1.5fr);
+  gap: 12px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 0;
+  padding: 7px 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+}
+.attention-item:hover {
+  background: var(--surface-2);
+}
+.attention-where {
+  font-weight: 500;
+  font-size: var(--fs-sm);
+}
+.attention-what {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.attention li:global(.more) {
+  padding: 7px 4px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.review-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+@media (max-width: 860px) {
+  .attention-item {
+    grid-template-columns: 96px 1fr;
+  }
+  .attention-item .attention-what {
+    grid-column: 2;
+  }
+}

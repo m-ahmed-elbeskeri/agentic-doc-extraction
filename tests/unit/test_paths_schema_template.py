@@ -5,9 +5,19 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from agentic_extractor.paths import flatten, get_path, parse_path, set_path
-from agentic_extractor.schema import load_schema, section_schema, to_llm_schema, validate_document
-from agentic_extractor.template import FormTemplate, load_template
+from agentic_extractor.core.paths import flatten, get_path, parse_path, set_path
+from agentic_extractor.core.schema import (
+    resolve_refs,
+    section_schema,
+    to_llm_schema,
+    validate_document,
+)
+from agentic_extractor.core.template import FormTemplate
+from agentic_extractor.forms import form_contract, load_template
+
+
+def load_schema() -> dict[str, Any]:
+    return form_contract("aj_bell_bare_trust").schema
 
 
 # ------------------------------------------------------------------ paths
@@ -25,13 +35,13 @@ def test_path_roundtrip() -> None:
 def test_golden_files_conform_to_schema(
     full_golden: dict[str, Any], small_golden: dict[str, Any]
 ) -> None:
-    assert validate_document(full_golden) == []
-    assert validate_document(small_golden) == []
+    assert validate_document(full_golden, load_schema()) == []
+    assert validate_document(small_golden, load_schema()) == []
 
 
 def test_schema_rejects_bad_documents() -> None:
     issues = validate_document(
-        {"donor_details": {"title": "Sir", "date_of_birth": "1/1/1980", "extra": 1}}
+        {"donor_details": {"title": "Sir", "date_of_birth": "1/1/1980", "extra": 1}}, load_schema()
     )
     messages = " ".join(i.message for i in issues)
     assert "'Sir' is not one of" in messages
@@ -40,13 +50,13 @@ def test_schema_rejects_bad_documents() -> None:
 
 
 def test_section_schema_resolves_refs() -> None:
-    donor = section_schema("donor_details")
+    donor = section_schema("donor_details", load_schema())
     assert donor["properties"]["title"]["enum"][0] == "Dr"
     assert "$ref" not in str(donor)
 
 
 def test_llm_schema_is_strict_and_nullable() -> None:
-    llm = to_llm_schema(section_schema("trustee_details"))
+    llm = to_llm_schema(section_schema("trustee_details", load_schema()))
     item = llm["items"]
     assert item["type"] == "object"
     assert item["additionalProperties"] is False
@@ -72,12 +82,12 @@ def test_packaged_template_loads() -> None:
 
 
 def test_every_template_path_exists_in_schema() -> None:
-    from agentic_extractor.agents.synthesizer import _node_for
+    from agentic_extractor.core.document import _node_for
 
     schema = load_schema()
     for spec in load_template("aj_bell_bare_trust").fields:
         for path in spec.path:
-            assert _node_for(path, schema) is not None, path
+            assert _node_for(path, resolve_refs(schema, schema)) is not None, path
 
 
 def test_template_validation_catches_mistakes() -> None:

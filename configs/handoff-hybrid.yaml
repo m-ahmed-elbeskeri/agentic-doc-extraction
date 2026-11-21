@@ -9,14 +9,18 @@ pipeline:
   strategy: hybrid
   max_review_rounds: 2
   # 0.9 rather than the default 0.75: two of the three OCR misreads left at 0.75 had
-  # confidence 0.87-0.89 (docs/EVALUATION.md, experiment 10). About 23 crops instead of 7.
+  # confidence 0.87-0.89 (docs/EVALUATION.md, experiment 10). About 24 crops instead of 11.
   review_confidence_threshold: 0.9
 vlm:
   provider: handoff
+  # The answers behind the published figures are kept in the repository and only read, so a
+  # fresh clone reproduces them without a model (the crop images are git-ignored). A question
+  # they do not answer is written to .agx_handoff/ (git-ignored); once answered there,
+  # `agx handoff --keep` moves it into the kept answers.
+  handoff_answers: [evals/handoff]
   model: claude-opus-5-5          # the model the answers stand in for; it keys the answers
   effort: null
   thinking: null
   cache_dir: null
-  # Priced as that model would be through the API, from estimated token counts (no thinking).
-  price_input_per_mtok: 4.0
-  price_output_per_mtok: 20.0
+  # Priced at the named model's API list price (vlm/prices.py), from estimated token counts
+  # (a hand-off answer has no thinking tokens, so the cost is a lower bound).

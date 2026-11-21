@@ -1,0 +1,26 @@
+/* views/runs/run/ConfigPanel: its own rules (the page's shared ones are in ../runs.module.css). */
+.config-list dt {
+  color: var(--muted);
+}
+.config-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .config-list dd {
+    margin-bottom: 8px;
+  }
+}
+.config-list {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+  font-size: var(--fs-md);
+}
+@media (max-width: 560px) {
+  .config-list {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

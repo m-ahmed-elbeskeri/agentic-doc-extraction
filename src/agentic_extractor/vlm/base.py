@@ -19,6 +19,29 @@ class VlmRefusal(VlmError):
     """The model declined the request (e.g. a safety classifier fired)."""
 
 
+class VlmConfigError(ValueError):
+    """The provider refuses every request: bad credentials, no access to the model, an unknown
+    model. Not a :class:`VlmError`, so it stops the run with a clear message instead of
+    leaving every field flagged as if the model were down."""
+
+
+# HTTP statuses that retrying cannot fix: the request or the setup is wrong.
+# The setup is wrong: the key (401), access to the model (403), the model's name (404). Every
+# request would fail the same way, so the run stops. Anything else, a 400, 413 or 422 included,
+# is about this one request (too many images, a schema the model refused): the fields it asked
+# about get VLM_REVIEW_FAILED and the run goes on.
+_SETUP_MISTAKES = frozenset({401, 403, 404})
+
+
+def provider_error(exc: Exception, provider: str) -> VlmError | VlmConfigError:
+    """What a provider SDK's exception means here: a setup mistake, or a failed request."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    message = f"{provider} call failed: {type(exc).__name__}: {exc}"
+    return VlmConfigError(message) if status in _SETUP_MISTAKES else VlmError(message)
+
+
 @dataclass(frozen=True, slots=True)
 class VlmImage:
     png: bytes
@@ -40,9 +63,18 @@ class VlmRequest:
     images: tuple[VlmImage, ...]
     schema: dict[str, Any]
     schema_name: str = "extraction"
+    # What is being asked, as the agent that asks it sees it: the kind of request, the prompt
+    # template, and which fields or pages it shows. A recorded answer (the hand-off provider)
+    # is replayed by this rather than by the exact pixels and wording, so a library update
+    # that changes a crop's bytes, or a reworded issue message, still finds its answer. Empty:
+    # replayed by the full fingerprint.
+    replay: tuple[Any, ...] = ()
+    # The form the document is (its template id): which form's typed functions answer it, for
+    # a provider that has some (BAML). Empty: no form in particular.
+    template_id: str = ""
 
     def fingerprint(self, *extra: Any) -> str:
-        """Stable hash of everything that affects the answer (used as a cache key)."""
+        """Stable hash of everything that affects the answer (the response cache's key)."""
         payload = json.dumps(
             {
                 "system": self.system,
@@ -54,6 +86,27 @@ class VlmRequest:
             sort_keys=True,
         )
         return hashlib.sha256(payload.encode()).hexdigest()
+
+    def replay_key(self, *extra: Any) -> str:
+        """The key a recorded answer is kept under: the question, not its exact bytes."""
+        if not self.replay:
+            return self.fingerprint(*extra)
+        payload = json.dumps(
+            {
+                "schema_name": self.schema_name,
+                "system": hashlib.sha256(self.system.encode()).hexdigest(),
+                "replay": self.replay,
+                "extra": extra,
+            },
+            sort_keys=True,
+            default=str,
+        )
+        return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def prompt_hash(text: str) -> str:
+    """A short hash of a prompt template: editing the template asks the question anew."""
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
 @dataclass(slots=True)

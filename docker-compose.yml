@@ -1,4 +1,5 @@
-# docker compose up                       -> web app + API on http://localhost:8000
+# docker compose up                       -> web app + API on http://localhost:8000 (this
+#                                            machine only; see docs/DEPLOYMENT.md, Authentication)
 # docker compose run --rm extract         -> writes output/DataExtraction.json
 # docker compose run --rm eval            -> offline golden-set eval
 # docker compose --profile tracing up     -> also Arize Phoenix on http://localhost:6006; pick a
@@ -7,9 +8,13 @@ services:
   app:
     build: .
     image: agentic-extractor:local
-    ports: ["8000:8000"]
+    # Published on the host's loopback only. Inside the container the server must listen on
+    # 0.0.0.0 (the image's default command) for the port mapping to reach it.
+    ports: ["127.0.0.1:8000:8000"]
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # When set, every API request needs it (docs/DEPLOYMENT.md#authentication).
+      AGX_API_TOKEN: ${AGX_API_TOKEN:-}
       # Spans go to the phoenix service; trace links in the app still open localhost:6006.
       AGX__TRACING__ENDPOINT: http://phoenix:6006/v1/traces
     volumes:
@@ -17,11 +22,10 @@ services:
       - ./evals/reports:/app/evals/reports
 
   phoenix:
-    # Open-source trace UI (Arize Phoenix). Pin a release (tags look like version-X.Y.Z)
-    # for anything longer-lived than a local demo.
-    image: arizephoenix/phoenix:latest
+    # Open-source trace UI (Arize Phoenix), pinned to a release (tags: version-X.Y.Z).
+    image: arizephoenix/phoenix:version-21.3.0
     profiles: [tracing]
-    ports: ["6006:6006"]
+    ports: ["127.0.0.1:6006:6006"]  # the traces hold document text: this machine only
 
   extract:
     image: agentic-extractor:local

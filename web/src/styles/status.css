@@ -1,0 +1,300 @@
+/* Status: what code tints at run time (tag-, status-, sev-, band-, conf-, tone-), and the
+   tags, metric tiles, grid cells and issues those classes tint. */
+.issue .link {
+  position: relative;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+}
+
+/* ---- metric tiles: label above, figure below, tinted by tone ---- */
+.metric dt {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.metric dd:not(.metric-sub) {
+  margin: 2px 0 0;
+  font-size: var(--fs-2xl);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.metric.tone-bad dd:not(.metric-sub) {
+  color: var(--bad);
+}
+.metric.tone-warn dd:not(.metric-sub) {
+  color: var(--warn);
+}
+.metric.tone-good dd:not(.metric-sub) {
+  color: var(--good);
+}
+/* ---- tags: a small labelled pill, neutral unless a tone class (tag-good, -bad, -warn) sets it ---- */
+.tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: var(--r-xs);
+  font: 500 var(--fs-xs) var(--sans);
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.run-head .tag {
+  flex: none;
+}
+.tag-good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.tag-bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.sev-error::before {
+  background: var(--bad);
+}
+.sev-warning::before {
+  background: var(--warn-mid);
+}
+.sev-info::before {
+  background: var(--faint);
+}
+.status-correct {
+  --c: var(--good);
+  --c-soft: var(--good-soft);
+}
+.status-wrong {
+  --c: var(--bad);
+  --c-soft: var(--bad-soft);
+}
+.status-unexpected {
+  --c: var(--warn);
+  --c-soft: var(--warn-soft);
+}
+.status {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: var(--r-xs);
+  font: 500 var(--fs-xs) var(--sans);
+  white-space: nowrap;
+  color: var(--c);
+  background: var(--c-soft);
+}
+.diff {
+  background: var(--bad-soft);
+  color: var(--bad);
+  border-radius: var(--r-xs);
+  padding: 0 1px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  margin: 14px 0 0;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.metric {
+  padding: 10px 12px;
+  min-width: 0;
+  background: var(--surface);
+}
+.metric-sub {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.conf-num {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.conf-spacer {
+  flex: 1;
+}
+.conf {
+  height: 4px;
+  background: var(--surface-2);
+}
+.conf-fill {
+  height: 100%;
+  background: var(--good);
+}
+.conf-mid .conf-fill,
+.conf-low .conf-fill {
+  background: var(--warn-mid);
+}
+/* One status key for the grid and the page: correct is a soft green tint, a flagged mistake a
+   soft tint with an outline, a mistake nobody would see solid red, nothing read a dashed outline. */
+.cell.status-correct {
+  background: var(--good-mid);
+  box-shadow: none;
+}
+.cell.status-wrong,
+.cell.status-unexpected {
+  background: var(--c-soft);
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+.cell.status-missing {
+  background: transparent;
+  box-shadow: none;
+  outline: 1.5px dashed var(--muted);
+  outline-offset: -1.5px;
+}
+.tag-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.status-missing {
+  --c: var(--muted);
+  --c-soft: transparent;
+}
+.status-missing.status {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.status-silent {
+  color: #fff;
+  background: var(--bad);
+}
+.band-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--faint);
+}
+.band-good {
+  background: var(--good);
+}
+.band-warn {
+  background: var(--warn-mid, var(--warn));
+}
+.band-bad {
+  background: var(--bad);
+}
+.band-plain {
+  background: var(--line-strong);
+}
+/* Tags: one shape and size; severity by fill strength (soft, then solid for silent errors). */
+.status-flagged {
+  --c: var(--warn);
+  --c-soft: var(--warn-soft);
+}
+.crit {
+  display: inline-block;
+  white-space: nowrap;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  font: 500 var(--fs-2xs) var(--sans);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.issue.is-selected {
+  background: var(--ink-soft);
+}
+.issue {
+  position: relative; /* for its button's cover (below) */
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.issue:hover {
+  background: var(--surface-2);
+}
+/* The field's name is the row's button: it looks like the heading text it holds, and its ::after
+   covers the row, so a click anywhere picks it. The focus ring goes round the row, as it did when
+   the row itself took focus; "Open field" is lifted above the cover. */
+.issue .row-pick {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+.issue .row-pick::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.issue .row-pick:hover {
+  background: none;
+}
+.issue .row-pick:focus-visible {
+  outline: none;
+}
+.issue:has(.row-pick:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.issue-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+}
+.changed h3 {
+  margin-top: 0;
+  color: var(--text);
+}
+.cell {
+  position: relative;
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-xs);
+  background: var(--c);
+}
+button.cell {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+button.cell:hover {
+  box-shadow:
+    0 0 0 1px var(--surface),
+    0 0 0 2px var(--faint);
+}
+button.cell:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.changed {
+  margin-bottom: 14px;
+}
+.cell.is-focus {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ink);
+}
+.status-filter {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.cell.is-changed::after {
+  content: "";
+  position: absolute;
+  inset: 1px 1px auto auto;
+  border-radius: 50%;
+  background: var(--ink);
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 0 1px #fff;
+}

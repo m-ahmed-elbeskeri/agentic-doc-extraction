@@ -29,6 +29,9 @@ cases:
     golden: golden/DataExtractionSmallForTest.golden.json
     tags: [digital, text-layer, smoke]
     thresholds:
-      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true}
-      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true}
-      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true}
+      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0}
+      cross-check: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      cascade-live: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}

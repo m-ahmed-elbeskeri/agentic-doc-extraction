@@ -1,0 +1,275 @@
+/* The app frame: the page column every view sits in, the sidebar, the rail, the page outline. */
+
+/* ---- the page column every view sits in: padding, width, head, title, breadcrumb ---- */
+.main {
+  padding: 24px 28px 64px;
+  /* Pages lay out by the room the main column has, not the window (runs.css). */
+  container: main / inline-size;
+}
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.page-title {
+  font-size: var(--fs-3xl);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.crumb {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-decoration: none;
+}
+.crumb:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+@media (max-width: 860px) {
+  .page-title {
+    font-size: var(--fs-2xl);
+  }
+  .main {
+    padding: 16px 16px 48px;
+  }
+  .shell.has-sidebar .main {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+/* Page heads: the title and one line on what the page is for. */
+/* components/PageHead: the same on every page. With actions, they sit to the right of the text,
+   at its foot, and wrap under it when there is no room. */
+
+.key-status::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--faint);
+}
+.key-status.ok::before {
+  background: var(--good);
+}
+.key-status.missing::before {
+  background: var(--warn-mid);
+}
+/* ---- sidebar: docked beside the page, or closed to a rail (App.tsx) ---- */
+.shell.has-sidebar {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  align-items: start;
+}
+.shell.has-sidebar .main {
+  min-width: 0;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 12px 12px 14px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 10px;
+  min-height: 36px;
+}
+.brand {
+  font-weight: 600;
+  font-size: var(--fs-lg);
+  white-space: nowrap;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.icon-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.side-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.side-link:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.side-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.side-link.is-active {
+  background: var(--ink-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.side-meta {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+.side-meta-form {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.side-meta a {
+  color: var(--faint);
+  text-decoration: none;
+}
+.side-meta a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+/* The sidebar closed: a slim rail with the button that opens it. */
+.shell.has-rail {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: start;
+}
+.shell.has-rail .main {
+  min-width: 0;
+}
+.rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 10px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+@media (max-width: 1100px) {
+  .shell.has-sidebar {
+    grid-template-columns: 224px minmax(0, 1fr);
+  }
+}
+
+/* ---- skip link and focused titles (App.tsx) ---- */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+/* Focused by script when a page opens (so screen readers start there): no ring jumps onto it. */
+.main:focus,
+.main h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* Page heads shared by PageHead and the run page: the head row and its facts. */
+.run-facts .link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgba(31, 63, 153, 0.35);
+  text-underline-offset: 2px;
+}
+
+/* ---- run page details: header facts, summary tiles, configuration and compare lists, page view ---- */
+.run-facts .mono {
+  font-size: var(--fs-xs);
+}
+@media (max-width: 600px) {
+  .run-head .page-title {
+    font-size: var(--fs-2xl);
+  }
+}
+/* ================================================================== runs */
+.run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 4px;
+  min-width: 0;
+}
+.run-head .page-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.run-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .run-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}

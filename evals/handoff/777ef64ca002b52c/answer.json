@@ -1,0 +1,70 @@
+{
+  "reviews": [
+    {
+      "path": "donor_details.date_of_birth",
+      "value": "1980-01-11",
+      "confidence": 0.6,
+      "reason": "Crop reads 11/1/1980 (day first), so ISO 1980-01-11; the repaired value 1980-01-01 is not supported by the strokes in the box."
+    },
+    {
+      "path": "trustee_details[0].date_of_birth",
+      "value": "1990-01-01",
+      "confidence": 0.6,
+      "reason": "Crop reads 1/1/1990 day first, giving 1990-01-01; the first group is a little ambiguous."
+    },
+    {
+      "path": "beneficiary_details.date_of_birth",
+      "value": "2015-01-11",
+      "confidence": 0.55,
+      "reason": "Crop reads 11/1/2015 day first, giving 2015-01-11; the written value 1/2015 is partial and the day group is ambiguous."
+    },
+    {
+      "path": "trustee_details[0].surname",
+      "value": "Jane",
+      "confidence": 0.9,
+      "reason": "The Surname box contains the handwritten word Jane. Returned as written, without reordering against other fields."
+    },
+    {
+      "path": "nominated_bank_account.account_holder_name",
+      "value": "Jane Doe",
+      "confidence": 0.9,
+      "reason": "Account holder's name box reads Jane Doe, which matches the current value."
+    },
+    {
+      "path": "donor_details.forenames",
+      "value": "John",
+      "confidence": 0.9,
+      "reason": "The Forename(s) box is written with John, so the blank value is a reader miss."
+    },
+    {
+      "path": "donor_details.country_of_nationality",
+      "value": "United Kingdom",
+      "confidence": 0.9,
+      "reason": "Crop shows UK, expanded to United Kingdom per the country rule."
+    },
+    {
+      "path": "trustee_details[0].country",
+      "value": "United Kingdom",
+      "confidence": 0.9,
+      "reason": "Crop shows UK, expanded to United Kingdom per the country rule."
+    },
+    {
+      "path": "trustee_details[0].email_address",
+      "value": "jane.doe@example.com",
+      "confidence": 0.8,
+      "reason": "Crop reads Jane.doe@example.com; the current first letter t is not supported. Lower-cased per the email rule."
+    },
+    {
+      "path": "beneficiary_details.country",
+      "value": "United Kingdom",
+      "confidence": 0.9,
+      "reason": "Crop shows UK, expanded to United Kingdom per the country rule."
+    },
+    {
+      "path": "beneficiary_details.email_address",
+      "value": "j.doe@example.com",
+      "confidence": 0.8,
+      "reason": "Crop reads J.doe@example.com; the current first letter t is not supported. Lower-cased per the email rule."
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+/* views/playground/Dropzone: its own rules (the page's shared ones are in playground.module.css). */
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px;
+  min-height: 76px;
+  justify-content: center;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  background: var(--surface);
+}
+.dropzone:hover,
+.dropzone.is-over {
+  border-color: var(--ink);
+  background: var(--ink-soft);
+}
+.dropzone.has-file {
+  border-style: solid;
+}
+.dropzone-title {
+  font-weight: 500;
+}

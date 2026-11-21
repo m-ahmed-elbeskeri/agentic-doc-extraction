@@ -1,0 +1,8 @@
+/* views/datasets/DatasetView: its own rules (the page's shared ones are in datasets.module.css). */
+button.danger-outline {
+  color: var(--bad);
+  border-color: var(--bad-line);
+}
+button.danger-outline:hover {
+  background: var(--bad-soft);
+}

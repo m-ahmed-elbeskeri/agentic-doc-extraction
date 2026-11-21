@@ -29,14 +29,81 @@ agent-to-agent conversation part of every run report.
 The validator and VLM reviewer form a **critic loop** in hybrid mode:
 
 1. The validator queues paths that are invalid, low-confidence or inconsistent.
-2. The reviewer re-reads only those crops, in one batched request.
+2. The reviewer re-reads only those crops, in one batched request (in a cascade, a stronger
+   model re-reads the answers it was unsure of).
 3. Normalisation and validation run again.
 4. The loop stops after `pipeline.max_review_rounds` rounds or when nothing new is flagged.
+
+Which fields are in doubt, what the models answered, and which doubts a confident answer
+settles is kept in one place, the review ledger
+([`core/review_ledger.py`](../src/agentic_extractor/core/review_ledger.py)). A field needs a person
+when any warning or error remains on it (`Issue.needs_person`): the run report and the eval's
+silent-error count use that same rule.
+
+**Every value is traceable.** Each field records which agent produced it, from which page and
+box, with what confidence, and every change made to it and why. Three fields from the 100% run
+(`uv run agx eval -c configs/handoff-cascade.yaml --out-dir evals/reports/cascade`, then
+`evals/reports/cascade/outputs/full-scanned-form.report.json`)
+show the agents correcting each other:
+
+* The beneficiary's date of birth. OCR read `1/2015`, which is not a date, so the validator
+  queued it. The reviewer (Haiku) read `11/1/2015` and was unsure, so the escalation agent
+  (Sonnet) re-read the crop, shown the original reading rather than Haiku's: "Reads 1/1/2015",
+  and 2015-01-01 stands.
+* The beneficiary's address. OCR read `678 Bxidge Street` with high confidence, so only the
+  cross-check's second read doubted it. A field doubted only that way is asked blind (the model
+  is not shown the first reading): Haiku read "678 Bridge street", and Sonnet confirmed it.
+* The bank account holder. OCR read `Jane Dse`; the reconciler repaired it to `Jane Doe`, which
+  eight other fields agree on, and flagged the repair (`NAME_RECONCILED`) instead of trusting
+  it. The reviewer confirmed it against the crop, which settled the flag.
+
+The models' reasons are kept as written; a confirmation is accepted on the value it returns,
+whatever its wording (`decide()` in `agents/review/answers.py`).
+
+### The agents
+
+Eleven agents, in the order they run. The best setup (step 4) uses ten; only the VLM extractor
+is left out. The `vlm` strategy runs OCR, layout, the VLM extractor, the normaliser, the
+validator and the synthesiser (no reconciler or cross-check: there is no OCR reading to repair).
+
+| # | Agent | Job | How it works | Powered by |
+|---|---|---|---|---|
+| 1 | **OCR** | Page images and positioned text | PDF text layer when present; otherwise RapidOCR (PP-OCRv4 on ONNX Runtime) within a process-wide OCR budget, disk-cached | Neural OCR model |
+| 2 | **Layout** | Route each region to a form section | Printed section anchors in template order; detects attached non-form pages | Rules |
+| 3 | **Rules extractor** | Read every field | Driven by the YAML template: answer zones relative to printed labels, tick-box ink, strike-through, signature ink, derived rules | Rules and pixel analysis |
+| 3b | **VLM extractor** | Alternative reader of whole pages | One structured-output request per section, in parallel (`vlm` strategy) | LLM (any provider) |
+| 4 | **Normaliser** | Canonical formats and OCR repair | NINO digit slots, `/` read as `1`, ISO dates, postcodes, countries; every repair is logged and lowers confidence | Rules |
+| 5 | **Reconciler** | Cross-field consensus | A name token one edit from a token several other fields agree on is repaired, with the evidence, and flagged for confirmation | Rules |
+| 6 | **Cross-check** | A second, independent reader | Re-reads each handwritten answer from its own crop; a disagreement queues the field for review. It never changes a value, only doubts it | Neural OCR model |
+| 7 | **Validator** | The critic | JSON Schema, Pydantic model and the form's business rules; queues every doubtful field for review | Rules and JSON Schema |
+| 8 | **VLM reviewer** | Fix only what is doubtful | Batched crops of just the queued fields; then normalise and validate again, up to `pipeline.max_review_rounds` rounds | **LLM: Claude Haiku** |
+| 9 | **Escalation** | Second opinion on unsure answers | Re-reads the reviewer's answers below `vlm.escalate_below` with a stronger model, shown the original reading, not the reviewer's answer | **LLM: Claude Sonnet** |
+| 10 | **Synthesiser** | Final document | Schema-ordered output; values that still break the schema are left out and reported, never emitted | Rules |
+
+### Why only two of the eleven agents call a language model
+
+In the best setup two agents call a language model (Haiku and Sonnet), two use a neural OCR
+model, and six are deterministic. That split is deliberate:
+
+* **Cost.** The models only see what the cheaper agents cannot vouch for: about 30 small crops
+  to Haiku and 10 to Sonnet per form, instead of every page. That is the difference between
+  about $9.10 and about $184 per 1,000 forms for the same 100% on the golden set.
+* **Each agent does what it is best at.** OCR and template rules are fast, free and exact on
+  printed structure; the validator knows the business rules; the language models handle the
+  handwriting that defeats OCR. The cross-check and the escalation exist because the two
+  failure modes differ: OCR is confidently wrong, and a small model is unsure when it is wrong.
+* **Reproducible and testable.** The deterministic agents give the same answer on every run
+  and each has its own tests; the model-backed agents are tested against fake clients that
+  check exactly what is sent and how answers are applied.
+* **It degrades gracefully.** With no API key the same agents run offline: F1 0.870, and with
+  the cross-check no silent errors. If the escalation model fails, the reviewer's answers
+  stand; if the reviewer fails, the offline values stand and stay flagged. A cancelled run
+  stops before its next agent, so it makes no further model calls.
 
 ## Schema normalisation
 
 `JSONSchema.txt` is a Markdown file of per-page schemas, several of which are not valid JSON.
-[`output.schema.json`](../src/agentic_extractor/resources/output.schema.json) keeps every field
+[`output.schema.json`](../src/agentic_extractor/forms/aj_bell_bare_trust/output.schema.json) keeps every field
 name and type, and repairs only what is needed to make it a usable draft-07 schema.
 
 | Problem in `JSONSchema.txt` | Repair |
@@ -76,9 +143,9 @@ validation.
   with pip (no system binary), runs on CPU, is deterministic, and handles block-capital
   handwriting far better than Tesseract. Tesseract is available as `ocr.engine: tesseract`.
 * **Pen versus print.** Measured on these scans, ballpoint ink has blue minus red of about 10-12
-  and printed toner about 1. `vision.py` builds a pen mask from that, removes pixels next to
+  and printed toner about 1. `reading/marks.py` builds a pen mask from that, removes pixels next to
   printed glyphs (JPEG colour fringing), and uses it for strike-throughs, tick boxes and
-  signatures. The thresholds are configuration (`vision.*`).
+  signatures. The thresholds are configuration (`marks.*`).
 * **Positional OCR repair** only applies where the expected character class is known: a
   NINO's slots 3-8 are digits, a postcode's inward code is digit-letter-letter, and in a date
   a `1` sitting where a separator belongs was a `/`.
@@ -93,3 +160,21 @@ validation.
 | BAML (optional) | Schema-aligned parsing for models without strict JSON output |
 | Pydantic and JSON Schema both | The schema is the external contract; Pydantic is the typed domain model with stricter formats. A test asserts they describe the same structure |
 | FastAPI + React | A typed API with OpenAPI docs and a fast, dependency-light UI. The built app ships inside the Python package |
+
+## The hard parts of this form
+
+* **Handwriting.** RapidOCR reads block-capital handwriting reasonably well. Its typical
+  mistakes (`N1324567A`, `11111980` for `1/1/1980`, `0/-02-03`) are fixed by field-aware
+  positional repair.
+* **Titles are chosen by striking out the others.** Ballpoint ink is measurably bluer than
+  printer toner on these scans (blue minus red is about 11 for pen and about 1 for print). A
+  pen-ink mask, minus pixels next to printed glyphs, scores each option, and the un-struck one
+  wins. Donor `Mr`, trustee `Miss` and beneficiary `Ms` are all detected correctly.
+* **Tick boxes and signatures** use the same ink measurements: the `No` box for marketing
+  consent, the unticked "deceased" box, and the empty signature box.
+* **Forename and surname written in the wrong boxes.** Values are recorded as written, and
+  the validator raises `NAME_ORDER_SUSPECTED` after cross-checking the bank account holder and
+  signature names. A KYC workflow should not silently rewrite identity data.
+* **A crossed-out word in an address** is dropped.
+* **Nothing invalid reaches the output.** An unreadable date is quarantined and reported
+  rather than emitted as an invalid value.

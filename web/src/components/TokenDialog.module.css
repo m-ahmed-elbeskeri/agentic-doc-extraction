@@ -1,0 +1,23 @@
+/* components/TokenDialog: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+
+/* ---- the API token dialog (components/TokenDialog), a native modal ---- */
+.token-dialog {
+  width: min(440px, calc(100vw - 32px));
+  color: inherit;
+}
+.token-dialog::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+.token-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.token-dialog h2 {
+  margin: 0;
+}
+.token-foot {
+  align-self: flex-end;
+  display: flex;
+  gap: 8px;
+}

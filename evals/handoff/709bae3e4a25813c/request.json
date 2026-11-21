@@ -1,0 +1,95 @@
+{
+  "model": "claude-haiku-5-5",
+  "schema_name": "extract_data_privacy_statement",
+  "system": "You are a specialist agent in a document-processing pipeline for UK financial-services\napplication forms. You read scanned pages (often handwritten in block capitals) and return\nexactly what the applicant wrote, as JSON matching the provided schema.\n\nTranscription rules:\n1. Report what is written in each box. Do not correct, reorder or infer values from other\n   fields: if a forename was written in the Surname box, return it as written. Downstream\n   validation compares fields and flags inconsistencies for a human.\n2. A crossed-out or scribbled-over word is a deletion: leave it out.\n3. Title lines \"Dr / Mr / Mrs / Miss / Ms / Other\": applicants strike through the options\n   that do NOT apply. Return the single option left un-struck, or a value written beside\n   the line. If nothing is struck or written, return null.\n4. Tick boxes: a tick, cross or scribble in the box means selected. For a Yes/No pair,\n   return true when Yes is marked, false when No is marked, null when neither is.\n   A standalone box is true when marked and false when empty.\n5. Dates are UK day-first; return ISO 8601 (YYYY-MM-DD).\n6. Blank boxes are null. Never invent, guess or \"complete\" data that is not on the page.\n7. Disambiguate look-alike glyphs using the field's format: a National Insurance number is\n   2 letters + 6 digits + 1 letter (so \"N1...\" is \"NI...\"); account numbers and sort codes are\n   digits only; postcodes follow UK postcode structure.\n8. Formatting: phone numbers as digits only (keep a leading +); sort code as NN-NN-NN;\n   postcode upper-case with a space before the last three characters; countries as full\n   English names (\"UK\" -> \"United Kingdom\"); email addresses lower-case.\n",
+  "prompt": "Form: AJ Bell Bare trust Dealing account application form\nTask: extract `data_privacy_statement` from the attached page image(s): page 6, page 7, page 8.\nSections in scope: Section H - Declarations, Data privacy statement & communications, Trustee 1 signature block, Trustee 2 signature block.\nNotes: The form has no opt-out box for identity verification or fraud-prevention checks: they are consented to by completing the Section H declaration (a trustee name or date or signature present). communication_preference_consent follows the Yes/No tick. One trustee_signatures entry per trustee block with a name, date or signature; set \"signature\" to \"[signature present]\" only if the signature box contains a mark, otherwise null.\n\nMachine OCR of the same region is listed below as a hint only. It is often wrong on\nhandwriting and on ticks/strike-throughs - trust the images. Each line is\n`[page] (x, y) text` with x, y as fractions of the page size.\n\n[6] (0.09, 0.50) Section H - Declarations and applications\n[6] (0.07, 0.53) Pleaseread thefollowingcarefullybeforeyousign.\n[6] (0.07, 0.56) I/wedeclare that:\n[6] (0.07, 0.57) 1.\n[6] (0.10, 0.57) I/we am/are aged18yearsoroverand resident intheUK\n[6] (0.10, 0.59) The declarations and information contained in this form are true, correct, complete and not misleading to the best of\n[6] (0.07, 0.59) 2.\n[6] (0.10, 0.60) my/our knowledge and belief, and I/we undertake to notify AJ Bell of any changes without delay.\n[6] (0.10, 0.62) I/we confirm that I/we have been recommended and given the opportunity to read, ensure that I/we understand and\n[6] (0.07, 0.62) 3.\n[6] (0.10, 0.63) keep copies of the AJ Bell Dealing account terms and conditions and charges and rates and I/we understand that the\n[6] (0.10, 0.65) e a    e sn e s   si\n[6] (0.07, 0.67) 4.\n[6] (0.10, 0.67) All payments made, and to be made, to the AJ Bell Dealing account belong to the beneficiary.\n[6] (0.07, 0.69) 5.\n[6] (0.10, 0.68) I/we confirm that I am/we are not resident for tax purposes or a citizen of any country other than those I/we entered in\n[6] (0.10, 0.70) my/our application.\n[6] (0.10, 0.72) I/we understand that you will use the information provided in this form to determine whether the applicant(s) is/ are a\n[6] (0.07, 0.72) 6.\n[6] (0.10, 0.73) reportable person under The International Tax Compliance Regulations 2015.\n[6] (0.10, 0.75) I/we confirm that the bare trust does not have a corporate trustee and does not have a financial adviser or discretionary\n[6] (0.07, 0.75) 7.\n[6] (0.10, 0.76) fund manager managing the investments. The bare trust will therefore be considered a Passive Non-Financial Foreign\n[6] (0.10, 0.78) Entity (NFFE) for the purposes of the Foreign Account Tax Compliance Act. I/we understand that information provided\n[6] (0.07, 0.81) 8.I/we confirm that I/we understand and are in agreement with the statement in 7 above.\n[6] (0.07, 0.83) I/we understand that information provided independently about controlling persons, trustees or beneficiaries of the entity\n[6] (0.07, 0.84) stated in section 1, may be used to report to HMRC under The International Tax Compliance Regulations 2015.\n[6] (0.07, 0.87) I/we confirm thatyou are authorised to:\n[6] (0.07, 0.88) a.\n[6] (0.10, 0.88) Make whatever checks are necessary to verify our identity, as required to comply with the Money Laundering\n[6] (0.10, 0.90) Regulations.\n[6] (0.10, 0.91) Provide information to the nominated contact shown above on behalf of both applicants, and to accept instructions\n[6] (0.07, 0.91) b.\n[6] (0.10, 0.93) n  o     se   aaa n s o u   a\n[6] (0.10, 0.94) authority or make any further enquiry.\n[6] (0.90, 0.97) 6\n[6] (0.07, 0.97) AJBell BaretrustDealing account applicationform\n[7] (0.07, 0.05) Data privacy statement\n[7] (0.07, 0.07) We'll use the information you provide to check your identity - and the identity of anyone else who funds an investment made\n[7] (0.07, 0.08) in your name - with credit reference and fraud prevention agencies. These agencies will record our checks and will make that\n[7] (0.07, 0.09) record available so others are able to verify your identity.\n[7] (0.07, 0.13) inaccurateinformationandwesuspectfraud,we'llinformthefraudpreventionagencies.\n[7] (0.07, 0.16) If we can't verify your identity by electronic means, we may ask you for additional information.\n[7] (0.07, 0.18) Depending how the data has been processed, and subject to some exemptions, you have a number of legal rights about your\n[7] (0.07, 0.20) personalinformation.Theseinclude:\n[7] (0.10, 0.22) Toaccesspersonalinformation\n[7] (0.10, 0.24) Torectify/erase personal information\n[7] (0.10, 0.26) To restrict the processing of your personal information\n[7] (0.10, 0.28) To transfer your personal information\n[7] (0.10, 0.30) To object to the processing of personal information\n[7] (0.10, 0.32) To object to how we use your personal information for direct marketing purposes\n[7] (0.10, 0.34) To obtain a copy of personal information safeguards used for transfers outside yourjurisdiction\n[7] (0.10, 0.36) To lodge a complaint with your local supervisory authority\n[7] (0.07, 0.38) To exercise these rights (or request details of the credit reference and fraud prevention agencies from which we obtain\n[7] (0.07, 0.39) information and record information about you), please contact us. For more information see our privacy policy.\n[7] (0.07, 0.43) How we communicate with you\n[7] (0.07, 0.44) diau   :i smau oo aui p o dn usis noe e si osau a e buiag\n[7] (0.07, 0.47) AJ Bell would like to send you emails and other electronic communications to help you on your investing journey. Not only\n[7] (0.07, 0.48) can you expect weekly market news and free articles from Shares magazine, but you'll be the first to hear about exclusive\n[7] (0.07, 0.50) customer offers - including regular prize draws and invites to our popular investing events.\n[7] (0.07, 0.52) If you receive anything you don't like, don't worry: you can manage the type of communications you receive and unsubscribe\n[7] (0.07, 0.54) atanytimebyupdatingyourcommunicationspreferencesinthe'myaccountarea'ofourwebsite.\n[7] (0.07, 0.56) Ss\n[7] (0.77, 0.57) Yes\n[7] (0.87, 0.57) No\n[7] (0.07, 0.58) exclusivecustomer offers and freecontentfromSharesmagazine.\n[7] (0.07, 0.60) This application must be signed and dated by all of the trustees.\n[7] (0.07, 0.64) Trustee 1\n[7] (0.62, 0.66) Date\n[7] (0.07, 0.66) Name\n[7] (0.09, 0.68) Jane Doe\n[7] (0.64, 0.68) 13/02/2025\n[7] (0.07, 0.71) Signature\n[7] (0.07, 0.76) Trustee 2\n[7] (0.07, 0.78) Name\n[7] (0.62, 0.79) Date\n[7] (0.07, 0.83) Signature\n[7] (0.07, 0.97) AJBellBaretrustDealing accountapplicationform\n\nAnswer in the required output format. Use null for anything blank.\n",
+  "images": [
+    {
+      "file": "image-1.png",
+      "label": "Page 6:"
+    },
+    {
+      "file": "image-2.png",
+      "label": "Page 7:"
+    },
+    {
+      "file": "image-3.png",
+      "label": "Page 8:"
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "data_privacy_statement": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "identity_verification_consent": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "consent to check id & v"
+          },
+          "fraud_prevention_checks_consent": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "consent for fraud prevention checks"
+          },
+          "communication_preference_consent": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Indicates if they like to receive comms on investment updates and news."
+          },
+          "trustee_signatures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "ISO 8601 date, YYYY-MM-DD."
+                },
+                "signature": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "date",
+                "signature"
+              ]
+            }
+          }
+        },
+        "required": [
+          "identity_verification_consent",
+          "fraud_prevention_checks_consent",
+          "communication_preference_consent",
+          "trustee_signatures"
+        ]
+      }
+    },
+    "required": [
+      "data_privacy_statement"
+    ],
+    "additionalProperties": false
+  }
+}

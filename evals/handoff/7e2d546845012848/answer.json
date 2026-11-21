@@ -1,0 +1,28 @@
+{
+  "reviews": [
+    {
+      "path": "nominated_bank_account.sort_code",
+      "value": "01-02-03",
+      "confidence": 0.97,
+      "reason": "Six handwritten digits in the sort code boxes read clearly as 01-02-03, matching the current value and the NN-NN-NN format."
+    },
+    {
+      "path": "security_information.security_questions.mother_maiden_name",
+      "value": "Lucy Doe",
+      "confidence": 0.95,
+      "reason": "Handwritten name reads clearly as Lucy Doe, matching the current value."
+    },
+    {
+      "path": "security_information.security_questions.first_school_name",
+      "value": "St. Paul Primary school, liverpool",
+      "confidence": 0.9,
+      "reason": "Handwritten entry reads as 'St. Paul Primary school, liverpool'. The current value was a garbled misread of the same text."
+    },
+    {
+      "path": "data_privacy_statement.trustee_signatures[0].date",
+      "value": "2025-02-13",
+      "confidence": 0.96,
+      "reason": "Handwritten date reads 13/02/2025 in UK day-first order, which is 2025-02-13 in ISO 8601. Matches the current value."
+    }
+  ]
+}

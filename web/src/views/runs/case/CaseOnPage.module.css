@@ -1,0 +1,102 @@
+/* views/runs/case/CaseOnPage: its own rules (the page's shared ones are in ../runs.module.css). */
+.case-page-head h3 {
+  margin: 0;
+}
+.case-page-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.case-page-note {
+  margin-top: 10px;
+}
+@media (max-width: 960px) {
+  .case-page-side {
+    position: sticky;
+    max-height: calc(100vh - 24px);
+  }
+  .case-page-current {
+    display: block;
+  }
+}
+@media (max-width: 1000px) {
+  .case-page-side {
+    position: static;
+    max-height: none;
+  }
+  .case-page-current {
+    display: block;
+  }
+}
+/* The page view stacks sticky layers at the top of the window: the mistake stepper (41px down,
+   below the inline view tabs), then the page buttons, then this side list (132px: the stepper's
+   and page buttons' heights). It scrolls on its own, 12px short of the window's bottom. */
+.case-page-side {
+  position: sticky;
+  overflow: auto;
+  scrollbar-width: thin;
+  top: 132px;
+  max-height: calc(100vh - 144px);
+}
+.case-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  padding-top: 4px;
+}
+.case-page-current {
+  grid-column: 1 / -1;
+  border-radius: var(--r-sm);
+  overflow-wrap: anywhere;
+  display: block;
+  flex-basis: 100%;
+  padding: 6px 0 0;
+  border: 0;
+  background: none;
+}
+@media (max-width: 720px) {
+  .case-page-side {
+    position: static;
+    max-height: none;
+  }
+}
+.step-status {
+  min-width: 18ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.case-page-steps button {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: var(--fs-sm);
+}
+@media (max-width: 720px) {
+  .case-page-steps :global(.faint) {
+    display: none;
+  }
+}
+.case-page-steps {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  position: sticky;
+  z-index: 2;
+  background: var(--surface);
+  padding: 6px 0;
+  top: 41px; /* below the inline view tabs, which stick at the top (see .case-page-side) */
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+/* No inline view tabs above the table when they are in the sidebar. */
+:global(.has-side) .case-page-steps {
+  top: 0;
+}

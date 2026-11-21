@@ -1,0 +1,111 @@
+/* views/playground/FieldEntry: its own rules (the page's shared ones are in playground.module.css). */
+@keyframes row-flash {
+  0%,
+  25% {
+    background: var(--ink-flash);
+    box-shadow: inset 3px 0 0 var(--ink);
+  }
+  100% {
+    background: var(--ink-soft);
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+.field-detail :global(.link) {
+  align-self: flex-start;
+  font-size: var(--fs-xs);
+}
+.field-row.is-quarantined :global(.diff) {
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
+.field-conf :global(.conf) {
+  flex: 1;
+}
+
+/* ---- a field row flashes when it is located ---- */
+.field-row:global(.flash) {
+  animation: row-flash 1.2s ease-out;
+}
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.85fr) minmax(0, 1.25fr) 92px;
+  gap: 12px;
+  align-items: center;
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  scroll-margin: 80px;
+}
+.field-row:hover {
+  background: var(--surface-2);
+}
+.field-row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.field-conf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.field-detail {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0 2px;
+}
+@media (max-width: 860px) {
+  .field-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .field-conf {
+    display: none;
+  }
+}
+.field-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.value-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.field-row.is-quarantined .value-text {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.field-row.is-missing .value-text {
+  color: var(--muted);
+  font-style: italic;
+  font-family: var(--sans);
+}
+.field-check {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.note {
+  padding-left: 10px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--muted);
+  font: var(--fs-xs) var(--mono);
+}
+/* A Playground field: the clickable row, and its detail beside it when selected. */
+.field-entry {
+  border-bottom: 1px solid var(--line);
+}
+.field-entry .field-row {
+  border-bottom: 0;
+}
+.field-entry:global(.is-selected) {
+  background: var(--ink-soft);
+}
+.field-entry .field-detail {
+  padding: 0 6px 8px;
+}

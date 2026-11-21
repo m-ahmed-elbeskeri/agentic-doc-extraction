@@ -1,0 +1,22 @@
+{"reviews":[
+{"path":"donor_details.date_of_birth","value":"1980-01-01","confidence":0.95,"reason":"Written 1/1/1980; day and month both 1, so unambiguous."},
+{"path":"trustee_details[0].date_of_birth","value":"1990-01-01","confidence":0.95,"reason":"Written 1/1/1990; day and month both 1."},
+{"path":"beneficiary_details.date_of_birth","value":"2015-01-01","confidence":0.93,"reason":"Written 1/1/2015; reader dropped the day."},
+{"path":"trustee_details[0].surname","value":"Jane","confidence":0.95,"reason":"Surname box clearly reads Jane; reported as written per rule 1."},
+{"path":"nominated_bank_account.account_holder_name","value":"Jane Doe","confidence":0.95,"reason":"Clearly written Jane Doe."},
+{"path":"donor_details.forenames","value":"John","confidence":0.95,"reason":"Forename(s) box contains John; not blank."},
+{"path":"donor_details.title","value":"Mr","confidence":0.95,"reason":"All options struck except Mr."},
+{"path":"donor_details.surname","value":"Doe","confidence":0.95,"reason":"Written DOE in block capitals."},
+{"path":"donor_details.national_insurance_number","value":"NI324567A","confidence":0.9,"reason":"Written N1324567A; second character is a letter by NINO format. Prefix as written by applicant."},
+{"path":"donor_details.country_of_residence","value":"United Kingdom","confidence":0.95,"reason":"Written UK."},
+{"path":"donor_details.country_of_nationality","value":"United Kingdom","confidence":0.95,"reason":"Written UK."},
+{"path":"trustee_details[0].forenames","value":"Doe","confidence":0.95,"reason":"Forename(s) box reads Doe; reported as written per rule 1."},
+{"path":"trustee_details[0].national_insurance_number","value":"NI456789B","confidence":0.9,"reason":"Written N1456789B; second character is a letter by NINO format. Prefix as written by applicant."},
+{"path":"trustee_details[0].permanent_residential_address","value":"456 Main Street","confidence":0.9,"reason":"456 Main [scribbled-out word] street; deletion omitted."},
+{"path":"trustee_details[0].postcode","value":"M12 3BC","confidence":0.95,"reason":"Written M12 3BC."},
+{"path":"trustee_details[0].country","value":"United Kingdom","confidence":0.95,"reason":"Written UK."},
+{"path":"trustee_details[0].email_address","value":"jane.doe@example.com","confidence":0.93,"reason":"Written Jane.doe@example.com; reader misread Jane as tan."},
+{"path":"beneficiary_details.permanent_residential_address","value":"678 Bridge Street","confidence":0.95,"reason":"Written 678 Bridge street; reader misread r as x."},
+{"path":"beneficiary_details.country","value":"United Kingdom","confidence":0.95,"reason":"Written UK."},
+{"path":"beneficiary_details.email_address","value":"j.doe@example.com","confidence":0.93,"reason":"Written J.doe@example.com; initial is J, not t."}
+]}

@@ -1,0 +1,69 @@
+{
+  "model": "claude-sonnet-5-5",
+  "schema_name": "review",
+  "system": "You are a specialist agent in a document-processing pipeline for UK financial-services\napplication forms. You read scanned pages (often handwritten in block capitals) and return\nexactly what the applicant wrote, as JSON matching the provided schema.\n\nTranscription rules:\n1. Report what is written in each box. Do not correct, reorder or infer values from other\n   fields: if a forename was written in the Surname box, return it as written. Downstream\n   validation compares fields and flags inconsistencies for a human.\n2. A crossed-out or scribbled-over word is a deletion: leave it out.\n3. Title lines \"Dr / Mr / Mrs / Miss / Ms / Other\": applicants strike through the options\n   that do NOT apply. Return the single option left un-struck, or a value written beside\n   the line. If nothing is struck or written, return null.\n4. Tick boxes: a tick, cross or scribble in the box means selected. For a Yes/No pair,\n   return true when Yes is marked, false when No is marked, null when neither is.\n   A standalone box is true when marked and false when empty.\n5. Dates are UK day-first; return ISO 8601 (YYYY-MM-DD).\n6. Blank boxes are null. Never invent, guess or \"complete\" data that is not on the page.\n7. Disambiguate look-alike glyphs using the field's format: a National Insurance number is\n   2 letters + 6 digits + 1 letter (so \"N1...\" is \"NI...\"); account numbers and sort codes are\n   digits only; postcodes follow UK postcode structure.\n8. Formatting: phone numbers as digits only (keep a leading +); sort code as NN-NN-NN;\n   postcode upper-case with a space before the last three characters; countries as full\n   English names (\"UK\" -> \"United Kingdom\"); email addresses lower-case.\n",
+  "prompt": "Form: AJ Bell Bare trust Dealing account application form\nYou are the review agent. The validation agent flagged the fields below as doubtful.\nEach field has a labelled image crop of the region where its answer is written (with the\nprinted label for context), the value the rule-based reader produced, and why it was\nflagged.\n\n1. `nominated_bank_account.sort_code` (format: sort_code) - current value: '01-02-03' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n2. `security_information.security_questions.mother_maiden_name` (format: name) - current value: 'Lucy Doe' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n3. `security_information.security_questions.first_school_name` (format: free_text) - current value: 'S+.pauipoimary School,liverpo' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n4. `data_privacy_statement.trustee_signatures[0].date` (format: date) - current value: '2025-02-13' - flagged: LOW_CONFIDENCE: a value was read with low confidence\n\nFor every field, look at its crop and return the value actually written there, following\nthe transcription rules. Return values as strings (\"true\"/\"false\" for tick boxes, ISO dates\nfor dates) or null if the box is blank. If the current value is right, return it unchanged.\nGive a confidence between 0 and 1 and a short reason.\n",
+  "images": [
+    {
+      "file": "image-1.png",
+      "label": "Crop 1 - field `nominated_bank_account.sort_code`:"
+    },
+    {
+      "file": "image-2.png",
+      "label": "Crop 2 - field `security_information.security_questions.mother_maiden_name`:"
+    },
+    {
+      "file": "image-3.png",
+      "label": "Crop 3 - field `security_information.security_questions.first_school_name`:"
+    },
+    {
+      "file": "image-4.png",
+      "label": "Crop 4 - field `data_privacy_statement.trustee_signatures[0].date`:"
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "reviews": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "enum": [
+                "nominated_bank_account.sort_code",
+                "security_information.security_questions.mother_maiden_name",
+                "security_information.security_questions.first_school_name",
+                "data_privacy_statement.trustee_signatures[0].date"
+              ]
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "confidence": {
+              "type": "number"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "value",
+            "confidence",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "reviews"
+    ],
+    "additionalProperties": false
+  }
+}

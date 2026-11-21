@@ -1,0 +1,23 @@
+/* components/PageHead: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.page-intro {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-md);
+}
+.page-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.page-head.with-actions {
+  flex-flow: row wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px 24px;
+}

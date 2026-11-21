@@ -1,0 +1,6 @@
+{
+  "case_id": "contract-case",
+  "golden": "golden/contract-case.golden.json",
+  "input": "DataExtractionSmallForTest.pdf",
+  "dataset_file": "suite.yaml"
+}

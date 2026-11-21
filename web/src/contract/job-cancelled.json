@@ -1,0 +1,15 @@
+{
+  "id": "<job>",
+  "status": "cancelled",
+  "position": null,
+  "created": 1.0,
+  "waited_s": 1.0,
+  "elapsed_s": null,
+  "error": "cancelled before it ran",
+  "progress": null,
+  "stopping": false,
+  "filename": "suite.yaml",
+  "profile": "offline.yaml",
+  "kind": "eval",
+  "name": "<eval-run>"
+}

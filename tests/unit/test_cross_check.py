@@ -8,8 +8,8 @@ from typing import Any
 from agentic_extractor import ExtractionPipeline
 from agentic_extractor.agents import OcrCrossCheckAgent
 from agentic_extractor.config import Settings
+from agentic_extractor.core.records import RGBImage
 from agentic_extractor.ocr_engines.base import OcrEngine, RawLine
-from agentic_extractor.types import RGBImage
 
 
 class SaysEngine(OcrEngine):

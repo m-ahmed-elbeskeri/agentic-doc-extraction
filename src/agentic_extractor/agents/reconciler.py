@@ -4,7 +4,9 @@ The same people appear several times on a form (trustee name, bank account holde
 signature block, email address, username). When one occurrence of a name token is unique
 in the document and is a single edit away from a token that several *other* fields agree
 on, it is almost certainly an OCR slip ("Tane" vs "Jane") and is repaired - with the
-supporting fields recorded as evidence.
+supporting fields recorded as evidence. Identity data is never rewritten silently: a repair
+never raises the reading's confidence, and it is flagged (NAME_RECONCILED) for a model or a
+person to confirm against the page. A field a model has reviewed is never repaired.
 """
 
 from __future__ import annotations
@@ -13,10 +15,11 @@ import re
 from collections import defaultdict
 
 from agentic_extractor.agents.base import Agent
-from agentic_extractor.state import DocumentState
-from agentic_extractor.types import FieldCandidate
+from agentic_extractor.core.records import FieldCandidate, IssueCode, Severity
+from agentic_extractor.core.state import DocumentState
 
-_TOKEN = re.compile(r"[a-z]{3,}")
+TOKEN = re.compile(r"[a-z]{3,}")  # a word long enough to compare
+RECONCILED_CONFIDENCE = 0.85
 
 
 def edit_distance(a: str, b: str) -> int:
@@ -33,11 +36,12 @@ def _tokens(cand: FieldCandidate) -> set[str]:
     value = str(cand.value).lower()
     if cand.kind == "email":
         value = value.split("@", 1)[0]
-    return set(_TOKEN.findall(value))
+    return set(TOKEN.findall(value))
 
 
 class ReconciliationAgent(Agent):
     name = "reconciler"
+    role = "Repairs a name to agree with the same name elsewhere, and flags it"
 
     NAME_KINDS = frozenset({"name", "email"})
 
@@ -62,7 +66,9 @@ class ReconciliationAgent(Agent):
         fixes = 0
         fixed: list[str] = []
         for cand in cands:
-            if cand.kind not in self.NAME_KINDS:
+            # A value a model has read stands: it still supports other fields, but is not
+            # "repaired" back towards what OCR misread elsewhere.
+            if cand.kind not in self.NAME_KINDS or state.review.answered(cand.path):
                 continue
             for tok in _tokens(cand):
                 if len(support[tok]) > 1:
@@ -70,18 +76,31 @@ class ReconciliationAgent(Agent):
                 best = self._best_alternative(tok, support, cand.path)
                 if best is None:
                     continue
+                repaired = self._replace_token(cand, tok, best)
+                if repaired == cand.value:  # the token sits where it cannot be replaced
+                    continue  # (a word boundary does not fall between letters and digits)
                 evidence = sorted(support[best] - {cand.path})
-                cand.value = self._replace_token(cand, tok, best)
-                cand.repairs += 1
-                cand.notes.append(
-                    f"reconciled {tok!r} -> {best!r} (agreed by {', '.join(evidence)})"
+                state.revise(
+                    cand.path,
+                    repaired,
+                    by=self.name,
+                    note=f"reconciled {tok!r} -> {best!r} (agreed by {', '.join(evidence)})",
+                    # Two or more other fields agreeing is strong evidence, but still a repair.
+                    confidence=min(cand.confidence, RECONCILED_CONFIDENCE),
                 )
-                cand.confidence = max(cand.confidence, 0.85)
+                self.issue(
+                    state,
+                    Severity.WARNING,
+                    IssueCode.NAME_RECONCILED,
+                    f"read {tok!r}, repaired to {best!r} to agree with {len(evidence)} other "
+                    "field(s); check it against the page",
+                    cand.path,
+                    reviewable=True,
+                )
                 fixes += 1
                 fixed.append(f"{cand.path} ({tok} -> {best})")
-        state.send(
-            self.name,
-            "validation",
+        self.tell(
+            state,
             "reconciled",
             f"cross-field name consensus: {fixes} token repair(s)"
             + (f": {'; '.join(fixed)}" if fixed else ""),

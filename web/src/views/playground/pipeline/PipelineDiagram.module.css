@@ -1,0 +1,136 @@
+/* views/playground/pipeline/PipelineDiagram: its own rules (the page's shared ones are in ../playground.module.css). */
+/* ---- the diagram's frame and the note under it ---- */
+.pipeline svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: hidden;
+}
+@media (max-width: 860px) {
+  .pipeline svg {
+    display: none;
+  }
+}
+.edge-base {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+}
+:global(.edge-bypass) .edge-base,
+:global(.edge-loop) .edge-base {
+  stroke-dasharray: 4 4;
+}
+.edge-flow {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.node-box {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+:global(.node-vlm) .node-box {
+  stroke-dasharray: 4 3;
+}
+:global(.node-io) .node-box {
+  fill: none;
+  stroke-dasharray: none;
+}
+.node-title {
+  font: 500 var(--fs-sm) var(--sans);
+  fill: var(--text);
+}
+.node-sub {
+  font: var(--fs-xs) var(--sans);
+  fill: var(--muted);
+}
+.node-time {
+  font: 500 var(--fs-xs) var(--mono);
+  fill: var(--ink);
+}
+.node-timebar {
+  fill: var(--ink);
+}
+.pipeline-info p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  max-width: 900px;
+}
+
+.lane-label {
+  font: 500 var(--fs-xs) var(--sans);
+  fill: var(--muted);
+}
+.edge.active .edge-base {
+  stroke: var(--muted);
+}
+.edge:not(.active) {
+  opacity: 0.5;
+}
+.arrowhead {
+  fill: var(--muted);
+}
+.node {
+  cursor: pointer;
+}
+.node:focus-visible {
+  outline: none;
+}
+.node:global(.state-skipped) {
+  opacity: 0.35;
+}
+.node:global(.state-planned) .node-box,
+.node:global(.state-running) .node-box {
+  stroke: var(--text);
+}
+.node:global(.state-conditional) .node-box {
+  stroke: var(--muted);
+}
+.node:global(.state-done) .node-box {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.node:global(.state-done).is-slow .node-box {
+  fill: var(--ink-soft);
+}
+.node:global(.is-focus) .node-box {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.node:focus-visible .node-box {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.pipeline-info {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  min-height: 56px;
+}
+.pipeline-info-title {
+  font-weight: 600;
+}
+.pipeline-msg {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+}
+.pipeline-steps {
+  display: none;
+  margin: 0;
+  padding-left: 20px;
+}
+.pipeline-steps li {
+  padding: 3px 0;
+}
+@media (max-width: 860px) {
+  .pipeline-steps {
+    display: block;
+  }
+}
+
+.pipeline-steps .step-time {
+  color: var(--muted);
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+}

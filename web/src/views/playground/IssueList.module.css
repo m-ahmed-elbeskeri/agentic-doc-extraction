@@ -1,0 +1,8 @@
+/* views/playground/IssueList: its own rules (the page's shared ones are in playground.module.css). */
+.issues {
+  display: flex;
+  flex-direction: column;
+}
+.issues-count {
+  padding: 0 4px 6px;
+}

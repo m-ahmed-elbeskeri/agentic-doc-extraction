@@ -1,0 +1,7 @@
+{
+  "nominated_bank_account": {
+    "account_holder_name": "Jane Doe",
+    "account_number": "02088765",
+    "sort_code": "01-02-03"
+  }
+}

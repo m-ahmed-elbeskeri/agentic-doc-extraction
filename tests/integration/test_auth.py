@@ -1,0 +1,167 @@
+"""The optional API token (AGX_API_TOKEN): every /api route needs it (only /api/session and
+/api/health are open), as a bearer header or the session cookie POST /api/session sets."""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from agentic_extractor.server import create_app
+from agentic_extractor.server.auth import COOKIE, session_value
+
+ROOT = Path(__file__).resolve().parents[2]
+SMALL = "DataExtractionSmallForTest.pdf"
+TOKEN = "s3cret-token-for-tests"
+NEW_DATASET = {"name": "Auth", "cases": ["small-digital-form"]}
+PAGE = f"/api/documents/{SMALL}/pages/1"
+# Reads that hold personal data, and writes that cost money or change things.
+READS = [
+    "/api/jobs/no-such-job",
+    "/api/eval/runs",
+    "/api/eval/runs/x/cases/y",
+    "/api/env",
+    "/api/datasets",
+    "/api/dataset",
+    "/api/datasets/cases",
+    "/api/profiles/default.yaml",
+    "/api/runs/x/pages/1",
+    PAGE,
+]
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    for name in ("configs", "evals"):
+        shutil.copytree(ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("reports"))
+    (tmp_path / "data").mkdir()
+    shutil.copy(ROOT / "data" / SMALL, tmp_path / "data")
+    return tmp_path
+
+
+@pytest.fixture
+def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setenv("AGX__OCR__CACHE_DIR", str(project / ".cache" / "ocr"))
+    monkeypatch.setenv("AGX__VLM__CACHE_DIR", "")
+    monkeypatch.setenv("AGX_API_TOKEN", TOKEN)
+    for name in ("AGX_DATA_DIR", "AGX_SUITE", "AGX_CONFIGS_DIR", "AGX_REPORTS_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    return TestClient(create_app(project, job_workers=1))
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.mark.parametrize("path", READS)
+def test_a_read_without_the_token_is_refused(client: TestClient, path: str) -> None:
+    resp = client.get(path)
+    assert resp.status_code == 401, path
+    assert "Authorization: Bearer" in resp.json()["detail"]
+    assert resp.headers["www-authenticate"] == "Bearer"
+
+
+def test_a_write_without_the_token_is_refused_before_it_runs(
+    client: TestClient, project: Path
+) -> None:
+    assert client.post("/api/datasets", json=NEW_DATASET).status_code == 401
+    assert not (project / "evals" / "auth.yaml").exists()
+    assert client.post("/api/extract").status_code == 401
+    assert client.post("/api/eval", json={}).status_code == 401
+    assert client.delete("/api/jobs/no-such-job").status_code == 401
+    assert client.delete("/api/datasets/suite.yaml").status_code == 401
+    assert client.put("/api/env/AGX_CONFIG", json={"value": "x"}).status_code == 401
+
+
+@pytest.mark.parametrize(
+    "header",
+    [bearer("wrong"), bearer(TOKEN + "x"), {"Authorization": TOKEN}, {"Authorization": "Basic x"}],
+)
+def test_a_wrong_token_is_refused(client: TestClient, header: dict[str, str]) -> None:
+    assert client.get("/api/datasets", headers=header).status_code == 401
+    assert client.post("/api/datasets", json=NEW_DATASET, headers=header).status_code == 401
+    assert client.post("/api/session", headers=header).status_code == 401
+    assert COOKIE not in client.cookies
+
+
+def test_the_bearer_token_opens_reads_and_writes(client: TestClient, project: Path) -> None:
+    assert client.get("/api/datasets", headers=bearer(TOKEN)).status_code == 200
+    made = client.post("/api/datasets", json=NEW_DATASET, headers=bearer(TOKEN))
+    assert made.status_code == 201, made.text
+    gone = client.delete(f"/api/datasets/{made.json()['file']}", headers=bearer(TOKEN))
+    assert gone.status_code == 200
+
+
+def test_meta_and_the_api_docs_need_the_token_too(client: TestClient) -> None:
+    """/api/meta names the sample PDFs and the server's folders: not for anyone who asks."""
+    for path in ("/api/meta", "/api/docs", "/api/openapi.json"):
+        assert client.get(path).status_code == 401, path
+        assert client.get(path, headers=bearer(TOKEN)).status_code == 200, path
+
+
+def test_the_session_cookie_lets_page_images_load(client: TestClient) -> None:
+    assert client.get(PAGE).status_code == 401
+    started = client.post("/api/session", headers=bearer(TOKEN))
+    assert started.status_code == 200 and started.json() == {"token_required": True}
+    cookie = started.headers["set-cookie"]
+    assert f"{COOKIE}={session_value(TOKEN)}" in cookie and TOKEN not in cookie
+    assert all(attr in cookie for attr in ("HttpOnly", "Path=/api", "SameSite=strict"))
+    page = client.get(PAGE)  # the cookie alone, as an <img src> sends it
+    assert page.status_code == 200 and page.headers["content-type"] == "image/png"
+    assert client.get("/api/eval/runs").status_code == 200
+
+    ended = client.delete("/api/session")  # needs no token
+    assert ended.status_code == 200
+    assert client.get(PAGE).status_code == 401
+
+
+def test_a_session_ends_when_the_token_changes(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client.post("/api/session", headers=bearer(TOKEN))
+    monkeypatch.setenv("AGX_API_TOKEN", "a-new-token")
+    assert client.get(PAGE).status_code == 401
+
+
+def test_a_forged_cookie_is_refused(client: TestClient) -> None:
+    client.cookies.set(COOKIE, TOKEN)  # the token itself is not a session
+    assert client.get(PAGE).status_code == 401
+
+
+def test_the_settings_listing_shows_none_of_the_token(client: TestClient) -> None:
+    listing = client.get("/api/env", headers=bearer(TOKEN)).json()
+    token = next(v for v in listing["vars"] if v["name"] == "AGX_API_TOKEN")
+    assert token["set"] is True and token["preview"] == "set"
+
+
+def test_the_token_cannot_be_changed_from_the_app(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("AGX_ENV_EDIT", "1")
+    resp = client.put("/api/env/AGX_API_TOKEN", json={"value": "mine"}, headers=bearer(TOKEN))
+    assert resp.status_code == 400
+
+
+@pytest.mark.parametrize("unset", ["", None])
+def test_everything_is_open_without_a_token(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, unset: str | None
+) -> None:
+    if unset is None:
+        monkeypatch.delenv("AGX_API_TOKEN")
+    else:
+        monkeypatch.setenv("AGX_API_TOKEN", unset)  # as docker compose passes an unset one
+    assert client.get(PAGE).status_code == 200
+    assert client.get("/api/datasets").status_code == 200
+    made = client.post("/api/datasets", json=NEW_DATASET)
+    assert made.status_code == 201, made.text
+    assert client.delete(f"/api/datasets/{made.json()['file']}").status_code == 200
+    assert client.post("/api/session").json() == {"token_required": False}
+    assert COOKIE not in client.cookies
+
+
+def test_the_health_check_is_open_and_says_nothing_else(client: TestClient) -> None:
+    """The container's HEALTHCHECK has no token: /api/health answers it, and only that."""
+    resp = client.get("/api/health")
+    assert resp.status_code == 200 and resp.json() == {"status": "ok"}

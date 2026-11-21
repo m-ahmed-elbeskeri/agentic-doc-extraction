@@ -1,0 +1,97 @@
+/* What draws a document: the page viewer's boxes and pager, a case's pages, JSON's tokens. */
+.page-btn {
+  min-width: 30px;
+  min-height: 28px;
+  padding: 0 8px;
+  font: var(--fs-sm) var(--mono);
+}
+.page-btn.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+/* Boxes: confidence by outline (green, amber, dashed amber), problems by red, gaps by grey dashes. */
+.box {
+  fill: rgba(44, 106, 58, 0.06);
+  stroke: var(--good);
+  stroke-width: 1.4px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  scroll-margin: 80px;
+}
+.box-mid {
+  fill: rgba(176, 122, 18, 0.08);
+  stroke: var(--warn-mid);
+}
+.box-low {
+  fill: rgba(176, 122, 18, 0.08);
+  stroke: var(--warn-mid);
+  stroke-dasharray: 4 2;
+}
+.box-out {
+  fill: rgba(163, 39, 31, 0.06);
+  stroke: var(--bad);
+  stroke-dasharray: 4 3;
+}
+.box-missing {
+  fill: rgba(94, 90, 81, 0.06);
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+}
+.box:hover {
+  fill: rgba(31, 63, 153, 0.12);
+}
+.box-ok {
+  fill: rgba(44, 106, 58, 0.06);
+  stroke: var(--good);
+}
+.box.is-selected {
+  stroke-width: 2.6px;
+  animation: box-flash 0.9s ease-out;
+}
+.box-wrong {
+  stroke-dasharray: none;
+  fill: rgba(163, 39, 31, 0.14);
+  stroke: var(--bad);
+  stroke-width: 1.8px;
+}
+/* Stepping lands the box below the sticky header, the stepper and the page buttons. */
+.case-page .box {
+  scroll-margin-top: 150px;
+  scroll-margin-bottom: 40px;
+}
+.j-key {
+  color: var(--text);
+}
+.j-str {
+  color: var(--good);
+}
+.j-num {
+  color: var(--warn);
+}
+.j-bool,
+.j-null {
+  color: var(--ink);
+}
+/* Runs: a case drawn on its pages */
+.case-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .case-page {
+    grid-template-columns: minmax(0, 3fr) minmax(220px, 2fr);
+  }
+}
+@media (max-width: 1000px) {
+  .case-page {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .case-page {
+    grid-template-columns: 1fr;
+  }
+}

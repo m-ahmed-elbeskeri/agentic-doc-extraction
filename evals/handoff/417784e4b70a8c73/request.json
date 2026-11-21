@@ -1,0 +1,229 @@
+{
+  "schema_name": "extract_trustee_details",
+  "system": "You are a specialist agent in a document-processing pipeline for UK financial-services\napplication forms. You read scanned pages (often handwritten in block capitals) and return\nexactly what the applicant wrote, as JSON matching the provided schema.\n\nTranscription rules:\n1. Report what is written in each box. Do not correct, reorder or infer values from other\n   fields: if a forename was written in the Surname box, return it as written. Downstream\n   validation compares fields and flags inconsistencies for a human.\n2. A crossed-out or scribbled-over word is a deletion: leave it out.\n3. Title lines \"Dr / Mr / Mrs / Miss / Ms / Other\": applicants strike through the options\n   that do NOT apply. Return the single option left un-struck, or a value written beside\n   the line. If nothing is struck or written, return null.\n4. Tick boxes: a tick, cross or scribble in the box means selected. For a Yes/No pair,\n   return true when Yes is marked, false when No is marked, null when neither is.\n   A standalone box is true when marked and false when empty.\n5. Dates are UK day-first; return ISO 8601 (YYYY-MM-DD).\n6. Blank boxes are null. Never invent, guess or \"complete\" data that is not on the page.\n7. Disambiguate look-alike glyphs using the field's format: a National Insurance number is\n   2 letters + 6 digits + 1 letter (so \"N1...\" is \"NI...\"); account numbers and sort codes are\n   digits only; postcodes follow UK postcode structure.\n8. Formatting: phone numbers as digits only (keep a leading +); sort code as NN-NN-NN;\n   postcode upper-case with a space before the last three characters; countries as full\n   English names (\"UK\" -> \"United Kingdom\"); email addresses lower-case.\n",
+  "prompt": "Form: AJ Bell Bare trust Dealing account application form\nTask: extract `trustee_details` from the attached page image(s): page 2, page 3, page 4, page 5.\nSections in scope: Section C - First individual trustee, Section D - Second individual trustee.\nNotes: Section C is the first trustee and Section D the second. Return one array entry per trustee section that has any handwriting; omit completely blank trustee sections. A single \"Yes\" tick for \"born in the UK and solely a UK citizen...\" sets both born_in_uk and solely_uk_citizen.\n\nMachine OCR of the same region is listed below as a hint only. It is often wrong on\nhandwriting and on ticks/strike-throughs - trust the images. Each line is\n`[page] (x, y) text` with x, y as fractions of the page size.\n\n[2] (0.09, 0.47) Section C - Details of trustees\n[2] (0.07, 0.51) First individual trustee\n[2] (0.07, 0.53) As the first individual trustee, you will be the nominated contact for the Dealing account. Communications with you will\n[2] (0.07, 0.55) usually be by email or secure message. You will have sole authority for the operation of the Dealing account, including\n[2] (0.07, 0.56) placing deals online.\n[2] (0.50, 0.59) Surname\n[2] (0.07, 0.59) Title\n[2] (0.07, 0.61) Drf / Mr / Mrs T Miss / Ms T Other\n[2] (0.52, 0.61) Tane\n[2] (0.07, 0.64) Forename(s)\n[2] (0.11, 0.66) Doe\n[2] (0.07, 0.68) Date of birth\n[2] (0.50, 0.68) National Insurancenumber\n[2] (0.10, 0.70) 11111990\n[2] (0.52, 0.71) NI456789B\n[2] (0.07, 0.73) Permanentresidential address\n[2] (0.11, 0.75) H56Main\n[2] (0.34, 0.76) streer\n[2] (0.07, 0.80) Postcode\n[2] (0.50, 0.80) Country\n[2] (0.12, 0.82) M12 3BC\n[2] (0.56, 0.82) uK\n[2] (0.07, 0.85) If you've been resident at this address for less than three years, please provide your previous address(es) on a separate\n[2] (0.07, 0.87) sheet of paper and attach it to this application.\n[2] (0.07, 0.89) Daytime telephone number\n[2] (0.51, 0.91) (Ilf phone number is non-UK, providefull dialling code)\n[2] (0.10, 0.91) 01234 567891\n[2] (0.07, 0.96) AJ BellBare trustDealing account applicationform\n[3] (0.07, 0.06) Email address\n[3] (0.09, 0.08) Tan.doe@examle.(om\n[3] (0.54, 0.11) Yes\n[3] (0.65, 0.11) No\n[3] (0.07, 0.11) Do they have an existing AJ Bell Account?\n[3] (0.07, 0.14) If 'Yes', please provide the existing account number\n[3] (0.52, 0.14) AJB123456\n[3] (0.07, 0.16) Were you born in the UK? And are you solely a UK citizen, solely a UK national and solely resident in the UK for tax purposes?\n[3] (0.07, 0.18) To tick Yes, all need to apply.\n[3] (0.52, 0.21) No (If 'No', please complete below)\n[3] (0.11, 0.21) Yes (If 'Yes', please continue to section D)\n[3] (0.07, 0.24) Only complete if your country of birth, residency, nationality or citizenship is non-UK\n[3] (0.50, 0.26) Nationality\n[3] (0.07, 0.26) Country of birth\n[3] (0.07, 0.31) Please check the nationality table at the end of this form, and provide your relevant identification number. If there's more than\n[3] (0.07, 0.32) n onuom  sl  no o\n[3] (0.07, 0.36) Identification number\n[3] (0.50, 0.36) Type of number (if applicable)\n[3] (0.07, 0.41) If your nationality isn't listed in the table, please provide your national passport number.\n[3] (0.07, 0.44) Passport number\n[3] (0.07, 0.49) If you don't have your identification number or passport number, please contact us. For more information, please visit\n[3] (0.07, 0.50) ajbell.co.uk/nci.\n[3] (0.50, 0.53) Second country of residence for tax purposes (if applicable)\n[3] (0.07, 0.54) Country of residence for taxpurposes\n[3] (0.50, 0.58) Second country of citizenship (if applicable)\n[3] (0.07, 0.58) Country of citizenship\n[3] (0.07, 0.63) Please list all your nationalities and countries of citizenship and tax residency. If you're a national of more than one\n[3] (0.07, 0.65) country, please provide your further nationalities and identification numbers on a separate sheet and attach it to this\n[3] (0.07, 0.66) application. If you're a citizen or tax resident of more than two countries, please list all details on a separate sheet of paper\n[3] (0.07, 0.67) and attach it to this application.\n[3] (0.09, 0.72) Section D - Second individual trustee\n[3] (0.07, 0.76) Second individual trustee\n[3] (0.50, 0.79) Surname\n[3] (0.07, 0.79) Title\n[3] (0.08, 0.81) Dr / Mr/ Mrs/ Miss/ Ms/ Other\n[3] (0.07, 0.84) Forename(s)\n[3] (0.50, 0.88) NationalInsurancenumber\n[3] (0.07, 0.88) Date of birth\n[3] (0.07, 0.96) AJBellBaretrustDealingaccount applicationform\n[4] (0.07, 0.06) Permanentresidentialaddress\n[4] (0.50, 0.13) Country\n[4] (0.07, 0.13) Postcode\n[4] (0.07, 0.18) If you've been resident at this address for less than three years, please provide your previous address(es) on a separate\n[4] (0.07, 0.19) sheet of paper and attach it to this application.\n[4] (0.07, 0.23) Daytime telephone number\n[4] (0.51, 0.24) (If phone number is non-UK, providefull dialling code)\n[4] (0.07, 0.28) Email address\n[4] (0.54, 0.33) Yes\n[4] (0.65, 0.33) No\n[4] (0.07, 0.33) Do they have an existing AJ Bell Account?\n[4] (0.07, 0.35) If 'Yes', please provide the existing account number\n[4] (0.07, 0.38) Were you born in the UK? And are you solely a UK citizen, solely a UK national and solely resident in the UK for tax purposes?\n[4] (0.07, 0.40) To tick Yes, all need to apply.\n[4] (0.52, 0.42) No (If 'No', please complete below)\n[4] (0.11, 0.42) Yes (lf'Yes',please continue tosection E)\n[4] (0.07, 0.45) Only complete if your country of birth, residency, nationality or citizenship is non-UK\n[4] (0.50, 0.47) Nationality\n[4] (0.07, 0.48) Country of birth\n[4] (0.07, 0.53) Please check the nationality table at the end of this form, and provide your relevant identification number. If there's more than\n[4] (0.50, 0.58) Type of number (if applicable)\n[4] (0.07, 0.58) Identificationnumber\n[4] (0.07, 0.62) If your nationality isn't listed in the table,please provide your national passport number.\n[4] (0.07, 0.66) Passport number\n[4] (0.07, 0.70) If you don't have your identification number or passport number, please contact us. For more information, please visit\n[4] (0.07, 0.72) ajbell.co.uk/nci.\n[4] (0.50, 0.75) Secondcountryofresidencefortaxpurposes(if applicable)\n[4] (0.07, 0.75) Countryofresidencefortaxpurposes\n[4] (0.50, 0.80) Second country of citizenship (if applicable)\n[4] (0.07, 0.80) Country of citizenship\n[4] (0.07, 0.85) Please list all the second trustee's nationalities and countries of citizenship and tax residency. If they're a national of more\n[4] (0.07, 0.86) than one country, please provide their further nationalities and identification numbers on a separate sheet and attach it to\n[4] (0.07, 0.87) this application. If they're a citizen or tax resident of more than two countries, please list all details on a separate sheet of\n[4] (0.07, 0.89) paper and attach it to this application.\n[4] (0.07, 0.91) If there are more than two trustees, please provide details of the other trustees (including nationalities, identification\n[4] (0.07, 0.97) AJ BellBaretrustDealing account applicationform\n\nAnswer in the required output format. Use null for anything blank.\n",
+  "images": [
+    {
+      "file": "image-1.png",
+      "label": "Page 2:"
+    },
+    {
+      "file": "image-2.png",
+      "label": "Page 3:"
+    },
+    {
+      "file": "image-3.png",
+      "label": "Page 4:"
+    },
+    {
+      "file": "image-4.png",
+      "label": "Page 5:"
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "trustee_details": {
+        "type": "array",
+        "description": "One entry per completed trustee section (Section C = first trustee, Section D = second).",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "Dr",
+                "Mr",
+                "Mrs",
+                "Miss",
+                "Ms",
+                "Other",
+                null
+              ]
+            },
+            "surname": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "forenames": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "date_of_birth": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "ISO 8601 date, YYYY-MM-DD."
+            },
+            "national_insurance_number": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "permanent_residential_address": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "postcode": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "country": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "telephone_number": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "email_address": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Email address."
+            },
+            "existing_aj_bell_account": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Indicates if they have an existing AJ Bell Account."
+            },
+            "existing_account_number": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The AJ Bell account number if it exists."
+            },
+            "born_in_uk": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "solely_uk_citizen": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "not_born_in_uk": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "country_of_birth": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "nationality": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "type_of_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "passport_number": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "primary_residence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "primary country of residence for tax purposes"
+                },
+                "secondary_residence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "secondary country of residence for tax purposes"
+                },
+                "primary_citizenship": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "secondary_citizenship": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "country_of_birth",
+                "nationality",
+                "id_number",
+                "type_of_number",
+                "passport_number",
+                "primary_residence",
+                "secondary_residence",
+                "primary_citizenship",
+                "secondary_citizenship"
+              ]
+            }
+          },
+          "required": [
+            "title",
+            "surname",
+            "forenames",
+            "date_of_birth",
+            "national_insurance_number",
+            "permanent_residential_address",
+            "postcode",
+            "country",
+            "telephone_number",
+            "email_address",
+            "existing_aj_bell_account",
+            "existing_account_number",
+            "born_in_uk",
+            "solely_uk_citizen",
+            "not_born_in_uk"
+          ]
+        }
+      }
+    },
+    "required": [
+      "trustee_details"
+    ],
+    "additionalProperties": false
+  }
+}

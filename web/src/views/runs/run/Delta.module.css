@@ -1,0 +1,59 @@
+/* views/runs/run/Delta: its own rules (the page's shared ones are in ../runs.module.css). */
+.was {
+  color: var(--muted);
+}
+.delta-line {
+  display: block;
+  min-height: 18px;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+.delta {
+  font: 500 var(--fs-xs) var(--sans);
+  white-space: nowrap;
+  margin-left: 4px;
+}
+.delta:global(.up) {
+  color: var(--good);
+}
+.delta:global(.down) {
+  color: var(--bad);
+}
+.delta:global(.same) {
+  color: var(--muted);
+  font-weight: 400;
+}
+.delta.big {
+  font-weight: 600;
+}
+:global(.run-summary) :global(.metric) .delta-line {
+  text-align: left;
+  display: flex;
+  gap: 6px;
+  margin-top: 0;
+}
+:global(.results) .delta-line {
+  display: block;
+}
+:global(.run-summary) .delta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 4px;
+}
+:global(.run-summary) .delta {
+  margin-left: 0;
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+:global(.run-summary) .delta:global(.up) {
+  background: var(--good-soft);
+}
+:global(.run-summary) .delta:global(.down) {
+  background: var(--bad-soft);
+}

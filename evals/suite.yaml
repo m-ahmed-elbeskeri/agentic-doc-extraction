@@ -34,12 +34,21 @@ cases:
     input: ../data/DataExtraction.pdf
     golden: golden/DataExtraction.golden.json
     tags: [scanned, handwriting, primary]
-    # Gates per strategy. The offline `rules` strategy runs in CI on every push;
-    # `vlm` / `hybrid` run in the keyed LLM-eval workflow.
+    # Gates per strategy, and per profile where a profile claims more (`profile.gate` in its
+    # config names the gate; otherwise its strategy's applies). CI holds `rules`,
+    # `cross-check` and `cascade` on every push (the cascade from the hand-off answers kept in
+    # evals/handoff/).
+    # max_silent_errors: wrong values no check flags, held at what each measured (3 offline
+    # without the cross-check, 0 with it), so a regression fails CI.
     thresholds:
-      rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true}
-      hybrid: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true}
-      vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true}
+      rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3}
+      hybrid: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 1}
+      vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true, max_silent_errors: 1}
+      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 0}
+      cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      # The same cascade against the live API (configs/hybrid-cascade.yaml): still no silent
+      # errors, with room for a real model to read differently from the hand-off answers.
+      cascade-live: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0}
 
   - id: small-digital-form
     description: 1-page digital PDF (text layer) covering Sections B and C.
@@ -47,6 +56,9 @@ cases:
     golden: golden/DataExtractionSmallForTest.golden.json
     tags: [digital, text-layer, smoke]
     thresholds:
-      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true}
-      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true}
-      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true}
+      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0}
+      cross-check: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      cascade-live: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}

@@ -1,0 +1,166 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { setApiToken } from "./api/auth";
+import { invalidate } from "./api/cache";
+import { api, ApiError } from "./api/client";
+import { queries } from "./api/queries";
+import type { FieldResult } from "./api/types";
+import { App } from "./App";
+import { makeDataset, makeEvalCase, makeEvalResult, makeMeta } from "./test/fixtures";
+
+const meta = makeMeta({
+  version: "1.0",
+  profiles: [],
+  samples: [],
+  tunables: [],
+  vlm: { provider: "anthropic", model: "m", credentials: false },
+  template: { id: "form", name: "A form", sections: [], groups: {}, labels: {}, acronyms: [], fields: 0 },
+});
+
+beforeEach(() => {
+  history.replaceState(null, "", "/#/runs");
+  localStorage.clear();
+  vi.spyOn(api, "meta").mockResolvedValue(meta);
+  vi.spyOn(api, "runs").mockResolvedValue([]);
+  vi.spyOn(api, "datasets").mockResolvedValue([]);
+});
+
+/** The Runs page itself, not the title shown while meta loads. */
+const runsPage = () => screen.findByText(/Every evaluation, newest first/);
+
+/** Change the URL as a link would, and let the app follow it. */
+const visit = (hash: string) =>
+  act(() => {
+    window.location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+
+describe("App shell", () => {
+  it("closes the sidebar down to a rail and opens it again, remembering the choice", async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Close sidebar" }));
+    expect(screen.queryByRole("complementary", { name: "Sidebar" })).toBeNull();
+    expect(localStorage.getItem("agx.sidebar")).toBe("closed");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open sidebar" })); // focus kept
+    fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
+    expect(screen.getByRole("complementary", { name: "Sidebar" })).toBeTruthy();
+    expect(localStorage.getItem("agx.sidebar")).toBe("open");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close sidebar" }));
+  });
+
+  it("opens a new page at the top, but keeps the position when only its params change", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    render(<App />);
+    await runsPage();
+    visit("#/runs?tab=fields");
+    expect(scrollTo).not.toHaveBeenCalled();
+    visit("#/datasets");
+    await screen.findByRole("heading", { name: "Datasets" });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 0));
+  });
+
+  it("puts focus on a new page's title, as a page load would, but not when only its params change", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    render(<App />);
+    await runsPage();
+    const datasets = screen.getByRole("link", { name: "Datasets" });
+    datasets.focus();
+    visit("#/runs?tab=fields");
+    expect(document.activeElement).toBe(datasets);
+    visit("#/datasets");
+    const title = await screen.findByRole("heading", { level: 1, name: "Datasets" });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(title.getAttribute("tabindex")).toBe("-1"); // focusable by script, not in the tab order
+  });
+
+  it("offers a skip link first, past the sidebar to the page's title, leaving the address alone", async () => {
+    render(<App />);
+    await runsPage();
+    const skip = screen.getByRole("link", { name: "Skip to content" });
+    expect(document.querySelector("a[href], button")).toBe(skip); // the first to take focus
+    fireEvent.click(skip);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Runs" }));
+    expect(window.location.hash).toBe("#/runs");
+  });
+
+  it("tries a page that failed again on another ?case=, not only on another page", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {}); // React reports the caught error too
+    const evalCase = (id: string, fields: FieldResult[]) =>
+      makeEvalCase({ id, input: `${id}.pdf`, passed: true, failures: [], regressions: [], fields });
+    // The first case's report cannot be drawn (no fields, which the type does not allow: hence
+    // the cast); the second's can.
+    const broken = evalCase("broken", null as unknown as FieldResult[]);
+    const run = makeEvalResult({ name: "r", strategy: "rules", config: {}, cases: [broken, evalCase("fine", [])] });
+    vi.spyOn(api, "run").mockResolvedValue(run);
+    vi.spyOn(api, "dataset").mockResolvedValue(makeDataset({ cases: [] }));
+    history.replaceState(null, "", "/#/runs/r?tab=fields&case=broken");
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "This page failed" })).toBeTruthy();
+    visit("#/runs/r?tab=fields&case=fine");
+    expect(await screen.findByRole("heading", { name: "Fine" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "This page failed" })).toBeNull();
+  });
+
+  it("opens the Playground for an address named like an object's own property", async () => {
+    for (const hash of ["#/constructor", "#/__proto__", "#/toString"]) {
+      history.replaceState(null, "", `/${hash}`);
+      const { unmount } = render(<App />);
+      expect(await screen.findByRole("heading", { level: 1, name: "Playground" })).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("keeps the page when meta fails to load again, and says the API cannot be reached", async () => {
+    render(<App />);
+    await runsPage();
+    vi.spyOn(api, "meta").mockRejectedValue(new TypeError("connection refused"));
+    act(() => invalidate(queries.meta().key));
+    expect(await screen.findByText(/Cannot reach the API: connection refused/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Runs" })).toBeTruthy();
+  });
+
+  it("shows the page's title over a skeleton while meta loads", () => {
+    vi.spyOn(api, "meta").mockReturnValue(new Promise(() => {})); // never answers
+    const { container } = render(<App />);
+    expect(screen.getByRole("heading", { name: "Runs" })).toBeTruthy();
+    expect(container.querySelector("main [aria-busy=true]")).toBeTruthy();
+  });
+
+  it("says the API failed, not that it cannot be reached, when it answers with an error", async () => {
+    vi.spyOn(api, "meta").mockRejectedValue(new ApiError(500, "template not found"));
+    render(<App />);
+    expect(await screen.findByText(/The API failed to answer \(500\): template not found/)).toBeTruthy();
+    expect(screen.queryByText(/Cannot reach the API/)).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Runs" })).toBeTruthy(); // its title, for focus
+    expect(document.querySelector("[aria-busy]")).toBeNull(); // no skeleton under the error
+  });
+
+  it("says the API cannot be reached when the dev server's proxy finds it down", async () => {
+    vi.spyOn(api, "meta").mockRejectedValue(new ApiError(502, null));
+    render(<App />);
+    expect(await screen.findByText(/Cannot reach the API/)).toBeTruthy();
+  });
+});
+
+describe("App on a server that wants its API token", () => {
+  it("asks for the token when meta is refused, and loads meta once the server accepts it", async () => {
+    setApiToken(null);
+    vi.mocked(api.meta).mockRestore(); // the real request, refused until the token comes
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      const auth = new Headers(init?.headers).get("Authorization");
+      const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+      if (auth !== "Bearer s3cret")
+        return Promise.resolve(new Response(JSON.stringify({ detail: "the API token is wrong" }), { status: 401 }));
+      return ok(url === "/api/meta" ? meta : { token_required: true });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    const dialog = await screen.findByRole("dialog", { name: "This server needs its API token" });
+    fireEvent.change(within(dialog).getByLabelText("API token"), { target: { value: "s3cret" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send again with the token" }));
+    expect(await runsPage()).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/meta").length).toBe(2); // refused, then sent again
+    setApiToken(null);
+  });
+});

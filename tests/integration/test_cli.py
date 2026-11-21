@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 import yaml
 
-from agentic_extractor.cli import main
+from agentic_extractor.cli import JsonLogFormatter, main
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -55,9 +55,240 @@ def test_eval_command_on_digital_case(tmp_path: Path) -> None:
         str(ROOT / "evals" / "suite.yaml"),
         *offline(tmp_path),
     ]
-    assert main([*args, "--update-baseline", str(baseline)]) == 0
+    # One case only (the scan is slow), so the baseline needs --force.
+    assert main([*args, "--update-baseline", str(baseline), "--force"]) == 0
     results = json.loads((out_dir / "eval_results.json").read_text("utf-8"))
     assert results["passed"] and results["cases"][0]["metrics"]["f1"] == 1.0
     assert (out_dir / "eval_report.md").read_text("utf-8").startswith("## Extraction eval")
     assert (out_dir / "outputs" / "small-digital-form.output.json").exists()
     assert main([*args, "--baseline", str(baseline)]) == 0  # no regressions vs itself
+
+
+def test_eval_with_a_mistyped_case_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = ["eval", "--case", "small-digtal-form", "--out-dir", str(tmp_path / "eval")]
+    assert main([*args, *offline(tmp_path)]) == 2
+    assert "unknown case(s) small-digtal-form" in capsys.readouterr().err
+    assert not (tmp_path / "eval").exists()
+
+
+def test_json_logs_stay_valid_json_whatever_the_message() -> None:
+    import logging
+
+    record = logging.LogRecord("x", logging.INFO, "f", 1, 'said "%s"\n', ("hi",), None)
+    entry = json.loads(JsonLogFormatter().format(record))
+    assert entry["msg"] == 'said "hi"\n' and entry["level"] == "INFO"
+
+
+def test_user_mistakes_get_one_line_and_exit_2(
+    tmp_path: Path, small_pdf: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["extract", str(tmp_path / "missing.pdf")]) == 2
+    assert main(["extract", str(small_pdf), "--set", "ocr.dpi=abc"]) == 2
+    missing = "pipeline.template=configs/missing.yaml"
+    assert main(["extract", str(small_pdf), "--set", missing, *offline(tmp_path)]) == 2
+    err = capsys.readouterr().err
+    assert "file not found" in err and "ocr.dpi" in err and "Traceback" not in err
+    assert "template file configs/missing.yaml does not exist" in err
+
+
+def test_validating_a_file_that_is_not_json_is_a_one_line_mistake(
+    tmp_path: Path, small_pdf: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = tmp_path / "notes.txt"
+    text.write_text("not json at all", encoding="utf-8")
+    assert main(["validate", str(text)]) == 2
+    assert main(["validate", str(small_pdf)]) == 2  # binary: not even UTF-8
+    err = capsys.readouterr().err
+    assert err.count("is not a JSON document") == 2 and "Traceback" not in err
+    assert all(line.startswith("error: ") for line in err.splitlines())
+
+
+def test_a_template_whose_form_is_not_installed_is_a_one_line_mistake(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agentic_extractor.forms import form_contract
+
+    bundled = form_contract("aj_bell_bare_trust").template_resource
+    assert bundled is not None
+    layout = yaml.safe_load(bundled.read_text(encoding="utf-8"))
+    template = tmp_path / "other.yaml"
+    template.write_text(yaml.safe_dump({**layout, "id": "no_such_form"}), encoding="utf-8")
+    doc = tmp_path / "doc.json"
+    doc.write_text("{}", encoding="utf-8")
+    assert main(["validate", str(doc), "--set", f"pipeline.template={template}"]) == 2
+    err = capsys.readouterr().err
+    assert err.startswith("error: no output contract for template 'no_such_form'")
+    assert len(err.splitlines()) == 1
+
+
+def test_the_baseline_is_only_replaced_by_a_full_passing_run(tmp_path: Path) -> None:
+    baseline = tmp_path / "baseline.json"
+    run = ["eval", *offline(tmp_path), "--out-dir", str(tmp_path / "out")]
+    smoke = ["--suite", str(ROOT / "evals" / "smoke.yaml")]
+    # Some cases only: refused before anything runs.
+    partial = [*run, *smoke, "--case", "small-digital-form", "--update-baseline", str(baseline)]
+    assert main(partial) == 2 and not baseline.exists()
+    # A run that fails its gates is not saved.
+    strict = tmp_path / "strict.yaml"
+    text = (ROOT / "evals" / "smoke.yaml").read_text(encoding="utf-8")
+    text = text.replace("rules:  {min_f1: 1.0", "rules:  {min_f1: 1.1")  # a gate no run meets
+    text = text.replace("../data/", f"{(ROOT / 'data').as_posix()}/")
+    text = text.replace("golden/", f"{(ROOT / 'evals' / 'golden').as_posix()}/")
+    strict.write_text(text, encoding="utf-8")
+    assert main([*run, "--suite", str(strict), "--update-baseline", str(baseline)]) == 1
+    assert not baseline.exists()
+    # A full passing run is.
+    assert main([*run, *smoke, "--update-baseline", str(baseline)]) == 0 and baseline.exists()
+
+
+def test_validate_checks_the_forms_schema_and_typed_model(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    doc = tmp_path / "doc.json"
+    doc.write_text(json.dumps({"nominated_bank_account": {"sort_code": "12-34-5"}}), "utf-8")
+    assert main(["validate", str(doc)]) == 1
+    out = capsys.readouterr().out
+    assert "nominated_bank_account.sort_code" in out and "(pydantic)" in out
+
+
+def test_handoff_check_fails_while_a_request_waits(tmp_path: Path) -> None:
+    assert main(["handoff", "--dir", str(tmp_path), "--check"]) == 0
+    waiting = tmp_path / "abc"
+    waiting.mkdir()
+    body = {"model": "claude-haiku-5-5", "schema_name": "review", "images": []}
+    (waiting / "request.json").write_text(json.dumps(body), encoding="utf-8")
+    assert main(["handoff", "--dir", str(tmp_path), "--check"]) == 1
+    assert main(["handoff", "--dir", str(tmp_path)]) == 0  # listing only
+    (waiting / "answer.json").write_text("{}", encoding="utf-8")
+    assert main(["handoff", "--dir", str(tmp_path), "--check"]) == 0
+
+
+def test_eval_keeps_agent_logs_out_of_the_scorecard_unless_asked(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = ["eval", "--case", "small-digital-form", "--out-dir", str(tmp_path / "eval")]
+    args += ["--suite", str(ROOT / "evals" / "suite.yaml"), *offline(tmp_path)]
+    assert main(args) == 0
+    quiet = capsys.readouterr()
+    assert " INFO " not in quiet.err and "## Extraction eval" in quiet.out
+    assert main([*args, "-v"]) == 0
+    assert " INFO " in capsys.readouterr().err
+
+
+def test_serve_without_the_server_extra_is_a_setup_mistake(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import sys
+
+    monkeypatch.setitem(sys.modules, "uvicorn", None)  # import uvicorn raises ImportError
+    assert main(["serve"]) == 2
+    assert "pip install agentic-extractor[server]" in capsys.readouterr().err
+
+
+def test_a_named_model_profile_without_a_key_stops_before_it_runs(
+    tmp_path: Path,
+    small_pdf: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """hybrid by name needs its provider's key: exit 2 at once, not a run left unreviewed."""
+    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)  # no `ant auth login` profile either
+    named = ["--set", "pipeline.strategy=hybrid", "--set", f"ocr.cache_dir={tmp_path / 'ocr'}"]
+    assert main(["extract", str(small_pdf), *named]) == 2
+    assert main(["eval", "--case", "small-digital-form", *named]) == 2
+    err = capsys.readouterr().err
+    assert err.count("no credentials for vlm.provider anthropic") == 2 and "Traceback" not in err
+    auto = ["--set", "pipeline.strategy=auto", "--set", f"ocr.cache_dir={tmp_path / 'ocr'}"]
+    assert main(["extract", str(small_pdf), *auto, "-o", str(tmp_path / "out.json")]) == 0
+
+
+def test_extract_can_write_to_the_null_device(tmp_path: Path, small_pdf: Path) -> None:
+    """``-o /dev/null`` (``nul`` on Windows): not a file a rename can replace."""
+    import os
+
+    args = ["extract", str(small_pdf), *offline(tmp_path), "-o", os.devnull, "-r", os.devnull]
+    assert main(args) == 0
+
+
+def test_eval_finds_the_projects_suite_from_any_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)  # no evals/ here: the project's suite is still found
+    monkeypatch.delenv("AGX_SUITE", raising=False)
+    args = ["eval", "--case", "small-digital-form", "--out-dir", str(tmp_path / "out")]
+    assert main([*args, *offline(tmp_path)]) == 0
+
+
+def test_serve_sets_the_apps_default_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    import uvicorn
+
+    served: list[str | None] = []
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: served.append(os.environ.get("AGX_CONFIG")))
+    monkeypatch.delenv("AGX_CONFIG", raising=False)
+    profile = ROOT / "configs" / "offline.yaml"
+    assert main(["serve", "-c", str(profile)]) == 0
+    assert served == [str(profile.resolve())]
+    assert main(["serve", "-c", str(tmp_path / "missing.yaml")]) == 2
+
+
+def test_serve_on_another_interface_needs_a_token_or_insecure(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``--host 0.0.0.0`` puts an unauthenticated API on the network: refused unless asked."""
+    import uvicorn
+
+    from agentic_extractor.config import is_loopback
+
+    served: list[str] = []
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: served.append(k["host"]))
+    monkeypatch.delenv("AGX_API_TOKEN", raising=False)
+    assert main(["serve", "--host", "0.0.0.0"]) == 2
+    assert "AGX_API_TOKEN" in capsys.readouterr().err and not served
+    assert main(["serve", "--host", "0.0.0.0", "--insecure"]) == 0  # as in the container
+    monkeypatch.setenv("AGX_API_TOKEN", "a-token")
+    assert main(["serve", "--host", "192.168.1.5"]) == 0
+    assert served == ["0.0.0.0", "192.168.1.5"]
+    assert all(map(is_loopback, ["127.0.0.1", "localhost", "::1", "[::1]", "127.0.0.2"]))
+    assert not any(map(is_loopback, ["0.0.0.0", "192.168.1.5", "example.com"]))
+
+
+def test_the_cli_reads_the_projects_env_file_without_overriding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / ".env").write_text("AGX__OCR__DPI=150\nAGX__OCR__MIN_TEXT_LAYER_CHARS=7\n")
+    monkeypatch.setenv("AGX_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.delenv("AGX__OCR__DPI", raising=False)
+    monkeypatch.setenv("AGX__OCR__MIN_TEXT_LAYER_CHARS", "9")  # set already: kept
+    assert main(["config"]) == 0
+    ocr = yaml.safe_load(capsys.readouterr().out)["ocr"]
+    assert ocr["dpi"] == 150 and ocr["min_text_layer_chars"] == 9
+
+
+def test_relative_folders_are_the_projects_wherever_agx_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The CLI rebases the caches and hand-off folders on the project, as the server does."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("AGX_PROJECT_ROOT", raising=False)
+    for name in ("AGX__OCR__CACHE_DIR", "AGX__VLM__CACHE_DIR", "AGX__VLM__HANDOFF_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    assert main(["config", "-c", str(ROOT / "configs" / "handoff-cascade.yaml")]) == 0
+    settings = yaml.safe_load(capsys.readouterr().out)
+    assert settings["ocr"]["cache_dir"] == str(ROOT / ".cache" / "ocr")
+    assert settings["vlm"]["handoff_answers"] == [str(ROOT / "evals" / "handoff")]
+    # A run report shows them relative again: no machine's folder names in it.
+    report = tmp_path / "report.json"
+    args = ["extract", str(ROOT / "data" / "DataExtractionSmallForTest.pdf"), "-s", "rules"]
+    assert main([*args, "-o", str(tmp_path / "out.json"), "-r", str(report)]) == 0
+    shown = json.loads(report.read_text(encoding="utf-8"))["config"]
+    assert shown["ocr"]["cache_dir"] == ".cache/ocr"

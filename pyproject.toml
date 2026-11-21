@@ -21,6 +21,8 @@ dependencies = [
   "pymupdf>=1.24",
   "pyyaml>=6.0",
   "rapidocr-onnxruntime==1.4.4",
+  "ruamel-yaml>=0.18",
+  "typing-extensions>=4.12",  # TypedDicts Pydantic reads on Python 3.11 (shapes, server models)
 ]
 
 [project.optional-dependencies]
@@ -39,7 +41,6 @@ tracing = [
 
 [project.scripts]
 agx = "agentic_extractor.cli:main"
-agentic-extract = "agentic_extractor.cli:main"
 
 [dependency-groups]
 dev = [
@@ -73,7 +74,7 @@ select = [
   "E", "W", "F", "I", "B", "UP", "SIM", "C4", "RUF", "N", "PT", "RET", "S", "PTH", "PL",
 ]
 ignore = [
-  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004",  # complexity / magic numbers: noisy for CV code
+  "PLR0911", "PLR0913", "PLR2004",  # return counts, argument counts, magic numbers: noisy for CV code
   "S101",                                                  # assert is fine in tests and invariants
   "RUF001", "RUF002", "RUF003",                            # en-dashes appear in real form text
   "PLC0415",  # lazy imports keep optional providers (litellm, tesseract) optional
@@ -81,6 +82,12 @@ ignore = [
   "PT018",    # compound asserts are clearer for paired invariants
   "N818",     # VlmRefusal reads better than VlmRefusalError
 ]
+
+[tool.ruff.lint.pylint]
+# Function size limits (PLR0912 / PLR0915), at ruff's defaults, so a long function is a lint
+# error rather than a review comment.
+max-branches = 12
+max-statements = 50
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "PLC0415", "ARG"]
@@ -94,7 +101,8 @@ python_version = "3.11"
 strict = true
 warn_unreachable = true
 pretty = true
-files = ["src/agentic_extractor"]
+files = ["src/agentic_extractor", "scripts", "tests"]
+mypy_path = "src"
 exclude = ["src/agentic_extractor/vlm/baml_client/"]
 plugins = ["pydantic.mypy"]
 
@@ -104,13 +112,20 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # PyMuPDF ships only partial annotations.
-module = ["agentic_extractor.agents.ocr", "agentic_extractor.agents.refiner", "agentic_extractor.server.*"]
+module = ["agentic_extractor.reading.pdf"]
 disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+# Tests are type-checked for what they call, not held to the package's annotation rules.
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
 
 # --------------------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --strict-config"
+# The full-scan OCR test (about 90s cold) is opt-in: `make test-all` or `pytest -m ""`.
+addopts = "-ra --strict-markers --strict-config -m 'not slow'"
 markers = [
   "slow: runs full OCR over the 8-page scanned PDF (~1 min)",
   "live_vlm: calls a real VLM API (needs credentials; never runs in default CI)",

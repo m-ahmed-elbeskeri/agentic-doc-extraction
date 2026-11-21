@@ -1,0 +1,27 @@
+/* components/feedback: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.empty {
+  padding: 32px 20px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+}
+.empty-title {
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+/* ================================================================== motion */
+.spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: spin 0.8s linear infinite;
+}
