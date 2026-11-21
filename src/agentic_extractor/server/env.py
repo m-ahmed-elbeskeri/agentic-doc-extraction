@@ -14,7 +14,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from agentic_extractor.config import DOTENV_LINE, load_dotenv, read_dotenv
+from agentic_extractor.environment import DOTENV_LINE, read_dotenv
 from agentic_extractor.files import write_text_atomic
 
 ENV_VARS: list[dict[str, Any]] = [
@@ -223,4 +223,4 @@ def write(dotenv: Path, name: str, value: str | None, *, persist: bool) -> None:
         write_text_atomic(dotenv, "\n".join(kept) + "\n")
 
 
-__all__ = ["ALLOWED", "ENV_VARS", "describe", "load_dotenv", "write"]
+__all__ = ["ALLOWED", "ENV_VARS", "describe", "write"]

@@ -1,8 +1,8 @@
 # Where things are
 
-A tour of the code for a developer about to change it. How to install, run and test it is
-in the README's [Development](../README.md#development) section, and how to extend it in
-[Change it](../README.md#6-change-it).
+A tour of the code for a developer about to change it, and how to extend it
+([below](#extending-the-python-package)). How to install, run and test it is in the README's
+[Development](../README.md#development) section.
 
 ## The Python package
 
@@ -61,20 +61,91 @@ tests/
 evals/               suite.yaml, smoke.yaml (datasets and their gates), golden/, baselines/,
                      handoff/ (the model answers behind the published figures)
 configs/             pipeline profiles
-scripts/             benchmarks and the OCR agreement study (linted and type-checked too)
+scripts/             benchmarks, the OCR agreement study, check_output.py (the committed output
+                     is what the code produces) and make_heldout.py (the held-out re-fills);
+                     linted and type-checked too
 baml_src/            BAML types and functions
 ```
+
+## Extending the Python package
+
+Each recipe names the file to edit; `make check` (or `make check-py` without Node) then runs
+lint, types, tests and the gated evals.
+
+**Support another form.** A form's own code and data are one package under `forms/`:
+
+1. Copy `src/agentic_extractor/forms/aj_bell_bare_trust/` beside it, with its own package
+   name and **template id** (`id:` in `template.yaml`, `template_id` in its `FormContract`):
+   a taken id is refused.
+2. Edit its `template.yaml`: sections, printed labels, answer zones, tick boxes, and the
+   measurements of its boxes (`defaults:`).
+3. Replace its JSON Schema, Pydantic model, business rules and issue codes, each code with
+   what it means (`MEANINGS` in `codes.py`; a code without one is refused).
+4. Register it with `forms.register_form(forms.FormContract(...))` in its `__init__.py`; a
+   package under `forms/` is found on its own.
+5. For the BAML provider only, add its typed functions to `baml_src/`.
+
+`tests/integration/test_another_form.py` does all of this for a made-up one-page form (its PDF
+drawn by the test), extracted by the unchanged pipeline and scored by a one-case suite.
+
+A new **kind of value** needs the core: field kinds are a fixed list (`Kind` in
+`core/records.py`), each with a normaliser in `NORMALIZERS` (`reading/normalize.py`), a
+comparison rule in `evaluation/compare.py` if it is an identifier, and, for a new way of
+reading the page (a template `kind:`), a branch in the rules extractor.
+
+Still AJ Bell's outside its package: `pipeline.template` defaults to `aj_bell_bare_trust`
+(set it in a profile); the bundled suites, golden files, profiles, sample PDFs and the BAML
+functions are this form's; the normaliser's defaults are British (postcodes, NI numbers, the
+known email domains, to which a near-miss domain is repaired, logged: `jose@example.org`
+becomes `example.com`). The Playground starts on the suite's first case found in the data
+folder.
+
+**Add an agent.**
+
+1. Subclass `agents.base.Agent`, set `name` and `role`, and write `run(state)`.
+2. Read and write `DocumentState`; raise a doubt with `self.issue(...)` (`reviewable=True`
+   sends the field to review) and leave the next agent a note with `self.tell(...)`.
+3. Add it to `ExtractionPipeline.plan`: an `if`/`else` per strategy, the one place that
+   decides what runs. Put it behind a setting, so existing profiles (and the kept hand-off
+   answers, keyed by what a model is shown) do not change.
+4. Test it on a state built without a PDF (`tests/conftest.py:make_state`).
+
+**Add a model provider.** Implement `vlm.VlmClient.complete_json` (raise `VlmError` when a
+call fails), register it with `vlm.register_provider("name", vlm.Provider(build,
+has_credentials))`, and add its models to `vlm/prices.py`. `vlm.provider: name` selects it.
+A taken name (a built-in's included) is refused unless `replace=True`.
+
+**Add an OCR engine.** Implement `ocr_engines.OcrEngine.recognize` (and `cache_identity` if a
+setting changes what it reads) and decorate its factory with `@ocr_engines.register("name")`
+(`replace=True` to replace a registered one).
+
+**From another package.** Name the module that registers a provider, engine or form under
+`[project.entry-points."agentic_extractor.plugins"]` in your `pyproject.toml`
+(`my_plugin = "my_package.agx_plugin"`); it is loaded before the first registry lookup.
+
+**An issue code or a business rule.** A generic code goes in `IssueCode` (`core/records.py`),
+a form's own in its `codes.py`. If a confident model reading settles it, add it to
+`SETTLED_BY_REVIEW`; issues are withdrawn only through `DocumentState.retract` and
+`settle_reviewed`. A business rule is a function in the form's `rules.py` returning
+`Finding`s, in one of its rule tuples (`PERSON_RULES`, `TRUSTEE_RULES`,
+`BENEFICIARY_RULES`, `DOCUMENT_RULES`).
+
+**A prompt** is a file in `resources/prompts/*.md`. Changing one changes the question, so
+every kept hand-off answer it is part of must be asked again.
 
 ## The web app
 
 `web/src/` is React 19 + TypeScript, built with Vite, with no UI library, no router and no data
-library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`). `npm run dev`
-serves it on :5173 with the API proxied to `agx serve`, which must be running (`uv run agx
-serve` in another terminal). `npm run dev:mock` needs no server: the dev server answers the API
-itself from the server's recorded responses (`src/contract/`, through `mock/mockApi.ts`); every
-run and dataset is the recorded one, a job finishes at once, and nothing is saved. `npm run
-check` runs `typecheck`, `lint` (ESLint and Stylelint), `format:check` and `test` in turn;
-`npm run format` fixes the formatting it finds; `npm run build` writes into the Python package.
+library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`).
+
+* `npm run dev` serves it on :5173, with the API proxied to `agx serve`. Start that first, in
+  another terminal (`uv run agx serve`).
+* `npm run dev:mock` needs no server. The dev server answers the API itself, from the server's
+  recorded responses (`src/contract/`, through `mock/mockApi.ts`). Every run and dataset is the
+  recorded one, a job finishes at once, and nothing is saved.
+* `npm run check` runs `typecheck`, `lint` (ESLint and Stylelint), `format:check` and `test`
+  in turn. `npm run format` fixes the formatting it finds.
+* `npm run build` writes the app into the Python package.
 
 ### Layout
 
@@ -100,8 +171,9 @@ web/src/
   session/         what App holds for the whole visit, across pages: task.ts (one run: start,
                    cancel, resume; it keeps its last result and the job that made it), jobs.ts
                    (the extraction and the evaluation, and the jobs a reload resumes),
-                   playgroundStore.ts (the Playground's setup and the result last opened, kept
-                   while the page is not shown)
+                   playgroundStore.ts (the Playground's setup, the result last opened and the
+                   case saved from it, kept while the page is not shown), resultUrl.ts (which
+                   job the Playground's URL means)
   components/      UI several pages share: PageHead, PageTitle, Alert, SafeButton, SetupFoot,
                    Sidebar, RunsTable, PageViewer, PipelinePicker, Tabs, Segmented, Tip, Tag,
                    FieldMarks, RunMarks, TokenDialog ...; a component with styles of its own
@@ -134,9 +206,9 @@ web/e2e/           the browser smoke test (Playwright)
 ```
 
 The layers, bottom up, are `lib`, `api`, `hooks`, `session`, `components`, then one folder
-per page in `views/`. `lib` uses only itself (and the API's types); `api` uses `lib`;
-`hooks` and `session` each use `lib` and `api`, not each other; `components` use all four; a page uses
-everything shared, never another page's folder. `eslint/layers.js` resolves every relative
+per page in `views/`. `lib` uses only itself (and the API's types), and `api` uses `lib`.
+`hooks` and `session` each use `lib` and `api`, not each other. `components` use all four. A
+page uses everything shared, never another page's folder. `eslint/layers.js` resolves every relative
 import, however it is spelled, and checks it; `src/test/layers.test.ts` proves it refuses each
 bypass. Imports are sorted (`simple-import-sort`, fixed by `npx eslint --fix`), one import per
 module but for a separate `import type` (`no-duplicate-imports`).
@@ -161,46 +233,65 @@ flowchart LR
   again" (`reload`); App also retries meta by itself, after 1, 2, 4 ... seconds (at most 30),
   the wait growing until meta loads.
 * **Changing.** A view calls `api/client` itself, then invalidates what it changed:
-  `invalidateDatasets()` after a dataset or case is saved or deleted; `writeQuery` and
-  `invalidateAll()` after a setting. A view on screen with an invalidated key loads it again,
+  `invalidateDatasets()` after a dataset is saved or a case added, and `writeQuery` and
+  `invalidateAll()` after a setting. A deleted dataset is `forgetDataset(file)`: its own
+  answer is dropped rather than loaded again (it would 404), and the lists load again. A view on screen with an invalidated key loads it again,
   showing the old answer meanwhile.
 * **The API token.** With `AGX_API_TOKEN` set on the server, every API request needs it,
-  `/api/meta` included (only `/api/session` and `/api/health` are open). `api/auth.ts` sends it as a bearer header once known; on a 401 it asks once (a
-  native modal dialog) for every request refused meanwhile, calls `POST /api/session` with it
-  (the cookie lets page images load), keeps it for the tab, and sends each refused request
-  again, once.
+  `/api/meta` included; only `/api/session` and `/api/health` are open. `api/auth.ts` sends
+  it as a bearer header once known. On a 401 it asks once, in a modal dialog, for every
+  request refused meanwhile. It then calls `POST /api/session` with the token (the cookie lets
+  page images load), keeps it for the tab, and sends each refused request again, once.
 * **Long work.** An extraction and an evaluation are jobs on the server's queue (`POST
-  /api/jobs`, `POST /api/eval`), each followed by `pollJob` (its place in the queue, its
-  progress, then its result) inside a task in `session/`, made once in App: a page follows one with
-  `useTask` and may leave mid-run. A poll the server cannot answer (no connection, 502 to 504)
-  is tried again with backoff until the job's deadline; then the task says it lost track of
-  the job, which may still be running, and still offers to cancel it. The job being followed
-  is kept in sessionStorage, so a reload picks it up again. Cancel sends `DELETE
-  /api/jobs/{id}`; the task stays running (`stopping`) until the server says the job ended, so
-  no new run can start beside one still going, and then it is `cancelled` (or, if the job
-  finished first, its result arrives). The extraction task keeps its last result and the id of
-  the job that made it; a finished evaluation invalidates the runs.
+  /api/jobs`, `POST /api/eval`). `pollJob` follows each one (its place in the queue, its
+  progress, then its result) inside a task in `session/`, made once in App. A page reads a
+  task with `useTask` and may leave mid-run.
+  - A poll the server cannot answer (no connection, 502 to 504) is tried again with backoff
+    until the job's deadline. Then the task says it lost track of the job, which may still be
+    running, and still offers to cancel it.
+  - The job being followed is kept in sessionStorage, so a reload picks it up again. What the
+    app keeps there carries a version and is checked when read back: a value of another shape
+    is dropped, not used.
+  - Cancel sends `DELETE /api/jobs/{id}`. The task stays running (`stopping`) until the server
+    says the job ended, so no new run can start beside it. Then it is `cancelled`, or, if the
+    job finished first, its result arrives.
+  - The extraction task keeps its last result and the id of the job that made it. A finished
+    evaluation invalidates the runs.
 * **The address.** State a link should restore lives in the address, read through
   `useHashParams` only (the route itself is just the page and its argument) and changed with
   `writeParams`: a run's tab, case, view, field and the run compared with (`vs=`); the runs'
-  dataset filter; the case open in a dataset and whether it is being edited (`edit=1`); and
-  the job behind the Playground's result (`job=`), the source of truth for what it shows: a
-  link, a reload or Back to another job fetches that one's result while the server holds it.
-  The Playground's setup is kept in its store (and, but for an uploaded PDF, across a reload).
+  dataset filter; the case open in a dataset and whether it is being edited (`edit=1`); and the job behind the
+  Playground's result (`job=`). A link, a reload or Back to another job fetches that job's
+  result while the server holds it. `session/resultUrl.ts` tells a job the app wrote there
+  from one a link put there, and is kept for the tab: while a run goes on, the URL keeps the
+  previous result's job, and the run's own result replaces it, after a reload or Back too. A
+  job the server no longer has is remembered for the tab and not asked for again. The
+  Playground's setup is kept in its store (and, but for an uploaded PDF, across a reload).
 * **Focus.** Each page's head is a `PageHead` (the error page's too), but for a run's, which
   is `RunHeader`: the way back, the title and the verdict, the same on every tab. Every page's
   `h1` is a `PageTitle`, which takes focus when
   its page has just opened (a loading page's title hands it on to the loaded page's). A button
-  turned off while it may have focus is a `SafeButton` (`aria-disabled`), so whoever pressed it
-  keeps focus. A tooltip's text is always on the page, visually hidden, as its trigger's
+  that can be turned off is a `SafeButton` (`aria-disabled`), so whoever pressed it keeps
+  focus. A tooltip's text is always on the page, visually hidden, as its trigger's
   description; only the popup people see is drawn on the body while shown.
 
 **Why not TanStack Query or a router.** The app has five pages and a handful of queries; the
 cache (`api/cache`) and the hash routes (`lib/routes`, `lib/address`) are small, have no
 dependencies and are tested on their own. What they lack, and a library would bring: retries
 for ordinary loads, garbage collection by time rather than by count, refetching on window
-focus and on reconnect, devtools, and nested routes or route loaders. Reach for TanStack Query or a router
-when the app needs those, not before.
+focus and on reconnect, devtools, and nested routes or route loaders. Reach for TanStack Query
+or a router when the app needs those, not before.
+
+**Why the API's types are written by hand.** `api/types.ts` is not generated from
+`/api/openapi.json` (with openapi-typescript, say), because that schema is too loose to type the
+app from. The server keeps reports as open dictionaries, so about a quarter of its schemas have
+untyped members, among them the ones the app reads most: `RunReport.fields`, `agent_trace` and
+`issues`, `EvalRunSummary.cases`, `Meta.profiles` and `CaseReport.report`. Six routes have no
+response schema at all, `POST /api/jobs` and `POST /api/eval` among them. Generated types would
+be `unknown` exactly there. The safety net is the recorded contract instead, and it checks both
+ways: `contract/contract.test.ts` fails when the server stops sending a key the types require,
+and `contract/keys.test.ts` when it sends a key the types do not know, or never sends one they
+call optional.
 
 ### How to add ...
 
@@ -218,7 +309,8 @@ when the app needs those, not before.
   required key) and list it in `contract/keys.test.ts` (every key sent must be known, every
   optional key seen); build its test data in `test/fixtures.ts` and give it a route in
   `web/mock/mockApi.ts`. A request body's schema is in `contract/requests.json`: add a full
-  sample to `REQUEST_SAMPLES` (fixtures) and to `contract/requests.test.ts`.
+  sample to `REQUEST_SAMPLES` (fixtures) and to `contract/requests.test.ts`. Why the types are
+  not generated is under Data flow.
 * **A run or case metric column.** A run-list column is one entry in `RUN_METRICS`
   (`lib/metrics/runColumns.ts`); a case-by-case column one in `CASE_METRICS`
   (`views/runs/run/caseColumns.ts`). Each says how to read, format, sort and tone its value; the
@@ -230,40 +322,34 @@ when the app needs those, not before.
   through it. A null or empty value removes the key. Keep the key's name in one constant, and
   test the round trip (a link opening on it, Back and Forward) in the view's test. A dataset
   is named by its file (`dataset_file`, as `#/datasets/<file>` does) or by its name
-  (`dataset_name`, the runs' filter), as the server names them, never a bare `dataset`. A form with unsaved changes
-  asks before the app leaves it (`guardLeaving` in `lib/address.ts`: its links and `go()`
-  before they go; Back and Forward once they have moved, putting the form's URL back on a "stay";
-  closing the tab gets the browser's question).
-* **Styling in 5 rules.** (1) A class one component uses goes in its own `Name.module.css`,
-  taken as `styles["x"]`. (2) What several components of one page use goes in the page's
-  `<page>.module.css`, taken as `shared["x"]`. (3) What several pages use goes in a global
-  sheet in `styles/` (controls, tables, viewer), as a plain class name. (4) A class code builds
-  at run time (`status-${s}`, `tag-${tone}`) and the class it modifies go in `styles/status.css`.
-  (5) A parent that restyles a child component sets a plain hook class (`run-summary`) and the
-  child's own module styles itself under it: `:global(.run-summary) .delta`. The CSS tests
-  (`src/test/cssModules.test.ts`, `globalCss.test.ts`) say which rule a class breaks and where
-  to move it. The details:
-* **A style.** A class one component uses goes in that component's own module beside it
-  (`Name.module.css`, taken as `styles["x"]`). A page's folder module (`<page>.module.css`,
-  taken as `shared["x"]` by its components) holds its entry's (index.tsx) classes, those several
-  of its components use, and what a rule ties to them (a module cannot name another's class).
-  A parent that styles a child component in its context does it through a global hook class
-  (`has-side`, `run-summary`): the child's module says `:global(.has-side) .x`.
-  `src/test/cssModules.test.ts` fails on a class a module does not define, one nothing uses,
-  and one in a folder module that only one component uses. A class several pages use goes in
-  the global sheet for what it draws
-  (`controls.css`, `tables.css`, `viewer.css`); one code builds at run time (`status-${s}`),
-  and the class beside it that it modifies, in `status.css`. A global rule never names a
-  module's class: the app renames it, so the rule would match only in the tests, which keep the
-  names as written. `src/test/globalCss.test.ts` fails on such a rule, and on a global class
-  only one page or component uses.
+  (`dataset_name`, the runs' filter), as the server names them, never a bare `dataset`. A form
+  with unsaved changes asks before the app leaves it (`guardLeaving` in `lib/address.ts`). Links
+  and `go()` ask before they go. Back and Forward ask once they have moved, and put the form's
+  URL back on a "stay". Closing the tab gets the browser's own question.
+* **A style.** Five rules; the CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
+  say which one a class breaks and where to move it.
+  1. A class one component uses goes in its own `Name.module.css` beside it, taken as
+     `styles["x"]`.
+  2. A page's folder module (`<page>.module.css`, taken as `shared["x"]`) holds its entry's
+     (index.tsx) classes, those several of its components use, and what a rule ties to them (a
+     module cannot name another's class).
+  3. A class several pages use goes in the global sheet for what it draws (`controls.css`,
+     `tables.css`, `viewer.css`), as a plain class name.
+  4. A class code builds at run time (`status-${s}`, `tag-${tone}`), and the class it modifies,
+     go in `styles/status.css`.
+  5. A parent that restyles a child component sets a plain hook class (`has-side`,
+     `run-summary`), and the child's own module styles itself under it:
+     `:global(.run-summary) .delta`.
+
+  A global rule never names a module's class: the build renames it, so the rule would match
+  only in the tests, which keep the names as written.
 
 ### Testing
 
 * `npm test` runs Vitest once; `npx vitest` watches and runs again on each change, and `npx
-  vitest run src/views/runs` (or a file, or `-t "part of a test's name"`) runs only those. The
-  shared setup (`src/testSetup.ts`) clears the API cache, unmounts
-  what a test drew and restores mocks after each test. Keyboard and focus tests use
+  vitest run src/views/runs` (or a file, or `-t "part of a test's name"`) runs only those.
+  After each test, the shared setup (`src/testSetup.ts`) clears the API cache, the API token's
+  state and sessionStorage, unmounts what the test drew, and restores mocks. Keyboard and focus tests use
   `@testing-library/user-event`; `src/App.axe.test.tsx` runs axe on each page.
 * `npm run coverage` writes a coverage report (`coverage/index.html`); it is for reading, not
   a gate.

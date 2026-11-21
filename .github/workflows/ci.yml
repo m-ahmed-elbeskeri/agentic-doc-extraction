@@ -141,7 +141,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/ocr
-          key: ocr-${{ hashFiles('data/*.pdf', 'uv.lock') }}
+          key: ocr-${{ hashFiles('data/**/*.pdf', 'uv.lock') }}
       - run: uv sync
       - name: Eval suite - quality gates + field-level regression check
         run: uv run agx eval --strategy rules --baseline evals/baselines/rules.json --out-dir eval-report
@@ -152,6 +152,10 @@ jobs:
         run: |
           uv run agx eval -c configs/handoff-cascade.yaml --out-dir eval-report/cascade
           uv run agx handoff -c configs/handoff-cascade.yaml --check
+      - name: Held-out re-fills, offline (unseen values; gates held at what they measured)
+        run: |
+          uv run agx eval --suite evals/heldout.yaml --strategy rules --out-dir eval-report/heldout
+          uv run agx eval --suite evals/heldout.yaml -c configs/offline-crosscheck.yaml --out-dir eval-report/heldout-cross-check
       - name: Publish scorecards to the job summary
         if: always()
         run: |
@@ -196,7 +200,7 @@ jobs:
           python3 -c "import json; d = json.load(open('out.json')); assert d['donor_details']['surname'] == 'Doe', d"
       - name: Smoke test - web app + API
         run: |
-          docker run -d --name agx -p 127.0.0.1:8000:8000 agentic-extractor:ci
+          docker run -d --name agx -p 127.0.0.1:8000:8000 -e AGX_INSECURE=1 agentic-extractor:ci
           for i in $(seq 1 30); do curl -fsS http://localhost:8000/api/health && break; sleep 2; done
           curl -fsS http://localhost:8000/ | grep -q 'id="root"'
           docker logs agx

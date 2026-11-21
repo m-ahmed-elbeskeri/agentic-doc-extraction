@@ -223,3 +223,15 @@ def test_a_case_records_the_limits_it_was_judged_by() -> None:
     other.profile.gate = "no-such-gate"  # a profile gate the case does not have
     ungated = run_suite(suite, other, case_ids=["small-digital-form"])
     assert ungated.cases[0].thresholds is None and ungated.cases[0].to_dict()["thresholds"] is None
+
+
+def test_a_dataset_that_does_not_load_is_a_mistake_naming_its_file(tmp_path: Path) -> None:
+    from agentic_extractor.config import ConfigError, MissingFile
+    from agentic_extractor.evaluation import Suite
+
+    broken = tmp_path / "broken.yaml"
+    broken.write_text("name: x\ncases: [{id: a}]\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"dataset .*broken\.yaml: cases\.0\.input"):
+        Suite.load(broken)
+    with pytest.raises(MissingFile):
+        Suite.load(tmp_path / "missing.yaml")

@@ -7,7 +7,10 @@ import { makeExtract, makeJob } from "../test/fixtures";
 import { createJobs } from "./jobs";
 
 beforeEach(() => sessionStorage.clear());
-const kept = () => JSON.parse(sessionStorage.getItem("agx.jobs") ?? "{}") as Record<string, { id: string }>;
+const kept = () =>
+  (JSON.parse(sessionStorage.getItem("agx.jobs") ?? "{}") as { value?: Record<string, { id: string }> }).value ?? {};
+/** What an earlier page kept for a reload, as it keeps it. */
+const keep = (value: unknown, version = 1) => sessionStorage.setItem("agx.jobs", JSON.stringify({ version, value }));
 
 describe("jobs across a reload", () => {
   it("keeps the job it follows for this tab, and forgets it once the job ends", async () => {
@@ -29,10 +32,7 @@ describe("jobs across a reload", () => {
   });
 
   it("picks up a job a reload interrupted, as if started here, result and all", async () => {
-    sessionStorage.setItem(
-      "agx.jobs",
-      JSON.stringify({ extraction: { id: "x1", args: { opts: { sample: "a.pdf" }, strategy: "rules" } } }),
-    );
+    keep({ extraction: { id: "x1", args: { opts: { sample: "a.pdf" }, strategy: "rules" } } });
     const follow = vi.spyOn(api, "followExtractJob").mockResolvedValue(makeExtract({ run_id: "r1" }));
     const jobs = createJobs();
     jobs.resumeFollowed();
@@ -43,10 +43,7 @@ describe("jobs across a reload", () => {
   });
 
   it("times a resumed job from when the server says it started, not from the reload", async () => {
-    sessionStorage.setItem(
-      "agx.jobs",
-      JSON.stringify({ extraction: { id: "x1", args: { opts: { sample: "a.pdf" }, strategy: "rules" } } }),
-    );
+    keep({ extraction: { id: "x1", args: { opts: { sample: "a.pdf" }, strategy: "rules" } } });
     let update!: (job: JobStatus) => void;
     vi.spyOn(api, "followExtractJob").mockImplementation((_id, onUpdate) => {
       update = (job) => onUpdate?.(job);
@@ -76,7 +73,7 @@ describe("jobs across a reload", () => {
   });
 
   it("says when the job is no longer on the server", async () => {
-    sessionStorage.setItem("agx.jobs", JSON.stringify({ evaluation: { id: "e1", args: {} } }));
+    keep({ evaluation: { id: "e1", args: {} } });
     vi.spyOn(api, "followEvalJob").mockRejectedValue(new ApiError(404, "unknown job"));
     const jobs = createJobs();
     jobs.resumeFollowed();
@@ -84,6 +81,25 @@ describe("jobs across a reload", () => {
       expect(jobs.evaluation.getState().error).toBe("Job e1 is no longer on the server (it was restarted)."),
     );
     expect(kept().evaluation).toBeUndefined();
+  });
+
+  it("drops what it kept when it is not as this app keeps it (an older app's, or edited), without failing", () => {
+    const follow = vi.spyOn(api, "followExtractJob").mockResolvedValue(makeExtract());
+    for (const bad of [
+      () => keep({ extraction: { id: "x1", args: {} } }, 0), // another version
+      () => keep({ extraction: { id: 7, args: {} } }), // not a job id
+      () => keep({ extraction: "x1" }),
+      () => sessionStorage.setItem("agx.jobs", JSON.stringify({ extraction: { id: "x1", args: {} } })), // no version
+      () => sessionStorage.setItem("agx.jobs", "{not json"),
+    ]) {
+      bad();
+      const jobs = createJobs();
+      expect(() => jobs.resumeFollowed()).not.toThrow();
+      expect(jobs.extraction.getState().running).toBe(false);
+      expect(sessionStorage.getItem("agx.jobs")).toBeNull();
+      sessionStorage.clear();
+    }
+    expect(follow).not.toHaveBeenCalled();
   });
 
   it("keeps a job it lost track of, and can still cancel it", async () => {

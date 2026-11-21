@@ -162,9 +162,7 @@ class CropReader:
             disputed=self._disputed(state, path),
             valid=normalised.ok,
         )
-        # A model's answer counts for at most 0.95, but never for less than the review bar it
-        # met, so a sure answer clears the bar. Unless the normaliser had to repair it (below):
-        # then it is trusted less and stays flagged for a person, as any repaired reading is.
+        # Capped at 0.95 but never below the bar it met, so a sure answer clears the bar.
         confidence = min(
             answer.confidence, max(MAX_REVIEW_CONFIDENCE, pipeline.review_confidence_threshold)
         )
@@ -268,10 +266,8 @@ class CropReader:
             asked.append((path, located[0], *showed))
         template = prompt("review_fields")
         text = Template(template).substitute(form_name=state.template.name, items="\n".join(items))
-        # The question: who asks (the reviewer, or the independent second opinion), with which
-        # template, about which fields on which pages, shown what (each field's value or that it
-        # is asked blind, and the codes it is flagged with). Not the crops' bytes, so a library
-        # update that changes a pixel still finds the recorded answer.
+        # The replay key: the question as asked, not the crops' bytes, so a library update that
+        # changes a pixel still finds the recorded answer.
         replay = (
             "escalation" if self.independent else "review",
             prompt_hash(template),

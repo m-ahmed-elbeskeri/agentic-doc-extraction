@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from agentic_extractor.server import create_app
-from agentic_extractor.server.auth import COOKIE, session_value
+from agentic_extractor.server.auth import COOKIE, session_valid, session_value
 
 ROOT = Path(__file__).resolve().parents[2]
 SMALL = "DataExtractionSmallForTest.pdf"
@@ -106,8 +107,10 @@ def test_the_session_cookie_lets_page_images_load(client: TestClient) -> None:
     started = client.post("/api/session", headers=bearer(TOKEN))
     assert started.status_code == 200 and started.json() == {"token_required": True}
     cookie = started.headers["set-cookie"]
-    assert f"{COOKIE}={session_value(TOKEN)}" in cookie and TOKEN not in cookie
+    value = client.cookies[COOKIE]
+    assert session_valid(value, TOKEN, 60, time.time()) and TOKEN not in cookie
     assert all(attr in cookie for attr in ("HttpOnly", "Path=/api", "SameSite=strict"))
+    assert "Max-Age=43200" in cookie and "Secure" not in cookie  # 12 hours; plain http
     page = client.get(PAGE)  # the cookie alone, as an <img src> sends it
     assert page.status_code == 200 and page.headers["content-type"] == "image/png"
     assert client.get("/api/eval/runs").status_code == 200
@@ -128,6 +131,35 @@ def test_a_session_ends_when_the_token_changes(
 def test_a_forged_cookie_is_refused(client: TestClient) -> None:
     client.cookies.set(COOKIE, TOKEN)  # the token itself is not a session
     assert client.get(PAGE).status_code == 401
+    issued = int(time.time())
+    forged = f"{issued + 1}.{session_value(TOKEN, issued).split('.')[1]}"  # a later time
+    client.cookies.set(COOKIE, forged, path="/api")
+    assert client.get(PAGE).status_code == 401
+
+
+def test_a_session_expires(client: TestClient) -> None:
+    hours = 12
+    stale = session_value(TOKEN, int(time.time()) - hours * 3600 - 5)
+    client.cookies.set(COOKIE, stale, path="/api")
+    assert client.get(PAGE).status_code == 401
+    fresh = session_value(TOKEN, int(time.time()) - 60)
+    client.cookies.set(COOKIE, fresh, path="/api")
+    assert client.get(PAGE).status_code == 200
+    assert not session_valid(session_value(TOKEN, 100), TOKEN, 3600, now=100 + 3601)
+    assert not session_valid(session_value(TOKEN, 200), TOKEN, 3600, now=100)  # from the future
+
+
+def test_the_cookie_can_be_marked_secure_behind_a_tls_proxy(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The server sees http behind a proxy that ends TLS: AGX_COOKIE_SECURE=1 says it is not."""
+    monkeypatch.setenv("AGX_COOKIE_SECURE", "1")
+    cookie = client.post("/api/session", headers=bearer(TOKEN)).headers["set-cookie"]
+    assert "Secure" in cookie
+    monkeypatch.setenv("AGX_COOKIE_SECURE", "0")
+    https = TestClient(client.app, base_url="https://testserver")
+    cookie = https.post("/api/session", headers=bearer(TOKEN)).headers["set-cookie"]
+    assert "Secure" not in cookie
 
 
 def test_the_settings_listing_shows_none_of_the_token(client: TestClient) -> None:

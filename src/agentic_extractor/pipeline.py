@@ -37,10 +37,12 @@ from agentic_extractor.agents import (
     VlmReviewAgent,
 )
 from agentic_extractor.agents.base import ReviewAgent
-from agentic_extractor.config import RunStrategy, Settings, VlmConfig, project_root, shown_paths
+from agentic_extractor.config import MissingFile, RunStrategy, Settings, VlmConfig
 from agentic_extractor.core.records import NEXT_AGENT, Issue, IssueCode, Severity, count_by_severity
 from agentic_extractor.core.shapes import RunMetrics, RunReport
 from agentic_extractor.core.state import DocumentState
+from agentic_extractor.environment import project_root
+from agentic_extractor.folders import shown_paths
 from agentic_extractor.forms import form_contract, load_template
 from agentic_extractor.metrics import run_metrics
 from agentic_extractor.ocr_engines import OcrEngine, shared_engine
@@ -144,9 +146,7 @@ class ExtractionPipeline:
         return "rules"
 
     def require_credentials(self) -> None:
-        """Raise :class:`VlmConfigError` before the run if the ``vlm`` or ``hybrid`` strategy
-        is configured but the provider has no credentials. ``auto`` falls back to rules, and
-        an injected client needs none."""
+        """:class:`VlmConfigError` now, not mid-run, if a model strategy has no credentials."""
         if self.settings.pipeline.strategy in ("rules", "auto") or self._vlm_client is not None:
             return
         configs = [self.settings.vlm]
@@ -209,7 +209,7 @@ class ExtractionPipeline:
         ends the run before the next agent with :class:`RunStopped`."""
         source = Path(pdf_path)
         if not source.is_file():
-            raise FileNotFoundError(source)
+            raise MissingFile(f"file not found: {source}")
         self.require_credentials()
         strategy = self.resolve_strategy()
         template = load_template(self.settings.pipeline.template)

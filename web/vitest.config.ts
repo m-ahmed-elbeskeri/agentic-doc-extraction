@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 // Unit and component tests for the web app: `npm test`. jsdom supplies the browser APIs for
 // component and hook tests; pure tests say `// @vitest-environment node` on their first line,
-// so no browser is built for them. testSetup.ts clears the API cache after each test.
+// so no browser is built for them. testSetup.ts resets module state and the tab's storage after each test.
 // vmThreads: each file still runs in its own context, but a worker builds jsdom once rather than
 // once per file, where most of a run's time would go.
 export default defineConfig({

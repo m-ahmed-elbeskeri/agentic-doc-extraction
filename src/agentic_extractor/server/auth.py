@@ -12,9 +12,13 @@ and the built web app's own files (not under ``/api``) are open. A request carri
 Without it a request is refused with 401. Unset (or empty), nothing is checked. The app cannot
 change the token (``server/env.py`` READ_ONLY).
 
-The cookie holds an HMAC of the token, not the token: it opens this API only (HttpOnly,
-SameSite=Strict, Path=/api), never shows the token itself to anything that sees the cookie, and
-stops working as soon as the token changes. Every comparison is constant-time.
+The cookie holds when it was issued and an HMAC of that time under the token, not the token:
+it opens this API only (HttpOnly, SameSite=Strict, Path=/api), never shows the token itself to
+anything that sees the cookie, expires after ``AGX_SESSION_HOURS`` (default 12; the browser
+drops it then too, Max-Age) and stops working as soon as the token changes. It is marked
+Secure when the request came over https, or always with ``AGX_COOKIE_SECURE=1`` (behind a
+proxy that ends TLS, where the server itself sees http); ``AGX_COOKIE_SECURE=0`` never. Every
+comparison is constant-time.
 
 :data:`REQUIRE_TOKEN` is applied once, where the routers are included (``server/app.py``);
 :data:`router` is ``/api/session``, which checks the bearer token itself.
@@ -25,14 +29,16 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from agentic_extractor.config import TOKEN_VAR
+from agentic_extractor.environment import TOKEN_VAR
 from agentic_extractor.server.models import Session
 
 COOKIE = "agx_session"
+SECURE_VAR = "AGX_COOKIE_SECURE"
 
 router = APIRouter(prefix="/api/session")
 
@@ -42,9 +48,23 @@ def expected_token() -> str:
     return os.environ.get(TOKEN_VAR, "")
 
 
-def session_value(token: str) -> str:
-    """What the ``agx_session`` cookie holds for ``token``."""
-    return hmac.new(token.encode(), b"agx_session v1", hashlib.sha256).hexdigest()
+def session_value(token: str, issued: int) -> str:
+    """What the ``agx_session`` cookie holds for ``token``, issued at ``issued`` (Unix time)."""
+    mac = hmac.new(token.encode(), f"agx_session v2 {issued}".encode(), hashlib.sha256)
+    return f"{issued}.{mac.hexdigest()}"
+
+
+def session_valid(cookie: str, token: str, max_age_s: float, now: float) -> bool:
+    """Whether ``cookie`` is a session for ``token`` issued in the last ``max_age_s``."""
+    issued, _, _ = cookie.partition(".")
+    if not issued.isdigit() or not 0 <= now - int(issued) <= max_age_s:
+        return False
+    return hmac.compare_digest(cookie.encode(), session_value(token, int(issued)).encode())
+
+
+def _max_age_s(request: Request) -> float:
+    hours: float = request.app.state.context.limits.session_hours
+    return hours * 3600
 
 
 def require_token(request: Request) -> None:
@@ -53,9 +73,14 @@ def require_token(request: Request) -> None:
     if not expected:
         return
     cookie = request.cookies.get(COOKIE)
-    if cookie and hmac.compare_digest(cookie.encode(), session_value(expected).encode()):
+    if cookie and session_valid(cookie, expected, _max_age_s(request), time.time()):
         return
     check_bearer(request, expected)
+
+
+def _secure(request: Request) -> bool:
+    forced = os.environ.get(SECURE_VAR)
+    return forced == "1" if forced in {"0", "1"} else request.url.scheme == "https"
 
 
 def check_bearer(request: Request, expected: str) -> None:
@@ -83,11 +108,12 @@ def start_session(request: Request, response: Response) -> dict[str, Any]:
     check_bearer(request, expected)
     response.set_cookie(
         COOKIE,
-        session_value(expected),
+        session_value(expected, int(time.time())),
+        max_age=int(_max_age_s(request)),
         httponly=True,
         samesite="strict",
         path="/api",
-        secure=request.url.scheme == "https",
+        secure=_secure(request),
     )
     return {"token_required": True}
 

@@ -8,6 +8,7 @@ import { useApi } from "../../../api/useApi";
 import { Skeleton } from "../../../components/feedback";
 import { DiffValue } from "../../../components/FieldMarks";
 import { PageViewer } from "../../../components/PageViewer";
+import { SafeButton } from "../../../components/SafeButton";
 import { Segmented } from "../../../components/Segmented";
 import { useGlobalKeys } from "../../../hooks/useKeys";
 import { useLabels } from "../../../hooks/useLabels";
@@ -103,9 +104,9 @@ export function CaseOnPage({
   return (
     <div className="case-page">
       <div className={styles["case-page-steps"]}>
-        <button type="button" onClick={() => step(-1)} disabled={!located.length}>
+        <SafeButton type="button" onClick={() => step(-1)} off={!located.length}>
           ← Previous mistake
-        </button>
+        </SafeButton>
         <span className={cx(styles["step-status"], "small muted")} aria-live="polite">
           {located.length
             ? at >= 0
@@ -113,9 +114,9 @@ export function CaseOnPage({
               : plural(located.length, "mistake")
             : "No mistakes on the pages"}
         </span>
-        <button type="button" onClick={() => step(1)} disabled={!located.length}>
+        <SafeButton type="button" onClick={() => step(1)} off={!located.length}>
           Next mistake →
-        </button>
+        </SafeButton>
         <span className="small faint">J and K step too</span>
         {current && (
           <span className={cx(styles["case-page-current"], "small")}>

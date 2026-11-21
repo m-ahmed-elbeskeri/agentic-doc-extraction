@@ -36,7 +36,7 @@ ocr:
     max_side_len: 2400
   options: {}                       # a plug-in OCR engine's own settings
 
-marks:                              # pen marks: tick boxes / strike-throughs / signatures (0-255 levels; was vision:)
+marks:                              # pen marks: tick boxes / strike-throughs / signatures (0-255 levels)
   dark_level: 110
   pen_max_gray: 190
   pen_min_blue_shift: 7             # ballpoint ink is bluer than toner (B-R)

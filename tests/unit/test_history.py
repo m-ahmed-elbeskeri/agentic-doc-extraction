@@ -30,7 +30,7 @@ def case(case_id: str, usd: float | None, *, estimated: bool = False) -> dict[st
 
 def results(*cases: dict[str, Any]) -> dict[str, Any]:
     return {
-        "suite": "s",
+        "dataset_name": "s",
         "strategy": "hybrid",
         "passed": True,
         "config": None,
@@ -151,16 +151,3 @@ def test_only_the_oldest_app_runs_past_the_limit_are_pruned(tmp_path: Path) -> N
         [*names[2:], "latest", "handoff-cascade", "app-20261121-000000-ffff-offline"]
     )
     assert history.prune_runs(reports, keep=3) == []
-
-
-def test_a_run_saved_under_the_old_names_reads_under_the_new_ones() -> None:
-    """Before the rename a run said `suite` for its dataset's name and `config.dataset` for its
-    file; both are read either way, and the newer name wins when a file has both."""
-    old = {**results(case("a", 0.01)), "config": {"dataset": "suite.yaml", "file": "x.yaml"}}
-    new = history.current_names(old)
-    assert new["dataset_name"] == "s" and "suite" not in new
-    assert new["config"] == {"dataset_file": "suite.yaml", "file": "x.yaml"}
-    assert old["suite"] == "s" and old["config"]["dataset"] == "suite.yaml"  # not changed
-    assert history.current_names(new) == new
-    summary = summarize_run("r", old, "t")
-    assert summary["dataset_name"] == "s" and summary["config"]["dataset_file"] == "suite.yaml"

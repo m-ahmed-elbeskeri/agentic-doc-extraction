@@ -1,0 +1,72 @@
+{
+  "trust_registration_details": {
+    "HMRC_unique_reference_number": "URN-EFGH-310577",
+    "proof_of_registration_attached": false
+  },
+  "donor_details": {
+    "title": "Mr",
+    "surname": "Murphy",
+    "forenames": "John",
+    "date_of_birth": "1971-04-05",
+    "national_insurance_number": "HT223344C",
+    "permanent_residential_address": "3 Church Street",
+    "postcode": "CF10 1BH",
+    "country_of_residence": "United Kingdom",
+    "country_of_nationality": "United Kingdom",
+    "deceased": false
+  },
+  "trustee_details": [
+    {
+      "title": "Miss",
+      "surname": "Murphy",
+      "forenames": "Sean",
+      "date_of_birth": "1979-08-19",
+      "national_insurance_number": "WL778899A",
+      "permanent_residential_address": "88 Queen Street",
+      "postcode": "CF10 2GP",
+      "country": "United Kingdom",
+      "telephone_number": "02920018765",
+      "email_address": "sean.murphy@btinternet.com",
+      "existing_aj_bell_account": true,
+      "existing_account_number": "AJB123456",
+      "born_in_uk": true,
+      "solely_uk_citizen": true
+    }
+  ],
+  "beneficiary_details": {
+    "title": "Ms",
+    "surname": "Murphy",
+    "forenames": "Niamh",
+    "date_of_birth": "2012-02-14",
+    "national_insurance_number": null,
+    "permanent_residential_address": "88 Queen Street",
+    "postcode": "CF10 2GP",
+    "country": "United Kingdom",
+    "telephone_number": "02920018766",
+    "email_address": "niamh.murphy@icloud.com",
+    "born_in_uk": true
+  },
+  "nominated_bank_account": {
+    "account_holder_name": "Sean Murphy",
+    "account_number": "02088765",
+    "sort_code": "01-02-03"
+  },
+  "security_information": {
+    "username": "SeanMurphy79",
+    "security_questions": {
+      "mother_maiden_name": "Brid Kelly",
+      "first_school_name": "St. Mary's School, Cardiff"
+    }
+  },
+  "data_privacy_statement": {
+    "identity_verification_consent": true,
+    "fraud_prevention_checks_consent": true,
+    "communication_preference_consent": false,
+    "trustee_signatures": [
+      {
+        "name": "Sean Murphy",
+        "date": "2025-09-11"
+      }
+    ]
+  }
+}

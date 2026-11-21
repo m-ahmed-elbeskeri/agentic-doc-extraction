@@ -22,6 +22,20 @@ from agentic_extractor.server.jobs import (
 from agentic_extractor.server.queued import run_queued
 
 
+def finished(job: Job, timeout: float) -> bool:
+    """Wait until ``job`` has finished; False if ``timeout`` ran out first."""
+    try:
+        job.outcome.exception(timeout=timeout)
+    except TimeoutError:
+        return False
+    return True
+
+
+def failure(job: Job) -> BaseException | None:
+    """What a finished job failed with (None if it worked)."""
+    return job.outcome.exception(timeout=0)
+
+
 def numbered(i: int) -> Work:
     """Work whose result is ``{"i": i}``."""
     return lambda _: {"i": i}
@@ -102,13 +116,13 @@ def test_old_finished_jobs_are_forgotten_but_never_running_ones() -> None:
 
 def test_a_caller_can_wait_for_a_job_and_get_what_it_raised() -> None:
     queue = JobQueue(workers=1)
-    assert queue.submit(lambda _: {"ok": 1}, {}).wait(timeout=5)
+    assert finished(queue.submit(lambda _: {"ok": 1}, {}), 5)
 
     def boom(_: object) -> dict[str, Any]:
         raise KeyError("missing")
 
     job = queue.submit(boom, {})
-    assert job.wait(timeout=5) and isinstance(job.exception, KeyError)
+    assert finished(job, 5) and isinstance(failure(job), KeyError)
 
 
 def test_shutting_down_fails_queued_jobs_so_no_one_waits_for_ever() -> None:
@@ -118,7 +132,7 @@ def test_shutting_down_fails_queued_jobs_so_no_one_waits_for_ever() -> None:
     waiting = queue.submit(lambda _: {}, {})
     queue.shutdown()
     gate.set()
-    assert waiting.wait(timeout=1) and waiting.status == "failed"
+    assert finished(waiting, 1) and waiting.status == "failed"
     assert waiting.error == "the server stopped before this job ran"
 
 
@@ -128,8 +142,8 @@ def test_a_job_submitted_after_shutdown_fails_at_once_and_is_not_left_queued() -
     ran = threading.Event()
     late = [queue.submit(setting(ran), {}) for _ in range(3)]  # never QueueFull
     for job in late:
-        assert job.wait(timeout=0) and job.status == "failed"
-        assert job.error == "the server is stopping" and isinstance(job.exception, JobCancelled)
+        assert finished(job, 0) and job.status == "failed"
+        assert job.error == "the server is stopping" and isinstance(failure(job), JobCancelled)
     assert queue.stats()["queued"] == 0 and queue.stats()["failed"] == 3
     assert not ran.is_set()
 
@@ -155,7 +169,7 @@ def test_a_cancelled_queued_job_never_runs() -> None:
     busy = queue.submit(lambda _: (gate.wait(5), {})[1], {})
     waiting = queue.submit(setting(ran), {})
     assert queue.cancel(waiting)
-    assert waiting.status == "cancelled" and isinstance(waiting.exception, JobCancelled)
+    assert waiting.status == "cancelled" and isinstance(failure(waiting), JobCancelled)
     assert queue.stats()["queued"] == 0  # a cancelled job no longer holds a place
     gate.set()
     assert wait_for(queue, busy.id) == "done" and not ran.is_set()
@@ -220,7 +234,7 @@ def test_a_client_that_disconnects_stops_its_job() -> None:
     answer = asyncio.run(asyncio.wait_for(scenario(), timeout=5))
     assert answer.status_code == 499
     job = queue.recent()[0]
-    assert job.wait(timeout=5) and job.status == "cancelled"
+    assert finished(job, 5) and job.status == "cancelled"
 
 
 def test_waiting_on_a_job_returns_its_result_or_raises_what_it_raised() -> None:

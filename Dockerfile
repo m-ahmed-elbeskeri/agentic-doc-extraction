@@ -45,7 +45,7 @@ RUN mkdir -p /app/.cache /app/output /app/evals/reports && chown -R agx:agx /app
 # --chown on COPY (not a later `chown -R`, which would duplicate every file into a new layer).
 COPY --chown=agx:agx --from=builder /app/.venv /app/.venv
 COPY --chown=agx:agx configs ./configs
-COPY --chown=agx:agx evals/suite.yaml evals/smoke.yaml ./evals/
+COPY --chown=agx:agx evals/suite.yaml evals/smoke.yaml evals/heldout.yaml ./evals/
 # The kept model answers behind the hand-off profiles (configs/handoff-*.yaml); the crops they
 # were asked about are left out (.dockerignore), as in git.
 COPY --chown=agx:agx evals/handoff ./evals/handoff
@@ -65,6 +65,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD curl -fsS http://127.0.0.1:8000/api/health >/dev/null || exit 1
 ENTRYPOINT ["agx"]
 # Inside the container the server must listen on 0.0.0.0 for the published port to reach it,
-# so it is started with --insecure (no token needed). Publish the port on the host's loopback
-# (-p 127.0.0.1:8000:8000, as docker-compose.yml does), or set AGX_API_TOKEN before exposing it.
-CMD ["serve", "--host", "0.0.0.0", "--port", "8000", "--insecure"]
+# so it refuses to start without AGX_API_TOKEN, unless AGX_INSECURE=1 says the port is
+# published on the host's loopback only (-p 127.0.0.1:8000:8000, as docker-compose.yml and
+# `make docker-run` do).
+CMD ["serve", "--host", "0.0.0.0", "--port", "8000"]

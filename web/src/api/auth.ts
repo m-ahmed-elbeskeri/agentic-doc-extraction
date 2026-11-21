@@ -42,6 +42,13 @@ export function setTokenPrompt(next: Prompt | null): void {
   asking = null;
 }
 
+/** For tests: the module's state as a fresh page has it (no token, no prompt, nothing asked). */
+export function resetAuthForTests(): void {
+  token = null;
+  prompt = null;
+  asking = null;
+}
+
 const bearer = (init: RequestInit | undefined, value: string): RequestInit => {
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${value}`);

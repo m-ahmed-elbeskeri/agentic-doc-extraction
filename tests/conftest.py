@@ -70,6 +70,22 @@ def _environ_restored() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def _no_developer_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The CLI loads the project's own ``.env``: a developer's API keys there must not reach the
+    tests (a test of a missing key would find one, a recorded contract would show its last
+    four characters). Other ``.env`` files, a test's own, are still read."""
+    from agentic_extractor import cli
+    from agentic_extractor.environment import load_dotenv as real
+
+    mine = (ROOT / ".env").resolve()
+    monkeypatch.setattr(
+        cli, "load_dotenv", lambda path: [] if Path(path).resolve() == mine else real(path)
+    )
+    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _no_api_token(monkeypatch: pytest.MonkeyPatch) -> None:
     """A developer's AGX_API_TOKEN must not make the server tests' writes 401, and the test
     client's host name (``testserver``) is answered."""

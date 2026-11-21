@@ -106,10 +106,10 @@ export function subscribeQuery<T>(query: Query<T>, listener: () => void, refetch
   };
 }
 
-/** A key's last view has gone: it moves to the end of the queue, and the oldest unwatched keys
- *  past MAX_UNWATCHED are dropped (a dropped key loads afresh when next shown). A request still on
- *  its way is aborted, unless a view shows the key again straight away (one page handing it to the
- *  next in the same render): it is marked stale, so the next view to show the key loads it. */
+/** A key's last view has gone. The key moves to the end of the queue, and the oldest unwatched
+ *  keys past MAX_UNWATCHED are dropped (they load afresh when next shown). A request still on
+ *  its way is aborted and the key marked stale, so the next view to show it loads it. A view
+ *  that shows the key again at once (one page handing it to the next) keeps the request. */
 function unwatched(key: string, entry: Entry): void {
   setTimeout(() => {
     if (entry.listeners.size || !entry.inFlight) return;

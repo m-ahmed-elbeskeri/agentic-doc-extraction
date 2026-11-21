@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
 from agentic_extractor.core.paths import flatten
@@ -54,21 +54,8 @@ router = APIRouter(prefix="/api")
 
 
 # --------------------------------------------------------------------------- one dataset
-# The query parameter's old name, refused rather than ignored: ignored, a client still sending
-# it would be shown the default dataset as if it were the one it asked for.
-_OLD_QUERY = Query(None, include_in_schema=False)
-
-
-def _no_old_query(suite: str | None) -> None:
-    if suite is not None:
-        raise HTTPException(422, "the query parameter `suite` is now `dataset_file`")
-
-
 @router.get("/dataset", response_model=Dataset)
-def dataset(
-    ctx: Ctx, dataset_file: str | None = None, suite: str | None = _OLD_QUERY
-) -> dict[str, Any]:
-    _no_old_query(suite)
+def dataset(ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
     path = ctx.suite_file(dataset_file)
     s = Suite.load(path)
     return {
@@ -81,10 +68,7 @@ def dataset(
 
 
 @router.get("/dataset/{case_id}", response_model=LabelledCase)
-def dataset_case(
-    case_id: str, ctx: Ctx, dataset_file: str | None = None, suite: str | None = _OLD_QUERY
-) -> dict[str, Any]:
-    _no_old_query(suite)
+def dataset_case(case_id: str, ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
     case = _find_case(ctx, dataset_file, case_id)
     notes_file = case.golden.with_name(
         case.golden.name.replace(".golden.json", ".annotations.yaml")
@@ -172,7 +156,7 @@ def add_case(body: DatasetBody, ctx: Ctx) -> dict[str, Any]:
 
 @router.get("/documents/{name}/pages/{number}")
 def document_page(name: str, number: int, ctx: Ctx) -> Response:
-    return page_response(ctx.data_file(name), number, DATASET_DPI)
+    return page_response(ctx.pages, ctx.data_file(name), number, DATASET_DPI)
 
 
 # --------------------------------------------------------------------------- all datasets

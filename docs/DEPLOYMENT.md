@@ -82,6 +82,10 @@ that changes the text read (anything that does needs the eval to judge it):
   question until its answer is kept (`agx handoff --keep`). The eval runs the web app saves
   in `evals/reports/` are pruned after each run to the newest `AGX_REPORTS_KEEP` (default
   100); runs saved by `agx eval` and the baselines are never deleted.
+- **Docker Compose keeps your work on the host.** The app's datasets, golden labels, saved
+  runs and the PDFs of cases saved from the Playground are in `./evals` and `./data`, mounted
+  into the container. It runs as uid 1000: on Linux those folders must be writable by it
+  (`sudo chown -R 1000 evals data output`); Docker Desktop maps ownership itself.
 - **The Anthropic SDK is a core dependency, not an extra.** It is imported only when a Claude
   model is called, so offline and hand-off runs never load it, but it stays installed by
   default: every model profile shipped here and `--strategy auto` use Claude, and making it an
@@ -91,8 +95,9 @@ that changes the text read (anything that does needs the eval to judge it):
   workers × threads equals the physical cores it may use. In a container, set them
   explicitly: the core count the process sees is the host's, not the container's CPU limit.
 - **Memory.** Plan about 1.3 GB per server process under load, plus page images for any
-  documents in flight (about 12 MB a page at 200 dpi). The web app no longer keeps page
-  images of past runs in memory; it renders them from the PDF when they are viewed.
+  documents in flight (about 12 MB a page at 200 dpi). The web app renders the page images
+  it shows from the PDF and keeps the most recently shown within `AGX_PAGE_CACHE_MB`
+  (default 64 MB).
 - **Request timeouts: use the job API.** A cold scanned form takes about 90 s, longer than
   the 60 s many load balancers allow an idle request. `POST /api/jobs` takes the same form
   fields as `/api/extract` and returns `202` at once with a job id and a `status_url`;
@@ -152,10 +157,12 @@ that changes the text read (anything that does needs the eval to judge it):
 Out of the box the API has no authentication, so it listens on this machine only:
 `agx serve` binds `127.0.0.1`, and `docker compose up`, `make docker-run` and the CI smoke
 test publish the container's port on the host's loopback (`-p 127.0.0.1:8000:8000`). Inside
-the container the server must bind `0.0.0.0` for the port mapping to reach it, so the image
-starts it with `--insecure`; publishing the port on all interfaces (`-p 8000:8000`) would put
-an open API on the network. `agx serve --host <anything but loopback>` refuses to start
-without `AGX_API_TOKEN` unless given `--insecure`.
+the container the server must bind `0.0.0.0` for the port mapping to reach it, and
+`agx serve --host <anything but loopback>` refuses to start without `AGX_API_TOKEN`. So the
+image does not start unless given a token or `AGX_INSECURE=1`, which those three set beside
+their loopback mapping: a plain `docker run -p 8000:8000 agentic-extractor` stops with a
+message instead of putting an open API on the network. Outside a container, `--insecure` does
+the same as `AGX_INSECURE=1`.
 
 The host and cross-site guards below are no substitute for a token: the host check reads only
 the `Host` header, which any non-browser client sets as it likes, and a request with no
@@ -173,11 +180,15 @@ else reach it (another `--host`, a different port mapping, a reverse proxy), set
   or empty, nothing is checked.
 - **Two ways to send it.** `Authorization: Bearer <token>` on any request, or the
   `agx_session` cookie. `POST /api/session` with the bearer header sets the cookie
-  (HttpOnly, SameSite=Strict, Path=/api, Secure over HTTPS, gone when the browser closes);
-  `DELETE /api/session` clears it and needs no token. The cookie exists for page images,
-  which the browser loads with `<img src>` and so cannot send a header. It holds an HMAC of
-  the token rather than the token, so it opens the API but never reveals the token, and it
-  stops working when the token changes. Both are compared in constant time.
+  (HttpOnly, SameSite=Strict, Path=/api); `DELETE /api/session` clears it and needs no
+  token. The cookie exists for page images, which the browser loads with `<img src>` and so
+  cannot send a header. It holds the time it was issued and an HMAC of that time under the
+  token, not the token, so it opens the API but never reveals the token. It expires after
+  `AGX_SESSION_HOURS` (default 12, also its Max-Age) and stops working when the token
+  changes. Both are compared in constant time.
+- **Secure cookies behind a proxy.** The cookie is marked Secure when the request came over
+  HTTPS. Behind a proxy that ends TLS the server sees plain HTTP, so set
+  `AGX_COOKIE_SECURE=1` there (`0` never marks it). Forwarded headers are not trusted.
 - **Refused requests** get `401` (with `WWW-Authenticate: Bearer`) and a `detail` saying
   whether the token was missing or wrong, before anything is run, written or read.
 - **The web app's contract.** On any `401` (the first is usually `/api/meta`, as the app

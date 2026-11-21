@@ -16,6 +16,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -149,7 +150,7 @@ def run_page(run_id: str, number: int, ctx: Ctx) -> Response:
     pages, pdf = ctx.runs.get(run_id)
     if not 1 <= number <= pages:
         raise HTTPException(404, "no such page")
-    return page_response(pdf, number, VIEWER_DPI)
+    return page_response(ctx.pages, pdf, number, VIEWER_DPI)
 
 
 @router.post("/validate", response_model=ValidationReport)
@@ -158,6 +159,9 @@ def validate(body: ValidateBody, ctx: Ctx) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- helpers
+_SAFE_STEM = re.compile(r"[^\w.\-]+")
+
+
 def take_input(
     ctx: AppContext,
     file: UploadFile | None,
@@ -176,8 +180,11 @@ def take_input(
         ctx.uploads_dir.mkdir(parents=True, exist_ok=True)
         _prune_uploads(ctx.uploads_dir, ctx.limits)
         name = Path(file.filename).name
-        # Always ``.pdf``: pruning finds it, and a case saved from it is served as a PDF.
-        pdf = ctx.uploads_dir / f"{hashlib.sha256(data).hexdigest()[:12]}-{Path(name).stem}.pdf"
+        # Always ``.pdf``: pruning finds it, and a case saved from it is served as a PDF. The
+        # client's name is kept only as letters, digits, '-', '_' and '.' (a ':' or '?' is not
+        # a file name on Windows).
+        stem = _SAFE_STEM.sub("_", Path(name).stem)[:80] or "upload"
+        pdf = ctx.uploads_dir / f"{hashlib.sha256(data).hexdigest()[:12]}-{stem}.pdf"
         if pdf.exists():
             os.utime(pdf)  # the same file again: refresh its age, never rewrite it under a job
         else:
@@ -191,6 +198,8 @@ def take_input(
         tunables = json.loads(overrides) if overrides else {}
     except json.JSONDecodeError as exc:
         raise HTTPException(400, "overrides must be a JSON object") from exc
+    if not isinstance(tunables, dict):
+        raise HTTPException(400, "overrides must be a JSON object")
     settings = ctx.settings_for(profile, strategy, model, tunables)
     if (needed := image_mb(sizes, settings.ocr.dpi)) > ctx.limits.max_image_mb:
         raise HTTPException(

@@ -4,11 +4,12 @@ from pathlib import Path
 
 import pytest
 import yaml
-from pydantic import ValidationError
 
 from agentic_extractor.config import (
     ConfigError,
+    MissingFile,
     Settings,
+    SettingsRefused,
     env_overrides,
     load_settings,
     parse_overrides,
@@ -43,12 +44,12 @@ def test_config_file_from_env_var(tmp_path: Path) -> None:
 
 
 def test_unknown_keys_are_rejected() -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(SettingsRefused):
         load_settings(overrides=["ocr.dppi=300"], environ={})
 
 
 def test_invalid_values_are_rejected() -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(SettingsRefused):
         load_settings(overrides=["pipeline.strategy=magic"], environ={})
 
 
@@ -119,3 +120,28 @@ def test_every_profile_is_named_and_described(path: Path) -> None:
     profile = load_settings(path, environ={}).profile
     assert (profile.name and profile.name != "Defaults") or path.name == "default.yaml"
     assert len(profile.description) > 20
+
+
+def test_agx_config_is_relative_to_the_project_not_the_current_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As the server reads it: a profile saved as the default from the web app works from
+    any folder the CLI is run in."""
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    monkeypatch.setenv("AGX_PROJECT_ROOT", str(ROOT))
+    s = load_settings(environ={"AGX_CONFIG": "configs/offline-crosscheck.yaml"})
+    assert s.ocr.cross_check
+    with pytest.raises(MissingFile, match=r"nowhere.yaml"):
+        load_settings(environ={"AGX_CONFIG": "configs/nowhere.yaml"})
+
+
+def test_a_refused_setting_names_the_profile_it_is_in(tmp_path: Path) -> None:
+    profile = tmp_path / "bad.yaml"
+    profile.write_text("pipeline: {strategy: magic}\n", encoding="utf-8")
+    with pytest.raises(SettingsRefused, match=r"pipeline\.strategy.*profile bad\.yaml"):
+        load_settings(profile, environ={})
+    profile.write_text("pipeline: [unclosed\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"bad.yaml is not valid YAML"):
+        load_settings(profile, environ={})

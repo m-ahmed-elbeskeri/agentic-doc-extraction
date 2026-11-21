@@ -2,10 +2,16 @@
  *  back after each test (restoreMocks, unstubGlobals there). */
 import { afterEach } from "vitest";
 
+import { resetAuthForTests } from "./api/auth";
 import { clearApiCache } from "./api/cache";
 
-// The API cache is module state: cleared after each test, so one test's answers never reach the next.
-afterEach(clearApiCache);
+// Module state and the tab's storage are cleared after each test, so nothing one test left
+// (cached answers, a token, a prompt, what a page kept for a reload) reaches the next.
+afterEach(() => {
+  clearApiCache();
+  resetAuthForTests();
+  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
+});
 
 if (typeof document !== "undefined") {
   // jsdom lays nothing out, so it does not scroll: a no-op, which a test that wants to know who

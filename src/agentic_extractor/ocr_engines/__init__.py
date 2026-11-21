@@ -35,10 +35,16 @@ def _tesseract(config: OcrConfig) -> OcrEngine:
 _REGISTRY: dict[str, EngineFactory] = {"rapidocr": _rapidocr, "tesseract": _tesseract}
 
 
-def register(name: str) -> Callable[[EngineFactory], EngineFactory]:
-    """Decorator: ``@register("myocr")`` on a factory makes ``ocr.engine: myocr`` use it."""
+def register(name: str, *, replace: bool = False) -> Callable[[EngineFactory], EngineFactory]:
+    """Decorator: ``@register("myocr")`` on a factory makes ``ocr.engine: myocr`` use it. A name
+    already taken is an error unless ``replace`` is set, as for ``register_form``."""
 
     def deco(factory: EngineFactory) -> EngineFactory:
+        if name in _REGISTRY and not replace:
+            raise ValueError(
+                f"an OCR engine named {name!r} is already registered: give yours its own name, "
+                "or pass replace=True"
+            )
         _REGISTRY[name] = factory
         return factory
 

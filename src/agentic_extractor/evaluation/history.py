@@ -48,27 +48,8 @@ def prune_runs(reports_dir: Path, keep: int) -> list[str]:
     return [p.name for p in pruned]
 
 
-def current_names(data: dict[str, Any]) -> dict[str, Any]:
-    """A saved run's results under today's names: runs saved before the rename say ``suite``
-    for the dataset's name and ``config.dataset`` for its file (now ``dataset_name`` and
-    ``config.dataset_file``). A copy; the file is not rewritten."""
-    data = dict(data)
-    if "suite" in data:
-        old = data.pop("suite")
-        data.setdefault("dataset_name", old)
-    config = data.get("config")
-    if isinstance(config, dict) and "dataset" in config:
-        config = dict(config)
-        old = config.pop("dataset")
-        config.setdefault("dataset_file", old)
-        data["config"] = config
-    return data
-
-
 def summarize_run(name: str, data: dict[str, Any], created: str) -> dict[str, Any]:
-    """One run's headline numbers from its results (a ``SuiteResult.to_dict()``, under the
-    names of the day it was saved: see :func:`current_names`)."""
-    data = current_names(data)
+    """One run's headline numbers from its results (a ``SuiteResult.to_dict()``)."""
     cases = data["cases"]
     costs: list[float | None] = [_cost(c).get("usd") for c in cases]
     priced = [c for c in costs if c is not None]

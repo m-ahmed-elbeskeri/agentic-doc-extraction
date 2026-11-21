@@ -22,16 +22,19 @@ from agentic_extractor import __version__
 from agentic_extractor.config import (
     ENV_CONFIG_FILE,
     STRATEGIES,
-    TOKEN_VAR,
+    MissingFile,
     Settings,
+    load_settings,
+)
+from agentic_extractor.environment import (
+    TOKEN_VAR,
     default_suite,
     is_loopback,
     load_dotenv,
-    load_settings,
     project_root,
-    resolve_paths,
 )
 from agentic_extractor.files import write_text_atomic
+from agentic_extractor.folders import resolve_paths
 from agentic_extractor.mistakes import USER_MISTAKES, one_line
 from agentic_extractor.registries import check_settings
 
@@ -73,6 +76,9 @@ def _settings(args: argparse.Namespace) -> Settings:
     overrides = list(args.set or [])
     if getattr(args, "strategy", None):
         overrides.append(f"pipeline.strategy={args.strategy}")
+    if not args.config and (named := os.environ.get(ENV_CONFIG_FILE)):
+        # A profile saved as the default on the web app's Settings page applies here too.
+        print(f"profile: {named} (from {ENV_CONFIG_FILE})", file=sys.stderr)
     # Relative folders are the project's, wherever agx is run from (as the server reads them).
     return resolve_paths(check_settings(load_settings(args.config, overrides)), project_root())
 
@@ -93,6 +99,8 @@ def _write_json(path: str | None, data: Any, indent: int) -> None:
     if path in (None, "-"):
         sys.stdout.write(text + "\n")
     else:
+        if path != os.devnull and not Path(path).parent.is_dir():
+            raise MissingFile(f"folder not found: {Path(path).parent}")
         write_text_atomic(Path(path), text + "\n")
 
 
@@ -180,6 +188,8 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
     settings = _settings(args)
     form = form_contract(load_template(settings.pipeline.template).id)
+    if not Path(args.json_file).is_file():
+        raise MissingFile(f"file not found: {args.json_file}")
     try:
         doc = json.loads(Path(args.json_file).read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -221,6 +231,11 @@ def cmd_handoff(args: argparse.Namespace) -> int:
     return EXIT_FAILED if args.check and waiting else EXIT_OK
 
 
+# Set by the container's own setup (docker-compose.yml, `make docker-run`), whose published port
+# is the host's loopback: the server must bind 0.0.0.0 inside, and needs no token.
+INSECURE_VAR = "AGX_INSECURE"
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     try:
         import uvicorn
@@ -229,16 +244,18 @@ def cmd_serve(args: argparse.Namespace) -> int:
     except ImportError:
         print("error: the web app needs `pip install agentic-extractor[server]`", file=sys.stderr)
         return EXIT_USAGE  # a setup mistake, as a missing file is
-    if not (is_loopback(args.host) or os.environ.get(TOKEN_VAR) or args.insecure):
+    insecure = args.insecure or os.environ.get(INSECURE_VAR) == "1"
+    if not (is_loopback(args.host) or os.environ.get(TOKEN_VAR) or insecure):
         print(
             f"error: --host {args.host} makes the API reachable from other machines, and it has "
-            f"no authentication: set {TOKEN_VAR} (see docs/DEPLOYMENT.md), or pass --insecure",
+            f"no authentication: set {TOKEN_VAR} (see docs/DEPLOYMENT.md), or pass --insecure "
+            f"(or set {INSECURE_VAR}=1) if the port is reachable from this machine only",
             file=sys.stderr,
         )
         return EXIT_USAGE
     if args.config:
         if not args.config.is_file():
-            raise FileNotFoundError(2, "no such profile", str(args.config))
+            raise MissingFile(f"file not found: {args.config}")
         os.environ[ENV_CONFIG_FILE] = str(args.config.resolve())  # read on every request
     logging.basicConfig(level="INFO", format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     print(

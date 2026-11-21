@@ -1,4 +1,4 @@
-# Evaluation suite: golden cases + the quality gates CI enforces.
+# Evaluation suite: golden cases + the quality gates `make eval-gates` (and CI) enforce.
 #
 # Paths are relative to this file. Run with:
 #   agx eval --suite evals/suite.yaml --strategy rules
@@ -35,9 +35,9 @@ cases:
     golden: golden/DataExtraction.golden.json
     tags: [scanned, handwriting, primary]
     # Gates per strategy, and per profile where a profile claims more (`profile.gate` in its
-    # config names the gate; otherwise its strategy's applies). CI holds `rules`,
-    # `cross-check` and `cascade` on every push (the cascade from the hand-off answers kept in
-    # evals/handoff/).
+    # config names the gate; otherwise its strategy's applies). `make eval-gates` (and CI, once
+    # it runs) holds `rules`, `cross-check` and `cascade`. `cascade` replays the stand-in answers
+    # kept in evals/handoff/: a regression snapshot of them, not a model score.
     # max_silent_errors: wrong values no check flags, held at what each measured (3 offline
     # without the cross-check, 0 with it), so a regression fails CI.
     thresholds:

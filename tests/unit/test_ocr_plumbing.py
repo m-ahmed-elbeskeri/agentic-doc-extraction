@@ -116,8 +116,10 @@ def test_a_registered_engine_can_replace_a_built_in() -> None:
     from agentic_extractor import ocr_engines
 
     built_in = ocr_engines._REGISTRY["tesseract"]
-    try:
+    with pytest.raises(ValueError, match="already registered"):
         ocr_engines.register("tesseract")(lambda cfg: _Recorder())
+    try:
+        ocr_engines.register("tesseract", replace=True)(lambda cfg: _Recorder())
         assert isinstance(ocr_engines.create_engine(OcrConfig(engine="tesseract")), _Recorder)
     finally:
         ocr_engines._REGISTRY["tesseract"] = built_in

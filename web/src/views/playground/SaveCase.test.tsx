@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "../../api/client";
 import * as queries from "../../api/queries";
+import { createPlaygroundStore, PlaygroundStoreContext } from "../../session/playgroundStore";
 import { makeDatasetInfo, makeExtract } from "../../test/fixtures";
 import { SaveCase, suggestCaseId } from "./SaveCase";
 
@@ -13,9 +14,15 @@ const DATASETS = [
 ];
 const result = makeExtract({ run_id: "run-7", filename: "Donor Form 2.pdf", golden: null });
 
+const saveCase = (store = createPlaygroundStore()) => (
+  <PlaygroundStoreContext.Provider value={store}>
+    <SaveCase result={result} />
+  </PlaygroundStoreContext.Provider>
+);
+
 function open() {
   vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
-  render(<SaveCase result={result} />);
+  render(saveCase());
   fireEvent.click(screen.getByRole("button", { name: "Save as a labelled case" }));
 }
 const field = (name: string) => screen.getByRole<HTMLInputElement>("textbox", { name: new RegExp(`^${name}`) });
@@ -59,6 +66,25 @@ describe("SaveCase", () => {
     expect(screen.getByRole("status").textContent).toMatch(/golden\/donor-2\.golden\.json/);
   });
 
+  it("still says it saved the case when the page is left and shown again", async () => {
+    vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
+    vi.spyOn(api, "addCase").mockResolvedValue({
+      case_id: "donor-form-2",
+      golden: "golden/donor-form-2.golden.json",
+      input: "x.pdf",
+      dataset_file: "suite.yaml",
+    });
+    const store = createPlaygroundStore();
+    const first = render(saveCase(store));
+    fireEvent.click(screen.getByRole("button", { name: "Save as a labelled case" }));
+    await screen.findByRole("option", { name: /Golden set/ });
+    fireEvent.click(screen.getByRole("button", { name: "Save case" }));
+    await screen.findByRole("link", { name: "Open the case in Datasets" });
+    first.unmount(); // another page
+    render(saveCase(store));
+    expect(screen.getByRole("link", { name: "Open the case in Datasets" })).toBeTruthy();
+  });
+
   it("shows the server's objection in its own words: a taken or bad case id", async () => {
     open();
     await screen.findByRole("option", { name: /Golden set/ });
@@ -86,7 +112,7 @@ describe("SaveCase disclosure", () => {
   it("stays one button that says whether the form is open, moving focus in and back out", async () => {
     vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
     const user = userEvent.setup();
-    render(<SaveCase result={result} />);
+    render(saveCase());
     const toggle = screen.getByRole("button", { name: "Save as a labelled case" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("form", { name: "Save as a labelled case" })).toBeNull(); // hidden

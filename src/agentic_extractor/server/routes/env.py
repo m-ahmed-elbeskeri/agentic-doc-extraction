@@ -12,7 +12,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from agentic_extractor.config import is_loopback
+from agentic_extractor.environment import is_loopback
 from agentic_extractor.server.context import Ctx
 from agentic_extractor.server.env import check_path, describe, write
 from agentic_extractor.server.models import EnvListing

@@ -13,6 +13,7 @@ export interface TaskState<A, P, R = unknown> {
   progress: P | null;
   stopping: boolean; // Cancel was pressed: still running until the server says it stopped
   error: string | null;
+  errorCode: string | null; // the code of the ApiError the last run failed with, if it had one
   cancelled: boolean; // the last run ended cancelled, as asked
   lost: string | null; // the job the last run lost track of (it may still be running), until cancelled
   result: R | null; // the last run's result, kept while the next one runs
@@ -64,6 +65,7 @@ const IDLE = {
   progress: null,
   stopping: false,
   error: null,
+  errorCode: null,
   cancelled: false,
   lost: null,
 };
@@ -110,6 +112,7 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
 
   const run = async (args: A, thisRun: Run, resume: string | null) => {
     let error: string | null = null;
+    let errorCode: string | null = null;
     let cancelled = false;
     let lost: string | null = null;
     try {
@@ -140,13 +143,16 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
     } catch (e) {
       lost = lostJob(e);
       if (wasCancelled(e)) cancelled = true;
-      else error = messageOf(e);
+      else {
+        error = messageOf(e);
+        errorCode = e instanceof ApiError ? (e.code ?? null) : null;
+      }
     } finally {
       // Always settle, so nothing can leave the task "running" with its button disabled for good.
       if (current === thisRun) {
         current = null;
         lostCancel = lost ? thisRun.cancelRequest : null;
-        set({ ...IDLE, error, cancelled, lost });
+        set({ ...IDLE, error, errorCode, cancelled, lost });
       }
     }
   };

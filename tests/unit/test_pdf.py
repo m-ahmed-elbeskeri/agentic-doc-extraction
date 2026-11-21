@@ -78,12 +78,14 @@ def test_many_threads_at_once_get_the_same_answers_and_never_overlap_in_pymupdf(
 
 
 def test_nothing_else_imports_pymupdf() -> None:
-    """PyMuPDF is reached through pdf.py only, so its lock covers every call."""
+    """PyMuPDF is reached through pdf.py only, so its lock covers every call. The one
+    exception writes PDFs, once, on one thread: the held-out generator."""
     importer = re.compile(r"^\s*(import|from)\s+(pymupdf|fitz)\b", re.MULTILINE)
     offenders = [
         str(path.relative_to(ROOT))
         for folder in ("src", "scripts")
         for path in (ROOT / folder).rglob("*.py")
-        if path.name != "pdf.py" and importer.search(path.read_text(encoding="utf-8"))
+        if path.name not in {"pdf.py", "make_heldout.py"}
+        and importer.search(path.read_text(encoding="utf-8"))
     ]
     assert offenders == []

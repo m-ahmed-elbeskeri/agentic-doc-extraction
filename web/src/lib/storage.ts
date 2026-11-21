@@ -18,22 +18,37 @@ export function writeStored(key: string, value: string): void {
   }
 }
 
-/** State for this tab only (sessionStorage): kept across a reload, gone with the tab. As above,
- *  blocked storage means nothing is kept. */
-export function readSession<T>(key: string): T | null {
+/** State for this tab only (sessionStorage): kept across a reload, gone with the tab; nothing is
+ *  kept when storage is blocked. Each value is kept with its shape's `version`, and read back only
+ *  if that version matches and `isShape` accepts it: one written by an older app, or edited by
+ *  hand, is dropped rather than trusted. */
+export function readSession<T>(key: string, version: number, isShape: (value: unknown) => value is T): T | null {
+  let raw: string | null;
   try {
-    const raw = sessionStorage.getItem(key);
-    return raw === null ? null : (JSON.parse(raw) as T);
+    raw = sessionStorage.getItem(key);
   } catch {
-    return null;
+    return null; // blocked
+  }
+  if (raw === null) return null;
+  try {
+    const kept = JSON.parse(raw) as unknown;
+    if (isRecord(kept) && kept.version === version && isShape(kept.value)) return kept.value;
+  } catch {
+    /* not JSON */
+  }
+  sessionStorage.removeItem(key);
+  return null;
+}
+
+export function writeSession(key: string, version: number, value: unknown): void {
+  try {
+    if (value === null || value === undefined) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify({ version, value }));
+  } catch {
+    /* blocked: nothing is kept */
   }
 }
 
-export function writeSession(key: string, value: unknown): void {
-  try {
-    if (value === null || value === undefined) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* blocked: see above */
-  }
-}
+/** A plain object (not null, not an array), for the shape checks of what is read back. */
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);

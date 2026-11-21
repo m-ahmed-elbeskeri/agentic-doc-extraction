@@ -86,8 +86,9 @@ In the best setup two agents call a language model (Haiku and Sonnet), two use a
 model, and six are deterministic. That split is deliberate:
 
 * **Cost.** The models only see what the cheaper agents cannot vouch for: about 30 small crops
-  to Haiku and 10 to Sonnet per form, instead of every page. That is the difference between
-  about $9.10 and about $184 per 1,000 forms for the same 100% on the golden set.
+  to Haiku and 10 to Sonnet per form, instead of every page. With stand-in answers that is
+  about $9.10 against about $184 per 1,000 forms (estimates without thinking tokens) for the
+  same 100% on the scan; the one live cascade run cost $26.50.
 * **Each agent does what it is best at.** OCR and template rules are fast, free and exact on
   printed structure; the validator knows the business rules; the language models handle the
   handwriting that defeats OCR. The cross-check and the escalation exist because the two

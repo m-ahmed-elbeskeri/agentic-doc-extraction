@@ -186,3 +186,29 @@ def test_a_review_request_shows_a_form_codes_meaning() -> None:
     assert "NINO_PREFIX_NOT_ISSUED: an NI number starts with a prefix HMRC never issues" in (
         request.prompt
     )
+
+
+def test_a_template_that_does_not_load_is_a_mistake_naming_it(tmp_path: Path) -> None:
+    from agentic_extractor.config import ConfigError
+    from agentic_extractor.forms import load_template
+
+    broken = tmp_path / "broken.yaml"
+    broken.write_text("id: x\nname: y\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"template .*broken\.yaml: \w+: Field required"):
+        load_template(str(broken))
+
+
+def test_a_raw_pydantic_error_is_a_bug_not_a_users_mistake() -> None:
+    """Only the loaders turn errors into ConfigError; one from anywhere else keeps its
+    traceback."""
+    from pydantic import BaseModel, ValidationError
+
+    from agentic_extractor.mistakes import USER_MISTAKES
+
+    class Strict(BaseModel):
+        n: int
+
+    with pytest.raises(ValidationError) as caught:
+        Strict.model_validate({"n": "x"})
+    assert not isinstance(caught.value, USER_MISTAKES)
+    assert not isinstance(FileNotFoundError("x"), USER_MISTAKES)

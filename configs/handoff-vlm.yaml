@@ -20,4 +20,5 @@ vlm:
   thinking: null
   cache_dir: null
   # Priced at the named model's API list price (vlm/prices.py), from estimated token counts
-  # (a hand-off answer has no thinking tokens, so the cost is a lower bound).
+  # (a hand-off answer has no thinking tokens, so the cost is a lower bound: the one live
+  # cascade run cost 2.9 times its hand-off estimate).

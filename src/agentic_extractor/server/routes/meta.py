@@ -14,12 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter
-from pydantic import ValidationError
 
 from agentic_extractor import __version__
 from agentic_extractor.config import (
     ENV_CONFIG_FILE,
     STRATEGIES,
+    ConfigError,
     RunStrategy,
     Settings,
     VlmConfig,
@@ -130,7 +130,7 @@ def profile(name: str, ctx: Ctx) -> dict[str, Any]:
 def profile_summary(path: Path) -> dict[str, Any]:
     try:
         s = check_settings(load_settings(path))
-    except (ValidationError, ValueError) as exc:  # one line, without the values in the file
+    except ConfigError as exc:  # one line, without the values in the file
         return {"file": path.name, "name": path.stem, "description": f"invalid: {one_line(exc)}"}
     return {
         "file": path.name,
@@ -149,7 +149,7 @@ def profile_summary(path: Path) -> dict[str, Any]:
         or all(map(credentials_available, _models(s))),
         "values": {
             **{t["key"]: setting_value(s, t["key"]) for t in TUNABLES if t["key"] != TRACING},
-            TRACING: path.name if s.tracing.enabled else "off",
+            TRACING: tracing_choice(path, s),
         },
     }
 
@@ -218,12 +218,29 @@ def shown_path(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 
 
+def tracing_choice(path: Path, settings: Settings) -> str:
+    """The tracing control's value for a profile: itself when it is a destination
+    (``tracing-*.yaml``), the destination it sends to when it traces on its own, else "off"
+    ("off" adds no destination; the profile's own tracing section still applies)."""
+    if not settings.tracing.enabled:
+        return "off"
+    if path.name.startswith("tracing-"):
+        return path.name
+    for destination in sorted(path.parent.glob("tracing-*.yaml")):
+        try:
+            if load_settings(destination).tracing.endpoint == settings.tracing.endpoint:
+                return destination.name
+        except ConfigError:
+            continue
+    return "off"
+
+
 def tracing_destinations(ctx: AppContext) -> list[dict[str, str]]:
     out = [{"value": "off", "label": "Nowhere"}]
     for path in sorted(ctx.configs_dir().glob("tracing-*.yaml")):
         try:
             name = load_settings(path).profile.name
-        except (ValidationError, ValueError):
+        except ConfigError:
             continue
         out.append({"value": path.name, "label": name.replace("Tracing to ", "")})
     return out

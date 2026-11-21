@@ -4,6 +4,12 @@
 # docker compose run --rm eval            -> offline golden-set eval
 # docker compose --profile tracing up     -> also Arize Phoenix on http://localhost:6006; pick a
 #                                            "With tracing" pipeline in the app to send traces
+#
+# The app's datasets, golden labels, saved runs and the PDFs of cases saved from the Playground
+# live in ./evals and ./data, mounted below, so they outlive the container. The container runs
+# as uid 1000: on Linux, those folders must be writable by uid 1000 (`sudo chown -R 1000
+# evals data output`) or the app cannot save into them. Docker Desktop (Windows, macOS) maps
+# ownership itself.
 services:
   app:
     build: .
@@ -15,11 +21,15 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # When set, every API request needs it (docs/DEPLOYMENT.md#authentication).
       AGX_API_TOKEN: ${AGX_API_TOKEN:-}
+      # No token needed: the port above is published on this machine's loopback only. Remove
+      # this (and set AGX_API_TOKEN) before publishing it anywhere else.
+      AGX_INSECURE: "1"
       # Spans go to the phoenix service; trace links in the app still open localhost:6006.
       AGX__TRACING__ENDPOINT: http://phoenix:6006/v1/traces
     volumes:
       - agx-cache:/app/.cache
-      - ./evals/reports:/app/evals/reports
+      - ./evals:/app/evals
+      - ./data:/app/data
 
   phoenix:
     # Open-source trace UI (Arize Phoenix), pinned to a release (tags: version-X.Y.Z).

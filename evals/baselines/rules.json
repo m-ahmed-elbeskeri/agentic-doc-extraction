@@ -1,5 +1,5 @@
 {
-  "suite": "aj-bell-bare-trust",
+  "dataset_name": "aj-bell-bare-trust",
   "strategy": "rules",
   "passed": true,
   "cases": [

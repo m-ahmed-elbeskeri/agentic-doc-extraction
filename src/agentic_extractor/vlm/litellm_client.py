@@ -25,6 +25,16 @@ from agentic_extractor.vlm.base import (
 )
 
 
+def import_litellm() -> Any:
+    """LiteLLM, imported without its side effect: in its default "DEV" mode it loads a ``.env``
+    from the current folder into the environment on import (API keys included), which would
+    bypass the project's own ``.env`` handling and reach a process that never asked for it."""
+    os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
+    import litellm
+
+    return litellm
+
+
 class LiteLlmVlm(VlmClient):
     provider = "litellm"
 
@@ -33,7 +43,7 @@ class LiteLlmVlm(VlmClient):
         self.model = config.model
         if completion is None:
             try:
-                import litellm
+                litellm = import_litellm()
             except ImportError as exc:  # pragma: no cover - optional extra
                 raise VlmError(
                     "vlm.provider=litellm needs `pip install agentic-extractor[litellm]`"

@@ -29,12 +29,13 @@ from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agentic_extractor import __version__
-from agentic_extractor.config import load_dotenv, project_root
+from agentic_extractor.environment import load_dotenv, project_root
 from agentic_extractor.server import auth
 from agentic_extractor.server.context import AppContext
 from agentic_extractor.server.guards import CrossSiteGuard, allowed_hosts
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import BodyLimit, Limits
+from agentic_extractor.server.pages import PageCache
 from agentic_extractor.server.routes import ROUTERS, health
 from agentic_extractor.server.static import mount_web_app
 
@@ -52,6 +53,7 @@ def create_app(
             max_queued=max_queued or limits.job_queue,
         ),
         limits=limits,
+        pages=PageCache(limits.page_cache_mb * 2**20),
     )
 
     @asynccontextmanager

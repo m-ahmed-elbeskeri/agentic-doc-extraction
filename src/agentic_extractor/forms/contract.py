@@ -31,10 +31,16 @@ from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any, Self
 
+import yaml
 from jsonschema import Draft7Validator
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agentic_extractor.config import ConfigError, ValidationConfig
+from agentic_extractor.config import (
+    ConfigError,
+    MissingFile,
+    ValidationConfig,
+    validation_summary,
+)
 from agentic_extractor.core.records import AnyCode, IssueCode, Kind, Severity
 from agentic_extractor.core.template import FormTemplate, parse_template
 from agentic_extractor.plugins import load_plugins
@@ -201,19 +207,30 @@ def load_template(name_or_path: str) -> FormTemplate:
     path = Path(name_or_path)
     if path.suffix in {".yaml", ".yml"}:  # a file the user named: say if it is not there
         if not path.is_file():
-            raise FileNotFoundError(f"template file {name_or_path} does not exist")
-        template = parse_template(path.read_text(encoding="utf-8"))
+            raise MissingFile(f"template file {name_or_path} does not exist")
+        template = _parsed(path.read_text(encoding="utf-8"), name_or_path)
     else:
         try:
             bundled = form_contract(name_or_path).template_resource
         except UnknownForm:
             bundled = None
         if bundled is None or not bundled.is_file():
-            raise FileNotFoundError(f"no bundled template {name_or_path!r} (or give a .yaml path)")
-        template = parse_template(bundled.read_text(encoding="utf-8"))
+            raise MissingFile(f"no bundled template {name_or_path!r} (or give a .yaml path)")
+        template = _parsed(bundled.read_text(encoding="utf-8"), name_or_path)
     for spec in template.fields:
         if spec.rule and derived_rule(spec.rule) is None:
             raise ConfigError(
                 f"{spec.path[0]}: unknown derived rule {spec.rule!r}; registered: {derived_rules()}"
             )
     return template
+
+
+def _parsed(text: str, name: str) -> FormTemplate:
+    """A template's YAML text, parsed; :class:`ConfigError` naming the template if it is not a
+    template."""
+    try:
+        return parse_template(text)
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"template {name} is not valid YAML: {str(exc).splitlines()[0]}") from exc
+    except ValidationError as exc:
+        raise ConfigError(f"template {name}: {validation_summary(exc, 'the template')}") from exc

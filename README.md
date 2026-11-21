@@ -1,5 +1,9 @@
 # Agentic Document Extraction
 
+A team of agents that turns a scanned, handwritten application form into schema-valid JSON,
+with a reason and a page location for every value, an eval suite that scores it, and a web app
+to run both.
+
 ## Quick start
 
 ```sh
@@ -11,75 +15,107 @@ docker compose up --build                                     # or all of it in 
 ```
 
 Offline by default; the first scan takes about 90 s (OCR), later runs about a second. Every
-run stays on the machine unless you choose a model: set `ANTHROPIC_API_KEY` and pick a model
-profile ([How to use it](#how-to-use-it)).
+run stays on the machine unless you choose a model: put `ANTHROPIC_API_KEY=...` in `.env`
+(copy `.env.example`; git ignores it) or the environment, and pick a model profile
+([How to use it](#how-to-use-it)).
 
 A multi-agent system that reads a scanned, handwritten **AJ Bell bare-trust application form**
 (`data/DataExtraction.pdf`) and produces JSON that conforms to the supplied schema, with every
 value traceable to where it came from: its box on the page, or, when a model reads whole
 pages (the `vlm` strategy), the pages it read. It runs **fully offline** by default (OCR,
 layout rules and pixel analysis) and can use a **vision-language model** to read every section
-or only to re-check the fields the validator flags. Quality is measured against a
-**hand-labelled golden dataset**, and CI enforces it on every push. Offline, the scan scores
-F1 0.870 (40 of 47 fields; the misses are handwriting misreads) and the digital form 1.000,
-both schema-valid. With the full agent team the scan scores **1.000 with no silent errors**:
-on that one labelled scan, with the model answers given by Claude subagents through the
-hand-off provider (not API calls), and with thresholds tuned on the same scan.
+or only to re-check the fields the validator flags.
+
+Quality is measured against a **hand-labelled golden set** (the scan and a digital form) and
+three **held-out** synthetic re-fills of the scan. CI is configured to hold the gates on every
+push (`.github/workflows/ci.yml`), but this copy has no remote, so CI has never run; `make
+check` runs the same checks locally. Offline, the scan scores F1 0.870 (40 of 47 fields; the
+misses are handwriting misreads) and the held-out re-fills 0.891-0.979, all schema-valid.
+With the full agent team the scan reaches **1.000 with no silent errors**, twice: with answers
+written by Claude Code subagents standing in for Haiku and Sonnet (kept, and replayed by a
+regression gate), and in **one live run** against the Anthropic API. Both are one scan, with
+the review thresholds picked on that same scan.
 
 | Deliverable | Where |
 |---|---|
 | JSON output for `DataExtraction.pdf`, offline (`rules`, the default) | [`output/DataExtraction.json`](output/DataExtraction.json) |
 | Its run report: provenance per field, issues, agent trace | [`output/DataExtraction.report.json`](output/DataExtraction.report.json) |
-| JSON output from the full agent team (`configs/handoff-cascade.yaml`, the kept hand-off answers) | [`output/DataExtraction.cascade.json`](output/DataExtraction.cascade.json) |
+| JSON output from the full agent team (`configs/handoff-cascade.yaml`, the kept stand-in answers) | [`output/DataExtraction.cascade.json`](output/DataExtraction.cascade.json) |
 | Its run report | [`output/DataExtraction.cascade.report.json`](output/DataExtraction.cascade.report.json) |
-| Golden dataset and labelling evidence | [`evals/golden/`](evals/golden/) |
+| The live cascade run (one run, 2026-11-21) | [`evals/live/`](evals/live/) |
+| Golden dataset, labelling evidence, held-out re-fills | [`evals/golden/`](evals/golden/), [`evals/heldout.yaml`](evals/heldout.yaml) |
 | Design, agents and assumptions | [`docs/DESIGN.md`](docs/DESIGN.md) |
 | Evaluation method, experiment log, model results | [`docs/EVALUATION.md`](docs/EVALUATION.md) |
 | Settings, profiles, providers, tracing | [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) |
 | Capacity, deployment and authentication | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
-| A tour of the code | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
+| A tour of the code, and how to extend it | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
 
-The offline output is the default deliverable because anyone can reproduce it, byte for byte,
-with no key and nothing leaving the machine; it scores 0.870 and flags its doubts. The cascade
-output is the better answer (1.000 on this scan), but its model answers are the ones kept in
-`evals/handoff/`, given by Claude subagents standing in for Haiku and Sonnet, so it is labelled
-as such. CI checks that both files are what the code produces (`scripts/check_output.py`).
+The offline output is the default deliverable: anyone can reproduce it with no key and nothing
+leaving the machine, and it flags its doubts. The cascade output is the better answer, but its
+model answers are the kept stand-in answers in `evals/handoff/`, so it is labelled as such.
+`make eval-gates` checks that both files are what the code produces (`scripts/check_output.py`:
+the document exactly, the report's values, sources and issues). That check has only run on
+Windows: OCR on Linux (ONNX Runtime's floating point) may read a character differently, and
+then the files need regenerating there with `make extract`.
 
-## Results: from free to 100%
+## Results
 
 Each step adds one agent or one model to the one before, measured on the scanned form (47
 labelled fields; the digital form scores 1.000 at every step). The goal for a KYC form is **no
 silent errors** (no wrong value that nobody is asked to check), then as few fields as possible
-needing a person, then cost.
+needing a person, then cost. "Stand-in" rows: the model's answers were written by a Claude Code
+subagent running that model, through the `handoff` provider, not by the API.
 
-| Step | Pipeline | F1 | Critical fields | Silent errors | Fields not flagged | Est. per 1,000 forms (lower bound) |
+| Step | Pipeline | F1 | Critical fields | Silent errors | Fields not flagged | Per 1,000 forms |
 |---|---|---|---|---|---|---|
 | 0 | Offline: OCR, layout, template rules, normaliser, reconciler, validator | 0.870 | 0.889 | 3 | 72% | $0 |
 | 1 | + **cross-check agent**: a second, independent OCR read; disagreements are flagged | 0.870 | 0.889 | **0** | 48% | $0 |
-| 2 | Step 0 + **Haiku reviewer** on the flagged crops | 0.936 | 0.889 | 1 | 68% | ≈ $1.00 |
-| 3 | + **escalation agent**: Sonnet re-reads only Haiku's unsure answers | 0.979 | 1.000 | 1 | 87% | ≈ $9.90 |
-| **4** | **Step 3 + cross-check** (`configs/hybrid-cascade.yaml`) | **1.000** | **1.000** | **0** | 85% | **≈ $9.10** |
-| ref | Sonnet reviews every flagged crop | 0.979 | 1.000 | 1 | 85% | ≈ $17.30 |
-| ref | Opus reviews every flagged crop | 0.979 | 1.000 | 1 | 85% | ≈ $36.80 |
-| ref | Opus reads every page (`vlm` strategy) | 1.000 | 1.000 | 0 | 92%* | ≈ $184.20 |
+| 2 | Step 0 + **reviewer** on the flagged crops (Haiku stand-in) | 0.936 | 0.889 | 1 | 68% | ≈ $1.00 est. |
+| 3 | + **escalation agent** re-reads only the reviewer's unsure answers (Sonnet stand-in) | 0.979 | 1.000 | 1 | 87% | ≈ $9.90 est. |
+| **4** | **Step 3 + cross-check** (Haiku and Sonnet stand-ins, `configs/handoff-cascade.yaml`) | **1.000** | **1.000** | **0** | 85% | **≈ $9.10 est.** |
+| **live** | **Step 4 against the Anthropic API** (`configs/hybrid-cascade.yaml`): one run, one scan | **1.000** | **1.000** | **0** | 77% | **$26.50 measured** |
+| ref | Every flagged crop reviewed by a Sonnet stand-in | 0.979 | 1.000 | 1 | 85% | ≈ $17.30 est. |
+| ref | Every flagged crop reviewed by an Opus stand-in | 0.979 | 1.000 | 1 | 85% | ≈ $36.80 est. |
+| ref | An Opus stand-in reads every page (`vlm` strategy) | 1.000 | 1.000 | 0 | 92%* | ≈ $184.20 est. |
 
 \* Not measured: a value a model reads from whole pages is given a fixed confidence of 0.9
-(`VLM_DEFAULT_CONFIDENCE`; the extraction schema asks for values, not how sure the model is),
-so whether it is flagged depends on that constant, not on the model.
+(`VLM_DEFAULT_CONFIDENCE`), so whether it is flagged depends on that constant, not the model.
 
-The model answers come from Claude Code subagents standing in for each model through the
-`handoff` provider, not from API calls; costs leave out thinking tokens, so they are lower
-bounds; two cases, labels transcribed by Claude, thresholds chosen on the same form. Each step,
-the caveats and the full model table are in
-[docs/EVALUATION.md](docs/EVALUATION.md#the-results-ladder-step-by-step). CI holds steps 1 and
-4 to zero silent errors on every push, from the answers kept in the repository.
+How far to trust these figures:
+
+* **One scan.** Every row is one labelled form, whose labels Claude transcribed. The review
+  thresholds (review below 0.9, escalate below 0.9) were picked on it.
+* **Stand-in rows are not model scores.** They show the pipeline turning answers into output.
+  The `cascade` gate replays the kept stand-in answers: it is a regression snapshot (the same
+  answers still give the same output), not an accuracy measurement.
+* **The live row is one run.** It agrees with step 4 on accuracy (2 requests to Haiku, 1 to
+  Sonnet, as in the stand-in run), but one run is not a distribution.
+* **Estimated costs count no thinking tokens.** The live run cost 2.9 times step 4's
+  estimate: its output tokens include the models' adaptive thinking. Read every "est." as a
+  lower bound.
+
+**Held-out re-fills** (`evals/heldout.yaml`, built by `scripts/make_heldout.py`): the scan with
+every answer it located re-written in a handwriting font, with three families' details that no
+threshold, rule or prompt was tuned on. Offline only:
+
+| Case | F1, offline | Critical fields | Silent errors, offline | Silent errors with the cross-check | Fields not flagged (cross-check) |
+|---|---|---|---|---|---|
+| `heldout-patel` | 0.891 | 0.944 | 3 | 0 | 47% |
+| `heldout-okafor` | 0.979 | 0.944 | 1 | 0 | 51% |
+| `heldout-murphy` | 0.901 | 0.889 | 2 | 1 | 37% |
+
+They are easier than the real scan in one way (a font, even jittered, is cleaner than a hand)
+and harder in another (Ink Free's `@` reads as `a`, so those emails are refused and left for a
+person; its `9` and `88` are misread in addresses). With the cross-check every mistake but one
+is flagged: "88 Queen Street" read as "Bb Queen Street" by both reads. Each step, the caveats
+and the full model table are in
+[docs/EVALUATION.md](docs/EVALUATION.md#the-results-ladder-step-by-step).
 
 ## How to use it
 
 A Claude profile without a key stops before it starts (exit 2); a LiteLLM or BAML profile is
-only checked by its first model request, after the offline steps (a refused key is exit 2
-too). `--strategy auto` uses a model only when a key is found, and says so. Under Docker, `docker compose run --rm extract`
-and `docker compose run --rm eval` do the same as below.
+checked by its first model request. `--strategy auto` uses a model only when a key is found.
+Under Docker, `docker compose run --rm extract` and `docker compose run --rm eval` do the same.
 
 ### 1. Extract a document
 
@@ -89,26 +125,26 @@ uv run agx extract scan.pdf -c configs/hybrid-cascade.yaml -o scan.json  # best 
 uv run agx extract scan.pdf --set ocr.cross_check=true                   # one setting, any profile
 ```
 
-`-o` is the schema-valid JSON; `-r` the run report: each field's value, confidence, page and
-box, the agent that produced it and every change made to it, the issues and the agent trace
-(`-v` shows progress). What a person should check is the report's `issues`;
-`needs_human_review` is true while any warning or error remains, and the eval counts a field as
-flagged by the same rule (`Issue.needs_person`). Exit codes: 0 done, 3 with `--fail-on-error`
-when an error remains, 2 a usage or settings mistake. `agx validate file.json` checks any JSON
-against the schema; `agx config -c X.yaml` prints the effective settings.
+`-o` is the schema-valid JSON. `-r` is the run report: each field's value, confidence, box and
+history, the issues and the agent trace. What a person should check is the report's `issues`
+(`needs_human_review` while any warning or error remains: `Issue.needs_person`, the rule the
+eval counts as flagged too).
+Exit codes: 0 done, 2 a usage or settings mistake, 3 with `--fail-on-error` when an error
+remains. `agx validate file.json` checks a JSON file against the schema; `agx config`
+prints the effective settings, and names the profile when `AGX_CONFIG` chose it.
 
 ### 2. Choose a pipeline
 
 Profiles in [`configs/`](configs/) are complete pipelines; `--set key=value` overrides any
 setting ([CONFIGURATION](docs/CONFIGURATION.md)).
 
-| If you need | Use | Est. per 1,000 forms | Scanned-form result |
+| If you need | Use | Per 1,000 forms | Scanned-form result |
 |---|---|---|---|
 | No API key, nothing leaves the machine | `offline.yaml` | $0 | F1 0.870, 3 silent errors |
 | No API key, and every misread answer flagged | `offline-crosscheck.yaml` | $0 | F1 0.870, all 7 mistakes flagged |
-| The best accuracy for the money | `hybrid-cascade.yaml` (`ANTHROPIC_API_KEY`) | ≈ $9.10 | F1 1.000, no silent errors on the labelled scan (hand-off answers) |
-| One model, simpler to reason about | `hybrid-claude.yaml` | ≈ $17-37 | F1 0.979 |
-| A model reads every page | `vlm-claude.yaml` | ≈ $184 | F1 1.000 |
+| The best accuracy for the money | `hybrid-cascade.yaml` (`ANTHROPIC_API_KEY`) | $26.50 in one live run | F1 1.000, no silent errors (one run, one scan) |
+| One model, simpler to reason about | `hybrid-claude.yaml` | ≈ $17-37 est. | F1 0.979 (stand-ins) |
+| A model reads every page | `vlm-claude.yaml` | ≈ $184 est. | F1 1.000 (Opus stand-in) |
 | Another provider or a local model | `litellm-*.yaml`, `baml-*.yaml`, `*-ollama.yaml` | varies | not measured |
 | To try a model without an API | `handoff-*.yaml` (see 4.) | estimated | as above |
 
@@ -117,36 +153,32 @@ setting ([CONFIGURATION](docs/CONFIGURATION.md)).
 ```sh
 uv run agx eval                                         # default dataset, profile's strategy
 uv run agx eval -c configs/offline-crosscheck.yaml      # score any profile against its gate
-uv run agx eval --suite evals/smoke.yaml                # the 1-second smoke dataset
+uv run agx eval --suite evals/heldout.yaml              # the held-out re-fills
 uv run agx eval --case full-scanned-form --show-correct # one case, every field
 uv run agx eval --baseline evals/baselines/rules.json   # fail on any field that regressed
 ```
 
-It prints a scorecard (F1, precision, recall, critical-field accuracy, time, cost,
-straight-through rate, errors flagged, silent errors) and every wrong field, and writes
-`eval_results.json` and `eval_report.md` to `--out-dir` (default `evals/reports/latest` in
-the project). It exits 1 when a gate fails, which is what CI relies on.
+It prints a scorecard (F1, precision, recall, critical-field accuracy, time, cost, fields not
+flagged, errors flagged, silent errors) and every wrong field, writes `eval_results.json` and
+`eval_report.md` to `--out-dir` (default `evals/reports/latest`), and exits 1 when a gate
+fails. Read silent errors first: a flagged wrong value costs a glance, an unflagged one ships.
 
-* **Read silent errors first**: a flagged wrong value costs a glance, an unflagged one ships.
-* **Gates** are set per case in the suite file (`thresholds`): minimum F1 and critical-field
-  accuracy, schema validity and the most silent errors allowed, per strategy and per profile
-  (`profile.gate`). A case without the gate a run asks for is NOT GATED, and the eval exits 1.
-* **Add a golden case**: the PDF in `data/`, its golden JSON in `evals/golden/` and an entry in
-  the suite file; or save a Playground result as a case. Either way it has no gates until you
-  set them, so a gated run fails until someone has checked the label and measured the case.
-* **Datasets** are suite files in `evals/`. `--update-baseline PATH` saves a run that passed
-  every gate as the baseline `--baseline` checks against.
+Gates are set per case in the suite file (`thresholds`): minimum F1 and critical-field
+accuracy, schema validity and the most silent errors allowed, per strategy or per profile
+(`profile.gate`). A case without the gate a run asks for is NOT GATED, and that fails too.
+To add a golden case, put the PDF in `data/`, its golden JSON in `evals/golden/` and an entry
+in a suite file, or save a Playground result as a case; it has no gates until someone checks
+the label and sets them. [EVALUATION](docs/EVALUATION.md) has the scoring rules.
 
 ### 4. Try a model without an API key (hand-off)
 
 The `handoff` provider writes each model request (prompt, schema, image crops) to
 `.agx_handoff/<id>/` and reads back an `answer.json` that a person or another agent writes.
-The answers behind the published figures are kept in [`evals/handoff/`](evals/handoff/), so
-every model row reproduces on a fresh clone without a model.
+The stand-in answers behind the published figures are kept in [`evals/handoff/`](evals/handoff/),
+so every stand-in row reproduces on a fresh clone without a model.
 
 ```sh
-uv run agx eval -c configs/handoff-cascade.yaml   # 1.000 on the scan, no silent errors (kept answers)
-uv run agx eval -c configs/handoff-hybrid.yaml --set vlm.model=claude-sonnet-5-5   # ≈ $17.30
+uv run agx eval -c configs/handoff-cascade.yaml   # replays the kept answers (gate `cascade`)
 uv run agx handoff -c configs/handoff-cascade.yaml --check   # exit 1 if a request is waiting
 ```
 
@@ -155,85 +187,24 @@ then keep the answers with `agx handoff -c configs/handoff-cascade.yaml --keep`.
 
 ### 5. Web app and API
 
-`make web && uv run agx serve` (or `docker compose up`) serves both on port 8000.
+`make web && uv run agx serve` (or `docker compose up`) serves both on port 8000: a
+**Playground** (one PDF through any profile, every value as a box on the page, save it as a
+case), **Evaluate** (a profile over a dataset, as a cancellable job), **Runs** (every run, by
+case and by field, any two compared), **Datasets** (cases, gates and labels, editable) and
+**Settings** (keys, folders, profiles; editable only from the server's machine).
 
-| Page | What it is for |
-|---|---|
-| **Playground** | Run one PDF through any profile: time, cost, the review queue, the agent diagram, every value as a box on the page; save the result as a labelled case |
-| **Evaluate** | Run a profile over a dataset as a job, with its progress; Cancel stops it on the server |
-| **Runs** | Every run: per-case F1, silent errors, time, cost and gates; each run by case, by field and its configuration; any two runs compared field by field |
-| **Datasets** | Each dataset's cases, gates, critical fields and pages; create, edit and delete datasets |
-| **Settings** | Which keys and secrets are set (masked), the folders, the profiles; editable only from the server's machine |
-
-The API is documented at `/api/docs`. Slow work goes through a bounded job queue:
-`POST /api/jobs` and `POST /api/eval` return a job id, `GET /api/jobs/{id}` its progress and
-result, `DELETE /api/jobs/{id}` cancels it. Set `AGX_API_TOKEN` and **every** `/api` route
-needs it (`/api/meta` and the docs included; only `/api/session`, `/api/health` and the web
-app's own files are open): `Authorization: Bearer <token>`, or the session cookie the web app gets once you
-enter the token ([DEPLOYMENT](docs/DEPLOYMENT.md#authentication)).
+The API is documented at `/api/docs`. Slow work goes through a bounded job queue (`POST
+/api/jobs`, `POST /api/eval`, then `GET /api/jobs/{id}`). With `AGX_API_TOKEN` set, every `/api`
+route needs it except `/api/session` and `/api/health`
+([DEPLOYMENT](docs/DEPLOYMENT.md#authentication)).
 
 ### 6. Change it
 
-Each recipe names the file to edit; `make check` (or `make check-py` without Node) then runs
-lint, types, tests and the gated evals.
-
-**Support another form.** A form's own code and data are one package under `forms/`:
-
-1. Copy `src/agentic_extractor/forms/aj_bell_bare_trust/` to a new folder beside it, and give
-   it its own package name and **template id** (`id:` in `template.yaml`, `template_id` in its
-   `FormContract`): a taken id is refused.
-2. Edit its `template.yaml`: the sections, printed labels, answer zones and tick boxes, plus
-   the measurements of its boxes (`defaults:`).
-3. Replace its JSON Schema, Pydantic model, business rules and issue codes, with what each
-   code means (`MEANINGS` in `codes.py`; a code without one is refused).
-4. Register it with `forms.register_form(forms.FormContract(...))` in its `__init__.py`; a
-   package under `forms/` is found on its own.
-5. For the BAML provider only, add its typed functions to `baml_src/`.
-
-What it cannot add without editing the core: a **new kind of value**. Field kinds are a fixed
-list (`Kind` in `core/records.py`); a new one also needs a normaliser in `NORMALIZERS`
-(`reading/normalize.py`), a comparison rule in `evaluation/compare.py` if it is an identifier,
-and, for a new way of reading the page (a template `kind:`), a branch in the rules extractor.
-The normaliser's UK defaults (country aliases, email domains) are generic settings too.
-
-`tests/integration/test_another_form.py` does all of this for a made-up one-page membership
-form (its PDF drawn by the test): template, schema, model, a rule with its code and meaning,
-registered, extracted by the unchanged pipeline and scored by a one-case suite. What is still
-AJ Bell's outside its package: `pipeline.template` defaults to `aj_bell_bare_trust` (set it in
-a profile), the bundled suite, golden files and profiles are this form's, the normaliser's
-defaults are British (postcodes, NI numbers, the known email domains, to which a near-miss
-domain is repaired: `jose@example.org` becomes `example.com`, logged), the BAML functions in
-`baml_src/` and the web app's sample PDFs. The Playground starts on the first case of the
-suite whose PDF is in the data folder.
-
-**Add an agent.**
-
-1. Subclass `agents.base.Agent`, set `name` and `role`, and write `run(state)`.
-2. Read and write `DocumentState`; raise a doubt with `self.issue(...)` (`reviewable=True`
-   sends the field to review) and leave the next agent a note with `self.tell(...)`.
-3. Add it to `ExtractionPipeline.plan`, the one place that lists what a strategy runs.
-4. Test it on a state built without a PDF (`tests/conftest.py:make_state`).
-
-**Add a model provider.** Implement `vlm.VlmClient.complete_json` (raise `VlmError` when a
-call fails), register it with `vlm.register_provider("name", vlm.Provider(build,
-has_credentials))`, and add its models to `vlm/prices.py`. `vlm.provider: name` selects it.
-
-**Add an OCR engine.** Implement `ocr_engines.OcrEngine.recognize` (and `cache_identity` if a
-setting changes what it reads) and decorate its factory with `@ocr_engines.register("name")`.
-
-**Extend it from another package.** Name the module that registers a provider, engine or form
-under `[project.entry-points."agentic_extractor.plugins"]` in your `pyproject.toml`
-(`my_plugin = "my_package.agx_plugin"`); it is loaded before the first registry lookup.
-
-**Add an issue code or a business rule.** A generic code goes in `IssueCode`
-(`core/records.py`), a form's own in its `codes.py`. If a confident model reading settles it,
-add it to `SETTLED_BY_REVIEW`; issues are withdrawn only through `DocumentState.retract` and
-`settle_reviewed`. A business rule is a function in the form's `rules.py` returning `Finding`s,
-in one of its rule tuples (`PERSON_RULES`, `TRUSTEE_RULES`, `BENEFICIARY_RULES`,
-`DOCUMENT_RULES`).
-
-**Change a prompt** in `resources/prompts/*.md` (the next run asks the model again), or **the
-web app** ([DEVELOPMENT](docs/DEVELOPMENT.md#the-web-app)).
+The recipes are in [DEVELOPMENT](docs/DEVELOPMENT.md#extending-the-python-package): **support
+another form** (one package under `forms/`, registered with `register_form`; a test drives a
+made-up form end to end), **add an agent** (`ExtractionPipeline.plan`), a **model provider**
+(`register_provider`), an **OCR engine** (`ocr_engines.register`), a **plug-in** from another
+package, an **issue code or business rule**, a **prompt**, or a page of the web app.
 
 ### Considerations
 
@@ -245,9 +216,10 @@ web app** ([DEVELOPMENT](docs/DEVELOPMENT.md#the-web-app)).
   machine other people use, set it, since "this machine" means every user on it. The Settings
   page keeps the folders it sets inside the project unless the server starts with
   `AGX_ALLOW_EXTERNAL_PATHS=1`.
-* **What the numbers can tell you.** Two labelled cases, labels transcribed by Claude,
-  thresholds tuned on the same form, model results from hand-off answers: they show the
-  pipelines work and how the trade-offs fall, not production accuracy.
+* **What the numbers can tell you.** Two labelled forms (labels transcribed by Claude) and
+  three synthetic re-fills of one of them; thresholds tuned on the scan; model results from
+  stand-in answers and one live run. They show the pipelines work and how the trade-offs
+  fall, not production accuracy.
 * **Identity data is never rewritten silently**: a repaired value loses confidence and, for
   names, is flagged for confirmation.
 * **Speed**: about 90 s of OCR per cold scan on an 8-core laptop (45 more with the
@@ -282,7 +254,9 @@ settles a field are in [docs/DESIGN.md](docs/DESIGN.md#agents-and-the-blackboard
 ## Evaluation
 
 The golden dataset ([`evals/golden/`](evals/golden/)) has 66 hand-labelled fields across two
-cases, with written evidence for non-obvious labels. Each field is scored by its kind
+cases, with written evidence for non-obvious labels, and three held-out re-fills of the scan
+whose golden files are exact by construction (`scripts/make_heldout.py`). Each field is scored
+by its kind
 (canonical NINO, postcode and sort code, dates, countries, case-insensitive text), and every
 case also reports latency, cost, the share of fields needing no person and **silent errors**.
 The method, the experiment log and the full model results are in
@@ -290,13 +264,17 @@ The method, the experiment log and the full model results are in
 
 **About the VLM paths.** The Anthropic, LiteLLM and BAML providers, and the `vlm` and `hybrid`
 strategies, are implemented and covered by tests against fake clients that check the exact
-request shape and response handling. They have **not** been run against a live model in this
-environment because no API key was available, so there are no live VLM scores here.
-`.github/workflows/llm-eval.yml` runs them on demand once an `ANTHROPIC_API_KEY` secret is set.
-The hand-off results above come from Claude Code subagents answering the recorded requests
+request shape and response handling. The Claude (Anthropic) path was run live once, on
+2026-11-21, for the `hybrid-cascade` profile: F1 1.000 on the scan with no silent errors,
+$26.50 per 1,000 forms (record in [`evals/live/`](evals/live/)). The LiteLLM and BAML paths
+were only tested against fake clients here. `.github/workflows/llm-eval.yml` runs the live
+eval on demand once an `ANTHROPIC_API_KEY` secret is set. The stand-in results above come from
+Claude Code subagents answering the recorded requests
 ([how](docs/EVALUATION.md#model-results-with-hand-off-answers)).
 
 ## Development
+
+The Makefile needs a POSIX shell: on Windows run `make` from Git Bash (or WSL).
 
 ```sh
 make install     # uv sync --all-extras && npm ci
@@ -305,17 +283,20 @@ make check-py    # the Python half only (no Node needed)
 make test-all    # including the 8-page OCR end-to-end test
 make baml        # regenerate the BAML client after editing baml_src/
 cd web && npm run dev     # the web app with hot reload on :5173, proxying /api to agx serve
+cd web && npm run dev:mock   # the web app on recorded API answers, no Python needed
 cd web && npm run e2e     # browser smoke test with axe, against a running agx serve
 ```
 
 Tests are in `tests/unit` (one file per module or agent) and `tests/integration` (both PDFs,
 the CLI, the API and its contract with the web app: `AGX_UPDATE_CONTRACT=1` re-records it).
-CI, CD and the live LLM eval are in [`.github/workflows/`](.github/workflows/); the code is
-walked through in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+CI, CD and the live LLM eval are configured in [`.github/workflows/`](.github/workflows/)
+(not yet run: this copy has no remote); the code is walked through in
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## What I would do next
 
-1. **Run the hybrid strategy live** and gate it in CI, recording the responses for replay.
+1. **Run the cascade live repeatedly**, on more forms, and gate it in CI, recording the
+   responses for replay: one run is not a distribution.
 2. **Grow the golden set** with more varied scans; Playground cases start a labelling loop.
 3. **Ensemble OCR**: per-field voting across engines, the validator as tie-breaker.
 4. **Calibrate confidence** on the golden set, so the review threshold is measured.

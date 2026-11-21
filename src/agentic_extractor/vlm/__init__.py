@@ -84,8 +84,14 @@ class Provider:
 _PROVIDERS: dict[str, Provider] = {}
 
 
-def register_provider(name: str, provider: Provider) -> None:
-    """Make ``vlm.provider: <name>`` use ``provider`` (replacing a built-in of that name)."""
+def register_provider(name: str, provider: Provider, *, replace: bool = False) -> None:
+    """Make ``vlm.provider: <name>`` use ``provider``. A name already taken (a built-in, or
+    another plug-in's) is an error unless ``replace`` is set, as for ``register_form``."""
+    if name in _PROVIDERS and not replace:
+        raise ValueError(
+            f"a VLM provider named {name!r} is already registered: give yours its own name, "
+            "or pass replace=True"
+        )
     _PROVIDERS[name] = provider
 
 
@@ -167,8 +173,10 @@ def _litellm_ready(config: VlmConfig) -> bool:
         return _key_in(config)
     if config.base_url:  # a local OpenAI-compatible / Ollama server needs no key
         return True
+    from agentic_extractor.vlm.litellm_client import import_litellm
+
     try:
-        import litellm
+        litellm = import_litellm()
     except ImportError:
         return False
     return bool(litellm.validate_environment(model=config.model).get("keys_in_environment"))

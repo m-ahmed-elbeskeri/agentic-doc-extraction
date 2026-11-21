@@ -12,6 +12,8 @@ Variable                  Default  Limits
 ``AGX_JOB_QUEUE``         50       jobs that may wait; past that, 429
 ``AGX_REPORTS_KEEP``      100      the eval runs the web app keeps; the oldest are deleted after
                                    a run (``agx eval`` runs and the baselines never are)
+``AGX_SESSION_HOURS``     12       how long a session cookie opens the API (with AGX_API_TOKEN)
+``AGX_PAGE_CACHE_MB``     64       rendered page images kept in memory to be shown again
 ========================  =======  ============================================================
 
 A value that is not a number, or not above zero, stops the server at start-up with a message
@@ -42,6 +44,8 @@ class Limits:
     job_workers: int = 2
     job_queue: int = 50
     reports_keep: int = 100
+    session_hours: float = 12.0
+    page_cache_mb: int = 64
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Limits:

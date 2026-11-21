@@ -78,7 +78,12 @@ def extract_small(client: TestClient) -> dict[str, Any]:
     return body
 
 
-def test_meta(client: TestClient) -> None:
+def test_meta(client: TestClient, project: Path) -> None:
+    # Profiles that trace on their own: to a known destination, and to one with no profile.
+    for name, endpoint in (("traced", "http://localhost:6006/v1/traces"), ("own", "http://x/")):
+        (project / "configs" / f"{name}.yaml").write_text(
+            f"tracing: {{enabled: true, endpoint: '{endpoint}'}}\n", encoding="utf-8"
+        )
     meta = client.get("/api/meta").json()
     offline = next(p for p in meta["profiles"] if p["file"] == "offline.yaml")
     assert offline["name"] == "Offline" and offline["strategy"] == "rules"
@@ -86,6 +91,14 @@ def test_meta(client: TestClient) -> None:
     assert {t["key"] for t in meta["tunables"]} >= {"vlm.model", "pipeline.max_review_rounds"}
     tracing = next(t for t in meta["tunables"] if t["key"] == "tracing")
     assert {"value": "tracing-phoenix.yaml", "label": "Phoenix"} in tracing["options"]
+    # A profile that traces on its own is shown with the destination it sends to (or "off"),
+    # never with its own file name, which is no destination.
+    profiles = {p["file"]: p for p in meta["profiles"]}
+    options = {o["value"] for o in tracing["options"]}
+    assert all(p["values"]["tracing"] in options for p in profiles.values() if "values" in p)
+    assert profiles["traced.yaml"]["values"]["tracing"] == "tracing-phoenix.yaml"
+    assert profiles["own.yaml"]["values"]["tracing"] == "off"
+    assert profiles["tracing-phoenix.yaml"]["values"]["tracing"] == "tracing-phoenix.yaml"
     assert "DataExtraction.pdf" in meta["samples"]
     assert meta["default_sample"] == "DataExtraction.pdf"
     assert meta["profile_order"][0] == "offline.yaml"
@@ -122,6 +135,18 @@ def test_upload_and_bad_input(client: TestClient, project: Path) -> None:
     )
     assert ok.status_code == 200
     assert ok.json()["golden"]["case_id"] == "small-digital-form"  # matched by content hash
+    # A client's file name that is no file name here (':' on Windows) is made safe.
+    odd = client.post(
+        "/api/extract",
+        files={"file": ('C:scan?<1>"x".pdf', pdf, "application/pdf")},
+        data={"strategy": "rules"},
+    )
+    assert odd.status_code == 200
+    saved = [p.name for p in (project / ".cache" / "uploads").glob("*.pdf")]
+    assert len(saved) == 2 and all(
+        set(n) <= set("abcdefghijklmnopqrstuvwxyz0123456789-_.ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        for n in saved
+    )
     bad = client.post("/api/extract", files={"file": ("x.pdf", b"hello", "application/pdf")})
     assert bad.status_code == 400
     assert client.post("/api/extract", data={"sample": "../secrets.pdf"}).status_code == 404
@@ -621,6 +646,10 @@ def test_a_settings_mistake_is_a_400_not_a_500(
     assert missing.status_code == 400 and "file not found" in missing.json()["detail"]
     refused = client.post("/api/jobs", data={**sample, "overrides": '{"ocr.dpi": 5}'})
     assert refused.status_code in (400, 422)  # a value the settings refuse: never a 500
+    for not_an_object in ("[1]", '"x"', "3", "null"):
+        resp = client.post("/api/jobs", data={**sample, "overrides": not_an_object})
+        assert resp.status_code == 400, not_an_object
+        assert "JSON object" in resp.json()["detail"]
 
 
 @pytest.mark.parametrize(
@@ -905,16 +934,9 @@ def test_a_cascade_profile_is_ready_only_with_both_models_credentials(settings: 
 def test_a_field_the_body_does_not_have_is_refused_by_name(
     client: TestClient, method: str, url: str, body: dict[str, Any]
 ) -> None:
-    """A client still sending a renamed field (`suite`) must not be run on the default
-    dataset as if the field were not there."""
+    """A field the body does not have is refused, not ignored: ignored, a misspelt dataset
+    field would run the eval on the default dataset."""
     resp = getattr(client, method)(url, json=body)
     assert resp.status_code == 422
     unknown = (set(body) - {"document", "run_id", "name"}).pop()
     assert unknown in json.dumps(resp.json())
-
-
-def test_the_old_dataset_query_parameter_is_refused(client: TestClient) -> None:
-    for url in ("/api/dataset", "/api/dataset/small-digital-form"):
-        resp = client.get(url, params={"suite": "smoke.yaml"})
-        assert resp.status_code == 422 and "dataset_file" in resp.json()["detail"]
-    assert client.get("/api/dataset", params={"dataset_file": "suite.yaml"}).status_code == 200

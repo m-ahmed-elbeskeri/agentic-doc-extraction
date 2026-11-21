@@ -1,0 +1,58 @@
+# Held-out cases: the scanned form re-filled with three other people's details, none of which
+# any threshold, rule or prompt was tuned on (scripts/make_heldout.py builds them).
+#
+# Synthetic: each located answer's ink is painted over and its new value written in a
+# handwriting-like font with jitter, so OCR reads it more easily than a real hand. Tick boxes,
+# titles, signatures, digit boxes and the answers the pipeline did not locate on the original
+# keep their original ink and values. They test whether the layout rules, normalisers and
+# checks carry over to unseen values, not handwriting OCR. Offline strategies only: no model
+# answers are kept for them.
+#
+# Gates: held at what each case measured when it was made (2026-11-21), so a regression fails;
+# they were not tuned on, and a better pipeline should beat them. `cross-check` is
+# configs/offline-crosscheck.yaml's gate.
+#
+#   agx eval --suite evals/heldout.yaml --strategy rules
+#   agx eval --suite evals/heldout.yaml -c configs/offline-crosscheck.yaml
+
+name: held-out
+description: The scanned form re-filled three times with unseen values (synthetic handwriting).
+
+critical_fields:
+  - "*.surname"
+  - "*.forenames"
+  - "*.date_of_birth"
+  - "*.national_insurance_number"
+  - "trustee_details[*].surname"
+  - "trustee_details[*].forenames"
+  - "trustee_details[*].date_of_birth"
+  - "trustee_details[*].national_insurance_number"
+  - "trust_registration_details.HMRC_unique_reference_number"
+  - "nominated_bank_account.*"
+  - "data_privacy_statement.*_consent"
+
+cases:
+  - id: heldout-patel
+    description: Re-filled with the Patel family's details (Ink Free).
+    input: ../data/heldout/heldout-patel.pdf
+    golden: golden/heldout/heldout-patel.golden.json
+    tags: [held-out, synthetic, scanned]
+    thresholds:
+      rules: {min_f1: 0.89, min_critical_accuracy: 0.94, require_schema_valid: true, max_silent_errors: 3}
+      cross-check: {min_f1: 0.89, min_critical_accuracy: 0.94, require_schema_valid: true, max_silent_errors: 0}
+  - id: heldout-okafor
+    description: Re-filled with the Okafor family's details (Segoe Print).
+    input: ../data/heldout/heldout-okafor.pdf
+    golden: golden/heldout/heldout-okafor.golden.json
+    tags: [held-out, synthetic, scanned]
+    thresholds:
+      rules: {min_f1: 0.97, min_critical_accuracy: 0.94, require_schema_valid: true, max_silent_errors: 1}
+      cross-check: {min_f1: 0.97, min_critical_accuracy: 0.94, require_schema_valid: true, max_silent_errors: 0}
+  - id: heldout-murphy
+    description: Re-filled with the Murphy family's details (Ink Free).
+    input: ../data/heldout/heldout-murphy.pdf
+    golden: golden/heldout/heldout-murphy.golden.json
+    tags: [held-out, synthetic, scanned]
+    thresholds:
+      rules: {min_f1: 0.90, min_critical_accuracy: 0.88, require_schema_valid: true, max_silent_errors: 2}
+      cross-check: {min_f1: 0.90, min_critical_accuracy: 0.88, require_schema_valid: true, max_silent_errors: 1}

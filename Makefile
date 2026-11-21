@@ -36,10 +36,12 @@ eval: ## offline golden-set eval with gates + regression check
 	$(UV) run agx eval --strategy rules --baseline evals/baselines/rules.json
 
 CHECK_DIR := evals/reports/check
-eval-gates: eval ## as CI: + cross-check and cascade gates, nothing waiting, output/ up to date
+eval-gates: eval ## as CI: + cross-check, cascade and held-out gates, nothing waiting, output/ up to date
 	$(UV) run agx eval -c configs/offline-crosscheck.yaml --out-dir $(CHECK_DIR)/cross-check
 	$(UV) run agx eval -c configs/handoff-cascade.yaml --out-dir $(CHECK_DIR)/cascade
 	$(UV) run agx handoff -c configs/handoff-cascade.yaml --check
+	$(UV) run agx eval --suite evals/heldout.yaml --strategy rules --out-dir $(CHECK_DIR)/heldout
+	$(UV) run agx eval --suite evals/heldout.yaml -c configs/offline-crosscheck.yaml --out-dir $(CHECK_DIR)/heldout-cross-check
 	$(UV) run agx extract data/DataExtraction.pdf -s rules -o $(CHECK_DIR)/DataExtraction.json -r $(CHECK_DIR)/DataExtraction.report.json
 	$(UV) run python scripts/check_output.py $(CHECK_DIR)/DataExtraction.json $(CHECK_DIR)/DataExtraction.report.json
 	$(UV) run agx extract data/DataExtraction.pdf -c configs/handoff-cascade.yaml -o $(CHECK_DIR)/cascade.json -r $(CHECK_DIR)/cascade.report.json
@@ -69,7 +71,7 @@ docker: ## build the image
 	docker build -t agentic-extractor .
 
 docker-run: ## run the web app from the image (on this machine only: 127.0.0.1:8000)
-	docker run --rm -p 127.0.0.1:8000:8000 -e ANTHROPIC_API_KEY -e AGX_API_TOKEN agentic-extractor
+	docker run --rm -p 127.0.0.1:8000:8000 -e AGX_INSECURE=1 -e ANTHROPIC_API_KEY -e AGX_API_TOKEN agentic-extractor
 
 check: lint typecheck test eval-gates ## what CI runs, except docker, the slow OCR test and the browser e2e
 

@@ -42,6 +42,9 @@ Environment variables the CLI and server read:
 | `AGX_CONFIG` | the default profile (`agx serve -c` sets it) |
 | `AGX_MAX_UPLOAD_MB`, `AGX_MAX_PAGES`, `AGX_MAX_IMAGE_MB` | the largest upload (50 MB), the most pages a document may have (50) and the page images a run may hold (2048 MB: pages x `ocr.dpi`); larger ones get 413. Read once at start-up |
 | `AGX_UPLOAD_KEEP_DAYS` | how long uploads are kept (7 days) |
+| `AGX_PAGE_CACHE_MB` | rendered page images the web app keeps in memory (64 MB) |
+| `AGX_SESSION_HOURS`, `AGX_COOKIE_SECURE` | how long a session cookie lasts (12 h); `1` marks it Secure behind a TLS proxy |
+| `AGX_INSECURE` | `1`: `agx serve --host 0.0.0.0` starts without a token (the container's loopback-only setups set it) |
 | `AGX_JOB_WORKERS`, `AGX_JOB_QUEUE` | jobs run at once (2), and how many may wait |
 | `AGX_REPORTS_KEEP` | the eval runs the web app keeps in the reports folder (100); older ones are deleted after a run |
 | `AGX_API_TOKEN`, `AGX_ALLOWED_HOSTS`, `AGX_ENV_EDIT` | the API token, host names the server answers besides localhost, whether Settings may edit ([DEPLOYMENT](DEPLOYMENT.md#authentication)) |
@@ -68,7 +71,7 @@ model, and the escalation model is priced as itself. `vlm.price_input_per_mtok` 
 `vlm.price_output_per_mtok` (and the `escalate_` pair) override the table: the local Ollama
 profiles set `0`. A model in neither is reported as "unpriced", never at another model's price.
 Hand-off runs estimate tokens from what was sent and returned and have no thinking tokens, so
-their costs are lower bounds.
+their costs are lower bounds: the one live cascade run cost 2.9 times its estimate.
 
 ## The form
 

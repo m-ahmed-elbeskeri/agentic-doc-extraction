@@ -16,6 +16,7 @@ import { messageOf } from "../../lib/format";
 import { defaultDataset } from "../../lib/lookups";
 import { href } from "../../lib/routes";
 import { slugify } from "../../lib/slugify";
+import { usePlaygroundStore } from "../../session/playgroundStore";
 import styles from "./SaveCase.module.css";
 
 /** A case id suggested from a file name: "Donor Form 2.pdf" -> "donor-form-2". */
@@ -68,7 +69,9 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [caseId, setCaseId] = useState(() => suggestCaseId(result.filename));
   const [description, setDescription] = useState("");
-  const [saved, setSaved] = useState<NewCaseResult | null>(null);
+  // Kept in the store, so the confirmation is still there after a visit to another page.
+  const store = usePlaygroundStore();
+  const [saved, setSaved] = useState<NewCaseResult | null>(() => store.savedCase(result.run_id));
   const dataset = picked ?? defaultDataset(datasets);
 
   const saving = useAction(async (into: string) => {
@@ -78,7 +81,9 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
       case_id: caseId.trim(),
       description: description.trim(),
     };
-    setSaved(await api.addCase({ ...body, run_id: result.run_id }));
+    const done = await api.addCase({ ...body, run_id: result.run_id });
+    store.markSaved(result.run_id, done);
+    setSaved(done);
     invalidateDatasets();
     show(false);
   });

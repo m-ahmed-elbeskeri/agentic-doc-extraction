@@ -16,120 +16,21 @@ field type would convert it, is read as a YAML scalar: ``0.5``, ``0``, ``true`` 
 
 from __future__ import annotations
 
-import ipaddress
+import logging
 import os
-import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, get_args, get_origin
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from agentic_extractor.environment import project_root
+
+log = logging.getLogger(__name__)
 
 ENV_PREFIX = "AGX__"
 ENV_CONFIG_FILE = "AGX_CONFIG"
-TOKEN_VAR = "AGX_API_TOKEN"  # noqa: S105  (the variable's name, not a token)
-LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "[::1]")  # this machine, as a Host header names it
-DOTENV_LINE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
-
-
-def is_loopback(host: str) -> bool:
-    """Whether ``host`` (an address or ``localhost``) is this machine only."""
-    if host == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host.strip("[]")).is_loopback
-    except ValueError:  # a host name: it may resolve to any interface
-        return False
-
-
-def project_root() -> Path:
-    """Where the project's folders are (configs/, evals/, data/): ``$AGX_PROJECT_ROOT``, else
-    the first of the current folder and the source checkout that has ``evals/suite.yaml``."""
-    if env := os.environ.get("AGX_PROJECT_ROOT"):
-        return Path(env).resolve()
-    for candidate in (Path.cwd(), Path(__file__).resolve().parents[2]):
-        if (candidate / "evals" / "suite.yaml").exists():
-            return candidate
-    return Path.cwd()
-
-
-def resolve_paths(given: Settings, root: Path) -> Settings:
-    """A copy of ``given`` with its relative folders (the OCR and response caches, the hand-off
-    folders) made absolute under the project ``root``: they belong to the project, whatever
-    folder the CLI or the server was started from. Used by both."""
-    settings = given.model_copy(deep=True)
-
-    def under_root(value: str) -> str:
-        path = Path(value).expanduser()
-        return str(path if path.is_absolute() else root / path)
-
-    for section in (settings.ocr, settings.vlm):
-        if section.cache_dir:
-            section.cache_dir = under_root(section.cache_dir)
-    settings.vlm.handoff_dir = under_root(settings.vlm.handoff_dir)
-    settings.vlm.handoff_answers = [under_root(p) for p in settings.vlm.handoff_answers]
-    return settings
-
-
-def shown_paths(dump: dict[str, Any], root: Path) -> dict[str, Any]:
-    """A settings dump (``model_dump(mode="json")``) with the folders :func:`resolve_paths`
-    made absolute shown relative to the project ``root`` again, where they are inside it: a run
-    report does not carry the machine's own folder names."""
-
-    def shown(value: Any) -> Any:
-        if not isinstance(value, str):
-            return value
-        path = Path(value)
-        if path.is_absolute() and path.is_relative_to(root):
-            return path.relative_to(root).as_posix()
-        return value
-
-    out = {k: dict(v) if isinstance(v, dict) else v for k, v in dump.items()}
-    for section, key in (("ocr", "cache_dir"), ("vlm", "cache_dir"), ("vlm", "handoff_dir")):
-        if isinstance(out.get(section), dict) and key in out[section]:
-            out[section][key] = shown(out[section][key])
-    if isinstance(out.get("vlm"), dict) and isinstance(out["vlm"].get("handoff_answers"), list):
-        out["vlm"]["handoff_answers"] = [shown(p) for p in out["vlm"]["handoff_answers"]]
-    return out
-
-
-def read_dotenv(path: Path) -> dict[str, str]:
-    """The ``KEY=value`` lines of a ``.env`` file (``export`` and quotes allowed, ``#`` a
-    comment); empty if there is none."""
-    values: dict[str, str] = {}
-    if not path.exists():
-        return values
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.lstrip().startswith("#"):
-            continue
-        if m := DOTENV_LINE.match(line):
-            raw = m.group(2)
-            if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "'\"":
-                raw = raw[1:-1]
-            values[m.group(1)] = raw
-    return values
-
-
-def load_dotenv(path: Path) -> list[str]:
-    """Load ``KEY=value`` lines into ``os.environ`` without overriding what is already set
-    (the CLI and the server both read the project's ``.env``); the names loaded."""
-    loaded = []
-    for name, value in read_dotenv(path).items():
-        if name not in os.environ:
-            os.environ[name] = value
-            loaded.append(name)
-    return loaded
-
-
-def default_suite() -> Path:
-    """The eval suite when none is named: ``$AGX_SUITE`` (relative to the project root, as
-    the server reads it), else the project's ``evals/suite.yaml``."""
-    root = project_root()
-    path = Path(os.environ.get("AGX_SUITE") or "evals/suite.yaml").expanduser()
-    return path if path.is_absolute() else root / path
-
-
 Strategy = Literal["auto", "rules", "vlm", "hybrid"]
 RunStrategy = Literal["rules", "vlm", "hybrid"]  # what "auto" resolves to for a run
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
@@ -443,8 +344,36 @@ def _nested(keys: list[str], value: Any) -> dict[str, Any]:
 
 
 class ConfigError(ValueError):
-    """A mistake in the settings given (a malformed --set, a config file that is not a mapping):
-    the user's to fix, so the CLI reports it in one line."""
+    """A mistake in what the user gave (a malformed --set, a profile, dataset or template file
+    that does not load): theirs to fix, so the CLI reports it in one line and the API as a 400.
+    Each loader turns its own failures into one, naming the file; any other exception is a bug.
+    """
+
+
+class SettingsRefused(ConfigError):
+    """Values the settings model refuses (the API answers 422)."""
+
+
+class MissingFile(ConfigError, FileNotFoundError):
+    """A file the user named that is not there."""
+
+
+def validation_summary(exc: ValidationError, what: str = "the settings") -> str:
+    """A pydantic error in one line, without the values given (they may be secrets)."""
+    first = exc.errors(include_input=False, include_url=False)[0]
+    where = ".".join(str(part) for part in first["loc"]) or "$"
+    return f"{where}: {first['msg']} ({exc.error_count()} problem(s) in {what})"
+
+
+def read_yaml(path: Path, what: str) -> Any:
+    """A YAML file the user named: :class:`MissingFile` if it is not there, :class:`ConfigError`
+    naming it if it is not YAML."""
+    if not path.is_file():
+        raise MissingFile(f"file not found: {path}")
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"{what} {path} is not valid YAML: {str(exc).splitlines()[0]}") from exc
 
 
 def _scalar(raw: str) -> Any:
@@ -516,11 +445,18 @@ def load_settings(
     overrides: Mapping[str, Any] | Iterable[str] | None = None,
     environ: Mapping[str, str] | None = None,
 ) -> Settings:
+    """The settings: defaults, then the profile (``config_path``, else ``$AGX_CONFIG``, which
+    like every folder setting is relative to the project root), then ``AGX__`` variables, then
+    ``overrides``. Any mistake in them is a :class:`ConfigError` naming where it is."""
     environ = os.environ if environ is None else environ
     data: dict[str, Any] = {}
-    path = config_path or environ.get(ENV_CONFIG_FILE)
-    if path:
-        loaded = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    path: Path | None = Path(config_path) if config_path else None
+    if path is None and (named := environ.get(ENV_CONFIG_FILE)):
+        given = Path(named).expanduser()
+        path = given if given.is_absolute() else project_root() / given
+        log.info("profile from %s: %s", ENV_CONFIG_FILE, path)
+    if path is not None:
+        loaded = read_yaml(path, "profile") or {}
         if not isinstance(loaded, dict):
             raise ConfigError(f"config file {path} must contain a mapping")
         data = deep_merge(data, loaded)
@@ -531,4 +467,8 @@ def load_settings(
         else:
             extra = _typed_for_mappings(Settings, parse_overrides(overrides))
         data = deep_merge(data, extra)
-    return Settings.model_validate(data)
+    try:
+        return Settings.model_validate(data)
+    except ValidationError as exc:
+        what = f"the settings (profile {path.name})" if path is not None else "the settings"
+        raise SettingsRefused(validation_summary(exc, what)) from exc

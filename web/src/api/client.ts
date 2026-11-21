@@ -1,7 +1,7 @@
 import { apiFetch } from "./auth";
 import { ApiError, get, send, sendRaw } from "./http";
 import type { PollOptions } from "./pollJob";
-import { cancelJob, followJob, pollJob } from "./pollJob";
+import { cancelJob, EVAL_TIMEOUT_MS, EXTRACT_TIMEOUT_MS, followJob, pollJob } from "./pollJob";
 import type {
   Dataset,
   DatasetDeleted,
@@ -65,20 +65,19 @@ const datasetQ = (file?: string | null) => (file ? `?dataset_file=${encodeURICom
 
 export const api = {
   meta: (signal?: AbortSignal) => get<Meta>("/api/meta", signal),
-  /** Queue an extraction (POST /api/jobs) and follow the job until it finishes (pollJob): a long
-   *  scan never rides on one request. A cold scan takes about two minutes, so the default
-   *  timeout leaves room for a queue. */
+  /** Queue an extraction (POST /api/jobs) and follow the job until it finishes (pollJob), so a
+   *  long scan never rides on one request. */
   extractJob: (opts: ExtractOptions, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
     pollJob<ExtractResponse>(
       (signal) => apiFetch("/api/jobs", { method: "POST", body: extractForm(opts), signal }),
       onUpdate,
-      { timeoutMs: 15 * 60_000, ...poll },
+      { timeoutMs: EXTRACT_TIMEOUT_MS, ...poll },
     ),
   /** Queue an evaluation (POST /api/eval: 400 for an unknown case, 429 when the queue is full)
-   *  and follow it to its run. Each case can take minutes, so it waits up to two hours. */
+   *  and follow it to its run. */
   evaluateJob: (body: EvalRequest, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
     pollJob<EvalResult>((signal) => sendRaw("POST", "/api/eval", body, signal), onUpdate, {
-      timeoutMs: 2 * 3_600_000,
+      timeoutMs: EVAL_TIMEOUT_MS,
       ...poll,
     }),
   /** Ask a job to stop (DELETE /api/jobs/{id}): a queued one is cancelled at once, a running one
@@ -102,9 +101,9 @@ export const api = {
   /** Follow an extraction or an evaluation queued before (a reload interrupted it) to its result,
    *  as the calls above do, in the app's words. */
   followExtractJob: (id: string, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
-    followJob<ExtractResponse>(id, onUpdate, { timeoutMs: 15 * 60_000, ...poll }),
+    followJob<ExtractResponse>(id, onUpdate, { timeoutMs: EXTRACT_TIMEOUT_MS, ...poll }),
   followEvalJob: (id: string, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
-    followJob<EvalResult>(id, onUpdate, { timeoutMs: 2 * 3_600_000, ...poll }),
+    followJob<EvalResult>(id, onUpdate, { timeoutMs: EVAL_TIMEOUT_MS, ...poll }),
   env: (signal?: AbortSignal) => get<EnvState>("/api/env", signal),
   setEnv: (name: string, value: string | null, persist: boolean) =>
     send<EnvState>("PUT", `/api/env/${encodeURIComponent(name)}`, { value, persist } satisfies EnvEdit),

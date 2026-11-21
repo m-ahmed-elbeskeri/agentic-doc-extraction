@@ -76,19 +76,6 @@ class Job:
     stop: threading.Event = field(default_factory=threading.Event, repr=False)
     _task: Future[None] | None = field(default=None, repr=False)  # the worker's run of it
 
-    @property
-    def exception(self) -> BaseException | None:
-        """What the job failed with, once it has finished (None while it runs, or if it worked)."""
-        return self.outcome.exception(timeout=0) if self.outcome.done() else None
-
-    def wait(self, timeout: float | None = None) -> bool:
-        """Block until the job has finished; False if ``timeout`` ran out first."""
-        try:
-            self.outcome.exception(timeout=timeout)
-        except TimeoutError:
-            return False
-        return True
-
     def summary(self, position: int | None) -> dict[str, Any]:
         """Everything but the result, which can be large."""
         now = time.time()

@@ -10,10 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
+from agentic_extractor.config import ConfigError, read_yaml, validation_summary
 from agentic_extractor.files import write_text_atomic
 
 
@@ -62,8 +63,12 @@ class Suite(BaseModel):
 
     @classmethod
     def load(cls, path: str | Path) -> Suite:
+        """A dataset (suite) file; :class:`ConfigError` naming it if it does not load."""
         path = Path(path)
-        suite = cls.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+        try:
+            suite = cls.model_validate(read_yaml(path, "dataset"))
+        except ValidationError as exc:
+            raise ConfigError(f"dataset {path}: {validation_summary(exc, 'the dataset')}") from exc
         base = path.parent
         for case in suite.cases:
             case.input = (base / case.input).resolve()

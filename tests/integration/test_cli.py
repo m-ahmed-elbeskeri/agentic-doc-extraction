@@ -247,17 +247,24 @@ def test_serve_on_another_interface_needs_a_token_or_insecure(
     """``--host 0.0.0.0`` puts an unauthenticated API on the network: refused unless asked."""
     import uvicorn
 
-    from agentic_extractor.config import is_loopback
+    from agentic_extractor.environment import is_loopback
 
     served: list[str] = []
     monkeypatch.setattr(uvicorn, "run", lambda *a, **k: served.append(k["host"]))
     monkeypatch.delenv("AGX_API_TOKEN", raising=False)
-    assert main(["serve", "--host", "0.0.0.0"]) == 2
+    monkeypatch.delenv("AGX_INSECURE", raising=False)
+    # The container's own command: refused unless its setup says the port is loopback-only.
+    assert main(["serve", "--host", "0.0.0.0", "--port", "8000"]) == 2
     assert "AGX_API_TOKEN" in capsys.readouterr().err and not served
-    assert main(["serve", "--host", "0.0.0.0", "--insecure"]) == 0  # as in the container
+    monkeypatch.setenv("AGX_INSECURE", "0")
+    assert main(["serve", "--host", "0.0.0.0"]) == 2
+    monkeypatch.setenv("AGX_INSECURE", "1")  # as docker-compose.yml and `make docker-run` set
+    assert main(["serve", "--host", "0.0.0.0"]) == 0
+    monkeypatch.delenv("AGX_INSECURE")
+    assert main(["serve", "--host", "0.0.0.0", "--insecure"]) == 0
     monkeypatch.setenv("AGX_API_TOKEN", "a-token")
     assert main(["serve", "--host", "192.168.1.5"]) == 0
-    assert served == ["0.0.0.0", "192.168.1.5"]
+    assert served == ["0.0.0.0", "0.0.0.0", "192.168.1.5"]
     assert all(map(is_loopback, ["127.0.0.1", "localhost", "::1", "[::1]", "127.0.0.2"]))
     assert not any(map(is_loopback, ["0.0.0.0", "192.168.1.5", "example.com"]))
 
@@ -292,3 +299,20 @@ def test_relative_folders_are_the_projects_wherever_agx_runs(
     assert main([*args, "-o", str(tmp_path / "out.json"), "-r", str(report)]) == 0
     shown = json.loads(report.read_text(encoding="utf-8"))["config"]
     assert shown["ocr"]["cache_dir"] == ".cache/ocr"
+
+
+def test_the_cli_says_which_profile_agx_config_chose(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("AGX_CONFIG", "configs/offline.yaml")
+    monkeypatch.chdir(tmp_path)  # not the project: AGX_CONFIG is the project's
+    assert main(["config"]) == 0
+    assert "profile: configs/offline.yaml (from AGX_CONFIG)" in capsys.readouterr().err
+
+
+def test_a_missing_input_is_one_line_not_a_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["extract", str(tmp_path / "nope.pdf"), *offline(tmp_path)]) == 2
+    assert capsys.readouterr().err.strip().startswith("error: file not found:")
+    assert main(["extract", str(tmp_path / "nope.pdf"), "-o", str(tmp_path / "no" / "x.json")]) == 2

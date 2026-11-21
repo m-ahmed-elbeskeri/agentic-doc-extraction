@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -331,6 +332,10 @@ def test_a_registered_provider_is_used_and_an_unknown_one_refused() -> None:
 
     vlm.register_provider("echo", vlm.Provider(lambda cfg: Echo(), lambda cfg: True))
     try:
+        with pytest.raises(ValueError, match="already registered"):
+            vlm.register_provider("echo", vlm.Provider(lambda cfg: Echo(), lambda cfg: True))
+        with pytest.raises(ValueError, match="already registered"):  # a built-in too
+            vlm.register_provider("anthropic", vlm.Provider(lambda cfg: Echo(), lambda cfg: True))
         config = VlmConfig(provider="echo", cache_dir=None)
         assert vlm.credentials_available(config)
         assert vlm.create_vlm_client(config).complete_json(REQUEST).data == {
@@ -422,3 +427,15 @@ def test_a_lazy_client_builds_the_registered_provider_once_on_first_use(tmp_path
         assert list((tmp_path / "cache").rglob("*.json"))
     finally:
         vlm._PROVIDERS.pop("stub")
+
+
+def test_litellm_is_imported_without_loading_a_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LiteLLM's default mode loads the current folder's .env on import (API keys and all)."""
+    from agentic_extractor.vlm.litellm_client import import_litellm
+
+    monkeypatch.delenv("LITELLM_MODE", raising=False)
+    import_litellm()
+    assert os.environ["LITELLM_MODE"] == "PRODUCTION"
+    monkeypatch.setenv("LITELLM_MODE", "DEV")  # a choice made outside is kept
+    import_litellm()
+    assert os.environ["LITELLM_MODE"] == "DEV"

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agentic_extractor.config import Settings
+from agentic_extractor.config import MissingFile, Settings
 from agentic_extractor.core.schema import validate_document
 from agentic_extractor.core.state import RunStopped
 from agentic_extractor.evaluation.compare import (
@@ -108,12 +108,12 @@ def load_baseline(path: str | Path | None) -> dict[str, dict[str, str]]:
     """``{case_id: {path: status}}`` from a previous ``SuiteResult.to_dict()`` dump.
 
     No path: no regression check. A path that does not exist is a mistake (a renamed baseline
-    would otherwise switch CI's check off without a word): FileNotFoundError.
+    would otherwise switch CI's check off without a word): :class:`MissingFile`.
     """
     if not path:
         return {}
     if not Path(path).is_file():
-        raise FileNotFoundError(f"baseline {path} does not exist")
+        raise MissingFile(f"baseline {path} does not exist")
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     return {case["id"]: {f["path"]: f["status"] for f in case["fields"]} for case in data["cases"]}
 

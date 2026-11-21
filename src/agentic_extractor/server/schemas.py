@@ -1,7 +1,7 @@
 """Request bodies of the JSON API.
 
-Each refuses a field it does not have (422 naming it): a client still sending a renamed field
-(``suite`` for ``dataset_file``) must not have it ignored, and run on the default dataset.
+Each refuses a field it does not have (422 naming it): a misspelt field ignored would leave
+its setting at the default without a word (an eval of the default dataset, say).
 """
 
 from __future__ import annotations

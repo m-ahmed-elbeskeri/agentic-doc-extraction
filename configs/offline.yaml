@@ -1,4 +1,4 @@
-# Fully offline, deterministic, no API key: what CI runs on every push.
+# Fully offline, deterministic, no API key: what the `rules` gate (make eval-gates, CI) runs.
 profile:
   name: Offline
   description: >-

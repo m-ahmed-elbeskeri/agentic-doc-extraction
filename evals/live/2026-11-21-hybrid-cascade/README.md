@@ -1,0 +1,1 @@
+One live run of `agx eval -c configs/hybrid-cascade.yaml` against the Anthropic API (Haiku 5.5 reviewing, Sonnet 5.5 escalating), on a clean clone of commit c44a9e6, on 2026-11-21. A single run, kept as a record: no gate or test reads it.

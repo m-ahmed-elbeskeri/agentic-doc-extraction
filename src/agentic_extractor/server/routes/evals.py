@@ -20,7 +20,7 @@ from fastapi import APIRouter, HTTPException, Request
 from agentic_extractor.agents.ocr import usable_text_layer
 from agentic_extractor.config import OcrConfig, Settings
 from agentic_extractor.evaluation import Suite, run_suite, write_reports
-from agentic_extractor.evaluation.history import current_names, find_run, list_runs, prune_runs
+from agentic_extractor.evaluation.history import find_run, list_runs, prune_runs
 from agentic_extractor.pipeline import ExtractionPipeline
 from agentic_extractor.reading.pdf import PdfDocument
 from agentic_extractor.server.context import Ctx, user_mistake
@@ -106,7 +106,7 @@ def eval_run(name: str, ctx: Ctx) -> dict[str, Any]:
     if path is None:
         raise HTTPException(404, f"unknown run {name!r}")
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return {"name": name, **current_names(data)}
+    return {"name": name, **data}
 
 
 @router.get("/runs/{name}/cases/{case_id}", response_model=CaseReport)

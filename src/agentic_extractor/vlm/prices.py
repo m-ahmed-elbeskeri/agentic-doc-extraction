@@ -6,7 +6,8 @@ price with it. ``vlm.price_*_per_mtok`` set in a profile override the table (a l
 is free: 0); a model that is in neither is reported as "unpriced", never at another's price.
 
 Costs are estimates from token counts: thinking tokens are billed as output but a hand-off
-answer has none, so the published hand-off figures are lower bounds (docs/EVALUATION.md).
+answer has none, so the published hand-off figures are lower bounds: the one live cascade run
+cost 2.9 times its estimate (docs/EVALUATION.md, experiment 21).
 """
 
 from __future__ import annotations

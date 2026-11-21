@@ -1,4 +1,4 @@
-"""The README's "Change it" guide names real code: each name it points developers to exists."""
+"""The docs a developer reads name real code, and say nothing stale about the API token."""
 
 from __future__ import annotations
 
@@ -8,9 +8,13 @@ from pathlib import Path
 
 import pytest
 
-README = (Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+_ROOT = Path(__file__).resolve().parents[2]
+# What a developer reads to use or extend it: the README and the tour of the code.
+README = "\n".join(
+    (_ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/DEVELOPMENT.md")
+)
 
-# (module, attribute path) for every API the README tells a developer to use or extend.
+# (module, attribute path) for every API the README or DEVELOPMENT.md tells a developer to use.
 NAMED = [
     ("agentic_extractor.vlm", "register_provider"),
     ("agentic_extractor.vlm", "Provider"),
@@ -38,7 +42,7 @@ def test_the_readme_names_code_that_exists(module: str, attribute: str) -> None:
     for part in attribute.split("."):
         target = getattr(target, part)
     assert attribute.rsplit(".", maxsplit=1)[-1] in README, (
-        f"{attribute} is no longer in the README"
+        f"{attribute} is not in the README or docs/DEVELOPMENT.md"
     )
 
 
@@ -74,7 +78,7 @@ def test_docstring_cross_references_name_code_that_exists() -> None:
     assert not broken, broken
 
 
-# How the API token used to work (/api/meta was open): text saying so is now wrong.
+# Every API route but /api/session and /api/health needs the token: no text may say otherwise.
 _STALE = re.compile(
     r"(but|except|only)\s+(``|`)?(GET\s+)?/api/meta|/api/meta(``|`)?\s+(stays|is)\s+open",
     re.IGNORECASE,

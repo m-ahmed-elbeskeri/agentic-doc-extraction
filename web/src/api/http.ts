@@ -26,6 +26,11 @@ function detailText(detail: unknown): string | null {
   return typeof message === "string" ? message : JSON.stringify(detail);
 }
 
+/** The API could not be reached: no answer at all, or a proxy's 502-504 for a server that is
+ *  down, restarting or overloaded. Anything else (404, 500) is the server's real answer. */
+export const isUnreachable = (e: unknown): boolean =>
+  e instanceof TypeError || (e instanceof ApiError && [502, 503, 504].includes(e.status));
+
 const codeOf = (detail: unknown): string | undefined => {
   const code = typeof detail === "object" && detail !== null ? (detail as { code?: unknown }).code : undefined;
   return typeof code === "string" ? code : undefined;

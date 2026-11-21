@@ -21,10 +21,10 @@ from typing import Annotated, Any
 
 import yaml
 from fastapi import Depends, HTTPException, Request
-from pydantic import ValidationError
 
-from agentic_extractor.config import ENV_CONFIG_FILE, Settings, load_settings, resolve_paths
+from agentic_extractor.config import ENV_CONFIG_FILE, Settings, load_settings
 from agentic_extractor.evaluation import Suite
+from agentic_extractor.folders import resolve_paths
 from agentic_extractor.forms import FormContract, form_contract, load_template
 from agentic_extractor.mistakes import USER_MISTAKES, http_status, one_line
 from agentic_extractor.pipeline import ExtractionResult
@@ -32,6 +32,7 @@ from agentic_extractor.registries import check_settings
 from agentic_extractor.server.env import path_from_env, resolve
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import Limits
+from agentic_extractor.server.pages import PageCache
 from agentic_extractor.server.tunables import nest_tunables
 
 MAX_RUNS = 16
@@ -74,6 +75,7 @@ class AppContext:
     jobs: JobQueue
     runs: RunStore = field(default_factory=RunStore)
     limits: Limits = field(default_factory=Limits)  # read once at start-up (server/limits.py)
+    pages: PageCache = field(default_factory=lambda: PageCache(Limits().page_cache_mb * 2**20))
 
     # ------------------------------------------------------------------ folders
     @property
@@ -145,11 +147,9 @@ class AppContext:
             overrides.setdefault("pipeline", {})["strategy"] = strategy
         if model:
             overrides.setdefault("vlm", {})["model"] = model
-        try:
+        try:  # a refused setting (422), a profile that is not a mapping, a missing AGX_CONFIG
             settings = load_settings(path, overrides)
-        except ValidationError as exc:  # one line, without the values given (they may be secrets)
-            raise HTTPException(422, one_line(exc)) from exc
-        except USER_MISTAKES as exc:  # a profile that is not a mapping, a missing AGX_CONFIG
+        except USER_MISTAKES as exc:
             raise user_mistake(exc) from exc
         return resolve_paths(check_settings(settings), self.root)
 

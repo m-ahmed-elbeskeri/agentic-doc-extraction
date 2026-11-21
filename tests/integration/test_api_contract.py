@@ -68,8 +68,10 @@ ISO_TIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
     """A throwaway copy of the project data, as in test_server.py."""
+    # Not the held-out set: its PDFs are not copied, and the recorded listings stay the same.
+    skip = shutil.ignore_patterns("reports", "heldout*")
     for name in ("configs", "evals"):
-        shutil.copytree(ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("reports"))
+        shutil.copytree(ROOT / name, tmp_path / name, ignore=skip)
     (tmp_path / "data").mkdir()
     shutil.copy(ROOT / "data" / SMALL, tmp_path / "data")
     shutil.copy(ROOT / "data" / "DataExtraction.pdf", tmp_path / "data")

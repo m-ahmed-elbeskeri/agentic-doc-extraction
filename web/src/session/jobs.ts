@@ -3,10 +3,11 @@ import { createContext, useContext } from "react";
 import { invalidate } from "../api/cache";
 import type { EvalRequest, ExtractOptions } from "../api/client";
 import { api, ApiError } from "../api/client";
+import type { JobErrorCode } from "../api/pollJob";
 import { lostJob } from "../api/pollJob";
 import { queries } from "../api/queries";
 import type { EvalResult, ExtractResponse, JobStatus, Strategy } from "../api/types";
-import { readSession, writeSession } from "../lib/storage";
+import { isRecord, readSession, writeSession } from "../lib/storage";
 import { STORAGE_KEYS } from "../lib/storageKeys";
 import type { Task, TaskIO } from "./task";
 import { createTask } from "./task";
@@ -24,10 +25,24 @@ type Kind = "extraction" | "evaluation";
 /** The jobs being followed, kept for this tab, so a reload picks them up again. An uploaded file
  *  cannot be kept, and need not be: a job already queued has it. */
 const FOLLOWED = STORAGE_KEYS.jobs;
-type FollowedJobs = Partial<Record<Kind, { id: string; args: unknown }>>;
-const followedJobs = (): FollowedJobs => readSession<FollowedJobs>(FOLLOWED) ?? {};
+const FOLLOWED_VERSION = 1;
+interface FollowedJobs {
+  extraction?: { id: string; args: ExtractionArgs };
+  evaluation?: { id: string; args: EvalRequest };
+}
+// What is read back is checked as far as the page shows it: a resumed job runs with its own settings.
+const maybe = (v: unknown, type: "string" | "object") => v === undefined || v === null || typeof v === type;
+const isExtractionArgs = (v: unknown): v is ExtractionArgs =>
+  isRecord(v) && isRecord(v.opts) && maybe(v.opts.profile, "string") && maybe(v.strategy, "string");
+const isEvalRequest = (v: unknown): v is EvalRequest =>
+  isRecord(v) && maybe(v.dataset_file, "string") && maybe(v.profile, "string") && maybe(v.label, "string");
+const isFollowed = (v: unknown, isArgs: (args: unknown) => boolean) =>
+  v === undefined || (isRecord(v) && typeof v.id === "string" && isArgs(v.args));
+const isFollowedJobs = (v: unknown): v is FollowedJobs =>
+  isRecord(v) && isFollowed(v.extraction, isExtractionArgs) && isFollowed(v.evaluation, isEvalRequest);
+const followedJobs = (): FollowedJobs => readSession(FOLLOWED, FOLLOWED_VERSION, isFollowedJobs) ?? {};
 const rememberJob = (kind: Kind, entry: { id: string; args: unknown } | undefined) =>
-  writeSession(FOLLOWED, { ...followedJobs(), [kind]: entry });
+  writeSession(FOLLOWED, FOLLOWED_VERSION, { ...followedJobs(), [kind]: entry });
 
 export interface Jobs {
   extraction: Task<ExtractionArgs, JobStatus, ExtractResponse>;
@@ -79,7 +94,7 @@ function following<R>(
         throw new ApiError(
           404,
           e.detail,
-          "job_gone",
+          "job_gone" satisfies JobErrorCode,
           `Job ${io.resume} is no longer on the server (it was restarted).`,
         );
       throw e;
@@ -121,8 +136,8 @@ export function createJobs(): Jobs {
     evaluation,
     resumeFollowed: () => {
       const toResume = followedJobs();
-      if (toResume.extraction) extraction.resume(toResume.extraction.args as ExtractionArgs, toResume.extraction.id);
-      if (toResume.evaluation) evaluation.resume(toResume.evaluation.args as EvalRequest, toResume.evaluation.id);
+      if (toResume.extraction) extraction.resume(toResume.extraction.args, toResume.extraction.id);
+      if (toResume.evaluation) evaluation.resume(toResume.evaluation.args, toResume.evaluation.id);
     },
     dispose: () => {
       extraction.abandon();

@@ -1,34 +1,59 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useReducer } from "react";
 
 import type { EvalCase } from "../../../api/types";
 import { useHashParams } from "../../../hooks/useAddress";
-import { hashParams, writeParams } from "../../../lib/address";
+import { writeParams } from "../../../lib/address";
 import type { CaseView } from "./caseViews";
-import type { CaseViewAction } from "./caseViewState";
+import type { CaseViewAction, CaseViewState } from "./caseViewState";
 import { caseViewReducer, INITIAL_LOCAL, shownView, stateFrom, toAddress } from "./caseViewState";
 
+/** Where the URL part was last read from: read again when any of these changes. */
+interface Source {
+  params: URLSearchParams;
+  evalCase: EvalCase;
+  fallback: CaseView;
+}
+
+interface HookState {
+  view: CaseViewState;
+  read: Source;
+  /** The URL part after the user's last action, to write. A URL read leaves it as it is. */
+  write: ReturnType<typeof toAddress> | null;
+}
+
+type HookAction = CaseViewAction | { type: "read"; source: Source };
+
+const localOf = ({ filter, pulse, pageChoice }: CaseViewState) => ({ filter, pulse, pageChoice });
+
+function reduce(s: HookState, action: HookAction): HookState {
+  if (action.type === "read") {
+    const { params, evalCase, fallback } = action.source;
+    return { ...s, view: stateFrom(params, evalCase, fallback, localOf(s.view)), read: action.source };
+  }
+  const view = caseViewReducer(s.view, action);
+  return { ...s, view, write: toAddress(view, s.read.evalCase.id) };
+}
+
 /** A case report's view, filters and focused field. The view, field and review filter live in
- *  the URL (so links and Back work); the rest is local state. The URL keeps the view asked for,
- *  not the fallback shown, so a link to Changed still works once the compared run loads. */
+ *  the URL, so links and Back work; the rest is local. One reducer holds both, so several
+ *  actions in one event build on each other, and one effect writes the result to the URL. The
+ *  URL keeps the view asked for, not the fallback shown, so a link to Changed still works once
+ *  the compared run loads. */
 export function useCaseViewState(evalCase: EvalCase, offered: CaseView[], fallback: CaseView) {
   const params = useHashParams();
-  const [local, setLocal] = useState(INITIAL_LOCAL);
-  const state = useMemo(() => stateFrom(params, evalCase, fallback, local), [params, evalCase, fallback, local]);
-  // The local state as last dispatched, so two actions in one event build on each other.
-  const localNow = useRef(local);
+  const [s, dispatch] = useReducer(reduce, null, () => ({
+    view: stateFrom(params, evalCase, fallback, INITIAL_LOCAL),
+    read: { params, evalCase, fallback },
+    write: null,
+  }));
+  // A link, Back or another case: the URL part is read again while rendering, as it changes.
+  if (s.read.params !== params || s.read.evalCase !== evalCase || s.read.fallback !== fallback)
+    dispatch({ type: "read", source: { params, evalCase, fallback } });
+
   useLayoutEffect(() => {
-    localNow.current = local;
-  }, [local]);
-  const dispatch = useCallback(
-    (action: CaseViewAction) => {
-      const next = caseViewReducer(stateFrom(hashParams(), evalCase, fallback, localNow.current), action);
-      // The local part and the URL part both come from this one next state.
-      const nextLocal = { filter: next.filter, pulse: next.pulse, pageChoice: next.pageChoice };
-      localNow.current = nextLocal;
-      setLocal(nextLocal);
-      writeParams(toAddress(next, evalCase.id));
-    },
-    [evalCase, fallback],
-  );
-  return { ...state, view: shownView(state.view, offered, fallback), dispatch };
+    if (s.write) writeParams(s.write);
+  }, [s.write]);
+
+  const act: (action: CaseViewAction) => void = dispatch;
+  return { ...s.view, view: shownView(s.view.view, offered, fallback), dispatch: act };
 }

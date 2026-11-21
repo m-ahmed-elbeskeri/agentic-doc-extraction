@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from agentic_extractor.config import LOOPBACK_HOSTS
+from agentic_extractor.environment import LOOPBACK_HOSTS
 
 HOSTS_VAR = "AGX_ALLOWED_HOSTS"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
