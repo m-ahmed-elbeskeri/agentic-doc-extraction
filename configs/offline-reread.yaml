@@ -1,0 +1,11 @@
+# Experiment 6 from docs/EVALUATION.md: a second OCR pass over each answer line.
+# Kept as a profile so the regression is easy to reproduce and compare.
+profile:
+  name: Offline + OCR re-read
+  description: >-
+    Second OCR pass over each answer line at 300 dpi. Measured worse; kept for comparison.
+pipeline:
+  strategy: rules
+ocr:
+  reread_regions: true
+  reread_dpi: 300

@@ -1,0 +1,159 @@
+"""Reconciliation, validation and synthesis agents on hand-built blackboards."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from agentic_extractor.agents import ReconciliationAgent, ValidationAgent
+from agentic_extractor.agents.synthesizer import build_document
+from agentic_extractor.agents.validator import age_on, nino_prefix_issued
+from agentic_extractor.config import Settings
+from agentic_extractor.state import DocumentState
+from agentic_extractor.template import load_template
+from agentic_extractor.types import FieldCandidate
+
+
+def make_state(values: dict[str, tuple[Any, str]], conf: float = 0.95) -> DocumentState:
+    state = DocumentState(Path("x.pdf"), Settings(), load_template("aj_bell_bare_trust"))
+    state.sections_found = [s.key for s in state.template.sections]
+    for path, (value, kind) in values.items():
+        state.candidates[path] = FieldCandidate(path, value, conf, "test", kind=kind)
+    return state
+
+
+def codes(state: DocumentState) -> dict[str, set[str | None]]:
+    out: dict[str, set[str | None]] = {}
+    for issue in state.issues:
+        out.setdefault(issue.code, set()).add(issue.path)
+    return out
+
+
+# ------------------------------------------------------------------ reconciler
+def test_reconciler_repairs_single_ocr_slip_with_cross_field_evidence() -> None:
+    state = make_state(
+        {
+            "trustee_details[0].surname": ("Tane", "name"),
+            "trustee_details[0].forenames": ("Doe", "name"),
+            "nominated_bank_account.account_holder_name": ("Jane Doe", "name"),
+            "data_privacy_statement.trustee_signatures[0].name": ("Jane Doe", "name"),
+            "security_information.username": ("Janedoetrustee", "username"),
+        }
+    )
+    ReconciliationAgent()(state)
+    cand = state.candidates["trustee_details[0].surname"]
+    assert cand.value == "Jane"
+    assert any("reconciled 'tane' -> 'jane'" in n for n in cand.notes)
+
+
+def test_reconciler_leaves_genuinely_different_names_alone() -> None:
+    state = make_state(
+        {
+            "donor_details.forenames": ("John", "name"),
+            "beneficiary_details.surname": ("Janice", "name"),
+            "nominated_bank_account.account_holder_name": ("Jane Doe", "name"),
+            "data_privacy_statement.trustee_signatures[0].name": ("Jane Doe", "name"),
+        }
+    )
+    ReconciliationAgent()(state)
+    assert state.candidates["donor_details.forenames"].value == "John"
+    assert state.candidates["beneficiary_details.surname"].value == "Janice"
+
+
+# ------------------------------------------------------------------ validator
+def test_validator_business_rules() -> None:
+    state = make_state(
+        {
+            "trustee_details[0].surname": ("Jane", "name"),
+            "trustee_details[0].forenames": ("Doe", "name"),
+            "trustee_details[0].national_insurance_number": ("NI456789B", "nino"),
+            "trustee_details[0].date_of_birth": ("2030-01-01", "date"),
+            "trustee_details[0].existing_aj_bell_account": (True, "bool"),
+            "nominated_bank_account.account_holder_name": ("Bob Smith", "name"),
+            "data_privacy_statement.trustee_signatures[0].name": ("Jane Doe", "name"),
+            "data_privacy_statement.trustee_signatures[0].date": ("2025-02-13", "date"),
+        }
+    )
+    ValidationAgent(today=date(2025, 6, 1))(state)
+    found = codes(state)
+    assert "trustee_details[0].national_insurance_number" in found["NINO_PREFIX_NOT_ISSUED"]
+    assert "trustee_details[0].date_of_birth" in found["DATE_IN_FUTURE"]
+    assert "ACCOUNT_NUMBER_MISSING" in found
+    assert "ACCOUNT_HOLDER_NOT_TRUSTEE" in found
+    assert "SIGNATURE_MISSING" in found
+    assert "trustee_details[0].surname" in found["NAME_ORDER_SUSPECTED"]
+    assert "trustee_details[0].date_of_birth" in state.review_queue
+
+
+def test_validator_low_confidence_queues_review() -> None:
+    state = make_state({"donor_details.surname": ("Doe", "name")}, conf=0.4)
+    ValidationAgent()(state)
+    assert state.review_queue == ["donor_details.surname"]
+
+
+def test_validator_schema_errors_are_reported() -> None:
+    state = make_state({"donor_details.date_of_birth": ("31/31/1980", "date")})
+    ValidationAgent()(state)
+    assert "SCHEMA_VIOLATION" in codes(state)
+
+
+def test_nino_prefix_rules() -> None:
+    assert nino_prefix_issued("AB123456C")
+    assert not nino_prefix_issued("NI123456C")  # 'I' never used as 2nd letter
+    assert not nino_prefix_issued("GB123456A")
+
+
+def test_age_on() -> None:
+    assert age_on("1990-01-01", date(2025, 2, 13)) == 35
+    assert age_on("bad", date(2025, 1, 1)) is None
+
+
+# ------------------------------------------------------------------ synthesis
+def test_synthesis_prunes_blank_records_and_keeps_meaningful_nulls() -> None:
+    cands = {
+        "beneficiary_details.surname": FieldCandidate(
+            "beneficiary_details.surname", "Janice", 1, "t"
+        ),
+        "beneficiary_details.national_insurance_number": FieldCandidate(
+            "beneficiary_details.national_insurance_number", None, 1, "t"
+        ),
+        "trustee_details[0].surname": FieldCandidate("trustee_details[0].surname", "Jane", 1, "t"),
+        "trustee_details[1].existing_account_number": FieldCandidate(
+            "trustee_details[1].existing_account_number", None, 1, "t"
+        ),
+        "trustee_details[1].surname": FieldCandidate("trustee_details[1].surname", None, 1, "t"),
+        "not_in_schema.x": FieldCandidate("not_in_schema.x", "y", 1, "t"),
+    }
+    doc = build_document(cands)
+    assert doc == {
+        "trustee_details": [{"surname": "Jane"}],
+        "beneficiary_details": {"surname": "Janice", "national_insurance_number": None},
+    }
+    assert list(doc) == ["trustee_details", "beneficiary_details"]  # schema order
+
+
+def test_synthesizer_quarantines_contract_violations() -> None:
+    from agentic_extractor.agents import SynthesisAgent
+
+    state = make_state(
+        {
+            "beneficiary_details.date_of_birth": ("1/2015", "date"),  # unparseable -> invalid
+            "beneficiary_details.surname": ("Janice", "name"),
+        }
+    )
+    SynthesisAgent()(state)
+    assert state.output == {"beneficiary_details": {"surname": "Janice"}}
+    assert "QUARANTINED" in codes(state)
+    assert state.candidates["beneficiary_details.date_of_birth"].value == "1/2015"  # kept in report
+
+
+def test_validator_flags_missing_identity_fields_it_could_locate() -> None:
+    from agentic_extractor.types import BBox
+
+    state = make_state({"donor_details.surname": ("Doe", "name")})
+    state.regions["donor_details.forenames"] = (2, BBox(0.1, 0.1, 0.9, 0.15))
+    ValidationAgent()(state)
+    found = codes(state)
+    assert found["MISSING_FIELD"] == {"donor_details.forenames"}  # DOB has no region: not flagged
+    assert "donor_details.forenames" in state.review_queue

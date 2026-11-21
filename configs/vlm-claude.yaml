@@ -1,0 +1,11 @@
+# Claude reads every section directly (one parallel request per form section).
+profile:
+  name: Claude reads everything
+  description: >-
+    Claude extracts every section from page images, one parallel request per section.
+pipeline:
+  strategy: vlm
+vlm:
+  provider: anthropic
+  model: claude-opus-5-5
+  effort: high

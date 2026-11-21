@@ -1,0 +1,32 @@
+# Review cascade with hand-off answers: Haiku reviews the flagged fields, and every answer it
+# gives below 0.9 confidence goes to the escalation agent, which re-reads it as Sonnet.
+# Answers are written by agents standing in for those models; cost is estimated from tokens.
+# Scanned form: F1 1.000, no silent errors, about $14.50 per 1,000 forms (experiments 12-13).
+# Without the cross-check: F1 0.979, about $9 per 1,000. For Opus as the second opinion:
+#   --set vlm.escalate_model=claude-opus-5-5 --set vlm.escalate_price_input_per_mtok=4.0
+#   --set vlm.escalate_price_output_per_mtok=20.0
+profile:
+  name: Hybrid cascade, hand-off
+  description: >-
+    Offline first; Haiku reviews the flagged crops and its unsure answers go to Sonnet. Re-run
+    until nothing is waiting. Timing means nothing here; cost is an estimate.
+ocr:
+  # A second, independent OCR read of each handwritten answer; where it disagrees with the
+  # first, the field goes to review even if the first read was confident (experiment 13).
+  cross_check: true
+pipeline:
+  strategy: hybrid
+  max_review_rounds: 2
+  review_confidence_threshold: 0.9
+vlm:
+  provider: handoff
+  model: claude-haiku-5-5
+  effort: null
+  thinking: null
+  cache_dir: null
+  price_input_per_mtok: 0.10
+  price_output_per_mtok: 0.50
+  escalate_model: claude-sonnet-5-5
+  escalate_below: 0.9
+  escalate_price_input_per_mtok: 2.0
+  escalate_price_output_per_mtok: 10.0

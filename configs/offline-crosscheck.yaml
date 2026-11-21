@@ -1,0 +1,12 @@
+# Offline, plus a second, independent OCR read of each handwritten answer. Values are the same
+# as `offline`; what changes is what gets flagged: every field where the two reads disagree is
+# queued for a person, so on the golden set no wrong value goes unflagged (experiment 13).
+profile:
+  name: Offline + cross-check
+  description: >-
+    The offline pipeline plus a second OCR read of every handwritten answer. Same values; any
+    field the two reads disagree on is flagged, so no mistake goes unnoticed. About 45s slower cold.
+pipeline:
+  strategy: rules
+ocr:
+  cross_check: true

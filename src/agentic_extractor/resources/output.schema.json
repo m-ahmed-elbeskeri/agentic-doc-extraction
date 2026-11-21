@@ -1,0 +1,203 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:agentic-extractor:bare-trust-application:1",
+  "title": "BareTrustApplication",
+  "description": "Root document assembling the per-page schemas from JSONSchema.txt. Syntax errors in the original were repaired (see docs/DESIGN.md#schema-normalisation); field names and types are unchanged. Absent keys mean 'not filled in on the form'.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "trust_registration_details": { "$ref": "#/definitions/TrustRegistrationDetails" },
+    "donor_details": { "$ref": "#/definitions/DonorDetails" },
+    "trustee_details": {
+      "type": "array",
+      "description": "One entry per completed trustee section (Section C = first trustee, Section D = second).",
+      "items": { "$ref": "#/definitions/TrusteeDetails" }
+    },
+    "beneficiary_details": { "$ref": "#/definitions/BeneficiaryDetails" },
+    "nominated_bank_account": { "$ref": "#/definitions/NominatedBankAccount" },
+    "security_information": { "$ref": "#/definitions/SecurityInformation" },
+    "data_privacy_statement": { "$ref": "#/definitions/DataPrivacyStatement" }
+  },
+  "definitions": {
+    "Title": {
+      "type": "string",
+      "enum": ["Dr", "Mr", "Mrs", "Miss", "Ms", "Other"]
+    },
+    "TrustRegistrationDetails": {
+      "title": "TrustRegistrationDetails",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "HMRC_unique_reference_number": {
+          "type": "string",
+          "description": "The unique reference number for the trust registered with HMRC."
+        },
+        "proof_of_registration_attached": {
+          "type": "boolean",
+          "description": "Specifies whether proof of registration is attached."
+        }
+      }
+    },
+    "DonorDetails": {
+      "title": "DonorDetails",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "$ref": "#/definitions/Title" },
+        "surname": { "type": "string" },
+        "forenames": { "type": "string" },
+        "date_of_birth": { "type": "string", "format": "date" },
+        "national_insurance_number": { "type": "string" },
+        "permanent_residential_address": { "type": "string" },
+        "postcode": { "type": "string" },
+        "country_of_residence": { "type": "string" },
+        "country_of_nationality": { "type": "string" },
+        "deceased": { "type": "boolean", "description": "Indicates if the donor has passed away." }
+      }
+    },
+    "TrusteeDetails": {
+      "title": "TrusteeDetails",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "$ref": "#/definitions/Title" },
+        "surname": { "type": "string" },
+        "forenames": { "type": "string" },
+        "date_of_birth": { "type": "string", "format": "date" },
+        "national_insurance_number": { "type": "string" },
+        "permanent_residential_address": { "type": "string" },
+        "postcode": { "type": "string" },
+        "country": { "type": "string" },
+        "telephone_number": { "type": "string" },
+        "email_address": { "type": "string", "format": "email" },
+        "existing_aj_bell_account": {
+          "type": "boolean",
+          "description": "Indicates if they have an existing AJ Bell Account."
+        },
+        "existing_account_number": {
+          "type": ["string", "null"],
+          "description": "The AJ Bell account number if it exists."
+        },
+        "born_in_uk": { "type": "boolean" },
+        "solely_uk_citizen": { "type": "boolean" },
+        "not_born_in_uk": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "country_of_birth": { "type": "string" },
+            "nationality": { "type": "string" },
+            "id_number": { "type": "string" },
+            "type_of_number": { "type": "string" },
+            "passport_number": { "type": "string" },
+            "primary_residence": {
+              "type": "string",
+              "description": "primary country of residence for tax purposes"
+            },
+            "secondary_residence": {
+              "type": "string",
+              "description": "secondary country of residence for tax purposes"
+            },
+            "primary_citizenship": { "type": "string" },
+            "secondary_citizenship": { "type": "string" }
+          }
+        }
+      }
+    },
+    "BeneficiaryDetails": {
+      "title": "BeneficiaryDetails",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "$ref": "#/definitions/Title" },
+        "surname": { "type": "string" },
+        "forenames": { "type": "string" },
+        "date_of_birth": { "type": "string", "format": "date" },
+        "national_insurance_number": { "type": ["string", "null"] },
+        "permanent_residential_address": { "type": "string" },
+        "postcode": { "type": "string" },
+        "country": { "type": "string" },
+        "telephone_number": { "type": "string" },
+        "email_address": { "type": "string", "format": "email" },
+        "born_in_uk": { "type": "boolean" },
+        "not_born_in_uk": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "country_of_birth": { "type": "string" },
+            "nationality": { "type": "string" },
+            "id_number": { "type": "string" },
+            "type_of_number": { "type": "string" },
+            "passport_number": { "type": "string" },
+            "primary_residence": {
+              "type": "string",
+              "description": "primary country of residence for tax purposes"
+            },
+            "secondary_residence": {
+              "type": "string",
+              "description": "secondary country of residence for tax purposes"
+            },
+            "country_of_citizenship": { "type": "string" },
+            "second_country_of_citizenship": { "type": "string" }
+          }
+        }
+      }
+    },
+    "NominatedBankAccount": {
+      "title": "NominatedBankAccount",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "account_holder_name": { "type": "string" },
+        "account_number": { "type": "string" },
+        "sort_code": { "type": "string" }
+      }
+    },
+    "SecurityInformation": {
+      "title": "SecurityInformation",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "username": { "type": "string" },
+        "security_questions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mother_maiden_name": { "type": "string" },
+            "first_school_name": { "type": "string" }
+          }
+        }
+      }
+    },
+    "DataPrivacyStatement": {
+      "title": "DataPrivacyStatement",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "identity_verification_consent": {
+          "type": "boolean",
+          "description": "consent to check id & v"
+        },
+        "fraud_prevention_checks_consent": {
+          "type": "boolean",
+          "description": "consent for fraud prevention checks"
+        },
+        "communication_preference_consent": {
+          "type": "boolean",
+          "description": "Indicates if they like to receive comms on investment updates and news."
+        },
+        "trustee_signatures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "date": { "type": "string", "format": "date" },
+              "signature": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

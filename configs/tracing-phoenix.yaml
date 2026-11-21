@@ -1,0 +1,11 @@
+# Trace every run to a local Arize Phoenix (open source):
+#   docker compose --profile tracing up -d phoenix     # UI on http://localhost:6006
+#   agx extract data/DataExtraction.pdf --config configs/tracing-phoenix.yaml
+profile:
+  name: Tracing to Phoenix
+  description: >-
+    Default pipeline, with every run traced to a local Arize Phoenix.
+tracing:
+  enabled: true
+  endpoint: http://localhost:6006/v1/traces
+  trace_url: http://localhost:6006/redirects/traces/{trace_id}

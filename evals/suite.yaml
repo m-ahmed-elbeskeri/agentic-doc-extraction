@@ -1,0 +1,52 @@
+# Evaluation suite: golden cases + the quality gates CI enforces.
+#
+# Paths are relative to this file. Run with:
+#   agx eval --suite evals/suite.yaml --strategy rules
+#
+# Scoring (see src/agentic_extractor/evaluation/compare.py):
+#   * Both documents are flattened to leaf paths (e.g. trustee_details[0].surname).
+#   * Each leaf is compared with a type-aware matcher (dates, booleans, NINO/postcode
+#     canonical forms, case/space-insensitive text). null and "absent" are equivalent.
+#   * precision = correct / predicted, recall = correct / expected, f1 = harmonic mean.
+#   * critical_accuracy = accuracy over the paths matched by `critical_fields`.
+
+name: aj-bell-bare-trust
+description: Hand-labelled golden set for the AJ Bell bare trust application form.
+
+# Fields whose errors are business-critical (identity, money movement, consent).
+# Glob-style patterns over flattened paths; `*` matches within one path segment.
+critical_fields:
+  - "*.surname"
+  - "*.forenames"
+  - "*.date_of_birth"
+  - "*.national_insurance_number"
+  - "trustee_details[*].surname"
+  - "trustee_details[*].forenames"
+  - "trustee_details[*].date_of_birth"
+  - "trustee_details[*].national_insurance_number"
+  - "trust_registration_details.HMRC_unique_reference_number"
+  - "nominated_bank_account.*"
+  - "data_privacy_statement.*_consent"
+
+cases:
+  - id: full-scanned-form
+    description: 8-page scanned, handwritten application (the primary deliverable).
+    input: ../data/DataExtraction.pdf
+    golden: golden/DataExtraction.golden.json
+    tags: [scanned, handwriting, primary]
+    # Gates per strategy. The offline `rules` strategy runs in CI on every push;
+    # `vlm` / `hybrid` run in the keyed LLM-eval workflow.
+    thresholds:
+      rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true}
+      hybrid: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true}
+      vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true}
+
+  - id: small-digital-form
+    description: 1-page digital PDF (text layer) covering Sections B and C.
+    input: ../data/DataExtractionSmallForTest.pdf
+    golden: golden/DataExtractionSmallForTest.golden.json
+    tags: [digital, text-layer, smoke]
+    thresholds:
+      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true}
+      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true}
+      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true}

@@ -1,0 +1,28 @@
+# Review cascade through the Anthropic API: offline rules first, Haiku reviews the flagged
+# fields as image crops, and the answers it is unsure of (below 0.9 confidence) go to Sonnet,
+# whose answers stand. Needs ANTHROPIC_API_KEY (or `ant auth login`).
+# Measured only with hand-off answers (configs/handoff-cascade.yaml), not live API calls.
+profile:
+  name: Hybrid cascade, Claude
+  description: >-
+    Offline first; Haiku rechecks flagged fields as image crops and passes the answers it is
+    unsure of to Sonnet. About half the cost of Sonnet reviewing everything.
+ocr:
+  # A second, independent OCR read of each handwritten answer; where it disagrees with the
+  # first, the field goes to review even if the first read was confident (experiment 13).
+  cross_check: true
+pipeline:
+  strategy: hybrid
+  max_review_rounds: 2
+  review_confidence_threshold: 0.9
+vlm:
+  provider: anthropic
+  model: claude-haiku-5-5
+  effort: null
+  thinking: null
+  price_input_per_mtok: 0.10
+  price_output_per_mtok: 0.50
+  escalate_model: claude-sonnet-5-5
+  escalate_below: 0.9
+  escalate_price_input_per_mtok: 2.0
+  escalate_price_output_per_mtok: 10.0

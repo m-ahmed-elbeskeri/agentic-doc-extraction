@@ -1,0 +1,9 @@
+# Offline pipeline with pages rendered at 300 dpi instead of 200: slower OCR, sharper glyphs.
+profile:
+  name: Offline, 300 dpi
+  description: >-
+    Offline pipeline with pages rendered at 300 dpi instead of 200.
+pipeline:
+  strategy: rules
+ocr:
+  dpi: 300

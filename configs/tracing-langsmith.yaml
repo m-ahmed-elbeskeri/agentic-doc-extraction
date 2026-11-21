@@ -1,0 +1,12 @@
+# Trace to LangSmith over its OpenTelemetry endpoint. Needs LANGSMITH_API_KEY.
+profile:
+  name: Tracing to LangSmith
+  description: >-
+    Default pipeline, with every run traced to LangSmith over OTLP.
+tracing:
+  enabled: true
+  endpoint: https://api.smith.langchain.com/otel/v1/traces
+  headers:
+    x-api-key: ${LANGSMITH_API_KEY}
+    Langsmith-Project: agentic-extractor
+  trace_url: null                   # LangSmith links use internal run ids; open the project instead

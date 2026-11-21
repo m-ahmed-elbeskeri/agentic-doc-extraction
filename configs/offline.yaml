@@ -1,0 +1,7 @@
+# Fully offline, deterministic, no API key: what CI runs on every push.
+profile:
+  name: Offline
+  description: >-
+    OCR, template rules and pixel checks. Deterministic, free, no API key. What CI runs.
+pipeline:
+  strategy: rules

@@ -1,0 +1,22 @@
+# Offline first; the flagged fields are written to vlm.handoff_dir as image crops and answered
+# by someone else (a person, or another agent). Each review round needs a re-run.
+profile:
+  name: Hybrid, hand-off review
+  description: >-
+    Offline first, then the flagged fields go out as image crops to be answered by hand or by
+    another agent. Re-run until nothing is waiting. Timing means nothing here; cost is an estimate.
+pipeline:
+  strategy: hybrid
+  max_review_rounds: 2
+  # 0.9 rather than the default 0.75: two of the three OCR misreads left at 0.75 had
+  # confidence 0.87-0.89 (docs/EVALUATION.md, experiment 10). About 23 crops instead of 7.
+  review_confidence_threshold: 0.9
+vlm:
+  provider: handoff
+  model: claude-opus-5-5          # the model the answers stand in for; it keys the answers
+  effort: null
+  thinking: null
+  cache_dir: null
+  # Priced as that model would be through the API, from estimated token counts (no thinking).
+  price_input_per_mtok: 4.0
+  price_output_per_mtok: 20.0

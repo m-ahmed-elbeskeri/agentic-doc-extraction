@@ -1,0 +1,34 @@
+# A second dataset: the 1-page digital form only, which extracts in well under a second.
+# Use it to check a pipeline change end to end before running the full suite (suite.yaml),
+# whose scanned case takes about 90 seconds of OCR.
+#
+#   agx eval --suite evals/smoke.yaml --strategy rules
+#
+# Any *.yaml suite file next to suite.yaml shows up as a dataset in the web app.
+
+name: smoke
+description: Quick check on the digital form only (no OCR), for iterating on a pipeline.
+
+critical_fields:
+  - "*.surname"
+  - "*.forenames"
+  - "*.date_of_birth"
+  - "*.national_insurance_number"
+  - "trustee_details[*].surname"
+  - "trustee_details[*].forenames"
+  - "trustee_details[*].date_of_birth"
+  - "trustee_details[*].national_insurance_number"
+  - "trust_registration_details.HMRC_unique_reference_number"
+  - "nominated_bank_account.*"
+  - "data_privacy_statement.*_consent"
+
+cases:
+  - id: small-digital-form
+    description: 1-page digital PDF (text layer) covering Sections B and C.
+    input: ../data/DataExtractionSmallForTest.pdf
+    golden: golden/DataExtractionSmallForTest.golden.json
+    tags: [digital, text-layer, smoke]
+    thresholds:
+      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true}
+      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true}
+      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true}

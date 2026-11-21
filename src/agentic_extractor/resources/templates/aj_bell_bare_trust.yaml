@@ -1,0 +1,243 @@
+# Form template: AJ Bell "Bare trust Dealing account application form".
+#
+# A template tells the rule-based agents WHERE answers live, relative to printed labels,
+# so it works on any scan resolution/offset. Nothing here is document-specific: it
+# describes the blank form. Copy this file to support another form layout.
+#
+# Matching: OCR text is "squashed" (lower-case alphanumerics only) before comparison, so
+#   "Forename(s)" -> "forenames". `match` modes: prefix (default) | exact | contains.
+#
+# Field kinds
+#   text            answer box directly below the label (column: left|right|full)
+#   text_right      answer on the same row, to the right of the label
+#   title           "Dr / Mr / Mrs / Miss / Ms / Other": typed value or strike-through
+#   checkbox_right  a single tick box to the right of the label
+#   yes_no          a Yes and a No tick box; the box sits immediately left of each label
+#   digits          a row of single-digit boxes (account number, sort code)
+#   signature       ink present in the signature box
+#   derived         computed by a named rule from document-level evidence
+#
+# Geometry values are fractions of page width/height.
+
+id: aj_bell_bare_trust
+name: AJ Bell Bare trust Dealing account application form
+footer: {match: ajbellbaretrustdealingaccountapplicationform}
+
+defaults:
+  value_height: 0.042      # height of the answer zone under a label
+  column_split: 0.5        # x that separates the left and right answer columns
+  label_indent: 0.03       # answer text may start this far left of its label
+
+# Option layout of the printed title line, measured from the digital form
+# (fractions of the line width). Used to locate each option on a scan.
+title_options:
+  - {value: Dr,    span: [0.0000, 0.0764]}
+  - {value: Mr,    span: [0.1390, 0.2234]}
+  - {value: Mrs,   span: [0.2860, 0.4008]}
+  - {value: Miss,  span: [0.4634, 0.6000]}
+  - {value: Ms,    span: [0.6626, 0.7531]}
+  - {value: Other, span: [0.8157, 1.0000]}
+
+# Section anchors, in document order. A section runs from its anchor until the next
+# anchor (possibly pages later).
+sections:
+  - {key: trust,        match: sectiona,            title: "Section A - Details of trust and registration"}
+  - {key: donor,        match: sectionb,            title: "Section B - Details of donor"}
+  - {key: trustee_1,    match: sectionc,            title: "Section C - First individual trustee"}
+  - {key: trustee_2,    match: sectiond,            title: "Section D - Second individual trustee"}
+  - {key: beneficiary,  match: sectione,            title: "Section E - Details of beneficiary"}
+  - {key: bank,         match: sectionf,            title: "Section F - Nominated bank account"}
+  - {key: security,     match: sectiong,            title: "Section G - Username and security questions"}
+  - {key: declarations, match: sectionh,            title: "Section H - Declarations"}
+  - {key: privacy,      match: dataprivacystatement, title: "Data privacy statement & communications"}
+  - {key: signature_1,  match: trustee1, mode: exact, title: "Trustee 1 signature block"}
+  - {key: signature_2,  match: trustee2, mode: exact, title: "Trustee 2 signature block"}
+  - {key: appendix,     match: nextsteps,           title: "Next steps / nationality table"}
+
+# Groups the VLM extractor processes as one request each (one output key per group).
+vlm_groups:
+  - key: trust_registration_details
+    sections: [trust]
+    hints: >
+      proof_of_registration_attached is true only if a separate TRS proof-of-registration
+      document is attached to this PDF; the form page that merely asks for it does not count.
+  - key: donor_details
+    sections: [donor]
+  - key: trustee_details
+    sections: [trustee_1, trustee_2]
+    hints: >
+      Section C is the first trustee and Section D the second. Return one array entry per
+      trustee section that has any handwriting; omit completely blank trustee sections.
+      A single "Yes" tick for "born in the UK and solely a UK citizen..." sets both
+      born_in_uk and solely_uk_citizen.
+  - key: beneficiary_details
+    sections: [beneficiary]
+  - key: nominated_bank_account
+    sections: [bank]
+    hints: Sort code as NN-NN-NN. Keep leading zeros in the account number.
+  - key: security_information
+    sections: [security]
+  - key: data_privacy_statement
+    sections: [declarations, privacy, signature_1, signature_2]
+    hints: >
+      The form has no opt-out box for identity verification or fraud-prevention checks:
+      they are consented to by completing the Section H declaration (a trustee name or date
+      or signature present). communication_preference_consent follows the Yes/No tick.
+      One trustee_signatures entry per trustee block with a name, date or signature; set
+      "signature" to "[signature present]" only if the signature box contains a mark,
+      otherwise null.
+
+fields:
+  # ------------------------------------------------------------------ Section A
+  - {path: trust_registration_details.HMRC_unique_reference_number, section: trust,
+     kind: text, label: hmrcuniquereferencenumber, column: full, normalize: reference}
+  - path: trust_registration_details.proof_of_registration_attached
+    section: trust
+    kind: derived
+    rule: attachment_present
+    rule_args: {keywords: [proofofregistration, trustregistrationservice, trustregistrationnumber]}
+    normalize: bool
+
+  # ------------------------------------------------------------------ Section B (donor)
+  - {path: donor_details.title,       section: donor, kind: title, label: title, mode: exact, column: left}
+  - {path: donor_details.surname,     section: donor, kind: text, label: surname, mode: exact, column: right, normalize: name}
+  - {path: donor_details.forenames,   section: donor, kind: text, label: forenames, mode: exact, column: full, normalize: name}
+  - {path: donor_details.date_of_birth, section: donor, kind: text, label: dateofbirth, column: left, normalize: date}
+  - {path: donor_details.national_insurance_number, section: donor, kind: text, label: nationalinsurancenumber, column: right, normalize: nino}
+  - {path: donor_details.deceased,    section: donor, kind: checkbox_right, label: ifthedonorhaspassedaway, normalize: bool}
+  - {path: donor_details.permanent_residential_address, section: donor, kind: text, label: permanentresidentialaddress, column: full, height: 0.07, normalize: address}
+  - {path: donor_details.postcode,    section: donor, kind: text, label: postcode, mode: exact, column: left, normalize: postcode}
+  - {path: donor_details.country_of_residence, section: donor, kind: text, label: countryofresidence, mode: exact, column: left, normalize: country}
+  - {path: donor_details.country_of_nationality, section: donor, kind: text, label: countryofnationality, mode: exact, column: right, normalize: country}
+
+  # ------------------------------------------------------------------ Section C (trustee 1)
+  - {path: "trustee_details[0].title",     section: trustee_1, kind: title, label: title, mode: exact, column: left}
+  - {path: "trustee_details[0].surname",   section: trustee_1, kind: text, label: surname, mode: exact, column: right, normalize: name}
+  - {path: "trustee_details[0].forenames", section: trustee_1, kind: text, label: forenames, mode: exact, column: full, normalize: name}
+  - {path: "trustee_details[0].date_of_birth", section: trustee_1, kind: text, label: dateofbirth, column: left, normalize: date}
+  - {path: "trustee_details[0].national_insurance_number", section: trustee_1, kind: text, label: nationalinsurancenumber, column: right, normalize: nino}
+  - {path: "trustee_details[0].permanent_residential_address", section: trustee_1, kind: text, label: permanentresidentialaddress, column: full, height: 0.07, normalize: address}
+  - {path: "trustee_details[0].postcode",  section: trustee_1, kind: text, label: postcode, mode: exact, column: left, normalize: postcode}
+  - {path: "trustee_details[0].country",   section: trustee_1, kind: text, label: country, mode: exact, column: right, normalize: country}
+  - {path: "trustee_details[0].telephone_number", section: trustee_1, kind: text, label: daytimetelephonenumber, column: left, normalize: phone}
+  - {path: "trustee_details[0].email_address", section: trustee_1, kind: text, label: emailaddress, mode: exact, column: left, normalize: email}
+  - path: "trustee_details[0].existing_aj_bell_account"
+    section: trustee_1
+    kind: yes_no
+    row_of: [dotheyhaveanexistingajbellaccount, existingajbellaccount]
+    yes_label: {match: "yes", mode: exact}
+    no_label: {match: "no", mode: exact}
+    normalize: bool
+  - {path: "trustee_details[0].existing_account_number", section: trustee_1, kind: text_right, label: ifyespleaseprovidetheexistingaccountnumber, normalize: account_ref}
+  - path: ["trustee_details[0].born_in_uk", "trustee_details[0].solely_uk_citizen"]
+    section: trustee_1
+    kind: yes_no
+    yes_label: {match: yesifyes}
+    no_label: {match: noifno}
+    normalize: bool
+  - {path: "trustee_details[0].not_born_in_uk.country_of_birth", section: trustee_1, kind: text, label: countryofbirth, column: left, normalize: country}
+  - {path: "trustee_details[0].not_born_in_uk.nationality", section: trustee_1, kind: text, label: nationality, mode: exact, column: right, normalize: country}
+  - {path: "trustee_details[0].not_born_in_uk.id_number", section: trustee_1, kind: text, label: identificationnumber, column: left}
+  - {path: "trustee_details[0].not_born_in_uk.type_of_number", section: trustee_1, kind: text, label: typeofnumber, column: right}
+  - {path: "trustee_details[0].not_born_in_uk.passport_number", section: trustee_1, kind: text, label: passportnumber, mode: exact, column: left}
+  - {path: "trustee_details[0].not_born_in_uk.primary_residence", section: trustee_1, kind: text, label: countryofresidencefortax, column: left, normalize: country}
+  - {path: "trustee_details[0].not_born_in_uk.secondary_residence", section: trustee_1, kind: text, label: secondcountryofresidence, column: right, normalize: country}
+  - {path: "trustee_details[0].not_born_in_uk.primary_citizenship", section: trustee_1, kind: text, label: countryofcitizenship, column: left, normalize: country}
+  - {path: "trustee_details[0].not_born_in_uk.secondary_citizenship", section: trustee_1, kind: text, label: secondcountryofcitizenship, column: right, normalize: country}
+
+  # ------------------------------------------------------------------ Section D (trustee 2)
+  - {path: "trustee_details[1].title",     section: trustee_2, kind: title, label: title, mode: exact, column: left}
+  - {path: "trustee_details[1].surname",   section: trustee_2, kind: text, label: surname, mode: exact, column: right, normalize: name}
+  - {path: "trustee_details[1].forenames", section: trustee_2, kind: text, label: forenames, mode: exact, column: full, normalize: name}
+  - {path: "trustee_details[1].date_of_birth", section: trustee_2, kind: text, label: dateofbirth, column: left, normalize: date}
+  - {path: "trustee_details[1].national_insurance_number", section: trustee_2, kind: text, label: nationalinsurancenumber, column: right, normalize: nino}
+  - {path: "trustee_details[1].permanent_residential_address", section: trustee_2, kind: text, label: permanentresidentialaddress, column: full, height: 0.07, normalize: address}
+  - {path: "trustee_details[1].postcode",  section: trustee_2, kind: text, label: postcode, mode: exact, column: left, normalize: postcode}
+  - {path: "trustee_details[1].country",   section: trustee_2, kind: text, label: country, mode: exact, column: right, normalize: country}
+  - {path: "trustee_details[1].telephone_number", section: trustee_2, kind: text, label: daytimetelephonenumber, column: left, normalize: phone}
+  - {path: "trustee_details[1].email_address", section: trustee_2, kind: text, label: emailaddress, mode: exact, column: left, normalize: email}
+  - path: "trustee_details[1].existing_aj_bell_account"
+    section: trustee_2
+    kind: yes_no
+    row_of: [dotheyhaveanexistingajbellaccount, existingajbellaccount]
+    yes_label: {match: "yes", mode: exact}
+    no_label: {match: "no", mode: exact}
+    normalize: bool
+  - {path: "trustee_details[1].existing_account_number", section: trustee_2, kind: text_right, label: ifyespleaseprovidetheexistingaccountnumber, normalize: account_ref}
+  - path: ["trustee_details[1].born_in_uk", "trustee_details[1].solely_uk_citizen"]
+    section: trustee_2
+    kind: yes_no
+    yes_label: {match: yesifyes}
+    no_label: {match: noifno}
+    normalize: bool
+  - {path: "trustee_details[1].not_born_in_uk.country_of_birth", section: trustee_2, kind: text, label: countryofbirth, column: left, normalize: country}
+  - {path: "trustee_details[1].not_born_in_uk.nationality", section: trustee_2, kind: text, label: nationality, mode: exact, column: right, normalize: country}
+  - {path: "trustee_details[1].not_born_in_uk.id_number", section: trustee_2, kind: text, label: identificationnumber, column: left}
+  - {path: "trustee_details[1].not_born_in_uk.type_of_number", section: trustee_2, kind: text, label: typeofnumber, column: right}
+  - {path: "trustee_details[1].not_born_in_uk.passport_number", section: trustee_2, kind: text, label: passportnumber, mode: exact, column: left}
+  - {path: "trustee_details[1].not_born_in_uk.primary_residence", section: trustee_2, kind: text, label: countryofresidencefortax, column: left, normalize: country}
+  - {path: "trustee_details[1].not_born_in_uk.secondary_residence", section: trustee_2, kind: text, label: secondcountryofresidence, column: right, normalize: country}
+  - {path: "trustee_details[1].not_born_in_uk.primary_citizenship", section: trustee_2, kind: text, label: countryofcitizenship, column: left, normalize: country}
+  - {path: "trustee_details[1].not_born_in_uk.secondary_citizenship", section: trustee_2, kind: text, label: secondcountryofcitizenship, column: right, normalize: country}
+
+  # ------------------------------------------------------------------ Section E (beneficiary)
+  - {path: beneficiary_details.title,     section: beneficiary, kind: title, label: title, mode: exact, column: left}
+  - {path: beneficiary_details.surname,   section: beneficiary, kind: text, label: surname, mode: exact, column: right, normalize: name}
+  - {path: beneficiary_details.forenames, section: beneficiary, kind: text, label: forenames, mode: exact, column: full, normalize: name}
+  - {path: beneficiary_details.date_of_birth, section: beneficiary, kind: text, label: dateofbirth, column: left, normalize: date}
+  - {path: beneficiary_details.national_insurance_number, section: beneficiary, kind: text, label: nationalinsurancenumber, column: right, normalize: nino, null_if_blank: true}
+  - {path: beneficiary_details.permanent_residential_address, section: beneficiary, kind: text, label: permanentresidentialaddress, column: full, height: 0.07, normalize: address}
+  - {path: beneficiary_details.postcode,  section: beneficiary, kind: text, label: postcode, mode: exact, column: left, normalize: postcode}
+  - {path: beneficiary_details.country,   section: beneficiary, kind: text, label: country, mode: exact, column: right, normalize: country}
+  - {path: beneficiary_details.telephone_number, section: beneficiary, kind: text, label: daytimetelephonenumber, column: left, normalize: phone}
+  - {path: beneficiary_details.email_address, section: beneficiary, kind: text, label: emailaddress, mode: exact, column: left, normalize: email}
+  - path: beneficiary_details.born_in_uk
+    section: beneficiary
+    kind: yes_no
+    yes_label: {match: yesifyes}
+    no_label: {match: noifno}
+    normalize: bool
+  - {path: beneficiary_details.not_born_in_uk.country_of_birth, section: beneficiary, kind: text, label: countryofbirth, column: left, normalize: country}
+  - {path: beneficiary_details.not_born_in_uk.nationality, section: beneficiary, kind: text, label: nationality, mode: exact, column: right, normalize: country}
+  - {path: beneficiary_details.not_born_in_uk.primary_residence, section: beneficiary, kind: text, label: countryofresidencefortax, column: left, normalize: country}
+  - {path: beneficiary_details.not_born_in_uk.secondary_residence, section: beneficiary, kind: text, label: secondcountryofresidence, column: right, normalize: country}
+  - {path: beneficiary_details.not_born_in_uk.country_of_citizenship, section: beneficiary, kind: text, label: countryofcitizenship, column: left, normalize: country}
+  - {path: beneficiary_details.not_born_in_uk.second_country_of_citizenship, section: beneficiary, kind: text, label: secondcountryofcitizenship, column: right, normalize: country}
+
+  # ------------------------------------------------------------------ Section F (bank)
+  - {path: nominated_bank_account.account_holder_name, section: bank, kind: text, label: accountholdersname, column: full, normalize: name}
+  - {path: nominated_bank_account.account_number, section: bank, kind: digits, label: bankbuildingsocietyaccountnumber, column: left, normalize: account_number}
+  - {path: nominated_bank_account.sort_code, section: bank, kind: digits, label: sortcode, mode: exact, column: right, normalize: sort_code}
+
+  # ------------------------------------------------------------------ Section G (security)
+  - {path: security_information.username, section: security, kind: text, label: username, mode: exact, column: left, normalize: username}
+  - {path: security_information.security_questions.mother_maiden_name, section: security, kind: text, label: yourmothersmaidenname, column: left, normalize: name}
+  - {path: security_information.security_questions.first_school_name, section: security, kind: text, label: thenameofyourfirstschool, column: right, normalize: free_text}
+
+  # ------------------------------------------------------------------ Section H + privacy
+  - path: data_privacy_statement.identity_verification_consent
+    section: declarations
+    kind: derived
+    rule: declaration_completed
+    rule_args: {evidence: [verifyouridentity, checkyouridentity]}
+    normalize: bool
+  - path: data_privacy_statement.fraud_prevention_checks_consent
+    section: declarations
+    kind: derived
+    rule: declaration_completed
+    rule_args: {evidence: [fraudprevention]}
+    normalize: bool
+  - path: data_privacy_statement.communication_preference_consent
+    section: privacy
+    kind: yes_no
+    row_of: [wouldliketoreceivecommunications, exclusivecustomeroffersandfree]
+    yes_label: {match: "yes", mode: exact}
+    no_label: {match: "no", mode: exact}
+    normalize: bool
+
+  - {path: "data_privacy_statement.trustee_signatures[0].name", section: signature_1, kind: text, label: name, mode: exact, column: left, normalize: name}
+  - {path: "data_privacy_statement.trustee_signatures[0].date", section: signature_1, kind: text, label: date, mode: exact, column: right, normalize: date}
+  - {path: "data_privacy_statement.trustee_signatures[0].signature", section: signature_1, kind: signature, label: signature, mode: exact, column: full}
+  - {path: "data_privacy_statement.trustee_signatures[1].name", section: signature_2, kind: text, label: name, mode: exact, column: left, normalize: name}
+  - {path: "data_privacy_statement.trustee_signatures[1].date", section: signature_2, kind: text, label: date, mode: exact, column: right, normalize: date}
+  - {path: "data_privacy_statement.trustee_signatures[1].signature", section: signature_2, kind: signature, label: signature, mode: exact, column: full}

@@ -1,0 +1,47 @@
+# docker compose up                       -> web app + API on http://localhost:8000
+# docker compose run --rm extract         -> writes output/DataExtraction.json
+# docker compose run --rm eval            -> offline golden-set eval
+# docker compose --profile tracing up     -> also Arize Phoenix on http://localhost:6006; pick a
+#                                            "With tracing" pipeline in the app to send traces
+services:
+  app:
+    build: .
+    image: agentic-extractor:local
+    ports: ["8000:8000"]
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Spans go to the phoenix service; trace links in the app still open localhost:6006.
+      AGX__TRACING__ENDPOINT: http://phoenix:6006/v1/traces
+    volumes:
+      - agx-cache:/app/.cache
+      - ./evals/reports:/app/evals/reports
+
+  phoenix:
+    # Open-source trace UI (Arize Phoenix). Pin a release (tags look like version-X.Y.Z)
+    # for anything longer-lived than a local demo.
+    image: arizephoenix/phoenix:latest
+    profiles: [tracing]
+    ports: ["6006:6006"]
+
+  extract:
+    image: agentic-extractor:local
+    profiles: [cli]
+    command: [extract, data/DataExtraction.pdf, -o, output/DataExtraction.json,
+              -r, output/DataExtraction.report.json]
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - agx-cache:/app/.cache
+      - ./output:/app/output
+
+  eval:
+    image: agentic-extractor:local
+    profiles: [cli]
+    command: [eval, --strategy, rules, --baseline, evals/baselines/rules.json,
+              --out-dir, evals/reports/docker]
+    volumes:
+      - agx-cache:/app/.cache
+      - ./evals/reports:/app/evals/reports
+
+volumes:
+  agx-cache:

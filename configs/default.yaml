@@ -1,0 +1,135 @@
+# Every setting with its default value. Copy this file, change what you need, and run:
+#   agx extract data/DataExtraction.pdf --config my.yaml
+# Any key can also be overridden with an env var (AGX__VLM__MODEL=...) or on the CLI
+# (--set vlm.model=...). A unit test keeps this file in sync with the code defaults.
+
+profile:
+  name: Defaults             # shown in the web app
+  description: >-
+    Every setting at its default. Auto strategy: hybrid when a key is set, otherwise offline.
+
+pipeline:
+  # rules  - offline: OCR + template layout rules + pixel checks (no API key needed)
+  # vlm    - a vision-language model reads each section (one parallel request per section)
+  # hybrid - rules first, then the VLM reviews only the fields validation flagged
+  # auto   - hybrid when VLM credentials are available, otherwise rules
+  strategy: auto
+  template: aj_bell_bare_trust      # packaged template name or a path to a template YAML
+  max_review_rounds: 1              # hybrid: validate -> review -> re-validate loops
+  review_confidence_threshold: 0.75 # candidates below this are queued for review
+  review_override_confidence: 0.0  # >0: a reviewer replaces a value that passed every check only at this confidence
+
+ocr:
+  engine: rapidocr                  # rapidocr (default, pip-only) | tesseract (needs binary)
+  dpi: 200                          # page render resolution
+  use_text_layer: true              # digital PDFs: use embedded text instead of OCR
+  min_text_layer_chars: 40          # fewer characters than this -> treat page as scanned
+  workers: 2                        # pages OCR'd at once, shared by all documents in this process
+  threads_per_worker: null          # ONNX threads per worker; null = physical cores / workers
+  cache_dir: .cache/ocr             # null disables the OCR cache
+  tesseract_lang: eng
+  reread_regions: false             # experimental 2nd OCR pass; off: no gain on the golden set
+  reread_dpi: 300
+  cross_check: false                # second read of each handwritten answer; disagreement -> review
+  rapidocr_options:                 # passed straight to RapidOCR()
+    text_score: 0.3
+    max_side_len: 2400
+
+vision:                             # tick boxes / strike-throughs / signatures (0-255 levels)
+  dark_level: 110
+  pen_max_gray: 190
+  pen_min_blue_shift: 7             # ballpoint ink is bluer than toner (B-R)
+  print_max_gray: 150
+  print_max_blue_shift: 5
+  print_dilation_px: 3
+  checkbox_min_ink: 0.002
+  signature_min_ink: 0.004
+  strike_min_median: 0.004
+  strike_max_ratio: 0.65
+
+vlm:
+  provider: anthropic               # anthropic (native SDK) | litellm (any provider) | baml (typed) | handoff (no API)
+  baml_provider: anthropic          # baml only: anthropic | openai | openai-generic | google-ai | ...
+  model: claude-opus-5-5            # litellm examples: gpt-4.1, gemini/gemini-2.5-pro, ollama/qwen2.5vl:7b
+  effort: high                      # anthropic: low | medium | high | xhigh | max
+  thinking: adaptive                # anthropic: adaptive | null
+  max_tokens: 16000
+  base_url: null                    # custom endpoint (proxy, Ollama, vLLM, ...)
+  api_key_env: null                 # env var holding the key (provider default if null)
+  timeout_s: 300.0
+  max_retries: 3
+  max_concurrency: 4                # parallel section requests in `vlm` mode
+  image_max_side: 1568              # page images are downscaled to this long side
+  refusal_fallbacks: true           # anthropic server-side refusal fallback
+  temperature: null                 # litellm only
+  litellm_options: {}               # extra kwargs for litellm.completion()
+  handoff_dir: .agx_handoff         # handoff only: requests written here, answer.json read back
+  cache_dir: .cache/vlm             # identical requests are never re-billed; null disables
+  price_input_per_mtok: 4.0         # USD per million tokens, for the cost metric (Claude Opus 5.5);
+  price_output_per_mtok: 20.0       #   null = unpriced. Set these when you change the model
+  # Review cascade (hybrid): the reviewer passes answers below escalate_below confidence to an
+  # escalation agent that re-reads them with escalate_model. null = no cascade.
+  escalate_model: null
+  escalate_below: 0.9
+  escalate_price_input_per_mtok: null
+  escalate_price_output_per_mtok: null
+
+normalization:
+  title_case_names: true
+  title_case_addresses: true
+  day_first_dates: true             # UK forms: 01/02/2025 is 1 February
+  country_aliases:
+    uk: United Kingdom
+    u.k.: United Kingdom
+    u.k: United Kingdom
+    gb: United Kingdom
+    gbr: United Kingdom
+    great britain: United Kingdom
+    britain: United Kingdom
+    england: United Kingdom
+    scotland: United Kingdom
+    wales: United Kingdom
+    northern ireland: United Kingdom
+    united kingdom: United Kingdom
+    usa: United States
+    us: United States
+    u.s.a.: United States
+    united states of america: United States
+  known_email_domains:              # OCR'd domains are snapped to these when very close
+  - gmail.com
+  - googlemail.com
+  - outlook.com
+  - hotmail.com
+  - hotmail.co.uk
+  - live.co.uk
+  - yahoo.com
+  - yahoo.co.uk
+  - icloud.com
+  - btinternet.com
+  - sky.com
+  - aol.com
+  - protonmail.com
+  - example.com
+  email_domain_min_similarity: 0.8
+
+validation:
+  strict_nino_prefix: false         # true: unissued NINO prefixes are errors, not warnings
+  trustee_min_age: 18
+  beneficiary_max_age: 18
+
+output:
+  indent: 2
+
+logging:
+  level: INFO
+  json_format: false                # structured JSON logs for log shippers
+
+tracing:                            # OpenTelemetry over OTLP/HTTP (pip install '.[tracing]')
+  enabled: false
+  endpoint: http://localhost:6006/v1/traces    # Phoenix; see configs/tracing-*.yaml for others
+  headers: {}                       # ${VAR} values are read from the environment
+  project: agentic-extractor
+  service_name: agentic-extractor
+  trace_url: http://localhost:6006/redirects/traces/{trace_id}
+  capture_content: false            # extracted values are personal data: off by default
+  console: false                    # also print spans to stderr

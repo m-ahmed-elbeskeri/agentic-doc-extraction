@@ -1,0 +1,15 @@
+# Typed BAML functions against a local Ollama VLM (OpenAI-compatible endpoint).
+profile:
+  name: Hybrid, local Ollama via BAML
+  description: >-
+    Hybrid pipeline against a local open-weights VLM. Nothing leaves the machine.
+pipeline:
+  strategy: hybrid
+vlm:
+  provider: baml
+  baml_provider: openai-generic
+  model: qwen2.5vl:7b
+  base_url: http://localhost:11434/v1
+  max_concurrency: 1
+  price_input_per_mtok: 0          # local model: no per-token charge
+  price_output_per_mtok: 0

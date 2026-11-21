@@ -1,0 +1,16 @@
+.git
+.venv
+.cache
+.agx_handoff
+.mypy_cache
+.ruff_cache
+.pytest_cache
+**/__pycache__
+web/node_modules
+web/dist
+src/agentic_extractor/server/static
+evals/reports
+output
+*.egg-info
+coverage.xml
+htmlcov

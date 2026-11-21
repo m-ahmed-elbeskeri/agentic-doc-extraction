@@ -1,0 +1,19 @@
+# No API: every model request is written to vlm.handoff_dir and answered by someone else
+# (a person, or another agent) who writes answer.json beside it. Re-run until `agx handoff`
+# lists nothing. Used to exercise the vision pipelines without an API key.
+profile:
+  name: Hand-off reads everything
+  description: >-
+    The vision pipeline with no API: requests are written to a folder and answered by hand or by
+    another agent. Re-run until nothing is waiting. Timing means nothing here; cost is an estimate.
+pipeline:
+  strategy: vlm
+vlm:
+  provider: handoff
+  model: claude-opus-5-5          # the model the answers stand in for; it keys the answers
+  effort: null
+  thinking: null
+  cache_dir: null
+  # Priced as that model would be through the API, from estimated token counts (no thinking).
+  price_input_per_mtok: 4.0
+  price_output_per_mtok: 20.0

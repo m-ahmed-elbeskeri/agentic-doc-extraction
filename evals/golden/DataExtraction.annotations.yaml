@@ -1,0 +1,98 @@
+# Evidence for the non-obvious values in DataExtraction.golden.json.
+# Every value in the golden file was hand-labelled from 220-dpi crops of the scanned pages.
+# Only fields where a labeller could reasonably disagree are annotated here.
+
+trust_registration_details.proof_of_registration_attached:
+  page: 1
+  value: false
+  evidence: >
+    The PDF contains only the 8 pages of the application form (every page carries the
+    form footer). No TRS proof-of-registration document is attached, so the answer is false.
+
+donor_details.title:
+  page: 2
+  value: Mr
+  evidence: Dr, Mrs, Miss, Ms and Other are struck through; only "Mr" is left.
+
+donor_details.national_insurance_number:
+  page: 2
+  value: NI324567A
+  evidence: >
+    Handwritten "N1324567A". A NINO is 2 letters + 6 digits + 1 letter, so the second
+    character is the letter I, not the digit 1. (Note: "NI" is not a prefix HMRC issues;
+    this is synthetic test data and the validator flags it as a warning.)
+
+donor_details.permanent_residential_address:
+  page: 2
+  value: 123 Main Rd
+  evidence: Written "123 Main Rd," - abbreviation kept as written, trailing comma dropped.
+
+donor_details.deceased:
+  page: 2
+  value: false
+  evidence: The "donor has passed away" tick box is empty.
+
+trustee_details[0].title:
+  page: 2
+  value: Miss
+  evidence: Dr, Mr, Mrs, Ms and Other are struck through; only "Miss" is left.
+
+trustee_details[0].surname:
+  page: 2
+  value: Jane
+  evidence: >
+    The trustee wrote "Jane" in the Surname box and "Doe" in the Forename(s) box.
+    Golden labels record what is written in each box (extraction, not correction). The
+    validation agent is expected to raise NAME_ORDER_SUSPECTED for this record.
+
+trustee_details[0].permanent_residential_address:
+  page: 2
+  value: 456 Main Street
+  evidence: Written "456 Main [crossed-out word] street"; the crossed-out word is excluded.
+
+trustee_details[0].born_in_uk:
+  page: 3
+  value: true
+  evidence: >
+    The single "Yes" tick answers "born in the UK AND solely UK citizen/national/tax
+    resident", so it sets both born_in_uk and solely_uk_citizen to true.
+
+beneficiary_details.title:
+  page: 5
+  value: Ms
+  evidence: Dr, Mr, Mrs, Miss and Other are struck through; only "Ms" is left.
+
+beneficiary_details.surname:
+  page: 5
+  value: Janice
+  evidence: Written in the Surname box ("Doe" is in Forename(s)); recorded as written.
+
+beneficiary_details.national_insurance_number:
+  page: 5
+  value: null
+  evidence: Left blank (schema allows null for a child beneficiary without an NI number).
+
+nominated_bank_account.account_number:
+  page: 6
+  value: "02088765"
+  evidence: Eight digit boxes 0 2 0 8 8 7 6 5. Kept as a string to preserve the leading zero.
+
+data_privacy_statement.identity_verification_consent:
+  page: 6-7
+  value: true
+  evidence: >
+    The form has no opt-out box. Consent is given via declaration (a) in Section H and the
+    data privacy statement, which the trustee completed (name + date). The validator still
+    flags the missing signature.
+
+data_privacy_statement.communication_preference_consent:
+  page: 7
+  value: false
+  evidence: The "No" box is ticked for marketing communications.
+
+data_privacy_statement.trustee_signatures[0]:
+  page: 7
+  value: {name: Jane Doe, date: "2025-02-13"}
+  evidence: >
+    Name and date are filled in but the signature box is empty, so "signature" is omitted.
+    The validation agent is expected to raise SIGNATURE_MISSING.

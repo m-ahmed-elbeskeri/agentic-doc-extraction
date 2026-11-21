@@ -1,0 +1,13 @@
+# Trace to Langfuse (open source; self-hosted or cloud). Set LANGFUSE_HOST and
+# LANGFUSE_AUTH=$(printf '%s' "$LANGFUSE_PUBLIC_KEY:$LANGFUSE_SECRET_KEY" | base64).
+# Replace <project-id> in trace_url with the id from your Langfuse project settings.
+profile:
+  name: Tracing to Langfuse
+  description: >-
+    Default pipeline, with every run traced to Langfuse over OTLP.
+tracing:
+  enabled: true
+  endpoint: https://cloud.langfuse.com/api/public/otel/v1/traces
+  headers:
+    Authorization: Basic ${LANGFUSE_AUTH}
+  trace_url: https://cloud.langfuse.com/project/<project-id>/traces/{trace_id}

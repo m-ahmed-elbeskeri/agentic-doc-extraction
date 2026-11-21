@@ -1,0 +1,13 @@
+# Any OpenAI vision model through LiteLLM (pip install agentic-extractor[litellm]).
+# Needs OPENAI_API_KEY.
+profile:
+  name: Hybrid, OpenAI via LiteLLM
+  description: >-
+    Hybrid pipeline with an OpenAI vision model (gpt-4.1).
+pipeline:
+  strategy: hybrid
+vlm:
+  provider: litellm
+  model: gpt-4.1
+  price_input_per_mtok: null       # set to your provider's price to get cost metrics
+  price_output_per_mtok: null

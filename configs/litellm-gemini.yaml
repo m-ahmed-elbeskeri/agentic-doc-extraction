@@ -1,0 +1,12 @@
+# Google Gemini through LiteLLM. Needs GEMINI_API_KEY.
+profile:
+  name: Hybrid, Gemini via LiteLLM
+  description: >-
+    Hybrid pipeline with Gemini 2.5 Pro.
+pipeline:
+  strategy: hybrid
+vlm:
+  provider: litellm
+  model: gemini/gemini-2.5-pro
+  price_input_per_mtok: null       # set to your provider's price to get cost metrics
+  price_output_per_mtok: null
