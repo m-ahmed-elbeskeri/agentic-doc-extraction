@@ -10,10 +10,11 @@ from typing import Any
 import numpy as np
 import pytest
 
-from agentic_extractor.config import Settings, load_settings
+from agentic_extractor.config import Settings
 from agentic_extractor.core.records import BBox, FieldCandidate, Kind, Page
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.forms import form_contract, load_template
+from agentic_extractor.loading import load_settings
 from agentic_extractor.vlm import VlmClient, VlmRequest, VlmResponse
 
 ROOT = Path(__file__).resolve().parents[1]

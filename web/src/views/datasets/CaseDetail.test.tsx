@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { makeDatasetCase, makeDatasetDetail } from "../../test/fixtures";
+import { makeDatasetCase, makeDatasetDetail } from "@/test/fixtures";
+
 import { CaseDetail, notePage } from "./CaseDetail";
 
 const current = makeDatasetCase({ id: "small-form", input: "small.pdf", pages: 3 });

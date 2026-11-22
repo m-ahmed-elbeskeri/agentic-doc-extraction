@@ -19,13 +19,7 @@ from typing import Any
 import yaml
 
 from agentic_extractor import __version__
-from agentic_extractor.config import (
-    ENV_CONFIG_FILE,
-    STRATEGIES,
-    MissingFile,
-    Settings,
-    load_settings,
-)
+from agentic_extractor.config import STRATEGIES, Settings
 from agentic_extractor.environment import (
     TOKEN_VAR,
     default_suite,
@@ -35,6 +29,7 @@ from agentic_extractor.environment import (
 )
 from agentic_extractor.files import write_text_atomic
 from agentic_extractor.folders import resolve_paths
+from agentic_extractor.loading import ENV_CONFIG_FILE, MissingFile, load_settings
 from agentic_extractor.mistakes import USER_MISTAKES, one_line
 from agentic_extractor.registries import check_settings
 

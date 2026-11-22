@@ -41,6 +41,69 @@
     ]
   },
   {
+    "name": "baseline:heldout-rules",
+    "baseline": true,
+    "strategy": "rules",
+    "dataset_name": "held-out",
+    "config": {
+      "name": "Defaults",
+      "description": "",
+      "strategy": "rules",
+      "gate": "rules",
+      "provider": "anthropic",
+      "model": null,
+      "effort": null,
+      "tracing": false
+    },
+    "passed": true,
+    "gated": true,
+    "elapsed_s": 1.0,
+    "usd": 0.0,
+    "usd_estimated": false,
+    "created": "2000-01-01T00:00:00",
+    "cases": [
+      {
+        "id": "heldout-patel",
+        "f1": 0.8913,
+        "critical_accuracy": 0.9444,
+        "elapsed_s": 1.0,
+        "usd": 0.0,
+        "silent_errors": 3,
+        "trace_url": null,
+        "straight_through": 0.851,
+        "needs_person": true,
+        "errors": 6,
+        "errors_flagged": 3
+      },
+      {
+        "id": "heldout-okafor",
+        "f1": 0.9787,
+        "critical_accuracy": 0.9444,
+        "elapsed_s": 1.0,
+        "usd": 0.0,
+        "silent_errors": 1,
+        "trace_url": null,
+        "straight_through": 0.915,
+        "needs_person": true,
+        "errors": 1,
+        "errors_flagged": 0
+      },
+      {
+        "id": "heldout-murphy",
+        "f1": 0.9011,
+        "critical_accuracy": 0.8889,
+        "elapsed_s": 1.0,
+        "usd": 0.0,
+        "silent_errors": 2,
+        "trace_url": null,
+        "straight_through": 0.826,
+        "needs_person": true,
+        "errors": 6,
+        "errors_flagged": 4
+      }
+    ]
+  },
+  {
     "name": "baseline:rules",
     "baseline": true,
     "strategy": "rules",

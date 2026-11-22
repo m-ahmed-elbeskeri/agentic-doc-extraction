@@ -189,7 +189,8 @@ def review_quality(fields: Iterable[FieldResult], flagged: Iterable[str]) -> Rev
         "silent_errors": len(errors) - len(caught),
         "silent_error_paths": [f.path for f in errors if f.path not in marked],
         "error_detection_rate": round(len(caught) / len(errors), 3) if errors else 1.0,
-        # Of the flags, how many found an error: None when there was no error to find.
-        "flag_precision": round(len(caught) / raised, 3) if raised and errors else None,
+        # Of the flags, how many found an error (0.0 when every flag was a false alarm); None
+        # only when nothing was flagged.
+        "flag_precision": round(len(caught) / raised, 3) if raised else None,
         "auto_accept_accuracy": round(unflagged_correct / len(unflagged), 3) if unflagged else 1.0,
     }

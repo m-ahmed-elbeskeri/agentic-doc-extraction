@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FieldResult } from "../../../api/types";
+import type { FieldResult } from "@/api/types";
+
 import { useSectionSpy } from "./useSectionSpy";
 
 const field = (path: string, status: FieldResult["status"] = "correct"): FieldResult => ({

@@ -1,8 +1,9 @@
 /** The opening of a run's Summary tab: each case against its gate (a failing case is a link to
  *  it), then one line on how the run was made. The Configuration tab has the rest. */
-import type { EvalResult } from "../../../api/types";
-import { plural } from "../../../lib/format";
-import { caseName, strategyLabel } from "../../../lib/labels";
+import type { EvalResult } from "@/api/types";
+import { plural } from "@/lib/format";
+import { caseName, strategyLabel } from "@/lib/labels";
+
 import { GateFigures } from "../gates/GateChecks";
 import styles from "./RunVerdict.module.css";
 

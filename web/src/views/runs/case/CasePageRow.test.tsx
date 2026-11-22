@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FieldResult } from "../../../api/types";
-import { makeField } from "../../../test/fixtures";
+import type { FieldResult } from "@/api/types";
+import { makeField } from "@/test/fixtures";
+
 import { CasePageRow } from "./CasePageRow";
 
 const field = makeField({ path: "donor_details.surname", value: "Smyth", confidence: 0.81, page: 1, notes: [] });

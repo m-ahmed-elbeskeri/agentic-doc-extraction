@@ -36,7 +36,8 @@ def test_a_declaration_is_completed_when_its_wording_is_there_and_a_trustee_sign
     state.pages[0].lines.append(_line("We will check your identity using credit agencies"))
     derived = declaration_completed(spec, state)
     assert derived is not None and derived.value is True
-    assert derived.confidence == DECLARATION_CONFIDENCE and "a trustee" in derived.note
+    assert derived.confidence == DECLARATION_CONFIDENCE
+    assert "a signature block was completed" in derived.note
 
     unsigned = make_state(pages=1)
     unsigned.pages[0].lines.append(_line("We will check your identity"))
@@ -72,8 +73,8 @@ def test_an_unknown_rule_is_refused_when_the_template_loads(tmp_path: Path) -> N
     """A misspelt ``rule:`` fails at load (one line from the CLI), not halfway through a run."""
     import yaml
 
-    from agentic_extractor.config import ConfigError
     from agentic_extractor.forms import form_contract, load_template
+    from agentic_extractor.loading import ConfigError
 
     bundled = form_contract("aj_bell_bare_trust").template_resource
     assert bundled is not None

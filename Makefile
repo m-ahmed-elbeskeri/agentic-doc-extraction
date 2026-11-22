@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 UV ?= uv
 
-.PHONY: help install lint format typecheck test test-all eval eval-gates baseline extract web serve dev-web baml docker docker-run check check-py clean
+.PHONY: help install lint format typecheck test test-all eval eval-gates baseline extract keep-ocr web serve dev-web baml docker docker-run check check-py clean
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -40,7 +40,7 @@ eval-gates: eval ## as CI: + cross-check, cascade and held-out gates, nothing wa
 	$(UV) run agx eval -c configs/offline-crosscheck.yaml --out-dir $(CHECK_DIR)/cross-check
 	$(UV) run agx eval -c configs/handoff-cascade.yaml --out-dir $(CHECK_DIR)/cascade
 	$(UV) run agx handoff -c configs/handoff-cascade.yaml --check
-	$(UV) run agx eval --suite evals/heldout.yaml --strategy rules --out-dir $(CHECK_DIR)/heldout
+	$(UV) run agx eval --suite evals/heldout.yaml --strategy rules --baseline evals/baselines/heldout-rules.json --out-dir $(CHECK_DIR)/heldout
 	$(UV) run agx eval --suite evals/heldout.yaml -c configs/offline-crosscheck.yaml --out-dir $(CHECK_DIR)/heldout-cross-check
 	$(UV) run agx extract data/DataExtraction.pdf -s rules -o $(CHECK_DIR)/DataExtraction.json -r $(CHECK_DIR)/DataExtraction.report.json
 	$(UV) run python scripts/check_output.py $(CHECK_DIR)/DataExtraction.json $(CHECK_DIR)/DataExtraction.report.json
@@ -48,8 +48,15 @@ eval-gates: eval ## as CI: + cross-check, cascade and held-out gates, nothing wa
 	$(UV) run python scripts/check_output.py $(CHECK_DIR)/cascade.json $(CHECK_DIR)/cascade.report.json DataExtraction.cascade
 	$(UV) run agx handoff -c configs/handoff-cascade.yaml --check
 
-baseline: ## accept the current offline eval as the new regression baseline
+baseline: ## accept the current offline evals (scan, held-out) as the field-level baselines
 	$(UV) run agx eval --strategy rules --update-baseline evals/baselines/rules.json
+	$(UV) run agx eval --suite evals/heldout.yaml --strategy rules --update-baseline evals/baselines/heldout-rules.json
+
+OCR_KEEP := --set ocr.cache_dir=evals/ocr --set "ocr.kept_results=[]" --out-dir $(CHECK_DIR)/keep-ocr
+keep-ocr: ## OCR the bundled scans again into evals/ocr, the results every platform reads
+	rm -rf evals/ocr
+	$(UV) run agx eval -c configs/offline-crosscheck.yaml $(OCR_KEEP)
+	$(UV) run agx eval --suite evals/heldout.yaml -c configs/offline-crosscheck.yaml $(OCR_KEEP)
 
 extract: ## the deliverables: offline (the default) and the cascade, from the kept answers
 	$(UV) run agx extract data/DataExtraction.pdf -o output/DataExtraction.json -r output/DataExtraction.report.json

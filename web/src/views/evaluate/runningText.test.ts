@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { makeDatasetInfo, makeMeta, makeProfile } from "../../test/fixtures";
+import { makeDatasetInfo, makeMeta, makeProfile } from "@/test/fixtures";
+
 import { runningText } from "./runningText";
 
 const meta = makeMeta({ profiles: [makeProfile({ file: "offline.yaml", name: "Offline" })] });

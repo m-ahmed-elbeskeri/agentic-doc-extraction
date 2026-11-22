@@ -36,8 +36,10 @@ _OPS_HEADER = [
 ]
 _OPS_LEGEND = (
     "Fields not flagged = extracted fields with no error, warning or low-confidence flag. "
-    "Needs a person = the document still has a warning or error for someone to check. "
-    "Silent errors = wrong, missing or unexpected fields nobody is asked to check."
+    "Needs a person = a blocking issue is left (advisory ones, such as names that look "
+    "swapped as written, are noted but do not stop the document). "
+    "Silent errors = wrong, missing or unexpected fields nobody is asked to check. "
+    "Flag precision = of the flagged fields, the share that were wrong."
 )
 
 

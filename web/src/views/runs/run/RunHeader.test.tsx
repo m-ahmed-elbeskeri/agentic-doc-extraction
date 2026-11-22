@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { makeEvalCase, makeEvalResult } from "../../../test/fixtures";
+import { makeEvalCase, makeEvalResult } from "@/test/fixtures";
+
 import { RunHeader } from "./RunHeader";
 import { RunVerdict } from "./RunVerdict";
 

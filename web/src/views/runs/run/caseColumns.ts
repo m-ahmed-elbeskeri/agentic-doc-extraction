@@ -1,11 +1,11 @@
 /** The case-by-case table's columns (views/runs/run/ResultsTable): per case, with totals. The run
  *  list's columns are runColumns; the words, copy. */
-import type { CaseThresholds } from "../../../api/types";
-import { pct, per1000, perDoc, secs } from "../../../lib/format";
-import { F1_MEANS, TIPS } from "../../../lib/metrics/copy";
-import type { Totals } from "../../../lib/metrics/figures";
-import type { Metric } from "../../../lib/metrics/metric";
-import { orNull } from "../../../lib/metrics/metric";
+import type { CaseThresholds } from "@/api/types";
+import { pct, per1000, perDoc, secs } from "@/lib/format";
+import { F1_MEANS, TIPS } from "@/lib/metrics/copy";
+import type { Totals } from "@/lib/metrics/figures";
+import type { Metric } from "@/lib/metrics/metric";
+import { orNull } from "@/lib/metrics/metric";
 
 /** The minimums a case's gate sets, as its run recorded them (EvalCase.thresholds). */
 type Minimums = Pick<CaseThresholds, "min_f1" | "min_critical_accuracy">;

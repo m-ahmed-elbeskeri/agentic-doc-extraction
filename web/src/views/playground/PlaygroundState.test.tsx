@@ -2,12 +2,13 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError } from "../../api/client";
-import type { Jobs } from "../../session/jobs";
-import { createJobs } from "../../session/jobs";
-import type { PlaygroundStore } from "../../session/playgroundStore";
-import { createPlaygroundStore } from "../../session/playgroundStore";
-import { makeExtract, makeJob, makeMeta } from "../../test/fixtures";
+import { api, ApiError } from "@/api/client";
+import type { Jobs } from "@/session/jobs";
+import { createJobs } from "@/session/jobs";
+import type { PlaygroundStore } from "@/session/playgroundStore";
+import { createPlaygroundStore } from "@/session/playgroundStore";
+import { makeExtract, makeJob, makeMeta } from "@/test/fixtures";
+
 import { finishWith, playgroundPage } from "./playground.test-utils";
 
 beforeEach(() => {
@@ -156,21 +157,20 @@ describe("Playground result URL, with a run going on", () => {
     await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("x"));
   });
 
-  it("says which job is gone when the link's job is no longer on the server, and does not ask again", async () => {
+  it("says which job is gone when the link's job is no longer on the server, asking once per visit", async () => {
     const follow = vi.spyOn(api, "followExtractJob").mockRejectedValue(new ApiError(404, "unknown job"));
     const jobs = createJobs();
     const store = createPlaygroundStore();
     const first = render(page(jobs, store));
     openLink("job-gone");
     expect(await screen.findByText(/Job job-gone is no longer on the server/)).toBeTruthy();
-    first.unmount(); // another page, and back
-    const again = render(page(jobs, store));
-    expect(screen.getByText(/Job job-gone is no longer on the server/)).toBeTruthy();
-    again.unmount();
-    render(page(createJobs(), createPlaygroundStore())); // a reload
-    expect(screen.getByText(/is no longer on the server/).textContent).toContain("job-gone");
     await act(async () => {});
-    expect(follow).toHaveBeenCalledTimes(1);
+    expect(follow).toHaveBeenCalledTimes(1); // not again and again
+    first.unmount(); // another page, and back: asked once more, with the same answer
+    render(page(jobs, store));
+    expect(await screen.findByText(/Job job-gone is no longer on the server/)).toBeTruthy();
+    await act(async () => {});
+    expect(follow).toHaveBeenCalledTimes(2);
   });
 
   /** A run the page started, still going; `finish` ends it with result `runId`. */

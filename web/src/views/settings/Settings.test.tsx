@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { api } from "../../api/client";
-import type { EnvState, ProfileInfo, Strategy } from "../../api/types";
-import { makeMeta, makeProfile } from "../../test/fixtures";
+import { api } from "@/api/client";
+import type { EnvState, ProfileInfo, Strategy } from "@/api/types";
+import { makeMeta, makeProfile } from "@/test/fixtures";
+
 import { Settings } from ".";
 
 const profile = (file: string, name: string, strategy: Strategy, tracing = false): ProfileInfo =>

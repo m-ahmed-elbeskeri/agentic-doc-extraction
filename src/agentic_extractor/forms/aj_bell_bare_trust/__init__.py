@@ -12,7 +12,7 @@ from __future__ import annotations
 from importlib import resources
 
 from agentic_extractor.forms.aj_bell_bare_trust import field_rules, rules
-from agentic_extractor.forms.aj_bell_bare_trust.codes import MEANINGS, BareTrustCode
+from agentic_extractor.forms.aj_bell_bare_trust.codes import ADVISORY_CODES, MEANINGS, BareTrustCode
 from agentic_extractor.forms.aj_bell_bare_trust.model import BareTrustApplication
 from agentic_extractor.forms.aj_bell_bare_trust.settings import BareTrustSettings
 from agentic_extractor.forms.contract import FormContract, register_form
@@ -28,6 +28,7 @@ register_form(
         field_rules=field_rules.field_findings,
         codes=BareTrustCode,
         meanings=MEANINGS,
+        advisory=ADVISORY_CODES,
         settings=BareTrustSettings,
         labels={
             "trustee_signatures": "Signature",

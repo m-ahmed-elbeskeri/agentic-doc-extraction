@@ -387,3 +387,24 @@ def test_a_section_request_that_fails_is_reported_and_the_others_still_count(
     assert failed.path == "trustee_details" and "rate limited" in failed.message
     assert result.document["donor_details"]["surname"] == "Doe"  # the other section still read
     assert not any(p.startswith("trustee_details") for p in result.state.candidates)
+
+
+def test_an_eval_of_an_auto_run_that_fell_back_is_gated_as_what_ran(
+    settings: Settings, fake_vlm_factory: Any
+) -> None:
+    """Planned as hybrid, run as rules: gated as rules, and failed with the reason."""
+
+    def refused(request: VlmRequest) -> dict[str, Any]:
+        raise VlmConfigError("401 invalid x-api-key")
+
+    settings.pipeline.strategy = "auto"
+    settings.pipeline.review_confidence_threshold = 0.99  # something to review
+    suite = Suite.load(Path(__file__).resolve().parents[2] / "evals" / "smoke.yaml")
+    result = run_suite(
+        suite,
+        settings,
+        pipeline_factory=lambda s: ExtractionPipeline(s, vlm_client=fake_vlm_factory(refused)),
+    )
+    [case] = result.cases
+    assert result.strategy == "hybrid" and case.strategy == "rules" and case.gate == "rules"
+    assert not case.passed and any("fell back to rules" in f for f in case.failures)

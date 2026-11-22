@@ -10,6 +10,8 @@ Variable                  Default  Limits
 ``AGX_UPLOAD_KEEP_DAYS``  7        how long uploads are kept, so their pages can be shown again
 ``AGX_JOB_WORKERS``       2        jobs that run at once
 ``AGX_JOB_QUEUE``         50       jobs that may wait; past that, 429
+``AGX_JOBS_KEEP``         200      finished jobs kept, and as many Playground runs (their pages
+                                   and save-as-case live as long as the job's result)
 ``AGX_REPORTS_KEEP``      100      the eval runs the web app keeps; the oldest are deleted after
                                    a run (``agx eval`` runs and the baselines never are)
 ``AGX_SESSION_HOURS``     12       how long a session cookie opens the API (with AGX_API_TOKEN)
@@ -28,7 +30,7 @@ from dataclasses import dataclass, fields
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from agentic_extractor.config import ConfigError
+from agentic_extractor.loading import ConfigError
 
 # The multipart framing and form fields around an upload: a body this much over the file
 # limit is still let through, and the file itself is checked after it is read.
@@ -43,6 +45,7 @@ class Limits:
     upload_keep_days: float = 7.0
     job_workers: int = 2
     job_queue: int = 50
+    jobs_keep: int = 200
     reports_keep: int = 100
     session_hours: float = 12.0
     page_cache_mb: int = 64
@@ -73,17 +76,13 @@ class Limits:
 
 
 def image_mb(page_sizes: list[tuple[float, float]], dpi: int) -> float:
-    """What a run's page images take, in MB: every page rendered at ``dpi`` as 8-bit RGB (the
-    OCR agent keeps them all for the run; page sizes in points)."""
+    """MB of 8-bit RGB images for these pages (in points) at ``dpi``."""
     scale = dpi / 72
     return sum(w * scale * h * scale * 3 for w, h in page_sizes) / 2**20
 
 
 class BodyLimit:
-    """ASGI middleware: refuse a request whose ``Content-Length`` is over the upload limit
-    (plus :data:`BODY_MARGIN`) with 413, before its body is read. A chunked body has no length
-    and is checked after it is read (``routes/extract.py``); a reverse proxy in front should
-    set its own limit too (nginx ``client_max_body_size``)."""
+    """413 for a ``Content-Length`` over the upload limit, before the body is read."""
 
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
         self.app = app

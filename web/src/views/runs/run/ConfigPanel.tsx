@@ -1,8 +1,9 @@
 /** The Configuration tab: how a run was set up, and where its results are kept. */
-import type { EvalResult } from "../../../api/types";
-import { useFolders } from "../../../hooks/useFolders";
-import { inFolder } from "../../../lib/folders";
-import { strategyLabel } from "../../../lib/labels";
+import type { EvalResult } from "@/api/types";
+import { useFolders } from "@/hooks/useFolders";
+import { inFolder } from "@/lib/folders";
+import { strategyLabel } from "@/lib/labels";
+
 import styles from "./ConfigPanel.module.css";
 
 export function ConfigPanel({ run, name, created }: { run: EvalResult; name: string; created?: string }) {

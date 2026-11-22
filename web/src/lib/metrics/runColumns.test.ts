@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { RunSummary } from "../../api/types";
+import type { RunSummary } from "@/api/types";
+
 import { mistakesFlagged } from "./figures";
 import { band, RUN_METRICS, sortRuns } from "./runColumns";
 

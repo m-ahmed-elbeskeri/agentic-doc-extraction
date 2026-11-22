@@ -2,13 +2,14 @@
  *  and (when the server allows) a field to set, save or clear it. */
 import { useRef, useState } from "react";
 
-import type { EnvVar } from "../../api/types";
-import { SafeButton } from "../../components/SafeButton";
-import { Tag } from "../../components/Tag";
-import { useAction } from "../../hooks/useAction";
-import { useFolders } from "../../hooks/useFolders";
-import { inFolder } from "../../lib/folders";
-import { cx, messageOf } from "../../lib/format";
+import type { EnvVar } from "@/api/types";
+import { SafeButton } from "@/components/SafeButton";
+import { Tag } from "@/components/Tag";
+import { useAction } from "@/hooks/useAction";
+import { useFolders } from "@/hooks/useFolders";
+import { inFolder } from "@/lib/folders";
+import { cx, messageOf } from "@/lib/format";
+
 import styles from "./EnvRow.module.css";
 
 // The setting that names the default profile (server/env.py lists it): chosen from the profiles

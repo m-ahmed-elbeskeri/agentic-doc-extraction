@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { EvalCase } from "../../../api/types";
-import { makeEvalCase, makeEvalResult, makeRunMetrics } from "../../../test/fixtures";
+import type { EvalCase } from "@/api/types";
+import { makeEvalCase, makeEvalResult, makeRunMetrics } from "@/test/fixtures";
+
 import { ResultsTable } from "./ResultsTable";
 
 /** A case with every figure; `old` drops the review and cost ones, as older runs have none. */

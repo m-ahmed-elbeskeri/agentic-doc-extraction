@@ -2,9 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError, CASE_REPORTS_NOT_KEPT } from "../../../api/client";
-import type { Field, FieldResult } from "../../../api/types";
-import { makeEvalCase, makeReport, makeRunCase, makeRunMetrics } from "../../../test/fixtures";
+import { api, ApiError, CASE_REPORTS_NOT_KEPT } from "@/api/client";
+import type { Field, FieldResult } from "@/api/types";
+import { makeEvalCase, makeReport, makeRunCase, makeRunMetrics } from "@/test/fixtures";
+
 import { CaseOnPage } from "./CaseOnPage";
 import type { CaseLens } from "./CaseReport";
 import type { PageChoice } from "./caseViewState";
@@ -114,5 +115,64 @@ describe("CaseOnPage", () => {
     vi.spyOn(api, "runCase").mockRejectedValue(new ApiError(404, {}, CASE_REPORTS_NOT_KEPT, "gone"));
     render(onPage(null));
     expect(await screen.findByText(/made before runs kept field positions/)).toBeTruthy();
+  });
+});
+
+describe("CaseOnPage, stepping through mistakes", () => {
+  // Two wrong fields, one on each page.
+  const twoWrong = makeEvalCase({
+    id: "a",
+    fields: [result("donor_details.name", "wrong"), result("donor_details.dob", "wrong")],
+  });
+  function Stepping({ evalCase: c = twoWrong }: { evalCase?: typeof twoWrong }) {
+    const [focus, setFocus] = useState<string | null>(null);
+    const [choice, setChoice] = useState<PageChoice | null>(null);
+    return (
+      <CaseOnPage
+        run="r"
+        evalCase={c}
+        order={c.fields.filter((f) => f.status !== "correct").map((f) => f.path)}
+        lens={lens({ focus, onSelect: setFocus })}
+        choice={choice}
+        onChoose={(page, scope) => setChoice({ focus, page, scope })}
+      />
+    );
+  }
+  beforeEach(() => {
+    vi.spyOn(api, "runCase").mockResolvedValue(report);
+  });
+
+  it("steps with the buttons and with J and K, showing the field and what was expected", async () => {
+    render(<Stepping />);
+    await screen.findByRole("heading", { name: "Page 1" });
+    expect(screen.getByText("2 mistakes")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Next mistake/ }));
+    expect(screen.getByText("Mistake 1 of 2")).toBeTruthy();
+    expect(pageHeading()).toBe("Page 1");
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(screen.getByText("Mistake 2 of 2")).toBeTruthy();
+    expect(pageHeading()).toBe("Page 2");
+    expect(screen.getByText(/, expected/)).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "k" });
+    expect(screen.getByText("Mistake 1 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Previous mistake/ }));
+    expect(screen.getByText(/Mistake \d of 2/)).toBeTruthy(); // stays at an end or wraps, never loses it
+  });
+
+  it("turns the step buttons off when no mistake sits on a page, keeping them focusable", async () => {
+    const allRight = makeEvalCase({ id: "a", fields: [result("donor_details.name", "correct")] });
+    render(<Stepping evalCase={allRight} />);
+    expect(await screen.findByText("No mistakes on the pages")).toBeTruthy();
+    const next = screen.getByRole("button", { name: /Next mistake/ });
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    expect(next.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(next);
+    expect(screen.getByText("No mistakes on the pages")).toBeTruthy();
+  });
+
+  it("says why the report could not be loaded, in the server's words", async () => {
+    vi.spyOn(api, "runCase").mockRejectedValue(new ApiError(500, "disk full"));
+    render(<Stepping />);
+    expect(await screen.findByText(/disk full/)).toBeTruthy();
   });
 });

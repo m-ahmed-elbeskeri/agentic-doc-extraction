@@ -152,9 +152,9 @@ jobs:
         run: |
           uv run agx eval -c configs/handoff-cascade.yaml --out-dir eval-report/cascade
           uv run agx handoff -c configs/handoff-cascade.yaml --check
-      - name: Held-out re-fills, offline (unseen values; gates held at what they measured)
+      - name: Held-out re-fills, offline (unseen values; product bars + field-level baseline)
         run: |
-          uv run agx eval --suite evals/heldout.yaml --strategy rules --out-dir eval-report/heldout
+          uv run agx eval --suite evals/heldout.yaml --strategy rules --baseline evals/baselines/heldout-rules.json --out-dir eval-report/heldout
           uv run agx eval --suite evals/heldout.yaml -c configs/offline-crosscheck.yaml --out-dir eval-report/heldout-cross-check
       - name: Publish scorecards to the job summary
         if: always()

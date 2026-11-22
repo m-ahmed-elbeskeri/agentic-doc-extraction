@@ -17,6 +17,7 @@ class _Body(BaseModel):
 
 class ValidateBody(_Body):
     document: dict[str, Any]
+    dataset_file: str | None = None  # check against this dataset's form; None: the default
 
 
 class EvalBody(_Body):

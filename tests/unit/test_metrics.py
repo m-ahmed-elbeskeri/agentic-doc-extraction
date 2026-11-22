@@ -8,6 +8,7 @@ import pytest
 from agentic_extractor.config import Settings
 from agentic_extractor.core.records import FieldCandidate, Issue, IssueCode, Severity
 from agentic_extractor.evaluation.compare import FieldResult, Status, review_quality
+from agentic_extractor.forms import form_contract
 from agentic_extractor.forms.aj_bell_bare_trust import BareTrustCode
 from agentic_extractor.metrics import flagged_paths, run_metrics
 from agentic_extractor.pipeline import ExtractionPipeline
@@ -38,6 +39,7 @@ def _state(
         timings={"ocr": 3.0, "layout": 0.5},
         usage=usage or {},
         settings=settings or Settings(),
+        form=form_contract("aj_bell_bare_trust"),
     )
 
 
@@ -136,3 +138,26 @@ def test_switching_the_model_switches_the_price(settings: Settings) -> None:
     assert ExtractionPipeline(settings)._prices() == Prices(2.0, 10.0)
     settings.vlm.model = "claude-haiku-5-5"
     assert ExtractionPipeline(settings)._prices() == Prices(0.10, 0.50)
+
+
+def test_only_blocking_issues_make_a_document_need_a_person() -> None:
+    """Advisory issues (names swapped as written, the form's own advisory codes) are noted but
+    do not stop a document; every other warning or error does. Fields stay flagged either way."""
+    state = _state()
+    state.issues = [
+        Issue(Severity.WARNING, IssueCode.NAME_ORDER_SUSPECTED, "swapped?", "a.x"),
+        Issue(Severity.WARNING, BareTrustCode.BENEFICIARY_ADULT, "an adult", "a.y"),
+    ]
+    review = run_metrics(state, 1.0)["review"]  # type: ignore[arg-type]
+    assert review["needs_person"] is False and review["fields_flagged"] == 2
+    state.issues.append(Issue(Severity.WARNING, BareTrustCode.NINO_PREFIX_NOT_ISSUED, "", "a.w"))
+    assert run_metrics(state, 1.0)["review"]["needs_person"] is True  # type: ignore[arg-type]
+
+
+def test_flag_precision_is_zero_for_false_alarms_and_none_without_flags() -> None:
+    right = [
+        FieldResult("a", "x", "x", Status.CORRECT, 1.0, False),
+        FieldResult("b", "y", "y", Status.CORRECT, 1.0, False),
+    ]
+    assert review_quality(right, ["a"])["flag_precision"] == 0.0  # a flag, and no error
+    assert review_quality(right, [])["flag_precision"] is None  # nothing flagged

@@ -2,14 +2,15 @@
  *  detail (ground truth, checks, where it was read). */
 import type { KeyboardEvent } from "react";
 
-import type { Field, FieldResult, Issue } from "../../api/types";
-import { ConfidenceBar, DiffValue } from "../../components/FieldMarks";
-import { Tag } from "../../components/Tag";
-import { useLabels } from "../../hooks/useLabels";
-import { activate } from "../../lib/a11y";
-import { CONFIDENCE, cx, fmtValue, plural } from "../../lib/format";
-import { agentName, severityLabel } from "../../lib/labels";
-import { keyed } from "../../lib/lists";
+import type { Field, FieldResult, Issue } from "@/api/types";
+import { ConfidenceBar, DiffValue } from "@/components/FieldMarks";
+import { Tag } from "@/components/Tag";
+import { useLabels } from "@/hooks/useLabels";
+import { activate } from "@/lib/a11y";
+import { CONFIDENCE, cx, fmtValue, plural } from "@/lib/format";
+import { agentName, severityLabel } from "@/lib/labels";
+import { keyed } from "@/lib/lists";
+
 import styles from "./FieldEntry.module.css";
 import type { Context } from "./panelState";
 import shared from "./playground.module.css";

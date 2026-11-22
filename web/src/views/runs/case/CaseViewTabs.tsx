@@ -4,9 +4,11 @@
 import { useId } from "react";
 import { createPortal } from "react-dom";
 
-import { Tabs } from "../../../components/Tabs";
-import { cx, plural } from "../../../lib/format";
+import { Tabs } from "@/components/Tabs";
+import { cx, plural } from "@/lib/format";
+
 import shared from "../runs.module.css";
+import caseShared from "./case.module.css";
 import type { CaseView } from "./caseViews";
 import styles from "./CaseViewTabs.module.css";
 
@@ -114,7 +116,7 @@ export function CaseViewTabs({
         navSlot,
       )}
       {/* With the switch in the sidebar, the page still says which view it shows. */}
-      <h3 className={cx(shared["sub-title"], styles["case-view-title"])}>
+      <h3 className={cx(caseShared["sub-title"], styles["case-view-title"])}>
         {current?.label}
         {current?.count !== undefined && <span className="muted"> {current.count}</span>}
       </h3>

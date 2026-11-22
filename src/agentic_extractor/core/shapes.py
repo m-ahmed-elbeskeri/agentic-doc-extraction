@@ -65,7 +65,7 @@ class Cost(TypedDict):
 
 
 class ReviewLoad(TypedDict):
-    needs_person: bool  # the document as a whole: does a person have to look at it?
+    needs_person: bool  # the document as a whole: is a blocking issue left?
     fields_extracted: int
     fields_flagged: int
     straight_through_rate: float | None
@@ -87,14 +87,16 @@ class ReviewQuality(TypedDict):
     silent_errors: int  # wrong, missing or unexpected, and not flagged
     silent_error_paths: list[str]
     error_detection_rate: float
-    flag_precision: float | None  # None: there was no error to find
+    flag_precision: float | None  # of the flags, the share on errors; None: nothing flagged
     auto_accept_accuracy: float
 
 
 class RunSummary(TypedDict):
     fields_extracted: int
     issues: dict[str, int]  # by severity
-    needs_human_review: bool
+    needs_human_review: bool  # a blocking issue remains (advisory ones do not count)
+    blocking_issues: int
+    advisory_issues: int  # warnings and errors a person should see, none of them blocking
     elapsed_s: float
 
 
@@ -110,7 +112,8 @@ class TraceRef(TypedDict):
 
 
 class RunReport(TypedDict):
-    source: str
+    source: str  # the PDF's file name
+    source_path: str | None  # relative to the project; None for a file outside it (an upload)
     template: str
     strategy: str
     summary: RunSummary

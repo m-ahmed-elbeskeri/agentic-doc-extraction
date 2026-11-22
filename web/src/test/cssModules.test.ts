@@ -38,16 +38,17 @@ const uses = all
       const taken = new RegExp(String.raw`\b${alias}(?:\["([^"]+)"\]|\.([a-zA-Z_]\w*))`, "g");
       return {
         file: relative(src, file),
-        module: resolve(dirname(file), spec!),
+        module: spec!.startsWith("@/") ? join(src, spec!.slice(2)) : resolve(dirname(file), spec!),
         names: [...text.matchAll(taken)].map((m) => m[1] ?? m[2]!),
       };
     });
   });
 
-/** views/<page>/<page>.module.css: a page folder's module. */
+/** A folder's module under views/, named after its folder: views/<page>/<page>.module.css, or
+ *  one of a page's own folders (views/runs/case/case.module.css). */
 const isFolderModule = (m: string) => {
   const parts = relative(src, m).split(sep);
-  return parts.length === 3 && parts[0] === "views" && parts[2] === `${parts[1]}.module.css`;
+  return parts.length >= 3 && parts[0] === "views" && parts.at(-1) === `${parts.at(-2)}.module.css`;
 };
 
 describe("CSS Modules", () => {

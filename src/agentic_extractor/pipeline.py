@@ -37,13 +37,14 @@ from agentic_extractor.agents import (
     VlmReviewAgent,
 )
 from agentic_extractor.agents.base import ReviewAgent
-from agentic_extractor.config import MissingFile, RunStrategy, Settings, VlmConfig
+from agentic_extractor.config import RunStrategy, Settings, VlmConfig
 from agentic_extractor.core.records import NEXT_AGENT, Issue, IssueCode, Severity, count_by_severity
 from agentic_extractor.core.shapes import RunMetrics, RunReport
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.environment import project_root
 from agentic_extractor.folders import shown_paths
 from agentic_extractor.forms import form_contract, load_template
+from agentic_extractor.loading import MissingFile
 from agentic_extractor.metrics import run_metrics
 from agentic_extractor.ocr_engines import OcrEngine, shared_engine
 from agentic_extractor.registries import check_settings
@@ -76,8 +77,10 @@ class ExtractionResult:
     def report(self) -> RunReport:
         state = self.state
         sev = count_by_severity(state.issues)
+        advisory = state.form.advisory_codes
         return {
             "source": state.source.name,
+            "source_path": _project_relative(state.source),
             "template": state.template.id,
             "strategy": state.strategy,
             "summary": {
@@ -85,7 +88,13 @@ class ExtractionResult:
                     1 for c in state.candidates.values() if c.value is not None
                 ),
                 "issues": sev,
-                "needs_human_review": any(i.needs_person for i in state.issues),
+                # The document as a whole: a person must look while a blocking issue remains;
+                # advisory ones are for the record (FormContract.advisory_codes).
+                "needs_human_review": any(i.blocks(advisory) for i in state.issues),
+                "blocking_issues": sum(1 for i in state.issues if i.blocks(advisory)),
+                "advisory_issues": sum(
+                    1 for i in state.issues if i.needs_person and not i.blocks(advisory)
+                ),
                 "elapsed_s": round(self.elapsed_s, 2),
             },
             "issues": self.issues,
@@ -295,9 +304,7 @@ class ExtractionPipeline:
         SynthesisAgent()(state)
 
     def _may_fall_back(self, state: DocumentState) -> bool:
-        """Whether a :class:`VlmConfigError` falls back to the rules result: only under
-        ``strategy: auto`` and before any review answer was recorded. A named strategy
-        re-raises."""
+        """Fall back to rules on a refused key only under ``auto``, before any answer."""
         return self.settings.pipeline.strategy == "auto" and not state.review.has_answers()
 
     def _review_loop(self, state: DocumentState, plan: Plan) -> None:
@@ -418,3 +425,11 @@ def _span_attributes(metrics: RunMetrics) -> dict[str, Any]:
         "gen_ai.usage.input_tokens": metrics["cost"]["input_tokens"],
         "gen_ai.usage.output_tokens": metrics["cost"]["output_tokens"],
     }
+
+
+def _project_relative(path: Path) -> str | None:
+    """``path`` relative to the project (``data/heldout/x.pdf``), or None outside it: a run
+    report does not carry the machine's own folder names."""
+    root = project_root().resolve()
+    resolved = path.resolve()
+    return resolved.relative_to(root).as_posix() if resolved.is_relative_to(root) else None

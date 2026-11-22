@@ -1,9 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../../../api/client";
-import type { EvalCase, FieldResult } from "../../../api/types";
-import { makeDataset, makeEvalCase, makeEvalResult, makeFieldResult, makeRunMetrics } from "../../../test/fixtures";
+import { invalidate } from "@/api/cache";
+import { api, ApiError } from "@/api/client";
+import { queries } from "@/api/queries";
+import type { EvalCase, FieldResult } from "@/api/types";
+import { makeDataset, makeEvalCase, makeEvalResult, makeFieldResult, makeRunMetrics } from "@/test/fixtures";
+
 import { RunDetail } from "./RunDetail";
 
 const field = (path: string, status: FieldResult["status"]): FieldResult =>
@@ -144,5 +147,52 @@ describe("RunDetail layout", () => {
     expect(within(screen.getByRole("banner")).queryByText(/^Second case/)).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /^Fields/ }));
     expect(screen.queryByText(/^Second case: /)).toBeNull();
+  });
+});
+
+describe("RunDetail, loaded, when a reload fails", () => {
+  it("keeps the run shown, says the reload failed, and tries again", async () => {
+    await show();
+    const load = vi.spyOn(api, "run").mockRejectedValueOnce(new ApiError(502, "Bad Gateway"));
+    act(() => invalidate(queries.run("r").key));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/Could not load this run again: .*Bad Gateway/);
+    expect(screen.getByRole("tab", { name: "Summary" })).toBeTruthy(); // still the run
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(load).toHaveBeenCalledTimes(3); // the first load, the one that failed, the retry
+  });
+});
+
+describe("RunDetail, the Fields tab", () => {
+  it("opens on the first failing case, and switches case from the sidebar in place", async () => {
+    history.replaceState(null, "", "/#/runs/r?tab=fields");
+    render(<RunDetail name="r" vs={null} runs={[]} />);
+    expect(await screen.findByRole("heading", { level: 2, name: "Second case" })).toBeTruthy();
+    const side = screen.getByRole("complementary", { name: "Cases and sections" });
+    const length = history.length;
+    fireEvent.click(within(side).getByRole("tab", { name: /^First case/ }));
+    expect(await screen.findByRole("heading", { level: 2, name: "First case" })).toBeTruthy();
+    expect(new URLSearchParams(window.location.hash.split("?")[1]).get("case")).toBe("first-case");
+    expect(history.length).toBe(length); // in place, no new entry
+  });
+
+  it("offers Changed when comparing with another run, naming both runs", async () => {
+    const before = { ...run, name: "b", cases: run.cases.map((c) => ({ ...c, fields: c.fields.slice(0, 1) })) };
+    vi.spyOn(api, "run").mockImplementation((n: string) => Promise.resolve(n === "b" ? before : run));
+    history.replaceState(null, "", "/#/runs/r?tab=fields&vs=b&case=second-case");
+    render(<RunDetail name="r" vs="b" runs={[]} />);
+    expect(await screen.findByRole("tab", { name: /^Changed/ })).toBeTruthy();
+  });
+
+  it("lists every case's figures on the case-by-case tab, each linking to its pages", async () => {
+    history.replaceState(null, "", "/#/runs/r?tab=metrics");
+    render(<RunDetail name="r" vs={null} runs={[]} />);
+    const table = await screen.findByRole("table");
+    expect(
+      within(table)
+        .getAllByRole("link")
+        .some((a) => a.getAttribute("href")?.includes("view=page")),
+    ).toBe(true);
   });
 });

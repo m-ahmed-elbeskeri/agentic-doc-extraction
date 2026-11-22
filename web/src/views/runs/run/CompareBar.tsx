@@ -1,12 +1,13 @@
 /** Pick a run to compare with (B), swap the two, and see how their settings differ. */
 import { Fragment } from "react";
 
-import type { EvalResult, RunSummary } from "../../../api/types";
-import { verdictOf } from "../../../components/Tag";
-import { useHashParams } from "../../../hooks/useAddress";
-import { cx, fmtDate, runTitle } from "../../../lib/format";
-import { strategyLabel } from "../../../lib/labels";
-import { go, href } from "../../../lib/routes";
+import type { EvalResult, RunSummary } from "@/api/types";
+import { useHashParams } from "@/hooks/useAddress";
+import { cx, fmtDate, runTitle } from "@/lib/format";
+import { strategyLabel } from "@/lib/labels";
+import { go, href } from "@/lib/routes";
+import { verdictOf } from "@/lib/verdict";
+
 import { configDiff } from "./compare";
 import styles from "./CompareBar.module.css";
 

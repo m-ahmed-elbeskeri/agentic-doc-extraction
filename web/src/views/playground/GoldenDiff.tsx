@@ -1,12 +1,13 @@
 /** The extraction against ground truth, when the file is in a dataset. */
-import type { ExtractResponse, FieldStatus } from "../../api/types";
-import { Empty } from "../../components/feedback";
-import { StatusPill } from "../../components/FieldMarks";
-import { ReadValue } from "../../components/FieldValue";
-import { useLabels } from "../../hooks/useLabels";
-import { rowPick } from "../../lib/a11y";
-import { STATUSES } from "../../lib/fields";
-import { cx, fmtValue, pct } from "../../lib/format";
+import type { ExtractResponse, FieldStatus } from "@/api/types";
+import { Empty } from "@/components/feedback";
+import { StatusPill } from "@/components/FieldMarks";
+import { ReadValue } from "@/components/FieldValue";
+import { useLabels } from "@/hooks/useLabels";
+import { rowPick } from "@/lib/a11y";
+import { STATUSES } from "@/lib/fields";
+import { cx, fmtValue, pct } from "@/lib/format";
+
 import styles from "./GoldenDiff.module.css";
 
 // The mistakes first, in the usual order of results, then the correct fields.

@@ -2,8 +2,8 @@
  *  the case's figures against them. Nothing here is worked out from the dataset: its file may have
  *  changed since the run, and only the server knows which gate applied. Older runs, which did not
  *  record their limits, have only the server's verdict (`passed`) and reasons (`failures`). Pure. */
-import type { CaseThresholds, EvalCase } from "../../../api/types";
-import { pct } from "../../../lib/format";
+import type { CaseThresholds, EvalCase } from "@/api/types";
+import { pct } from "@/lib/format";
 
 /** A figure the gate checks, against its limit: a minimum, or (silent errors) a maximum. */
 export interface GateCheck {

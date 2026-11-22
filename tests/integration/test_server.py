@@ -17,6 +17,7 @@ from agentic_extractor.config import Settings
 from agentic_extractor.forms import UnknownForm
 from agentic_extractor.server import create_app
 from agentic_extractor.vlm import VlmConfigError
+from tests.integration.test_another_form import club_form  # noqa: F401  (a fixture)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -822,7 +823,7 @@ def test_two_saves_of_one_new_case_at_once_leave_one_whole_case(
 def test_the_server_refuses_to_start_with_a_bad_limit(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agentic_extractor.config import ConfigError
+    from agentic_extractor.loading import ConfigError
 
     for name, raw in (("AGX_MAX_PAGES", "fifty"), ("AGX_JOB_WORKERS", "0")):
         monkeypatch.setenv(name, raw)
@@ -940,3 +941,93 @@ def test_a_field_the_body_does_not_have_is_refused_by_name(
     assert resp.status_code == 422
     unknown = (set(body) - {"document", "run_id", "name"}).pop()
     assert unknown in json.dumps(resp.json())
+
+
+def test_a_case_whose_pdf_is_in_a_subfolder_shows_its_pages(
+    client: TestClient, project: Path
+) -> None:
+    """As the held-out set keeps its PDFs in data/heldout/: the Dataset pages and a run's case
+    find them through the dataset, not only in the data folder itself."""
+    scans = project / "data" / "scans"
+    scans.mkdir()
+    shutil.copy(project / "data" / "DataExtractionSmallForTest.pdf", scans / "nested.pdf")
+    case = {
+        "id": "nested-case",
+        "input": "../data/scans/nested.pdf",
+        "golden": "golden/DataExtractionSmallForTest.golden.json",
+        "thresholds": {"rules": {"min_f1": 1.0}},
+    }
+    (project / "evals" / "nested.yaml").write_text(
+        json.dumps({"name": "nested", "cases": [case]}), encoding="utf-8"
+    )
+    assert client.get("/api/documents/nested.pdf/pages/1").status_code == 200
+    assert client.get("/api/documents/nowhere.pdf/pages/1").status_code == 404
+    run = evaluate(client, {"dataset_file": "nested.yaml", "strategy": "rules"})
+    report = client.get(f"/api/eval/runs/{run['name']}/cases/nested-case")
+    assert report.status_code == 200, report.text
+    assert report.json()["pages"]
+
+
+def test_a_dataset_of_another_form_is_checked_against_its_own_form(
+    client: TestClient,
+    project: Path,
+    club_form: Path,  # noqa: F811  (the fixture)
+) -> None:
+    """A suite names its form (`template:`); its labels, and documents checked for it, are
+    validated against that form, not the default profile's."""
+    from tests.integration.test_another_form import EXPECTED
+
+    shutil.copy(club_form.parent / "membership.pdf", project / "data" / "membership.pdf")
+    golden = project / "evals" / "golden" / "membership.golden.json"
+    shutil.copy(club_form.parent / "membership.golden.json", golden)
+    suite = {
+        "name": "club",
+        "template": str(club_form),
+        "cases": [
+            {
+                "id": "junior",
+                "input": "../data/membership.pdf",
+                "golden": "golden/membership.golden.json",
+            }
+        ],
+    }
+    (project / "evals" / "club.yaml").write_text(json.dumps(suite), encoding="utf-8")
+
+    def valid(body: dict[str, Any]) -> bool:
+        resp = client.post("/api/validate", json=body)
+        assert resp.status_code == 200, resp.text
+        return bool(resp.json()["valid"])
+
+    assert not valid({"document": EXPECTED})  # the default form (AJ Bell) has no `member`
+    assert valid({"document": EXPECTED, "dataset_file": "club.yaml"})
+    saved = client.put(
+        "/api/dataset/junior", json={"document": EXPECTED, "dataset_file": "club.yaml"}
+    )
+    assert saved.status_code == 200, saved.text
+    wrong = {"member": {"full_name": 3}}
+    refused = client.put(
+        "/api/dataset/junior", json={"document": wrong, "dataset_file": "club.yaml"}
+    )
+    assert refused.status_code == 422
+    # A run of the AJ Bell form is not saved into the club's dataset.
+    run_id = extract_small(client)["run_id"]
+    body = {
+        "document": EXPECTED,
+        "dataset_file": "club.yaml",
+        "case_id": "club-x",
+        "run_id": run_id,
+    }
+    mixed = client.post("/api/dataset", json=body)
+    assert mixed.status_code == 400 and "aj_bell_bare_trust" in mixed.json()["detail"]
+
+
+def test_playground_runs_are_kept_as_long_as_finished_jobs(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A job's result names its run: the run (its pages, save-as-case) must not expire first."""
+    monkeypatch.delenv("AGX_JOBS_KEEP", raising=False)
+    context = create_app(project).state.context
+    assert context.jobs.keep == context.runs.limit == 200
+    monkeypatch.setenv("AGX_JOBS_KEEP", "3")
+    context = create_app(project).state.context
+    assert context.jobs.keep == context.runs.limit == 3

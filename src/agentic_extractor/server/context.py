@@ -22,10 +22,11 @@ from typing import Annotated, Any
 import yaml
 from fastapi import Depends, HTTPException, Request
 
-from agentic_extractor.config import ENV_CONFIG_FILE, Settings, load_settings
+from agentic_extractor.config import Settings
 from agentic_extractor.evaluation import Suite
 from agentic_extractor.folders import resolve_paths
 from agentic_extractor.forms import FormContract, form_contract, load_template
+from agentic_extractor.loading import ENV_CONFIG_FILE, load_settings
 from agentic_extractor.mistakes import USER_MISTAKES, http_status, one_line
 from agentic_extractor.pipeline import ExtractionResult
 from agentic_extractor.registries import check_settings
@@ -35,28 +36,34 @@ from agentic_extractor.server.limits import Limits
 from agentic_extractor.server.pages import PageCache
 from agentic_extractor.server.tunables import nest_tunables
 
-MAX_RUNS = 16
+
+@dataclass(frozen=True)
+class Run:
+    pages: int
+    pdf: Path
+    template: str  # the form it was read as (a run saved as a case is checked against it)
 
 
 class RunStore:
-    """Recent Playground runs: the PDF each came from and its page count, so page images can
-    be rendered again on request. Page images themselves are not kept (about 12 MB a page at
-    200 dpi), which keeps the server's memory flat however many runs it has served."""
+    """Recent Playground runs: the PDF each came from, its page count and its form, so page
+    images can be rendered again and a run saved as a case. As many are kept as finished jobs
+    (``AGX_JOBS_KEEP``), so a job's result never outlives its run. Page images themselves are
+    not kept (about 12 MB a page at 200 dpi): an entry is a few hundred bytes."""
 
-    def __init__(self, limit: int = MAX_RUNS) -> None:
+    def __init__(self, limit: int = 200) -> None:
         self.limit = limit
-        self._runs: OrderedDict[str, tuple[int, Path]] = OrderedDict()
+        self._runs: OrderedDict[str, Run] = OrderedDict()
         self._lock = threading.Lock()  # job threads add runs while request threads read them
 
     def add(self, result: ExtractionResult, pdf: Path) -> str:
         run_id = uuid.uuid4().hex[:12]
         with self._lock:
-            self._runs[run_id] = (len(result.state.pages), pdf)
+            self._runs[run_id] = Run(len(result.state.pages), pdf, result.state.template.id)
             while len(self._runs) > self.limit:
                 self._runs.popitem(last=False)
         return run_id
 
-    def get(self, run_id: str) -> tuple[int, Path]:
+    def get(self, run_id: str) -> Run:
         with self._lock:
             found = self._runs.get(run_id)
         if found is None:
@@ -102,12 +109,32 @@ class AppContext:
         return self.suite_path().parent / "baselines"
 
     def data_file(self, name: str) -> Path:
-        """A PDF in the data folder, by name; 404 for anything else."""
+        """A PDF by name: one in the data folder, else one a dataset's case reads (a case may
+        keep its PDF in a subfolder, as the held-out set does); 404 for anything else."""
         data_dir = self.data_dir()
         path = (data_dir / name).resolve()
-        if path.parent != data_dir.resolve() or path.suffix.lower() != ".pdf" or not path.exists():
+        if path.parent == data_dir.resolve() and path.suffix.lower() == ".pdf" and path.exists():
+            return path
+        found = self.case_pdfs().get(name)
+        if found is None:
             raise HTTPException(404, f"unknown document {name!r}")
-        return path
+        return found
+
+    def case_pdfs(self) -> dict[str, Path]:
+        """Every PDF a dataset's case reads, by file name (the first dataset to name it wins)."""
+        found: dict[str, Path] = {}
+        for _, suite in self.datasets().values():
+            for case in suite.cases:
+                pdf = case.input.resolve()
+                if pdf.suffix.lower() == ".pdf" and pdf.is_file():
+                    found.setdefault(pdf.name, pdf)
+        return found
+
+    def case_pdf(self, dataset_file: str, case_id: str) -> Path | None:
+        """The PDF of case ``case_id`` in dataset ``dataset_file``, if both still exist."""
+        known = self.datasets().get(dataset_file)
+        case = next((c for c in known[1].cases if c.id == case_id), None) if known else None
+        return case.input.resolve() if case is not None and case.input.is_file() else None
 
     def config_file(self, name: str, *, prefix: str = "") -> Path | None:
         """A YAML file in the configs folder (starting with ``prefix``), or None if it is not."""
@@ -118,10 +145,15 @@ class AppContext:
         return path
 
     # ------------------------------------------------------------------ settings
-    def form(self) -> FormContract:
-        """The output contract of the default profile's form."""
-        template = load_template(self.settings_for(None, None).pipeline.template)
-        return form_contract(template.id)
+    def form(self, dataset_file: str | None = None) -> FormContract:
+        """The output contract of a dataset's form (its ``template:``), else of the default
+        profile's form."""
+        template = self.load_suite(dataset_file).template if dataset_file else None
+        name = template or self.settings_for(None, None).pipeline.template
+        try:
+            return form_contract(load_template(name).id)
+        except USER_MISTAKES as exc:  # a dataset naming a form that is not installed
+            raise user_mistake(exc) from exc
 
     def settings_for(
         self,

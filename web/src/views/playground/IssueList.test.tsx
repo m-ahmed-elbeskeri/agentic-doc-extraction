@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Issue } from "../../api/types";
+import type { Issue } from "@/api/types";
+
 import { IssueList } from "./IssueList";
 
 const issue = (path: string | null, severity: Issue["severity"], code: string, message = code): Issue => ({

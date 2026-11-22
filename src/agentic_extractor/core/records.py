@@ -183,6 +183,13 @@ MEANING: dict[str, str] = {  # IssueCode -> meaning (a code is a str)
 }
 
 
+# Issues a person should see, but that do not stop a document going through on its own: the
+# value is recorded as written and nothing suggests it was misread (the names look swapped on
+# the form itself). A form adds its own (FormContract.advisory). Every other warning or error
+# blocks: a value that may be misread, a check a person must make, a form not complete.
+ADVISORY: frozenset[str] = frozenset({IssueCode.NAME_ORDER_SUSPECTED})
+
+
 # An issue's code: an IssueCode, or one a form declares for its own rules (a StrEnum in its
 # package, see FormContract.codes). Reports and the web app see only the value. Any StrEnum
 # member, and nothing else: mypy refuses a bare string ("MISSING_FIELD"), so every code has a
@@ -227,10 +234,15 @@ class Issue:
 
     @property
     def needs_person(self) -> bool:
-        """Whether this issue asks a person to look: every error and warning. Info notes are
-        context only. The run report's ``needs_human_review`` and the eval's flagged fields
-        (and so its silent-error count) both use this one rule."""
+        """Whether this issue asks a person to look at its field: every error and warning.
+        Info notes are context only. The eval's flagged fields (and so its silent-error count)
+        use this one rule."""
         return self.severity in (Severity.ERROR, Severity.WARNING)
+
+    def blocks(self, advisory: frozenset[str]) -> bool:
+        """Whether this issue stops the document going through without a person: one that
+        needs a person, unless its code is advisory (``ADVISORY``, or the form's own)."""
+        return self.needs_person and str(self.code) not in advisory
 
     def to_dict(self) -> dict[str, Any]:
         return {

@@ -1,6 +1,7 @@
 /** Which nodes and edges of the pipeline graph a run (or the plan for one) lights up. Pure, so
  *  the rules are tested without rendering. */
-import type { Strategy, TraceMessage } from "../../../api/types";
+import type { Strategy, TraceMessage } from "@/api/types";
+
 import type { AgentId, AgentPlan, EdgeDef } from "./pipelineGraph";
 import { isDrawn } from "./pipelineGraph";
 

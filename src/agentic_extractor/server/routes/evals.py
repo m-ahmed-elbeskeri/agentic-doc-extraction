@@ -124,7 +124,12 @@ def eval_run_case(name: str, case_id: str, ctx: Ctx) -> dict[str, Any]:
             {"code": "case_reports_not_kept", "message": "this run did not keep per-case reports"},
         )
     report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    pdf = ctx.data_file(report["source"])
+    # The case's PDF through the run's own dataset (where the case says it is), else by name.
+    results = json.loads((run_dir / "eval_results.json").read_text(encoding="utf-8"))
+    dataset_file = (results.get("config") or {}).get("dataset_file")
+    pdf = (ctx.case_pdf(dataset_file, case_id) if dataset_file else None) or ctx.data_file(
+        report["source"]
+    )
     # The run's own rule for a digital page (its ocr settings), as the OCR agent applied it.
     saved = (report.get("config") or {}).get("ocr") or {}  # an older run's may hold other keys
     ocr = OcrConfig.model_validate(

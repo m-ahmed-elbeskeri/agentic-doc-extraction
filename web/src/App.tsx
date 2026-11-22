@@ -30,7 +30,7 @@ export function App() {
   const address = useAddress();
   const { data: meta, error, failure, reload, refreshing } = useApi(queries.meta());
   useRetry(error, refreshing, reload, !(failure instanceof ApiError && failure.status === 401));
-  // Held here, not in a page, so a run (and the Playground's state) survives leaving the page.
+  // App-level, so they outlive the page that uses them.
   const [jobs] = useState(() => createJobs());
   const [playground] = useState(() => createPlaygroundStore());
   useEffect(() => {
@@ -43,7 +43,7 @@ export function App() {
     writeStored(SIDEBAR_KEY, open ? "open" : "closed");
   };
 
-  // A new page (not a change of its params) opens at the top, its title focused.
+  // Scroll to the top and focus the title on a new route, not on a change of its params.
   const page = `${route.view}/${route.arg ?? ""}`;
   const titleFocus = useTitleFocus(page);
   const main = useRef<HTMLElement>(null);

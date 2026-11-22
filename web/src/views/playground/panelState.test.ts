@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { ExtractResponse, Field, Issue } from "../../api/types";
-import { makeExtract, makeField, makeFieldResult, makeReport, makeRunMetrics } from "../../test/fixtures";
+import type { ExtractResponse, Field, Issue } from "@/api/types";
+import { makeExtract, makeField, makeFieldResult, makeReport, makeRunMetrics } from "@/test/fixtures";
+
 import { contextOf, INITIAL_VIEW, locate, openOn } from "./panelState";
 
 const field = (path: string, page: number | null): Field => makeField({ path, page });

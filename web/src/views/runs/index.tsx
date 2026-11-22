@@ -1,14 +1,15 @@
 /** The Runs pages: the list of evaluation runs (filtered by dataset), or one run in detail. */
-import { queries } from "../../api/queries";
-import { listOf, useApi } from "../../api/useApi";
-import { Alert } from "../../components/Alert";
-import { Empty } from "../../components/feedback";
-import { PageHead } from "../../components/PageHead";
-import { RunsTable } from "../../components/RunsTable";
-import { useHashParams } from "../../hooks/useAddress";
-import { writeParams } from "../../lib/address";
-import { cx } from "../../lib/format";
-import { DATASET_NAME } from "../../lib/routes";
+import { queries } from "@/api/queries";
+import { listOf, useApi } from "@/api/useApi";
+import { Alert } from "@/components/Alert";
+import { Empty } from "@/components/feedback";
+import { PageHead } from "@/components/PageHead";
+import { RunsTable } from "@/components/RunsTable";
+import { useHashParams } from "@/hooks/useAddress";
+import { writeParams } from "@/lib/address";
+import { cx } from "@/lib/format";
+import { DATASET_NAME } from "@/lib/routes";
+
 import { RunDetail } from "./run/RunDetail";
 import { runDatasets, runsOn } from "./runFilter";
 import styles from "./runs.module.css";

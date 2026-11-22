@@ -29,5 +29,50 @@
       "suite.yaml",
       "smoke.yaml"
     ]
+  },
+  {
+    "id": "heldout-patel",
+    "description": "Re-filled with the Patel family's details (Ink Free).",
+    "input": "heldout-patel.pdf",
+    "tags": [
+      "held-out",
+      "synthetic",
+      "scanned"
+    ],
+    "pages": 8,
+    "fields": 47,
+    "datasets": [
+      "heldout.yaml"
+    ]
+  },
+  {
+    "id": "heldout-okafor",
+    "description": "Re-filled with the Okafor family's details (Segoe Print).",
+    "input": "heldout-okafor.pdf",
+    "tags": [
+      "held-out",
+      "synthetic",
+      "scanned"
+    ],
+    "pages": 8,
+    "fields": 47,
+    "datasets": [
+      "heldout.yaml"
+    ]
+  },
+  {
+    "id": "heldout-murphy",
+    "description": "Re-filled with the Murphy family's details (Ink Free).",
+    "input": "heldout-murphy.pdf",
+    "tags": [
+      "held-out",
+      "synthetic",
+      "scanned"
+    ],
+    "pages": 8,
+    "fields": 47,
+    "datasets": [
+      "heldout.yaml"
+    ]
   }
 ]

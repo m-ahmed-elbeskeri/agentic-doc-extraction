@@ -1,5 +1,6 @@
 {
   "source": "DataExtraction.pdf",
+  "source_path": "data/DataExtraction.pdf",
   "template": "aj_bell_bare_trust",
   "strategy": "hybrid",
   "summary": {
@@ -10,7 +11,9 @@
       "info": 0
     },
     "needs_human_review": true,
-    "elapsed_s": 1.88
+    "blocking_issues": 7,
+    "advisory_issues": 2,
+    "elapsed_s": 2.81
   },
   "issues": [
     {
@@ -65,14 +68,14 @@
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.850 below 0.9 (inferred: declaration wording present and a trustee completed the signature block)",
+      "message": "confidence 0.850 below 0.9 (inferred: declaration wording present and a signature block was completed)",
       "path": "data_privacy_statement.identity_verification_consent",
       "agent": "validation"
     },
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.850 below 0.9 (inferred: declaration wording present and a trustee completed the signature block)",
+      "message": "confidence 0.850 below 0.9 (inferred: declaration wording present and a signature block was completed)",
       "path": "data_privacy_statement.fraud_prevention_checks_consent",
       "agent": "validation"
     }
@@ -295,7 +298,7 @@
       "bbox": null,
       "kind": "bool",
       "notes": [
-        "inferred: declaration wording present and a trustee completed the signature block"
+        "inferred: declaration wording present and a signature block was completed"
       ],
       "repairs": 0
     },
@@ -309,7 +312,7 @@
       "bbox": null,
       "kind": "bool",
       "notes": [
-        "inferred: declaration wording present and a trustee completed the signature block"
+        "inferred: declaration wording present and a signature block was completed"
       ],
       "repairs": 0
     },
@@ -1678,16 +1681,16 @@
     }
   ],
   "timings_s": {
-    "ocr": 1.275,
-    "layout": 0.014,
-    "rules_extractor": 0.075,
-    "normalizer": 0.002,
+    "ocr": 1.733,
+    "layout": 0.02,
+    "rules_extractor": 0.117,
+    "normalizer": 0.003,
     "reconciler": 0.0,
-    "ocr_cross_check": 0.067,
-    "validation": 0.013,
-    "vlm_reviewer": 0.334,
-    "vlm_escalation": 0.095,
-    "synthesizer": 0.002
+    "ocr_cross_check": 0.16,
+    "validation": 0.034,
+    "vlm_reviewer": 0.576,
+    "vlm_escalation": 0.157,
+    "synthesizer": 0.003
   },
   "vlm_usage": {
     "vlm_reviewer": {
@@ -1717,12 +1720,12 @@
   },
   "metrics": {
     "latency": {
-      "total_s": 1.88,
-      "per_page_s": 0.23,
-      "pages_per_minute": 255.5,
+      "total_s": 2.81,
+      "per_page_s": 0.35,
+      "pages_per_minute": 170.9,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 1.27
+        "s": 1.73
       }
     },
     "pages": {
@@ -1784,6 +1787,9 @@
       "workers": 2,
       "threads_per_worker": null,
       "cache_dir": ".cache/ocr",
+      "kept_results": [
+        "evals/ocr"
+      ],
       "tesseract_lang": "eng",
       "reread_dpi": 300,
       "cross_check": true,

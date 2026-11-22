@@ -1,5 +1,5 @@
 /** The Runs page's dataset filter: which datasets the runs were scored on, and the runs on one. */
-import type { RunSummary } from "../../api/types";
+import type { RunSummary } from "@/api/types";
 
 /** The datasets (by name, as runs record them) that any run was scored on, A to Z. `chosen` is
  *  listed too when no run has it (an old link), so the filter always shows what it filters on. */

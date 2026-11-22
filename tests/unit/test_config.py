@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agentic_extractor.config import (
+from agentic_extractor.config import Settings
+from agentic_extractor.loading import (
     ConfigError,
     MissingFile,
-    Settings,
     SettingsRefused,
     env_overrides,
     load_settings,

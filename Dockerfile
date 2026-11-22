@@ -51,6 +51,8 @@ COPY --chown=agx:agx evals/suite.yaml evals/smoke.yaml evals/heldout.yaml ./eval
 COPY --chown=agx:agx evals/handoff ./evals/handoff
 COPY --chown=agx:agx evals/golden ./evals/golden
 COPY --chown=agx:agx evals/baselines ./evals/baselines
+# The bundled PDFs' OCR results: every platform reads the same text from them.
+COPY --chown=agx:agx evals/ocr ./evals/ocr
 COPY --chown=agx:agx data ./data
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \

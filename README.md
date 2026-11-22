@@ -1,40 +1,39 @@
 # Agentic Document Extraction
 
-A team of agents that turns a scanned, handwritten application form into schema-valid JSON,
-with a reason and a page location for every value, an eval suite that scores it, and a web app
-to run both.
+A team of agents that turns a scanned, handwritten **AJ Bell bare-trust application form**
+(`data/DataExtraction.pdf`) into JSON that conforms to the supplied schema, with a reason and
+a page location for every value, an eval suite that scores it, and a web app to run both. It
+runs **fully offline** by default (OCR, layout rules, pixel analysis) and can call a
+**vision-language model** to read every section or only to re-check the fields the validator
+flags. Offline, the scan scores F1 0.870 and three held-out re-fills 0.891-0.979; with the full
+agent team the scan reaches 1.000 with no silent errors, in one live run and with recorded
+stand-in answers. One scan, thresholds picked on it: see [Results](#results) for what that
+can and cannot tell you.
 
 ## Quick start
 
 ```sh
-uv sync --all-extras                                          # Python 3.11-3.12, uv
+uv sync                                                       # Python 3.11-3.12, uv: the offline core
 uv run agx extract data/DataExtraction.pdf -o out.json -r out.report.json
 uv run agx eval --strategy rules                              # scorecard + quality gates
-make web && uv run agx serve                                  # web app on http://127.0.0.1:8000
+uv sync --extra server && make web && uv run agx serve        # web app on http://127.0.0.1:8000
 docker compose up --build                                     # or all of it in Docker, on :8000
 ```
 
 Offline by default; the first scan takes about 90 s (OCR), later runs about a second. Every
 run stays on the machine unless you choose a model: put `ANTHROPIC_API_KEY=...` in `.env`
 (copy `.env.example`; git ignores it) or the environment, and pick a model profile
-([How to use it](#how-to-use-it)).
+([How to use it](#how-to-use-it)). `uv sync --all-extras` installs every optional extra.
 
-A multi-agent system that reads a scanned, handwritten **AJ Bell bare-trust application form**
-(`data/DataExtraction.pdf`) and produces JSON that conforms to the supplied schema, with every
-value traceable to where it came from: its box on the page, or, when a model reads whole
-pages (the `vlm` strategy), the pages it read. It runs **fully offline** by default (OCR,
-layout rules and pixel analysis) and can use a **vision-language model** to read every section
-or only to re-check the fields the validator flags.
+**Optional extras**, none needed for the core path (extract, eval, the Claude providers):
 
-Quality is measured against a **hand-labelled golden set** (the scan and a digital form) and
-three **held-out** synthetic re-fills of the scan. CI is configured to hold the gates on every
-push (`.github/workflows/ci.yml`), but this copy has no remote, so CI has never run; `make
-check` runs the same checks locally. Offline, the scan scores F1 0.870 (40 of 47 fields; the
-misses are handwriting misreads) and the held-out re-fills 0.891-0.979, all schema-valid.
-With the full agent team the scan reaches **1.000 with no silent errors**, twice: with answers
-written by Claude Code subagents standing in for Haiku and Sonnet (kept, and replayed by a
-regression gate), and in **one live run** against the Anthropic API. Both are one scan, with
-the review thresholds picked on that same scan.
+* `server`: the web app and REST API (`agx serve`).
+* `litellm`, `baml`: other model providers (OpenAI, Gemini, Ollama, ...), tested against fake
+  clients only.
+* `tracing`: exporting traces to Phoenix, Langfuse or LangSmith.
+* `tesseract`: a second OCR engine.
+* The Settings page's `.env` editor and plug-ins from other packages (entry points) are
+  optional features of the server and the registries.
 
 | Deliverable | Where |
 |---|---|
@@ -50,66 +49,14 @@ the review thresholds picked on that same scan.
 | Capacity, deployment and authentication | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
 | A tour of the code, and how to extend it | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
 
+
 The offline output is the default deliverable: anyone can reproduce it with no key and nothing
 leaving the machine, and it flags its doubts. The cascade output is the better answer, but its
 model answers are the kept stand-in answers in `evals/handoff/`, so it is labelled as such.
-`make eval-gates` checks that both files are what the code produces (`scripts/check_output.py`:
-the document exactly, the report's values, sources and issues). That check has only run on
-Windows: OCR on Linux (ONNX Runtime's floating point) may read a character differently, and
-then the files need regenerating there with `make extract`.
-
-## Results
-
-Each step adds one agent or one model to the one before, measured on the scanned form (47
-labelled fields; the digital form scores 1.000 at every step). The goal for a KYC form is **no
-silent errors** (no wrong value that nobody is asked to check), then as few fields as possible
-needing a person, then cost. "Stand-in" rows: the model's answers were written by a Claude Code
-subagent running that model, through the `handoff` provider, not by the API.
-
-| Step | Pipeline | F1 | Critical fields | Silent errors | Fields not flagged | Per 1,000 forms |
-|---|---|---|---|---|---|---|
-| 0 | Offline: OCR, layout, template rules, normaliser, reconciler, validator | 0.870 | 0.889 | 3 | 72% | $0 |
-| 1 | + **cross-check agent**: a second, independent OCR read; disagreements are flagged | 0.870 | 0.889 | **0** | 48% | $0 |
-| 2 | Step 0 + **reviewer** on the flagged crops (Haiku stand-in) | 0.936 | 0.889 | 1 | 68% | ≈ $1.00 est. |
-| 3 | + **escalation agent** re-reads only the reviewer's unsure answers (Sonnet stand-in) | 0.979 | 1.000 | 1 | 87% | ≈ $9.90 est. |
-| **4** | **Step 3 + cross-check** (Haiku and Sonnet stand-ins, `configs/handoff-cascade.yaml`) | **1.000** | **1.000** | **0** | 85% | **≈ $9.10 est.** |
-| **live** | **Step 4 against the Anthropic API** (`configs/hybrid-cascade.yaml`): one run, one scan | **1.000** | **1.000** | **0** | 77% | **$26.50 measured** |
-| ref | Every flagged crop reviewed by a Sonnet stand-in | 0.979 | 1.000 | 1 | 85% | ≈ $17.30 est. |
-| ref | Every flagged crop reviewed by an Opus stand-in | 0.979 | 1.000 | 1 | 85% | ≈ $36.80 est. |
-| ref | An Opus stand-in reads every page (`vlm` strategy) | 1.000 | 1.000 | 0 | 92%* | ≈ $184.20 est. |
-
-\* Not measured: a value a model reads from whole pages is given a fixed confidence of 0.9
-(`VLM_DEFAULT_CONFIDENCE`), so whether it is flagged depends on that constant, not the model.
-
-How far to trust these figures:
-
-* **One scan.** Every row is one labelled form, whose labels Claude transcribed. The review
-  thresholds (review below 0.9, escalate below 0.9) were picked on it.
-* **Stand-in rows are not model scores.** They show the pipeline turning answers into output.
-  The `cascade` gate replays the kept stand-in answers: it is a regression snapshot (the same
-  answers still give the same output), not an accuracy measurement.
-* **The live row is one run.** It agrees with step 4 on accuracy (2 requests to Haiku, 1 to
-  Sonnet, as in the stand-in run), but one run is not a distribution.
-* **Estimated costs count no thinking tokens.** The live run cost 2.9 times step 4's
-  estimate: its output tokens include the models' adaptive thinking. Read every "est." as a
-  lower bound.
-
-**Held-out re-fills** (`evals/heldout.yaml`, built by `scripts/make_heldout.py`): the scan with
-every answer it located re-written in a handwriting font, with three families' details that no
-threshold, rule or prompt was tuned on. Offline only:
-
-| Case | F1, offline | Critical fields | Silent errors, offline | Silent errors with the cross-check | Fields not flagged (cross-check) |
-|---|---|---|---|---|---|
-| `heldout-patel` | 0.891 | 0.944 | 3 | 0 | 47% |
-| `heldout-okafor` | 0.979 | 0.944 | 1 | 0 | 51% |
-| `heldout-murphy` | 0.901 | 0.889 | 2 | 1 | 37% |
-
-They are easier than the real scan in one way (a font, even jittered, is cleaner than a hand)
-and harder in another (Ink Free's `@` reads as `a`, so those emails are refused and left for a
-person; its `9` and `88` are misread in addresses). With the cross-check every mistake but one
-is flagged: "88 Queen Street" read as "Bb Queen Street" by both reads. Each step, the caveats
-and the full model table are in
-[docs/EVALUATION.md](docs/EVALUATION.md#the-results-ladder-step-by-step).
+`make eval-gates` checks that both files are what the code produces (`scripts/check_output.py`).
+The bundled PDFs' OCR results are kept in `evals/ocr/` and read before OCR runs, so every
+platform reads the same text from them, and the outputs, the gates and the hand-off answers'
+replay keys do not depend on ONNX Runtime's floating point (`make keep-ocr` refreshes them).
 
 ## How to use it
 
@@ -127,8 +74,9 @@ uv run agx extract scan.pdf --set ocr.cross_check=true                   # one s
 
 `-o` is the schema-valid JSON. `-r` is the run report: each field's value, confidence, box and
 history, the issues and the agent trace. What a person should check is the report's `issues`
-(`needs_human_review` while any warning or error remains: `Issue.needs_person`, the rule the
-eval counts as flagged too).
+(`needs_human_review` while a blocking issue remains; advisory ones, such as names that look
+swapped as written, are only noted. A field is flagged by any warning or error,
+`Issue.needs_person`, the rule the eval counts too).
 Exit codes: 0 done, 2 a usage or settings mistake, 3 with `--fail-on-error` when an error
 remains. `agx validate file.json` checks a JSON file against the schema; `agx config`
 prints the effective settings, and names the profile when `AGX_CONFIG` chose it.
@@ -227,6 +175,47 @@ package, an **issue code or business rule**, a **prompt**, or a page of the web 
 * **Determinism**: the offline agents always agree with themselves; the response cache pins
   model answers. Review thresholds (`pipeline.review_confidence_threshold`,
   `vlm.escalate_below`) are a policy choice between model cost and risk.
+
+## Results
+
+Each step adds one agent or one model to the one before, measured on the scanned form (47
+labelled fields; the digital form scores 1.000 at every step). The goal for a KYC form is **no
+silent errors** (no wrong value that nobody is asked to check), then as few fields as possible
+needing a person, then cost. "Stand-in" rows: the model's answers were written by a Claude Code
+subagent running that model, through the `handoff` provider, not by the API.
+
+| Step | Pipeline | F1 | Critical fields | Silent errors | Fields not flagged | Per 1,000 forms |
+|---|---|---|---|---|---|---|
+| 0 | Offline: OCR, layout, template rules, normaliser, reconciler, validator | 0.870 | 0.889 | 3 | 72% | $0 |
+| 1 | + **cross-check agent**: a second, independent OCR read; disagreements are flagged | 0.870 | 0.889 | **0** | 48% | $0 |
+| 2 | Step 0 + **reviewer** on the flagged crops (Haiku stand-in) | 0.936 | 0.889 | 1 | 68% | ≈ $1.00 est. |
+| 3 | + **escalation agent** re-reads only the reviewer's unsure answers (Sonnet stand-in) | 0.979 | 1.000 | 1 | 87% | ≈ $9.90 est. |
+| **4** | **Step 3 + cross-check** (Haiku and Sonnet stand-ins, `configs/handoff-cascade.yaml`) | **1.000** | **1.000** | **0** | 85% | **≈ $9.10 est.** |
+| **live** | **Step 4 against the Anthropic API** (`configs/hybrid-cascade.yaml`): one run, one scan | **1.000** | **1.000** | **0** | 77% | **$26.50 measured** |
+| ref | Every flagged crop reviewed by a Sonnet stand-in | 0.979 | 1.000 | 1 | 85% | ≈ $17.30 est. |
+| ref | Every flagged crop reviewed by an Opus stand-in | 0.979 | 1.000 | 1 | 85% | ≈ $36.80 est. |
+| ref | An Opus stand-in reads every page (`vlm` strategy) | 1.000 | 1.000 | 0 | 92%* | ≈ $184.20 est. |
+
+\* Not measured: a value a model reads from whole pages is given a fixed confidence of 0.9
+(`VLM_DEFAULT_CONFIDENCE`), so whether it is flagged depends on that constant, not the model.
+
+How far to trust these figures:
+
+* **One scan.** Every row is one labelled form, whose labels Claude transcribed. The review
+  thresholds (review below 0.9, escalate below 0.9) were picked on it.
+* **Stand-in rows are not model scores.** They show the pipeline turning answers into output.
+  The `cascade` gate replays the kept stand-in answers: it is a regression snapshot (the same
+  answers still give the same output), not an accuracy measurement.
+* **The live row is one run.** It agrees with step 4 on accuracy (2 requests to Haiku, 1 to
+  Sonnet, as in the stand-in run), but one run is not a distribution.
+* **Estimated costs count no thinking tokens.** The live run cost 2.9 times step 4's
+  estimate: its output tokens include the models' adaptive thinking. Read every "est." as a
+  lower bound.
+
+On the three held-out re-fills of the scan (`evals/heldout.yaml`, unseen values in a
+handwriting font) the offline pipeline scores F1 0.891-0.979 with 1-3 silent errors, and 0-1
+with the cross-check; what they test and where they fail is in
+[docs/EVALUATION.md](docs/EVALUATION.md#golden-dataset).
 
 ## Architecture
 

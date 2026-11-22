@@ -1,13 +1,12 @@
-/** The Playground's state while the page is not shown: its setup (kept across a reload too, but
- *  an uploaded PDF, which the browser cannot keep), the result it last opened, the case saved
- *  from it, and which job its URL means. App holds it, like the jobs, so it lives in session/. */
+/** The Playground's state while the page is not shown, held by App like the jobs: its setup
+ *  (kept across a reload too, but for an uploaded PDF, which the browser cannot keep), the result
+ *  it last opened, the save-as-case form for that result, and the job it last put in the URL. */
 import { createContext, useContext } from "react";
 
 import type { NewCaseResult, TunableValues } from "../api/types";
+import { hashParams } from "../lib/address";
 import { isRecord, readSession, writeSession } from "../lib/storage";
 import { STORAGE_KEYS } from "../lib/storageKeys";
-import type { ResultUrl } from "./resultUrl";
-import { isResultUrl } from "./resultUrl";
 
 export interface PlaygroundSetup {
   file: File | null;
@@ -26,39 +25,36 @@ const isKeptSetup = (v: unknown): v is KeptSetup =>
   isRecord(v.overrides) &&
   (v.fileName === null || typeof v.fileName === "string");
 
-const URL_STATE = STORAGE_KEYS.resultUrl;
-const URL_VERSION = 1;
-interface KeptUrl {
-  state: ResultUrl;
-  gone: string[]; // jobs the server no longer has: a URL naming one does not ask for it again
+const WRITTEN = STORAGE_KEYS.resultJob;
+const WRITTEN_VERSION = 1;
+const isJob = (v: unknown): v is string => typeof v === "string";
+
+/** The save-as-case form for one result, as the user left it. */
+export interface CaseForm {
+  open: boolean;
+  picked: string | null; // the dataset chosen, if not the default
+  caseId: string;
+  description: string;
+  saved: NewCaseResult | null;
 }
-const isKeptUrl = (v: unknown): v is KeptUrl =>
-  isRecord(v) && isResultUrl(v.state) && Array.isArray(v.gone) && v.gone.every((j) => typeof j === "string");
 
 export interface PlaygroundStore {
   readSetup: () => (PlaygroundSetup & { lostFile: string | null }) | null;
   writeSetup: (setup: PlaygroundSetup) => void;
   openedRun: () => string | null;
   markOpened: (runId: string) => void;
-  /** The case saved from run `runId`, if one was. */
-  savedCase: (runId: string) => NewCaseResult | null;
-  markSaved: (runId: string, saved: NewCaseResult) => void;
-  /** Which job the URL means (session/resultUrl), as the page last worked it out. */
-  resultUrl: () => ResultUrl | null;
-  setResultUrl: (state: ResultUrl) => void;
-  isGone: (job: string) => boolean;
-  markGone: (job: string) => void;
+  caseForm: (runId: string) => CaseForm | null;
+  keepCaseForm: (runId: string, form: CaseForm) => void;
+  /** The job the Playground last put in the URL. With nothing kept (a new tab), the URL's own. */
+  writtenJob: () => string | null;
+  markWritten: (job: string) => void;
 }
 
 export function createPlaygroundStore(): PlaygroundStore {
   let setup: PlaygroundSetup | null = null;
   let opened: string | null = null;
-  let saved: { runId: string; saved: NewCaseResult } | null = null;
-  let url: KeptUrl | null = readSession(URL_STATE, URL_VERSION, isKeptUrl);
-  const keepUrl = (next: KeptUrl) => {
-    url = next;
-    writeSession(URL_STATE, URL_VERSION, next);
-  };
+  let form: { runId: string; form: CaseForm } | null = null;
+  let written = readSession(WRITTEN, WRITTEN_VERSION, isJob) ?? hashParams().get("job");
   return {
     readSetup: () => {
       if (setup) return { ...setup, lostFile: null };
@@ -76,17 +72,14 @@ export function createPlaygroundStore(): PlaygroundStore {
     markOpened: (runId) => {
       opened = runId;
     },
-    savedCase: (runId) => (saved?.runId === runId ? saved.saved : null),
-    markSaved: (runId, next) => {
-      saved = { runId, saved: next };
+    caseForm: (runId) => (form?.runId === runId ? form.form : null),
+    keepCaseForm: (runId, next) => {
+      form = { runId, form: next };
     },
-    resultUrl: () => url?.state ?? null,
-    setResultUrl: (state) => keepUrl({ state, gone: url?.gone ?? [] }),
-    isGone: (job) => url?.gone.includes(job) ?? false,
-    markGone: (job) => {
-      // The last few are enough: a job id is not reused.
-      const gone = [...(url?.gone ?? []).filter((j) => j !== job), job].slice(-20);
-      keepUrl({ state: url?.state ?? { kind: "idle", seen: null }, gone });
+    writtenJob: () => written,
+    markWritten: (job) => {
+      written = job;
+      writeSession(WRITTEN, WRITTEN_VERSION, job);
     },
   };
 }

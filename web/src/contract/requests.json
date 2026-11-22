@@ -223,6 +223,18 @@
         "additionalProperties": true,
         "title": "Document",
         "type": "object"
+      },
+      "dataset_file": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Dataset File"
       }
     },
     "required": [

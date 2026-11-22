@@ -55,6 +55,19 @@ def write_json_atomic(path: Path, data: Any, **dumps: Any) -> None:
     write_text_atomic(path, json.dumps(data, **dumps))
 
 
+def read_kept_or_cached(
+    kept: list[str], cache_dir: str | None, name: str
+) -> tuple[Any | None, Path | None]:
+    """A result by its cache ``name`` (``<digest>.json``, ``regions/<digest>.json``): from the
+    first kept folder that has it, else the cache; and where to cache a new one (None without a
+    cache). Kept results come first, so they are what every machine reads."""
+    for folder in kept:
+        if (found := read_json_cache(Path(folder) / name)) is not None:
+            return found, None
+    cache = Path(cache_dir) / name if cache_dir else None
+    return read_json_cache(cache), cache
+
+
 def read_json_cache(path: Path | None) -> Any | None:
     """A cache entry, or None if there is none or it cannot be read. A damaged entry (cut off
     by a crash, edited by hand) is a miss, so the work is done again and the entry rewritten,

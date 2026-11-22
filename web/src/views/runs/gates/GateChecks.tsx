@@ -1,7 +1,8 @@
 /** A case's gate in words, from what its run recorded: the limits and the figures they judge,
  *  and, for a case that failed, the server's reasons. */
-import type { EvalCase } from "../../../api/types";
-import { plural } from "../../../lib/format";
+import type { EvalCase } from "@/api/types";
+import { plural } from "@/lib/format";
+
 import { figure, gateChecks, thresholdsOf } from "./gates";
 
 /** The server's reasons a case failed its gate ("f1 0.936 < min_f1 0.950"); nothing when it passed. */

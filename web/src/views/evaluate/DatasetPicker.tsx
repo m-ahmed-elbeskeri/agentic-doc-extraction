@@ -1,7 +1,8 @@
-import type { DatasetInfo } from "../../api/types";
-import { useFolders } from "../../hooks/useFolders";
-import { inFolder } from "../../lib/folders";
-import { cx, plural } from "../../lib/format";
+import type { DatasetInfo } from "@/api/types";
+import { useFolders } from "@/hooks/useFolders";
+import { inFolder } from "@/lib/folders";
+import { cx, plural } from "@/lib/format";
+
 import styles from "./DatasetPicker.module.css";
 
 /** The dataset is the first thing an evaluation depends on, so it sits above the case list. */

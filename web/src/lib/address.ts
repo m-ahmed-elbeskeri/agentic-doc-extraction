@@ -27,6 +27,7 @@ export function writeParams(patch: Record<string, string | null | undefined>, pu
   if (url === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
   if (push) history.pushState(history.state, "", url);
   else history.replaceState(history.state, "", url);
+  if (guards.size) keptUrl = window.location.href; // the guarded page's URL, as it is now
   window.dispatchEvent(new Event(WRITE_EVENT));
 }
 
@@ -41,15 +42,14 @@ export function subscribe(onChange: () => void): () => void {
 
 export const currentHash = () => window.location.hash;
 
-/** What each part with unsaved changes says when the app is about to leave the page: true to
- *  stay. Several may be set at once (each asks in turn; the first to stay keeps the page). */
+/** One per part with unsaved changes: true to stay. The first to say stay keeps the page. */
 const guards = new Set<() => boolean>();
 
 /** Whether the app may leave the page shown (go() and the app's links ask). */
 export const mayLeave = (): boolean => ![...guards].some((stay) => stay());
 
-/** A link in the app, followed only if the page may be left. After the app's own handlers (a
- *  link that handles itself, like a form's Cancel, has already prevented the default). */
+/** A link in the app is followed only if the page may be left. A link that handled itself (a
+ *  form's Cancel) has already prevented the default. */
 function onLinkClick(e: MouseEvent): void {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const link = (e.target as Element | null)?.closest?.('a[href^="#"]');
@@ -58,9 +58,8 @@ function onLinkClick(e: MouseEvent): void {
 }
 const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
 
-/** The URL of the page the guards keep. Back or Forward has already moved when it is heard: if a
- *  guard says stay, this URL goes back on as a new entry (where Back left off), so the page shown
- *  stays the form with its changes; the entry the user left is replaced, not added to. */
+/** The guarded page's URL, put back when Back or Forward (already moved when heard) is answered
+ *  with stay. writeParams keeps it current. */
 let keptUrl = "";
 function onHistoryMove(): void {
   if (window.location.href === keptUrl) return;
@@ -72,11 +71,9 @@ function onHistoryMove(): void {
   window.dispatchEvent(new Event(WRITE_EVENT));
 }
 
-/**
- * Ask `stay` before the app leaves the page: its links and go() before they go; Back and Forward
- * once they have moved, putting the page back if the answer is stay. Closing or reloading the
- * tab gets the browser's own question. Returns the cleanup.
- */
+/** Ask `stay` before the app leaves the page: links and go() before they go, Back and Forward
+ *  after (see keptUrl), and closing the tab through the browser's own question. Returns the
+ *  cleanup. */
 export function guardLeaving(stay: () => boolean): () => void {
   if (!guards.size) {
     keptUrl = window.location.href;

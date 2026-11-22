@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { EvalCase, RunSummary } from "../../api/types";
-import { makeEvalCase, makeRunMetrics, makeRunSummary } from "../../test/fixtures";
+import type { EvalCase, RunSummary } from "@/api/types";
+import { makeEvalCase, makeRunMetrics, makeRunSummary } from "@/test/fixtures";
+
 import {
   caseFigures,
   meanF1,

@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { EvalCase, EvalResult } from "../../../api/types";
-import { makeEvalCase, makeEvalResult, makeRunMetrics } from "../../../test/fixtures";
+import type { EvalCase, EvalResult } from "@/api/types";
+import { makeEvalCase, makeEvalResult, makeRunMetrics } from "@/test/fixtures";
+
 import { SummaryTiles } from "./SummaryTiles";
 
 const ops = makeRunMetrics({

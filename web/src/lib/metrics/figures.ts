@@ -2,7 +2,7 @@
  *  (EvalCase) or the summary of every run (RunSummary). Both map onto one per-case record, and
  *  one `aggregate` adds records up, so a figure has one rule for what is not recorded: if any case
  *  lacks it, the total lacks it too (null), rather than counting it as zero. */
-import type { EvalCase, RunSummary } from "../../api/types";
+import type { EvalCase, RunSummary } from "@/api/types";
 
 type SummaryCase = RunSummary["cases"][number];
 

@@ -3,20 +3,21 @@
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { api, ApiError } from "../../api/client";
-import { invalidateDatasets, queries } from "../../api/queries";
-import type { ExtractResponse, NewCaseResult, ValidationError } from "../../api/types";
-import { listOf, useApi } from "../../api/useApi";
-import { Alert } from "../../components/Alert";
-import { SafeButton } from "../../components/SafeButton";
-import { useAction } from "../../hooks/useAction";
-import { useFolders } from "../../hooks/useFolders";
-import { inFolder } from "../../lib/folders";
-import { messageOf } from "../../lib/format";
-import { defaultDataset } from "../../lib/lookups";
-import { href } from "../../lib/routes";
-import { slugify } from "../../lib/slugify";
-import { usePlaygroundStore } from "../../session/playgroundStore";
+import { api, ApiError } from "@/api/client";
+import { invalidateDatasets, queries } from "@/api/queries";
+import type { ExtractResponse, NewCaseResult, ValidationError } from "@/api/types";
+import { listOf, useApi } from "@/api/useApi";
+import { Alert } from "@/components/Alert";
+import { SafeButton } from "@/components/SafeButton";
+import { useAction } from "@/hooks/useAction";
+import { useFolders } from "@/hooks/useFolders";
+import { inFolder } from "@/lib/folders";
+import { messageOf } from "@/lib/format";
+import { defaultDataset } from "@/lib/lookups";
+import { href } from "@/lib/routes";
+import { slugify } from "@/lib/slugify";
+import { usePlaygroundStore } from "@/session/playgroundStore";
+
 import styles from "./SaveCase.module.css";
 
 /** A case id suggested from a file name: "Donor Form 2.pdf" -> "donor-form-2". */
@@ -54,7 +55,10 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
   const formId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
   const firstField = useRef<HTMLSelectElement>(null);
-  const [open, setOpen] = useState(false);
+  // The form as it was left, kept in the store so a visit to another page loses nothing.
+  const store = usePlaygroundStore();
+  const [kept] = useState(() => store.caseForm(result.run_id));
+  const [open, setOpen] = useState(kept?.open ?? false);
   // Focus follows the disclosure: into the form when it opens, back to its button when it
   // closes (it is not moved on the first render, before anything was pressed).
   const moved = useRef(false);
@@ -66,12 +70,14 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
     moved.current = true;
     setOpen(next);
   };
-  const [picked, setPicked] = useState<string | null>(null);
-  const [caseId, setCaseId] = useState(() => suggestCaseId(result.filename));
-  const [description, setDescription] = useState("");
-  // Kept in the store, so the confirmation is still there after a visit to another page.
-  const store = usePlaygroundStore();
-  const [saved, setSaved] = useState<NewCaseResult | null>(() => store.savedCase(result.run_id));
+  const [picked, setPicked] = useState<string | null>(kept?.picked ?? null);
+  const [caseId, setCaseId] = useState(() => kept?.caseId ?? suggestCaseId(result.filename));
+  const [description, setDescription] = useState(kept?.description ?? "");
+  const [saved, setSaved] = useState<NewCaseResult | null>(kept?.saved ?? null);
+  useEffect(
+    () => store.keepCaseForm(result.run_id, { open, picked, caseId, description, saved }),
+    [store, result.run_id, open, picked, caseId, description, saved],
+  );
   const dataset = picked ?? defaultDataset(datasets);
 
   const saving = useAction(async (into: string) => {
@@ -81,9 +87,7 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
       case_id: caseId.trim(),
       description: description.trim(),
     };
-    const done = await api.addCase({ ...body, run_id: result.run_id });
-    store.markSaved(result.run_id, done);
-    setSaved(done);
+    setSaved(await api.addCase({ ...body, run_id: result.run_id }));
     invalidateDatasets();
     show(false);
   });

@@ -2,11 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import type { MockInstance } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError } from "../../api/client";
-import { JOB_CANCELLED } from "../../api/pollJob";
-import { invalidateDatasets } from "../../api/queries";
-import type { Dataset, JobStatus, RunSummary } from "../../api/types";
-import { createJobs, JobsContext } from "../../session/jobs";
+import { api, ApiError } from "@/api/client";
+import { JOB_CANCELLED } from "@/api/pollJob";
+import { invalidateDatasets } from "@/api/queries";
+import type { Dataset, JobStatus, RunSummary } from "@/api/types";
+import { createJobs, JobsContext } from "@/session/jobs";
 import {
   makeDataset,
   makeDatasetCase,
@@ -16,7 +16,8 @@ import {
   makeMeta,
   makeProfile,
   makeRunSummary,
-} from "../../test/fixtures";
+} from "@/test/fixtures";
+
 import { Evaluate } from ".";
 
 beforeEach(() => {

@@ -11,6 +11,17 @@
     "modified": "2000-01-01T00:00:00"
   },
   {
+    "file": "heldout.yaml",
+    "name": "held-out",
+    "description": "The scanned form re-filled three times with unseen values (synthetic handwriting).",
+    "cases": 3,
+    "pages": 24,
+    "fields": 141,
+    "critical_fields": 11,
+    "default": false,
+    "modified": "2000-01-01T00:00:00"
+  },
+  {
     "file": "smoke.yaml",
     "name": "smoke",
     "description": "Quick check on the digital form only (no OCR), for iterating on a pipeline.",

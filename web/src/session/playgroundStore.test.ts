@@ -25,30 +25,29 @@ describe("playgroundStore", () => {
     });
   });
 
-  it("drops a kept setup or URL state that is not as this app keeps it, instead of using it", () => {
+  it("drops a kept setup that is not as this app keeps it, instead of using it", () => {
     sessionStorage.setItem("agx.playground", JSON.stringify({ version: 1, value: { sample: 3, profile: "p" } }));
-    sessionStorage.setItem("agx.resultUrl", JSON.stringify({ version: 1, value: { state: { kind: "?" }, gone: [] } }));
+    sessionStorage.setItem("agx.resultJob", JSON.stringify({ version: 1, value: 7 }));
     const store = createPlaygroundStore();
     expect(store.readSetup()).toBeNull();
-    expect(store.resultUrl()).toBeNull();
+    expect(store.writtenJob()).toBeNull();
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("remembers for the tab which jobs the server no longer has", () => {
+  it("keeps the job it last put in the URL for the tab, and starts from the URL's own in a new tab", () => {
+    history.replaceState(null, "", "/#/playground?job=from-link");
+    expect(createPlaygroundStore().writtenJob()).toBe("from-link");
     const store = createPlaygroundStore();
-    store.setResultUrl({ kind: "showing", job: "a" });
-    store.markGone("b");
-    const reloaded = createPlaygroundStore();
-    expect(reloaded.isGone("b")).toBe(true);
-    expect(reloaded.isGone("a")).toBe(false);
-    expect(reloaded.resultUrl()).toEqual({ kind: "showing", job: "a" });
+    store.markWritten("mine");
+    expect(createPlaygroundStore().writtenJob()).toBe("mine"); // a reload
+    history.replaceState(null, "", "/#/");
   });
 
-  it("keeps the case saved from a run, for that run only", () => {
+  it("keeps the save-as-case form for one result only", () => {
     const store = createPlaygroundStore();
-    const saved = { case_id: "c", golden: "g.json", input: "c.pdf", dataset_file: "suite.yaml" };
-    store.markSaved("r1", saved);
-    expect(store.savedCase("r1")).toEqual(saved);
-    expect(store.savedCase("r2")).toBeNull();
+    const form = { open: true, picked: "suite.yaml", caseId: "c", description: "d", saved: null };
+    store.keepCaseForm("r1", form);
+    expect(store.caseForm("r1")).toEqual(form);
+    expect(store.caseForm("r2")).toBeNull();
   });
 });

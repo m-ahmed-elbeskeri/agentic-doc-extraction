@@ -99,7 +99,7 @@
         "silent_errors": 0,
         "silent_error_paths": [],
         "error_detection_rate": 1.0,
-        "flag_precision": null,
+        "flag_precision": 0.0,
         "auto_accept_accuracy": 1.0
       },
       "trace": {

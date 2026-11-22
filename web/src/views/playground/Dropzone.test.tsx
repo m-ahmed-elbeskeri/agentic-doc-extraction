@@ -13,11 +13,16 @@ describe("Dropzone", () => {
     drop(zone, new File(["x"], "notes.txt", { type: "text/plain" }));
     expect(onFile).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toBe("notes.txt is not a PDF. Drop a PDF instead.");
+    // Beside the button, not inside it, and the button points to it.
+    expect(zone.contains(screen.getByRole("alert"))).toBe(false);
+    expect(zone.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+    expect(screen.getByRole("button", { name: /Drop a PDF/, description: /not a PDF/ })).toBe(zone);
 
     const pdf = new File(["%PDF"], "form.pdf", { type: "application/pdf" });
     drop(zone, pdf);
     expect(onFile).toHaveBeenCalledWith(pdf);
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(zone.hasAttribute("aria-describedby")).toBe(false);
   });
 
   it("opens the file chooser once: the input's own click does not reach the zone", () => {

@@ -1,13 +1,14 @@
 import { Fragment } from "react";
 
-import type { FieldResult } from "../../../api/types";
-import { StatusPill } from "../../../components/FieldMarks";
-import { ReadValue, StatusValue } from "../../../components/FieldValue";
-import { Th } from "../../../components/Tip";
-import { useLabels } from "../../../hooks/useLabels";
-import { rowPick } from "../../../lib/a11y";
-import { cx, fmtValue } from "../../../lib/format";
-import styles from "../runs.module.css";
+import type { FieldResult } from "@/api/types";
+import { StatusPill } from "@/components/FieldMarks";
+import { ReadValue, StatusValue } from "@/components/FieldValue";
+import { Th } from "@/components/Tip";
+import { useLabels } from "@/hooks/useLabels";
+import { rowPick } from "@/lib/a11y";
+import { cx, fmtValue } from "@/lib/format";
+
+import styles from "./case.module.css";
 import type { CaseLens } from "./CaseReport";
 
 /** Fields against ground truth; a row focuses the field (clicked anywhere, or with the button

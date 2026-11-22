@@ -1,11 +1,12 @@
 /** One field in the list beside a run case's page: its name and result, what was read, what was
  *  expected, whether a check flagged it, and B's value when comparing. */
-import type { Field, FieldResult } from "../../../api/types";
-import { StatusPill } from "../../../components/FieldMarks";
-import { ReadValue } from "../../../components/FieldValue";
-import { activate } from "../../../lib/a11y";
-import { isMistake } from "../../../lib/fields";
-import { cx, fmtValue } from "../../../lib/format";
+import type { Field, FieldResult } from "@/api/types";
+import { StatusPill } from "@/components/FieldMarks";
+import { ReadValue } from "@/components/FieldValue";
+import { activate } from "@/lib/a11y";
+import { isMistake } from "@/lib/fields";
+import { cx, fmtValue } from "@/lib/format";
+
 import styles from "./CasePageRow.module.css";
 import { FieldName } from "./FieldName";
 

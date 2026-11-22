@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { guardLeaving, mayLeave } from "./address";
+import { guardLeaving, mayLeave, writeParams } from "./address";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -39,5 +39,15 @@ describe("guardLeaving", () => {
     link.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     link.remove();
+  });
+
+  it("puts back the page's URL as it was last written when Back is answered with stay", () => {
+    history.replaceState(null, "", "/#/datasets/a.yaml");
+    history.pushState(null, "", "/#/datasets/a.yaml?case=x");
+    guard(() => true);
+    writeParams({ edit: "1" }); // the form changes the URL after the guard was set
+    history.replaceState(null, "", "/#/datasets/a.yaml"); // Back has moved
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(window.location.hash).toBe("#/datasets/a.yaml?case=x&edit=1");
   });
 });

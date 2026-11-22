@@ -119,12 +119,17 @@ export interface TraceMessage {
 
 export interface Report {
   source: string;
+  source_path?: string | null; // the PDF's path on the server; runs saved before it lack it
   template: string;
   strategy: Strategy;
   summary: {
     fields_extracted: number;
     issues: Record<Severity, number>;
-    needs_human_review: boolean;
+    needs_human_review: boolean; // a blocking issue is left (advisory ones do not count)
+    // Issues a person should see, split by whether they stop the document (runs saved before
+    // the split lack both).
+    blocking_issues?: number;
+    advisory_issues?: number;
     elapsed_s: number;
   };
   issues: Issue[];
@@ -170,7 +175,7 @@ export interface RunMetrics {
     fields_extracted: number;
     fields_flagged: number;
     straight_through_rate: number | null; // the share of fields no check flagged
-    needs_person?: boolean; // the document still has a field a person must look at
+    needs_person?: boolean; // a blocking issue is left (advisory ones do not count)
     mean_confidence: number | null;
     repaired_fields: number;
     flagged_paths: string[];
@@ -183,7 +188,7 @@ export interface ReviewQuality {
   silent_errors: number;
   silent_error_paths: string[];
   error_detection_rate: number;
-  flag_precision: number | null; // null: the case had no errors to find
+  flag_precision: number | null; // of the fields flagged, the share that were wrong; null: none flagged
   auto_accept_accuracy: number;
 }
 

@@ -1,16 +1,17 @@
 /** Every dataset with its counts; a row opens it. */
-import { queries } from "../../api/queries";
-import { listOf, useApi } from "../../api/useApi";
-import { Alert } from "../../components/Alert";
-import { ExpandText } from "../../components/ExpandText";
-import { Empty, Skeleton } from "../../components/feedback";
-import { PageHead } from "../../components/PageHead";
-import { Tag } from "../../components/Tag";
-import { useFolders } from "../../hooks/useFolders";
-import { rowPick } from "../../lib/a11y";
-import { inFolder } from "../../lib/folders";
-import { cx, fmtDate } from "../../lib/format";
-import { go, href } from "../../lib/routes";
+import { queries } from "@/api/queries";
+import { listOf, useApi } from "@/api/useApi";
+import { Alert } from "@/components/Alert";
+import { ExpandText } from "@/components/ExpandText";
+import { Empty, Skeleton } from "@/components/feedback";
+import { PageHead } from "@/components/PageHead";
+import { Tag } from "@/components/Tag";
+import { useFolders } from "@/hooks/useFolders";
+import { rowPick } from "@/lib/a11y";
+import { inFolder } from "@/lib/folders";
+import { cx, fmtDate } from "@/lib/format";
+import { go, href } from "@/lib/routes";
+
 import styles from "./DatasetList.module.css";
 
 export function DatasetList() {

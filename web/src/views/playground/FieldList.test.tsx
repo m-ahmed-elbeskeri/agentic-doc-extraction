@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Field, Issue } from "../../api/types";
+import type { Field, Issue } from "@/api/types";
+
 import { FieldList } from "./FieldList";
 import type { Context } from "./panelState";
 

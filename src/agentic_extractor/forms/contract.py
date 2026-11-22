@@ -35,14 +35,10 @@ import yaml
 from jsonschema import Draft7Validator
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from agentic_extractor.config import (
-    ConfigError,
-    MissingFile,
-    ValidationConfig,
-    validation_summary,
-)
-from agentic_extractor.core.records import AnyCode, IssueCode, Kind, Severity
+from agentic_extractor.config import ValidationConfig
+from agentic_extractor.core.records import ADVISORY, AnyCode, IssueCode, Kind, Severity
 from agentic_extractor.core.template import FormTemplate, parse_template
+from agentic_extractor.loading import ConfigError, MissingFile, validation_summary
 from agentic_extractor.plugins import load_plugins
 from agentic_extractor.reading.derived_rules import derived_rule, derived_rules
 
@@ -122,6 +118,14 @@ class FormContract:
     # What each of the form's own codes means, in a few words: shown to a reviewing model
     # beside the code (the generic codes' are ``records.MEANING``). Every code needs one.
     meanings: Mapping[str, str] = field(default_factory=dict)
+    # Its codes that are advisory: shown to a person, but no reason on their own to stop the
+    # document going through (see ``records.ADVISORY``).
+    advisory: frozenset[str] = frozenset()
+
+    @property
+    def advisory_codes(self) -> frozenset[str]:
+        """Every advisory code for this form: the generic ones and its own."""
+        return ADVISORY | self.advisory
 
     @cached_property
     def schema(self) -> dict[str, Any]:
@@ -157,6 +161,9 @@ def register_form(contract: FormContract, *, replace: bool = False) -> None:
     unexplained = sorted(c.value for c in contract.codes or () if c.value not in contract.meanings)
     if unexplained:
         raise ValueError(f"{contract.template_id}: codes {unexplained} have no meaning")
+    unknown = sorted(contract.advisory - {c.value for c in contract.codes or ()})
+    if unknown:
+        raise ValueError(f"{contract.template_id}: advisory codes {unknown} are not its codes")
     _FORMS[contract.template_id] = contract
 
 

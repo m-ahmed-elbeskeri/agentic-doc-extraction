@@ -1,9 +1,10 @@
 import { useId, useMemo, useState } from "react";
 
-import type { ProfilePlan, Strategy, TraceMessage } from "../../../api/types";
-import { activate, rovingKeys } from "../../../lib/a11y";
-import { cx, ms } from "../../../lib/format";
-import { agentName } from "../../../lib/labels";
+import type { ProfilePlan, Strategy, TraceMessage } from "@/api/types";
+import { activate, rovingKeys } from "@/lib/a11y";
+import { cx, ms } from "@/lib/format";
+import { agentName } from "@/lib/labels";
+
 import styles from "./PipelineDiagram.module.css";
 import type { AgentId } from "./pipelineGraph";
 import {

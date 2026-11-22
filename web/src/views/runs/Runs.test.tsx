@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../../api/client";
-import { makeRunSummary } from "../../test/fixtures";
+import { api } from "@/api/client";
+import { makeRunSummary } from "@/test/fixtures";
+
 import { Runs } from ".";
 import { runDatasets, runsOn } from "./runFilter";
 

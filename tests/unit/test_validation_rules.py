@@ -9,9 +9,10 @@ from typing import Any
 import pytest
 
 from agentic_extractor.agents import ValidationAgent
-from agentic_extractor.config import Settings, load_settings
+from agentic_extractor.config import Settings
 from agentic_extractor.core.records import BBox, Kind, Severity
 from agentic_extractor.core.state import DocumentState
+from agentic_extractor.loading import load_settings
 from tests.conftest import issue_codes, make_state
 
 TODAY = date(2025, 6, 1)

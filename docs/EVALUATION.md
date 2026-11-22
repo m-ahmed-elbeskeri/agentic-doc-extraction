@@ -51,7 +51,8 @@ Accuracy alone does not say whether the tool is usable. Every case also records
 | Model calls, tokens, cost (USD) | At each model's list price (`vlm/prices.py`) unless a profile sets `vlm.price_*_per_mtok`; cached responses cost nothing; "unpriced" for a model with no price |
 | Straight-through rate | Share of extracted fields with no error, warning or low-confidence flag: what a reviewer can skip |
 | Errors flagged | Of the wrong, missing or unexpected fields, how many the review queue flags |
-| Flag precision | Of the flagged fields, how many are actually wrong |
+| Flag precision | Of the flagged fields, how many are actually wrong: 0.0 when every flag was a false alarm, empty only when nothing was flagged |
+| Needs a person (document) | Whether a **blocking** issue is left. Advisory issues (`records.ADVISORY` and a form's `FormContract.advisory`: names that look swapped as written, an adult beneficiary, a number written without its box ticked, a deceased donor's address) are noted but do not stop a document; every other warning or error does. The run report counts both (`summary.blocking_issues`, `advisory_issues`). Field-level flags, and so "fields not flagged" and silent errors, are unchanged |
 | Silent errors | Wrong values no check flags. These are the dangerous ones: nobody is asked to look |
 | Auto-accept accuracy | Accuracy of the fields that would be accepted without review |
 
@@ -66,17 +67,30 @@ repository has no remote, so it has never run; `make eval-gates` runs the same c
 * **Per case, per strategy and per profile**: minimum F1, minimum critical-field accuracy,
   schema validity and the most silent errors allowed. A profile that claims more names its own
   gate (`profile.gate`); otherwise its strategy's gate applies, and a case with neither
-  reports "no gate" rather than a pass. The offline gate on the scan is F1 >= 0.85,
-  critical-field accuracy >= 0.85 and at most 3 silent errors.
-* **What runs**: the offline eval (gate `rules`), the cross-check profile (gate
-  `cross-check`: no silent errors), the held-out re-fills offline and with the cross-check
-  (gates held at what each measured), and the review cascade from the stand-in answers kept in
-  `evals/handoff/` (gate `cascade`: F1 1.000, no silent errors), and checks that no hand-off
-  request is waiting. The `cascade` gate is a regression snapshot: it proves the same recorded
-  answers still give the same output, not that any model scores 1.000.
-* **Regression**: `evals/baselines/rules.json` holds the last accepted run. A field that was
-  correct there and is not now fails the build, even if the aggregate F1 still clears its gate.
-  Accept an intentional change with `make baseline`.
+  reports "no gate" rather than a pass. A run is gated as what ran: an `auto` run whose
+  provider refused the key ends as rules, is held to the rules gate, and fails with a reason
+  naming the fallback.
+* **Gates are product bars, with room below what was measured** (each explained in the suite
+  file):
+
+  | Gate | Scan | Held-out re-fills | Why |
+  |---|---|---|---|
+  | `rules` | F1, critical >= 0.85; <= 3 silent | the same | what an offline read of a hand clears (measured 0.870 / 0.889-0.979) |
+  | `cross-check` | the same; **0 silent** | <= 1 silent | its whole claim: every misread reaches a person; on unseen values a misread both reads agree on stays silent |
+  | `hybrid`, `vlm` | >= 0.95 / 0.90; <= 1 silent | not run | a model reviewing or reading should clear this |
+  | `cascade` | F1 1.000, 0 silent: a **snapshot** | not run | replays the recorded stand-in answers: the same answers still give the same output; not a model score |
+  | `cascade-live` | >= 0.95; 0 silent | not run | the live cascade, with room for a real model to read differently |
+
+  The digital form's bars are 1.0: read from its text layer, nothing excuses a miss.
+* **Regression is field by field**: `evals/baselines/rules.json` (the scan and the digital
+  form) and `evals/baselines/heldout-rules.json` (the re-fills) hold the last accepted offline
+  runs. A field that was correct there and is not now fails the build, even when the bars
+  still clear. Accept an intentional change with `make baseline`.
+* **The same text on every platform**: the bundled PDFs' OCR results are kept in `evals/ocr/`
+  (about 0.5 MB) and read before OCR runs (`ocr.kept_results`). The gates, `output/`, and the
+  hand-off answers' replay keys (which include the OCR reading a model is shown) therefore do
+  not depend on ONNX Runtime's floating point on Linux. `make keep-ocr` re-reads them; a
+  change to the OCR engine or its settings changes the cache key and runs OCR again.
 
 ## Results (offline `rules` strategy)
 
@@ -130,6 +144,7 @@ answers, row 21 the live API, row 22 the held-out re-fills.
 | 20 | The form's own issue codes get a meaning too (`FormContract.meanings`). Until now a review request showed a form code with its lower-cased name as its meaning (`NINO_PREFIX_NOT_ISSUED: nino_prefix_not_issued`); the recorded requests behind the figures above show that text | **1.000** | **47 / 47** | Not asked again: a kept answer is keyed by the codes a field was flagged with, not by their wording, so the recorded answers replay as before and every figure is unchanged. The requests are a few tokens longer, so the estimated input tokens rise slightly (14 per hybrid run, 23 for the cascade) with the same estimated cost to the cent |
 | 21 | The cascade with the cross-check (row 14) run live against the Anthropic API, once, on 2026-11-21 (`configs/hybrid-cascade.yaml`, a clean clone of commit c44a9e6; record in `evals/live/`) | **1.000** | **47 / 47** | Same accuracy as the stand-in answers: no silent errors, critical fields 1.000, the digital form 1.000 with no model calls. The same requests as the stand-in run (2 to Haiku 5.5, 1 to Sonnet 5.5). 77% of fields unflagged (85% with the stand-ins). $0.0265 a form, $26.50 per 1,000: 2.9 times the hand-off estimate, because live output includes adaptive thinking (Sonnet's output alone ≈ $0.0234). 304 s with a cold OCR cache. One run on one scan: not a distribution |
 | 22 | Held-out re-fills (`evals/heldout.yaml`): the scan re-written three times with unseen values in a handwriting font | 0.891-0.979 | 41-46 / 47 | Offline: 3, 1 and 2 silent errors; with the cross-check 0, 0 and 1. The misses are font misreads (Ink Free's `@` as `a`, `9` as `Q`, `88` as `Bb`), not layout. Gates held at these figures |
+| 23 | Gates as product bars, documents tiered, one OCR text for every platform (no extraction changed) | 0.870 | 40 / 47 | Every extracted value and every field-level figure unchanged; the kept stand-in answers replay. Gates loosened to bars with headroom (above), regressions caught field by field by the baselines. A document needs a person only for a blocking issue: every bundled case still does (an unsigned signature block on the scan and its re-fills, NI numbers HMRC never issued on the scan and the digital form, low-confidence readings), so the column has not moved; on these forms that is the right answer. Flag precision is now 0.0 instead of empty where every flag was a false alarm: the digital form in every run, and the scan in its 1.000 runs (the stand-in cascade, Opus and Sonnet `vlm`) |
 
 ## Pixel heuristics, measured
 

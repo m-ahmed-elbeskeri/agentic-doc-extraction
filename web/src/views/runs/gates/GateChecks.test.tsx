@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { makeEvalCase } from "../../../test/fixtures";
+import { makeEvalCase } from "@/test/fixtures";
+
 import { GateChecks } from "./GateChecks";
 
 const LIMITS = { min_f1: 0.95, min_critical_accuracy: 1, require_schema_valid: false, max_silent_errors: 0 };

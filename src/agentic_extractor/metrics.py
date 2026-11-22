@@ -48,9 +48,9 @@ def run_metrics(state: DocumentState, elapsed_s: float) -> RunMetrics:
         "pages": {"total": pages, "ocr": ocr_pages, "text_layer": pages - ocr_pages},
         "cost": _cost(state.usage, pages),
         "review": {
-            # The document as a whole: does a person have to look at it at all? (Any warning or
-            # error left, as the run report's needs_human_review.)
-            "needs_person": any(i.needs_person for i in state.issues),
+            # The document as a whole: does a person have to look at it at all? (A blocking
+            # issue left, as the run report's needs_human_review; advisory ones do not count.)
+            "needs_person": any(i.blocks(state.form.advisory_codes) for i in state.issues),
             "fields_extracted": len(extracted),
             "fields_flagged": len(flagged_extracted),
             "straight_through_rate": round(1 - len(flagged_extracted) / len(extracted), 3)

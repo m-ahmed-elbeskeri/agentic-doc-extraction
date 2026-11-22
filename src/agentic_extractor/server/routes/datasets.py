@@ -88,7 +88,7 @@ def dataset_case(case_id: str, ctx: Ctx, dataset_file: str | None = None) -> dic
 @router.put("/dataset/{case_id}", response_model=CaseSaved)
 def update_case(case_id: str, body: DatasetBody, ctx: Ctx) -> dict[str, Any]:
     case = _find_case(ctx, body.dataset_file, case_id)
-    report = validation_report(body.document, ctx.form())
+    report = validation_report(body.document, ctx.form(body.dataset_file))
     if not report["valid"]:
         raise HTTPException(422, report)
     write_text_atomic(case.golden, json.dumps(body.document, indent=2) + "\n")
@@ -110,10 +110,16 @@ def add_case(body: DatasetBody, ctx: Ctx) -> dict[str, Any]:
         validate_case_id(body.case_id)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    report = validation_report(body.document, ctx.form())
+    run = ctx.runs.get(body.run_id)
+    form = ctx.form(body.dataset_file)
+    if form.template_id != run.template:
+        raise HTTPException(
+            400, f"the run read the form {run.template!r}; this dataset is {form.template_id!r}"
+        )
+    report = validation_report(body.document, form)
     if not report["valid"]:
         raise HTTPException(422, report)
-    _, pdf = ctx.runs.get(body.run_id)
+    pdf = run.pdf
     suite_path = ctx.suite_file(body.dataset_file)
     golden_rel = f"golden/{body.case_id}.golden.json"
     golden = suite_path.parent / golden_rel

@@ -36,10 +36,9 @@ class NormalizationAgent(Agent):
                 continue
             before = cand.value
             result = normalize(cand.kind, before, cfg)
-            if result.value != cand.value:
-                if cand.raw is None:
-                    cand.raw = str(cand.value)
-                cand.value = result.value
+            if result.value != cand.value:  # the reading as written stays in raw
+                raw = str(cand.value) if cand.raw is None else None
+                state.amend(cand.path, value=result.value, raw=raw)
             repairs = list(result.repairs)
             if (
                 not repairs
@@ -50,12 +49,15 @@ class NormalizationAgent(Agent):
                 repairs.append(f"{cand.kind}: {before!r} normalised to {result.value!r}")
             new_repairs = [r for r in repairs if r not in cand.notes]
             if new_repairs:
-                cand.notes.extend(new_repairs)
-                cand.repairs += len(new_repairs)
-                cand.confidence *= REPAIR_CONFIDENCE_FACTOR
+                state.amend(
+                    cand.path,
+                    notes=new_repairs,
+                    repairs=len(new_repairs),
+                    confidence=cand.confidence * REPAIR_CONFIDENCE_FACTOR,
+                )
                 repaired += 1
             if result.alternatives:
-                cand.notes.append(AMBIGUOUS + ", ".join(map(str, result.alternatives)))
+                state.amend(cand.path, notes=[AMBIGUOUS + ", ".join(map(str, result.alternatives))])
             # Kept as a note, so the doubt outlives the next run (which sees an ISO date).
             doubt = next((n for n in cand.notes if n.startswith(AMBIGUOUS)), None)
             if doubt and cand.path not in settled:
@@ -72,7 +74,7 @@ class NormalizationAgent(Agent):
                 )
             if not result.ok:
                 invalid += 1
-                self._penalise_invalid(cand)
+                self._penalise_invalid(state, cand)
                 self.issue(
                     state,
                     Severity.ERROR,
@@ -90,9 +92,9 @@ class NormalizationAgent(Agent):
         )
 
     @staticmethod
-    def _penalise_invalid(cand: FieldCandidate) -> None:
+    def _penalise_invalid(state: DocumentState, cand: FieldCandidate) -> None:
         """Halve the confidence of an invalid value, once per value."""
         marker = repr(cand.value)
         if cand.penalised_invalid != marker:
-            cand.confidence *= INVALID_CONFIDENCE_FACTOR
+            state.amend(cand.path, confidence=cand.confidence * INVALID_CONFIDENCE_FACTOR)
             cand.penalised_invalid = marker

@@ -13,8 +13,9 @@ from typing import Any
 import pytest
 
 from agentic_extractor import ocr_engines, plugins, vlm
-from agentic_extractor.config import OcrConfig, VlmConfig, load_settings
+from agentic_extractor.config import OcrConfig, VlmConfig
 from agentic_extractor.forms import form_contract
+from agentic_extractor.loading import load_settings
 
 PLUGIN = """
 from agentic_extractor import ocr_engines, vlm

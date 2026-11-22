@@ -20,7 +20,7 @@ from agentic_extractor.config import OcrConfig
 from agentic_extractor.core.records import BBox, FieldCandidate, RGBImage, squash
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.core.template import DEFAULTS, Defaults, FieldSpec, Match
-from agentic_extractor.files import read_json_cache, write_json_atomic
+from agentic_extractor.files import read_kept_or_cached, write_json_atomic
 from agentic_extractor.ocr_engines import OcrEngine, cache_key
 from agentic_extractor.ocr_engines.budget import OCR_BUDGET
 from agentic_extractor.reading.pdf import PdfDocument
@@ -106,10 +106,12 @@ class AnswerRegionReader:
 
     def read(self, page: int, region: BBox) -> list[RegionLine]:
         """Every line OCR finds in ``region`` of ``page``, top to bottom (cached)."""
-        cache_file = self.cache_file(page, region)
-        cached: list[RegionLine] | None = read_json_cache(cache_file)
+        cached, cache_file = read_kept_or_cached(
+            self.config.kept_results, self.config.cache_dir, self.cache_name(page, region)
+        )
         if cached is not None:
-            return cached
+            result: list[RegionLine] = cached
+            return result
         image = self._page_image(page)
         x0, y0, x1, y1 = region.to_pixels(image.shape[1], image.shape[0])
         crop = image[y0:y1, x0:x1].copy()
@@ -134,10 +136,8 @@ class AnswerRegionReader:
                 self._pages[page] = self._doc.render(page, self.config.reread_dpi)
             return self._pages[page]
 
-    def cache_file(self, page: int, region: BBox) -> Path | None:
-        if not self.config.cache_dir:
-            return None
+    def cache_name(self, page: int, region: BBox) -> str:
         digest = cache_key(
             self.engine, self.file_hash, page, region.as_list(), self.config.reread_dpi
         )
-        return Path(self.config.cache_dir) / "regions" / f"{digest}.json"
+        return f"regions/{digest}.json"

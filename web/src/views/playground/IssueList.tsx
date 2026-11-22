@@ -1,10 +1,11 @@
 /** The checks raised, one row per field, most severe first. */
-import type { Issue } from "../../api/types";
-import { Empty } from "../../components/feedback";
-import { useLabels } from "../../hooks/useLabels";
-import { bySeverity } from "../../lib/fields";
-import { cx, plural } from "../../lib/format";
-import { keyed } from "../../lib/lists";
+import type { Issue } from "@/api/types";
+import { Empty } from "@/components/feedback";
+import { useLabels } from "@/hooks/useLabels";
+import { bySeverity } from "@/lib/fields";
+import { cx, plural } from "@/lib/format";
+import { keyed } from "@/lib/lists";
+
 import styles from "./IssueList.module.css";
 import shared from "./playground.module.css";
 

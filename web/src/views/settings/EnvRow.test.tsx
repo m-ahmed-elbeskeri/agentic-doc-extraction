@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { EnvVar } from "../../api/types";
-import { FoldersProvider } from "../../hooks/useFolders";
-import { makeEnvVar } from "../../test/fixtures";
+import type { EnvVar } from "@/api/types";
+import { FoldersProvider } from "@/hooks/useFolders";
+import { makeEnvVar } from "@/test/fixtures";
+
 import { EnvRow } from "./EnvRow";
 
 const key = (extra: Partial<EnvVar> = {}): EnvVar =>

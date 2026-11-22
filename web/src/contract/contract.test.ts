@@ -121,6 +121,7 @@ describe("API contract", () => {
   it("marks the CI baselines among the runs", () => {
     expect(contract.evalRuns.map((r) => [r.name, r.baseline])).toEqual([
       ["<eval-run>", false],
+      ["baseline:heldout-rules", true],
       ["baseline:rules", true],
     ]);
   });

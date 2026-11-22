@@ -1,6 +1,6 @@
 /** What a run case's page view shows, worked out without React (CaseOnPage draws it): the
  *  mistakes Previous and Next step through, and the rows listed beside the page shown. */
-import type { Field, FieldResult } from "../../../api/types";
+import type { Field, FieldResult } from "@/api/types";
 
 /** The fields to list: "issues" (not correct) or every one. */
 export type PageScope = "issues" | "all";

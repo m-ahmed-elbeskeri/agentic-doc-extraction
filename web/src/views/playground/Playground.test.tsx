@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError } from "../../api/client";
-import { JOB_CANCELLED } from "../../api/pollJob";
-import type { ExtractResponse, Field, JobStatus } from "../../api/types";
-import type { Jobs } from "../../session/jobs";
-import { createJobs } from "../../session/jobs";
-import { createPlaygroundStore } from "../../session/playgroundStore";
-import { makeExtract, makeJob, makeMeta } from "../../test/fixtures";
+import { api, ApiError } from "@/api/client";
+import { JOB_CANCELLED } from "@/api/pollJob";
+import type { ExtractResponse, Field, JobStatus } from "@/api/types";
+import type { Jobs } from "@/session/jobs";
+import { createJobs } from "@/session/jobs";
+import { createPlaygroundStore } from "@/session/playgroundStore";
+import { makeExtract, makeJob, makeMeta } from "@/test/fixtures";
+
 import { finishWith, playgroundPage } from "./playground.test-utils";
 
 // The server's own JSON (the API contract's recording), with three pages and one field on each.
@@ -127,6 +128,19 @@ describe("Playground", () => {
     fireEvent.click(screen.getByRole("button", { name: "Extract" }));
     expect((await screen.findByText(/Below is the previous result/)).textContent).toContain(base.filename);
     expect(screen.getByRole("region", { name: "Result" }).classList.contains("is-previous")).toBe(true);
+  });
+
+  it("keeps Extract off with no PDF and no sample to extract, until a PDF is dropped", () => {
+    const extract = vi.spyOn(api, "extractJob");
+    render(playgroundPage(makeMeta({ samples: [], default_sample: null }), createJobs(), defaultStore));
+    const button = screen.getByRole("button", { name: "Extract" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText(/this server has no samples/)).toBeTruthy();
+    fireEvent.click(button);
+    expect(extract).not.toHaveBeenCalled();
+    const pdf = new File(["%PDF"], "mine.pdf", { type: "application/pdf" });
+    fireEvent.drop(screen.getByRole("button", { name: /Drop a PDF/ }), { dataTransfer: { files: [pdf] } });
+    expect(screen.getByRole("button", { name: "Extract" }).hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("cancels the extraction on the server, and says so once it has stopped", async () => {

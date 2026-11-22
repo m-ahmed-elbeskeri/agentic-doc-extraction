@@ -22,15 +22,16 @@ export interface ExtractionArgs {
 
 type Kind = "extraction" | "evaluation";
 
-/** The jobs being followed, kept for this tab, so a reload picks them up again. An uploaded file
- *  cannot be kept, and need not be: a job already queued has it. */
+/** The followed jobs, in sessionStorage for resuming after a reload. The uploaded file is not
+ *  kept: the queued job already has it. */
 const FOLLOWED = STORAGE_KEYS.jobs;
 const FOLLOWED_VERSION = 1;
 interface FollowedJobs {
   extraction?: { id: string; args: ExtractionArgs };
   evaluation?: { id: string; args: EvalRequest };
 }
-// What is read back is checked as far as the page shows it: a resumed job runs with its own settings.
+// The args are only displayed (a resumed job runs with its own settings), so the guards check
+// only what the page reads.
 const maybe = (v: unknown, type: "string" | "object") => v === undefined || v === null || typeof v === type;
 const isExtractionArgs = (v: unknown): v is ExtractionArgs =>
   isRecord(v) && isRecord(v.opts) && maybe(v.opts.profile, "string") && maybe(v.strategy, "string");
@@ -47,28 +48,27 @@ const rememberJob = (kind: Kind, entry: { id: string; args: unknown } | undefine
 export interface Jobs {
   extraction: Task<ExtractionArgs, JobStatus, ExtractResponse>;
   evaluation: Task<EvalRequest, JobStatus, EvalResult>;
-  /** Follow again the jobs a reload interrupted (App, once it renders). */
+  /** Resume the jobs kept in sessionStorage. */
   resumeFollowed: () => void;
-  /** Stop following everything (the app is going away); the server's jobs are left to finish. */
+  /** Stop following everything; the server's jobs run on. */
   dispose: () => void;
 }
 
-/** Follow one job for a task: each summary is its progress, the job's id is how Cancel stops it
- *  and what a reload resumes, and a job that ends (or that the server no longer knows) is
- *  forgotten. One the app lost track of, or that a reload interrupts, is kept to resume. */
+/** Runs one job for a task and keeps its id in sessionStorage until it ends. A lost job (or an
+ *  aborted follow) stays kept, so a reload resumes it. */
 function following<R>(
   kind: Kind,
   args: unknown,
   io: TaskIO<JobStatus>,
   start: (onUpdate: (job: JobStatus) => void) => Promise<R>,
-  /** Follow a job queued before (a reload interrupted it) to its result, as `start` does. */
+
   resume: (id: string, onUpdate: (job: JobStatus) => void, signal: AbortSignal) => Promise<R>,
 ): Promise<R> {
   let timed = !io.resume; // a job started here started when the task did
   const onUpdate = (job: JobStatus) => {
     io.identify(job.id);
     if (!timed) {
-      // A resumed job: its start, as the server counts it (queued, then running).
+      // Resumed: back-date the start by the job's age on the server.
       timed = true;
       io.startedAt(Date.now() - (job.waited_s + (job.elapsed_s ?? 0)) * 1000);
     }
@@ -108,8 +108,7 @@ const keptArgs = ({ opts, strategy }: ExtractionArgs): ExtractionArgs => ({
   strategy,
 });
 
-/** The app's long-running work. The extraction task keeps its last result, and the id of the
- *  job that made it, which can fetch it again after a reload. */
+/** The app's two long-running tasks. */
 export function createJobs(): Jobs {
   const extraction = createTask<ExtractionArgs, JobStatus, ExtractResponse>((args, io) =>
     following(
@@ -129,7 +128,7 @@ export function createJobs(): Jobs {
       (id, onUpdate, signal) => api.followEvalJob(id, onUpdate, { signal }),
     ),
   );
-  // A finished evaluation is a new run: any list of runs on screen loads again to show it.
+  // A finished evaluation adds a run.
   evaluation.onDone(() => invalidate(queries.runs().key));
   return {
     extraction,

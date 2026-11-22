@@ -1,15 +1,16 @@
 /** Every metric, case by case, with a totals row and changes against B. The columns are
  *  CASE_METRICS (./caseColumns.ts); this file only lays them out. */
-import type { CaseThresholds, EvalResult } from "../../../api/types";
-import { NA, TraceLinkView } from "../../../components/RunMarks";
-import { PassTag, Tag, VerdictTag } from "../../../components/Tag";
-import { Th } from "../../../components/Tip";
-import { rowPick } from "../../../lib/a11y";
-import { cx } from "../../../lib/format";
-import { caseName } from "../../../lib/labels";
-import type { Totals } from "../../../lib/metrics/figures";
-import { caseFigures, totals } from "../../../lib/metrics/figures";
-import { go } from "../../../lib/routes";
+import type { CaseThresholds, EvalResult } from "@/api/types";
+import { NA, TraceLinkView } from "@/components/RunMarks";
+import { PassTag, Tag, VerdictTag } from "@/components/Tag";
+import { Th } from "@/components/Tip";
+import { rowPick } from "@/lib/a11y";
+import { cx } from "@/lib/format";
+import { caseName } from "@/lib/labels";
+import type { Totals } from "@/lib/metrics/figures";
+import { caseFigures, totals } from "@/lib/metrics/figures";
+import { go } from "@/lib/routes";
+
 import { gateWords, thresholdsOf } from "../gates/gates";
 import { CASE_METRICS } from "./caseColumns";
 import { DeltaOnly, MetricChange } from "./Delta";

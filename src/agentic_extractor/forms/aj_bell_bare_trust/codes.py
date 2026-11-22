@@ -20,6 +20,19 @@ class BareTrustCode(StrEnum):
     DECEASED_DONOR_HAS_ADDRESS = "DECEASED_DONOR_HAS_ADDRESS"
 
 
+# Advisory (FormContract.advisory): worth a person's note, but the application can go ahead on
+# its own: an adult beneficiary is unusual, not wrong; a number written without its box ticked
+# and a deceased donor's address are the form's own instructions not followed, with nothing
+# misread. Every other code here blocks: an NI number HMRC never issued, an under-age trustee,
+# an account not in a trustee's name, missing details.
+ADVISORY_CODES: frozenset[str] = frozenset(
+    {
+        "BENEFICIARY_ADULT",
+        "ACCOUNT_NUMBER_UNEXPECTED",
+        "DECEASED_DONOR_HAS_ADDRESS",
+    }
+)
+
 # What each code means (FormContract.meanings): a reviewing model is shown it beside the code.
 MEANINGS: dict[str, str] = {
     BareTrustCode.NINO_PREFIX_NOT_ISSUED: "an NI number starts with a prefix HMRC never issues",

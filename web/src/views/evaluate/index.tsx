@@ -1,24 +1,25 @@
 /** The Evaluate page: a dataset, a pipeline and its settings, and the run over every case. */
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { queries } from "../../api/queries";
-import type { Meta } from "../../api/types";
-import { useApi } from "../../api/useApi";
-import { Alert } from "../../components/Alert";
-import { Skeleton } from "../../components/feedback";
-import { JobProblem } from "../../components/JobProblem";
-import { PageHead } from "../../components/PageHead";
-import { PipelinePicker } from "../../components/PipelinePicker";
-import { RunsTable } from "../../components/RunsTable";
-import { NoKeyHint, SetupFoot } from "../../components/SetupFoot";
-import { useElapsed } from "../../hooks/useElapsed";
-import { usePipelineChoice } from "../../hooks/usePipelineChoice";
-import { plural, secs, usd } from "../../lib/format";
-import { defaultDataset } from "../../lib/lookups";
-import { queueLabel } from "../../lib/queueLabel";
-import { href } from "../../lib/routes";
-import { useJobs } from "../../session/jobs";
-import { useTask } from "../../session/task";
+import { queries } from "@/api/queries";
+import type { Meta } from "@/api/types";
+import { useApi } from "@/api/useApi";
+import { Alert } from "@/components/Alert";
+import { Skeleton } from "@/components/feedback";
+import { JobProblem } from "@/components/JobProblem";
+import { PageHead } from "@/components/PageHead";
+import { PipelinePicker } from "@/components/PipelinePicker";
+import { RunsTable } from "@/components/RunsTable";
+import { NoKeyHint, SetupFoot } from "@/components/SetupFoot";
+import { useElapsed } from "@/hooks/useElapsed";
+import { usePipelineChoice } from "@/hooks/usePipelineChoice";
+import { plural, secs, usd } from "@/lib/format";
+import { defaultDataset } from "@/lib/lookups";
+import { queueLabel } from "@/lib/queueLabel";
+import { href } from "@/lib/routes";
+import { useJobs } from "@/session/jobs";
+import { useTask } from "@/session/task";
+
 import { DatasetPicker } from "./DatasetPicker";
 import { lastRunLike, scaledTo } from "./estimate";
 import { runningText } from "./runningText";

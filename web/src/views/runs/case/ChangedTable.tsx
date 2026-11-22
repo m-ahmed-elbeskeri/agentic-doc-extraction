@@ -1,9 +1,10 @@
 /** When comparing: the fields whose result differs between this run (A) and B. */
-import { StatusValue } from "../../../components/FieldValue";
-import { Th } from "../../../components/Tip";
-import { useLabels } from "../../../hooks/useLabels";
-import { cx, fmtValue } from "../../../lib/format";
-import styles from "../runs.module.css";
+import { StatusValue } from "@/components/FieldValue";
+import { Th } from "@/components/Tip";
+import { useLabels } from "@/hooks/useLabels";
+import { cx, fmtValue } from "@/lib/format";
+
+import styles from "./case.module.css";
 import type { Changed } from "./caseFields";
 import { FieldName } from "./FieldName";
 

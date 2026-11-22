@@ -71,7 +71,7 @@ def test_lazy_engine_builds_nothing_until_used() -> None:
 
 
 def test_an_unknown_engine_is_refused_when_the_settings_are_checked() -> None:
-    from agentic_extractor.config import ConfigError, load_settings
+    from agentic_extractor.loading import ConfigError, load_settings
     from agentic_extractor.registries import check_settings
 
     with pytest.raises(ConfigError, match="unknown OCR engine 'no-such-engine'"):
@@ -99,9 +99,30 @@ def test_region_reader_filters_labels_and_caches(tmp_path: Path, small_pdf: Path
     with AnswerRegionReader(config, engine, small_pdf, labels) as reader:
         assert [ln["text"] for ln in reader.read_answer(1, box)] == ["Doe"]
         assert [ln["text"] for ln in reader.read_answer(1, box)] == ["Doe"]
-        cache_file = reader.cache_file(1, answer_region(box))
+        cache_file = tmp_path / "ocr" / reader.cache_name(1, answer_region(box))
     assert engine.calls == 1  # the second read came from the cache
-    assert cache_file is not None and len(json.loads(cache_file.read_text("utf-8"))) == 2
+    assert len(json.loads(cache_file.read_text("utf-8"))) == 2
+
+
+def test_kept_ocr_results_are_read_before_the_cache_and_the_engine(
+    tmp_path: Path, small_pdf: Path
+) -> None:
+    """The bundled PDFs' results are kept in evals/ocr so every platform reads the same text:
+    a kept result wins over the cache, and nothing is OCR'd or cached for it."""
+    from agentic_extractor.agents.regions import AnswerRegionReader
+
+    engine = ScriptedEngine([RawLine("from the engine", 0, 0, 10, 5, 0.9)])
+    kept, cache = tmp_path / "kept", tmp_path / "cache"
+    config = OcrConfig(cache_dir=str(cache), kept_results=[str(kept)])
+    region = BBox(0.2, 0.2, 0.4, 0.25)
+    with AnswerRegionReader(config, engine, small_pdf, []) as reader:
+        name = reader.cache_name(1, region)
+        write_json_atomic(kept / name, [{"text": "kept", "conf": 0.9}])
+        write_json_atomic(cache / name, [{"text": "cached", "conf": 0.9}])
+        assert [ln["text"] for ln in reader.read(1, region)] == ["kept"]
+        (kept / name).unlink()
+        assert [ln["text"] for ln in reader.read(1, region)] == ["cached"]
+    assert engine.calls == 0
 
 
 def test_atomic_write_replaces_whole_files_and_leaves_no_temp(tmp_path: Path) -> None:

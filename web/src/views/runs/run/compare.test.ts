@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { EvalResult, RunConfig } from "../../../api/types";
-import { makeEvalResult } from "../../../test/fixtures";
+import type { EvalResult, RunConfig } from "@/api/types";
+import { makeEvalResult } from "@/test/fixtures";
+
 import { configDiff } from "./compare";
 
 describe("configDiff", () => {

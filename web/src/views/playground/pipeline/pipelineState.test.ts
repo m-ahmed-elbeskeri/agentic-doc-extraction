@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { TraceMessage } from "../../../api/types";
-import { makeMeta } from "../../../test/fixtures";
+import type { TraceMessage } from "@/api/types";
+import { makeMeta } from "@/test/fixtures";
+
 import type { AgentId, EdgeDef } from "./pipelineGraph";
 import { agentPlan, EDGES, isDrawn } from "./pipelineGraph";
 import type { DiagramState } from "./pipelineState";

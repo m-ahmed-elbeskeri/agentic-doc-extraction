@@ -1,8 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { writeParams } from "../../../lib/address";
-import { makeEvalResult, makeRunSummary } from "../../../test/fixtures";
+import { writeParams } from "@/lib/address";
+import { makeEvalResult, makeRunSummary } from "@/test/fixtures";
+
 import { CompareBar } from "./CompareBar";
 
 beforeEach(() => history.replaceState(null, "", "/#/runs/a?vs=b&tab=fields"));

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { makeEvalCase } from "../../../test/fixtures";
+import { makeEvalCase } from "@/test/fixtures";
+
 import { gateChecks, gateWords, thresholdsOf } from "./gates";
 
 const LIMITS = { min_f1: 0.95, min_critical_accuracy: 1, require_schema_valid: true, max_silent_errors: 0 };

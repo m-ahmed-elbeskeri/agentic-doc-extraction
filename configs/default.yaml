@@ -28,6 +28,7 @@ ocr:
   workers: 2                        # pages OCR'd at once, shared by all documents in this process
   threads_per_worker: null          # ONNX threads per worker; null = physical cores / workers
   cache_dir: .cache/ocr             # null disables the OCR cache
+  kept_results: [evals/ocr]         # read-only OCR results kept with the project, read first
   tesseract_lang: eng
   reread_dpi: 300                   # the cross-check's second read renders crops at this dpi
   cross_check: false                # second read of each handwritten answer; disagreement -> review

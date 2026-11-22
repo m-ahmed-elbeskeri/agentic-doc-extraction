@@ -36,18 +36,26 @@ cases:
     tags: [scanned, handwriting, primary]
     # Gates per strategy, and per profile where a profile claims more (`profile.gate` in its
     # config names the gate; otherwise its strategy's applies). `make eval-gates` (and CI, once
-    # it runs) holds `rules`, `cross-check` and `cascade`. `cascade` replays the stand-in answers
-    # kept in evals/handoff/: a regression snapshot of them, not a model score.
-    # max_silent_errors: wrong values no check flags, held at what each measured (3 offline
-    # without the cross-check, 0 with it), so a regression fails CI.
+    # it runs) holds `rules`, `cross-check` and `cascade`. Each is a bar the product must clear,
+    # with room below what it measures; a field that regresses is caught separately, by the
+    # field-level baseline (evals/baselines/rules.json, `--baseline`).
+    #   rules        F1 and critical >= 0.85 (measured 0.870, 0.889); at most 3 silent errors,
+    #                what an offline read of a hand leaves: the cross-check is what removes them.
+    #   cross-check  the same accuracy bars and no silent errors: on the one real scan, every
+    #                misread must reach a person. That is the profile's whole claim.
+    #   hybrid, vlm  a model reviewing or reading should clear 0.95 / 0.90 with at most one
+    #                silent error.
+    #   cascade      a SNAPSHOT, not a bar: it replays the stand-in answers kept in
+    #                evals/handoff/, so F1 1.000 only checks the code still turns those recorded
+    #                answers into the same output. It says nothing about a model's accuracy.
+    #   cascade-live the same cascade on the live API: 0.95 and no silent errors, room for a
+    #                real model to read differently (one live run measured 1.000).
     thresholds:
       rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3}
       hybrid: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 1}
       vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true, max_silent_errors: 1}
       cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 0}
       cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      # The same cascade against the live API (configs/hybrid-cascade.yaml): still no silent
-      # errors, with room for a real model to read differently from the hand-off answers.
       cascade-live: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0}
 
   - id: small-digital-form
@@ -55,6 +63,8 @@ cases:
     input: ../data/DataExtractionSmallForTest.pdf
     golden: golden/DataExtractionSmallForTest.golden.json
     tags: [digital, text-layer, smoke]
+    # Read from the PDF's text layer, not by OCR: nothing excuses a miss, so the bars are 1.0
+    # (a model reading the page image, `vlm`, gets 0.95).
     thresholds:
       rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
       hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}

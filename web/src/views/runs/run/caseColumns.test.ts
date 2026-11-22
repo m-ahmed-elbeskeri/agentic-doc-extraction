@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { Totals } from "../../../lib/metrics/figures";
+import type { Totals } from "@/lib/metrics/figures";
+
 import { CASE_METRICS, costPer1000 } from "./caseColumns";
 
 const caseMetric = (key: string) => CASE_METRICS.find((m) => m.key === key)!;

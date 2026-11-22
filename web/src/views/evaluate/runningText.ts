@@ -1,9 +1,9 @@
 /** What a running evaluation was asked to do, in words: the Evaluate page's pickers may show
  *  another choice by now (the page was left and came back to, or changed meanwhile). */
-import type { EvalRequest } from "../../api/client";
-import type { DatasetInfo, Meta } from "../../api/types";
-import { plural } from "../../lib/format";
-import { defaultDataset, profileOf } from "../../lib/lookups";
+import type { EvalRequest } from "@/api/client";
+import type { DatasetInfo, Meta } from "@/api/types";
+import { plural } from "@/lib/format";
+import { defaultDataset, profileOf } from "@/lib/lookups";
 
 /** "Running Offline on smoke with 2 settings changed, labelled "night"". */
 export function runningText(request: EvalRequest, meta: Meta, datasets: DatasetInfo[] | null): string {

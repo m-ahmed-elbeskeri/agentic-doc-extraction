@@ -1,15 +1,16 @@
 /** The Playground: extract one PDF with a pipeline and see what each agent read, where, and why. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { Field, Meta } from "../../api/types";
-import { Empty } from "../../components/feedback";
-import { JobProblem } from "../../components/JobProblem";
-import { PageHead } from "../../components/PageHead";
-import { usePageKeys } from "../../hooks/useKeys";
-import { withGaps } from "../../lib/fields";
-import { cx, plural, secs } from "../../lib/format";
-import { profileOf } from "../../lib/lookups";
-import { usePlaygroundStore } from "../../session/playgroundStore";
+import type { Field, Meta } from "@/api/types";
+import { Empty } from "@/components/feedback";
+import { JobProblem } from "@/components/JobProblem";
+import { PageHead } from "@/components/PageHead";
+import { usePageKeys } from "@/hooks/useKeys";
+import { withGaps } from "@/lib/fields";
+import { cx, plural, secs } from "@/lib/format";
+import { profileOf } from "@/lib/lookups";
+import { usePlaygroundStore } from "@/session/playgroundStore";
+
 import { contextOf, INITIAL_VIEW, locate, openOn } from "./panelState";
 import { PipelineDiagram } from "./pipeline/PipelineDiagram";
 import type { AgentId } from "./pipeline/pipelineGraph";
@@ -26,7 +27,7 @@ export function Playground({ meta }: { meta: Meta }) {
   const [agent, setAgent] = useState<AgentId | null>(null);
   const split = useRef<HTMLElement>(null);
   const extraction = useExtraction(meta);
-  const { goneJob } = useResultAddress(extraction);
+  useResultAddress(extraction);
   const { result } = extraction.task;
 
   // A result the panels have not opened on yet (just extracted, perhaps while this page was
@@ -85,11 +86,6 @@ export function Playground({ meta }: { meta: Meta }) {
 
       <Setup meta={meta} extraction={extraction} onRun={extract} />
       <JobProblem error={extraction.task.error} lost={extraction.task.lost} onCancelLost={extraction.cancelLost} />
-      {goneJob && extraction.task.errorCode !== "job_gone" && (
-        <p className="small muted" role="status">
-          Job <span className="mono">{goneJob}</span> is no longer on the server (it was restarted).
-        </p>
-      )}
       {extraction.task.cancelled && (
         <p className="small muted" role="status">
           Cancelled: the extraction stopped before it finished.

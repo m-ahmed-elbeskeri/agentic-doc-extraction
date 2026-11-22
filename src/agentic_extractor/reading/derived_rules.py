@@ -84,8 +84,8 @@ def declaration_completed(spec: FieldSpec, state: DocumentState) -> Derived | No
     completed = any(
         state.value(f"{block}.{part}") for block in blocks for part in ("name", "date", "signature")
     )
-    who = "a trustee" if completed else "no trustee"
-    note = f"inferred: declaration wording present and {who} completed the signature block"
+    which = "a signature block was completed" if completed else "no signature block was"
+    note = f"inferred: declaration wording present and {which}"
     return Derived(completed, DECLARATION_CONFIDENCE, note)
 
 

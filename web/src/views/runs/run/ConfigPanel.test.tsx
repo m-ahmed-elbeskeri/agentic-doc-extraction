@@ -1,9 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { RunConfig } from "../../../api/types";
-import { FoldersProvider } from "../../../hooks/useFolders";
-import { makeEvalResult } from "../../../test/fixtures";
+import type { RunConfig } from "@/api/types";
+import { FoldersProvider } from "@/hooks/useFolders";
+import { makeEvalResult } from "@/test/fixtures";
+
 import { ConfigPanel } from "./ConfigPanel";
 
 const run = (config: RunConfig | undefined) =>

@@ -3,12 +3,13 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 
-import { api } from "../../api/client";
-import type { ExtractResponse, Meta } from "../../api/types";
-import type { Jobs } from "../../session/jobs";
-import { JobsContext } from "../../session/jobs";
-import type { PlaygroundStore } from "../../session/playgroundStore";
-import { PlaygroundStoreContext } from "../../session/playgroundStore";
+import { api } from "@/api/client";
+import type { ExtractResponse, Meta } from "@/api/types";
+import type { Jobs } from "@/session/jobs";
+import { JobsContext } from "@/session/jobs";
+import type { PlaygroundStore } from "@/session/playgroundStore";
+import { PlaygroundStoreContext } from "@/session/playgroundStore";
+
 import { Playground } from ".";
 
 export const playgroundPage = (meta: Meta, jobs: Jobs, store: PlaygroundStore) => (

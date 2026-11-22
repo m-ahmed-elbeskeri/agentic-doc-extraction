@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { makeEvalCase } from "../../../test/fixtures";
+import { makeEvalCase } from "@/test/fixtures";
+
 import { CasePicker } from "./CasePicker";
 
 const kase = (id: string, f1: number, passed: boolean) => makeEvalCase({ id, passed, metrics: { f1 } });

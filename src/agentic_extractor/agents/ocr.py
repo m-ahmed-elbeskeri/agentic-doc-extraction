@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import numpy as np
 
@@ -17,7 +16,7 @@ from agentic_extractor.agents.base import Agent
 from agentic_extractor.config import OcrConfig
 from agentic_extractor.core.records import BBox, Page, TextLine, TextSource
 from agentic_extractor.core.state import DocumentState
-from agentic_extractor.files import read_json_cache, write_json_atomic
+from agentic_extractor.files import read_kept_or_cached, write_json_atomic
 from agentic_extractor.ocr_engines import LazyOcrEngine, OcrEngine, cache_key
 from agentic_extractor.ocr_engines.budget import OCR_BUDGET
 from agentic_extractor.reading.pdf import PdfDocument
@@ -97,15 +96,9 @@ class OcrAgent(Agent):
         )
 
     # ------------------------------------------------------------------ OCR + cache
-    def _cache_path(self, file_hash: str, page: int) -> Path | None:
-        if not self.config.cache_dir:
-            return None
-        digest = cache_key(self.engine, file_hash, page, self.config.dpi)
-        return Path(self.config.cache_dir) / f"{digest}.json"
-
     def _ocr_page(self, page: Page, file_hash: str, state: DocumentState) -> list[TextLine]:
-        cache = self._cache_path(file_hash, page.number)
-        raw = read_json_cache(cache)
+        name = f"{cache_key(self.engine, file_hash, page.number, self.config.dpi)}.json"
+        raw, cache = read_kept_or_cached(self.config.kept_results, self.config.cache_dir, name)
         if raw is None:
             state.check_stop()  # before the slow part: a page's OCR takes seconds
             h, w = page.image.shape[:2]

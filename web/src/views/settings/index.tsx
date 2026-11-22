@@ -1,15 +1,16 @@
 /** The Settings page: API keys and environment, folders, pipeline profiles and tracing. */
-import { invalidateAll, writeQuery } from "../../api/cache";
-import { api } from "../../api/client";
-import { queries } from "../../api/queries";
-import type { Meta } from "../../api/types";
-import { useApi } from "../../api/useApi";
-import { Alert } from "../../components/Alert";
-import { Skeleton } from "../../components/feedback";
-import { PageHead } from "../../components/PageHead";
-import { Tag } from "../../components/Tag";
-import { cx } from "../../lib/format";
-import { strategyRank } from "../../lib/labels";
+import { invalidateAll, writeQuery } from "@/api/cache";
+import { api } from "@/api/client";
+import { queries } from "@/api/queries";
+import type { Meta } from "@/api/types";
+import { useApi } from "@/api/useApi";
+import { Alert } from "@/components/Alert";
+import { Skeleton } from "@/components/feedback";
+import { PageHead } from "@/components/PageHead";
+import { Tag } from "@/components/Tag";
+import { cx } from "@/lib/format";
+import { strategyRank } from "@/lib/labels";
+
 import { EnvRow } from "./EnvRow";
 import { DestinationsTable, ProfilesTable } from "./ProfileTables";
 import styles from "./settings.module.css";

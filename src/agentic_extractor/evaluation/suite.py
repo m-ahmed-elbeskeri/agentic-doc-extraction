@@ -14,8 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
-from agentic_extractor.config import ConfigError, read_yaml, validation_summary
 from agentic_extractor.files import write_text_atomic
+from agentic_extractor.loading import ConfigError, read_yaml, validation_summary
 
 
 class Thresholds(BaseModel):
@@ -51,6 +51,9 @@ class Suite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
     description: str = ""
+    # The form its cases are: a registered template id, or a template YAML path relative to
+    # the suite file. None: the default profile's form.
+    template: str | None = None
     critical_fields: list[str] = Field(default_factory=list)
     cases: list[Case]
 
@@ -70,6 +73,8 @@ class Suite(BaseModel):
         except ValidationError as exc:
             raise ConfigError(f"dataset {path}: {validation_summary(exc, 'the dataset')}") from exc
         base = path.parent
+        if suite.template and suite.template.endswith((".yaml", ".yml")):
+            suite.template = str((base / suite.template).resolve())
         for case in suite.cases:
             case.input = (base / case.input).resolve()
             case.golden = (base / case.golden).resolve()

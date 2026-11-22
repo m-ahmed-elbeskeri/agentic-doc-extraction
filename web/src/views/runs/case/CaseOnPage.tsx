@@ -1,20 +1,21 @@
 /** One case of a run drawn on its pages, beside the results for the page shown. */
 import { useEffect, useMemo, useRef } from "react";
 
-import { api, predatesCaseReports } from "../../../api/client";
-import { queries } from "../../../api/queries";
-import type { EvalCase } from "../../../api/types";
-import { useApi } from "../../../api/useApi";
-import { Skeleton } from "../../../components/feedback";
-import { DiffValue } from "../../../components/FieldMarks";
-import { PageViewer } from "../../../components/PageViewer";
-import { SafeButton } from "../../../components/SafeButton";
-import { Segmented } from "../../../components/Segmented";
-import { useGlobalKeys } from "../../../hooks/useKeys";
-import { useLabels } from "../../../hooks/useLabels";
-import { flashRow, rowFor } from "../../../lib/a11y";
-import { quarantinedPaths, withGaps } from "../../../lib/fields";
-import { cx, fmtValue, plural } from "../../../lib/format";
+import { api, predatesCaseReports } from "@/api/client";
+import { queries } from "@/api/queries";
+import type { EvalCase } from "@/api/types";
+import { useApi } from "@/api/useApi";
+import { Skeleton } from "@/components/feedback";
+import { DiffValue } from "@/components/FieldMarks";
+import { PageViewer } from "@/components/PageViewer";
+import { SafeButton } from "@/components/SafeButton";
+import { Segmented } from "@/components/Segmented";
+import { useGlobalKeys } from "@/hooks/useKeys";
+import { useLabels } from "@/hooks/useLabels";
+import { flashRow, rowFor } from "@/lib/a11y";
+import { quarantinedPaths, withGaps } from "@/lib/fields";
+import { cx, fmtValue, plural } from "@/lib/format";
+
 import styles from "./CaseOnPage.module.css";
 import type { PageScope } from "./casePage";
 import { locatedMistakes, pageRows, stepFrom, unplacedMistakes } from "./casePage";

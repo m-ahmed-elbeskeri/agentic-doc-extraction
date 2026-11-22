@@ -4,8 +4,9 @@
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef } from "react";
 
-import { SafeButton } from "../../components/SafeButton";
-import { cx } from "../../lib/format";
+import { SafeButton } from "@/components/SafeButton";
+import { cx } from "@/lib/format";
+
 import styles from "./ConfirmDelete.module.css";
 
 export function ConfirmDelete({

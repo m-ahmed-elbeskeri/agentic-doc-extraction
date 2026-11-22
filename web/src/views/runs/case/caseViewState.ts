@@ -2,9 +2,10 @@
  *  the rules for changing it. The view, field and review filter live in the URL; the reducer
  *  gives the next state, and `toAddress` the part of it to write there. Pure, so the rules are
  *  tested without rendering. */
-import type { EvalCase, FieldResult, FieldStatus } from "../../../api/types";
-import { STATUSES } from "../../../lib/fields";
-import { toggle } from "../../../lib/lists";
+import type { EvalCase, FieldResult, FieldStatus } from "@/api/types";
+import { STATUSES } from "@/lib/fields";
+import { toggle } from "@/lib/lists";
+
 import type { PageScope } from "./casePage";
 import type { CaseView } from "./caseViews";
 import { isCaseView } from "./caseViews";

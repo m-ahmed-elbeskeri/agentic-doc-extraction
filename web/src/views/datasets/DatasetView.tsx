@@ -1,23 +1,24 @@
 /** One dataset: its cases, their pages and labels; edit or delete it. */
 import { useRef, useState } from "react";
 
-import { api } from "../../api/client";
-import { forgetDataset, queries } from "../../api/queries";
-import type { Dataset } from "../../api/types";
-import { useApi } from "../../api/useApi";
-import { Alert } from "../../components/Alert";
-import { Empty, PageLoading, Skeleton } from "../../components/feedback";
-import { PageHead } from "../../components/PageHead";
-import { Tag } from "../../components/Tag";
-import { useAction } from "../../hooks/useAction";
-import { useHashParams } from "../../hooks/useAddress";
-import { useFolders } from "../../hooks/useFolders";
-import { rowPick } from "../../lib/a11y";
-import { writeParams } from "../../lib/address";
-import { inFolder } from "../../lib/folders";
-import { cx, messageOf, pct, plural } from "../../lib/format";
-import { caseName } from "../../lib/labels";
-import { go, href } from "../../lib/routes";
+import { api } from "@/api/client";
+import { forgetDataset, queries } from "@/api/queries";
+import type { Dataset } from "@/api/types";
+import { useApi } from "@/api/useApi";
+import { Alert } from "@/components/Alert";
+import { Empty, PageLoading, Skeleton } from "@/components/feedback";
+import { PageHead } from "@/components/PageHead";
+import { Tag } from "@/components/Tag";
+import { useAction } from "@/hooks/useAction";
+import { useHashParams } from "@/hooks/useAddress";
+import { useFolders } from "@/hooks/useFolders";
+import { rowPick } from "@/lib/a11y";
+import { writeParams } from "@/lib/address";
+import { inFolder } from "@/lib/folders";
+import { cx, messageOf, pct, plural } from "@/lib/format";
+import { caseName } from "@/lib/labels";
+import { go, href } from "@/lib/routes";
+
 import { CaseDetail } from "./CaseDetail";
 import { ConfirmDelete } from "./ConfirmDelete";
 import { DatasetForm } from "./DatasetForm";

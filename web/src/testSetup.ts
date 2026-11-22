@@ -18,8 +18,11 @@ if (typeof document !== "undefined") {
   // asked to be scrolled to spies on (vi.spyOn(Element.prototype, "scrollIntoView")).
   Element.prototype.scrollIntoView = () => {};
   // What a test rendered goes after it.
-  const { cleanup } = await import("@testing-library/react");
+  const { cleanup, configure } = await import("@testing-library/react");
   afterEach(cleanup);
+  // findBy*/waitFor wait 1 s by default; under coverage on a busy machine a page can take longer
+  // to render, which made tests fail at random. 5 s stays well inside testTimeout (20 s).
+  configure({ asyncUtilTimeout: 5000 });
   // jsdom has <dialog> but not its modal methods: enough of them for components that use one.
   type Modal = HTMLDialogElement & { returnFocus?: Element | null };
   if (!("showModal" in HTMLDialogElement.prototype))

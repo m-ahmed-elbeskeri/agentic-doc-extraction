@@ -1,15 +1,16 @@
 /** One case of a dataset: its pages beside its labelling notes and golden values. */
 import { useState } from "react";
 
-import { api } from "../../api/client";
-import type { DatasetCase, DatasetDetail } from "../../api/types";
-import { Alert } from "../../components/Alert";
-import { JsonView } from "../../components/JsonView";
-import { Pager } from "../../components/Pager";
-import { useImageStatus } from "../../hooks/useImageStatus";
-import { useLabels } from "../../hooks/useLabels";
-import { cx, flatten, fmtValue } from "../../lib/format";
-import { caseName } from "../../lib/labels";
+import { api } from "@/api/client";
+import type { DatasetCase, DatasetDetail } from "@/api/types";
+import { Alert } from "@/components/Alert";
+import { JsonView } from "@/components/JsonView";
+import { Pager } from "@/components/Pager";
+import { useImageStatus } from "@/hooks/useImageStatus";
+import { useLabels } from "@/hooks/useLabels";
+import { cx, flatten, fmtValue } from "@/lib/format";
+import { caseName } from "@/lib/labels";
+
 import styles from "./CaseDetail.module.css";
 import shared from "./datasets.module.css";
 

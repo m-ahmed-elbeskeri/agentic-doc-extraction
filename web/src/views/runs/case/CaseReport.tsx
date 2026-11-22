@@ -3,17 +3,18 @@
  *  on them. */
 import { useEffect, useId, useMemo, useRef } from "react";
 
-import type { EvalCase, FieldResult } from "../../../api/types";
-import { Alert } from "../../../components/Alert";
-import { NeedsPerson, TraceLinkView } from "../../../components/RunMarks";
-import { useLabels } from "../../../hooks/useLabels";
-import { flashRow, rowFor } from "../../../lib/a11y";
-import { bySection, flaggedPaths, STATUSES } from "../../../lib/fields";
-import { cx } from "../../../lib/format";
-import { caseName } from "../../../lib/labels";
+import type { EvalCase, FieldResult } from "@/api/types";
+import { Alert } from "@/components/Alert";
+import { NeedsPerson, TraceLinkView } from "@/components/RunMarks";
+import { useLabels } from "@/hooks/useLabels";
+import { flashRow, rowFor } from "@/lib/a11y";
+import { bySection, flaggedPaths, STATUSES } from "@/lib/fields";
+import { cx } from "@/lib/format";
+import { caseName } from "@/lib/labels";
+
 import { GateChecks } from "../gates/GateChecks";
 import { gateWords, thresholdsOf } from "../gates/gates";
-import shared from "../runs.module.css";
+import shared from "./case.module.css";
 import { changedAgainst, mistakesFirst } from "./caseFields";
 import { CaseOnPage } from "./CaseOnPage";
 import styles from "./CaseReport.module.css";

@@ -1,5 +1,5 @@
 /** The time and cost a new evaluation may take, from an earlier run like it. */
-import type { RunSummary } from "../../api/types";
+import type { RunSummary } from "@/api/types";
 
 /** The latest run (`runs` come newest first) of `profile` on the dataset file `dataset`, with no
  *  setting changed and a time recorded. A run that records no dataset was scored on the default

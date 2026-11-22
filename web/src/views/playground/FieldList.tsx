@@ -1,11 +1,12 @@
 /** Every field read, grouped by section, with confidence, checks and history. */
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { Field } from "../../api/types";
-import { Segmented } from "../../components/Segmented";
-import { useLabels } from "../../hooks/useLabels";
-import { flashRow, rovingKeys, rowFor } from "../../lib/a11y";
-import { bySection } from "../../lib/fields";
+import type { Field } from "@/api/types";
+import { Segmented } from "@/components/Segmented";
+import { useLabels } from "@/hooks/useLabels";
+import { flashRow, rovingKeys, rowFor } from "@/lib/a11y";
+import { bySection } from "@/lib/fields";
+
 import { FieldEntry } from "./FieldEntry";
 import styles from "./FieldList.module.css";
 import type { Context } from "./panelState";

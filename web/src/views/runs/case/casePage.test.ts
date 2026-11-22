@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { Field, FieldResult } from "../../../api/types";
-import { makeField, makeFieldResult } from "../../../test/fixtures";
+import type { Field, FieldResult } from "@/api/types";
+import { makeField, makeFieldResult } from "@/test/fixtures";
+
 import { locatedMistakes, pageRows, stepFrom, unplacedMistakes } from "./casePage";
 
 const field = (path: string, page: number | null, missing = false): Field =>

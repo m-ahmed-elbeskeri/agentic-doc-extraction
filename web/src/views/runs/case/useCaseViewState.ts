@@ -1,8 +1,9 @@
 import { useLayoutEffect, useReducer } from "react";
 
-import type { EvalCase } from "../../../api/types";
-import { useHashParams } from "../../../hooks/useAddress";
-import { writeParams } from "../../../lib/address";
+import type { EvalCase } from "@/api/types";
+import { useHashParams } from "@/hooks/useAddress";
+import { writeParams } from "@/lib/address";
+
 import type { CaseView } from "./caseViews";
 import type { CaseViewAction, CaseViewState } from "./caseViewState";
 import { caseViewReducer, INITIAL_LOCAL, shownView, stateFrom, toAddress } from "./caseViewState";

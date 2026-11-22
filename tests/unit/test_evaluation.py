@@ -226,8 +226,8 @@ def test_a_case_records_the_limits_it_was_judged_by() -> None:
 
 
 def test_a_dataset_that_does_not_load_is_a_mistake_naming_its_file(tmp_path: Path) -> None:
-    from agentic_extractor.config import ConfigError, MissingFile
     from agentic_extractor.evaluation import Suite
+    from agentic_extractor.loading import ConfigError, MissingFile
 
     broken = tmp_path / "broken.yaml"
     broken.write_text("name: x\ncases: [{id: a}]\n", encoding="utf-8")

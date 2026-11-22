@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../../api/client";
-import { invalidateDatasets } from "../../api/queries";
-import type { DatasetDetail } from "../../api/types";
-import { makeDataset, makeDatasetCase, makeDatasetDetail, makeDatasetInfo } from "../../test/fixtures";
+import { api } from "@/api/client";
+import { invalidateDatasets } from "@/api/queries";
+import type { DatasetDetail } from "@/api/types";
+import { makeDataset, makeDatasetCase, makeDatasetDetail, makeDatasetInfo } from "@/test/fixtures";
+
 import { DatasetView } from "./DatasetView";
 
 beforeEach(() => {

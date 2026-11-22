@@ -343,7 +343,8 @@ def test_a_registered_provider_is_used_and_an_unknown_one_refused() -> None:
         }
     finally:
         vlm._PROVIDERS.pop("echo")
-    from agentic_extractor.config import ConfigError, Settings
+    from agentic_extractor.config import Settings
+    from agentic_extractor.loading import ConfigError
     from agentic_extractor.registries import check_settings
 
     with pytest.raises(ConfigError, match="unknown provider 'echo'"):

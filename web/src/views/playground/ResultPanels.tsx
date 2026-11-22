@@ -3,11 +3,12 @@
 import type { Dispatch, Ref, SetStateAction } from "react";
 import { useId } from "react";
 
-import { api } from "../../api/client";
-import type { ExtractResponse, Field } from "../../api/types";
-import { PageViewer } from "../../components/PageViewer";
-import { Tabs } from "../../components/Tabs";
-import { cx } from "../../lib/format";
+import { api } from "@/api/client";
+import type { ExtractResponse, Field } from "@/api/types";
+import { PageViewer } from "@/components/PageViewer";
+import { Tabs } from "@/components/Tabs";
+import { cx } from "@/lib/format";
+
 import { FieldList } from "./FieldList";
 import { GoldenDiff } from "./GoldenDiff";
 import { IssueList } from "./IssueList";

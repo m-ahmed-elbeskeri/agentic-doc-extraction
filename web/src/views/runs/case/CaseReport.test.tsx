@@ -1,10 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EvalCase, FieldResult } from "../../../api/types";
-import { LabelsProvider } from "../../../hooks/useLabels";
-import { hashParams } from "../../../lib/address";
-import { makeEvalCase } from "../../../test/fixtures";
+import { api } from "@/api/client";
+import type { EvalCase, FieldResult } from "@/api/types";
+import { LabelsProvider } from "@/hooks/useLabels";
+import { hashParams } from "@/lib/address";
+import { makeEvalCase, makeRunCase, makeRunMetrics } from "@/test/fixtures";
+
 import { CaseReport } from "./CaseReport";
 
 const field = (path: string, status: FieldResult["status"]): FieldResult => ({
@@ -81,5 +83,70 @@ describe("CaseReport sections", () => {
     const trustee2 = grid.getByRole("group", { name: "Trustee 2" });
     expect(trustee2.querySelector('[data-cell="trustee_details[1].surname"]')).toBeTruthy();
     slot.remove();
+  });
+});
+
+describe("CaseReport, All fields", () => {
+  beforeEach(() => {
+    history.replaceState(null, "", "/#/runs/r?case=a&view=all");
+    vi.spyOn(api, "runCase").mockResolvedValue(makeRunCase());
+  });
+  // Three fields: one wrong (sent for review), one missing, one correct.
+  const evalCase = makeEvalCase({
+    ...kase([]),
+    fields: [
+      field("donor_details.a", "wrong"),
+      field("donor_details.b", "missing"),
+      field("donor_details.c", "correct"),
+    ],
+    metrics: { f1: 0.5, critical_accuracy: 1, correct: 1, wrong: 1, missing: 1, unexpected: 0 },
+    ops: makeRunMetrics({ review: { flagged_paths: ["donor_details.a"] } }),
+  });
+  const shownPaths = () =>
+    [...within(screen.getByRole("tabpanel")).getByRole("table").querySelectorAll("tr[data-path]")].map((r) =>
+      r.getAttribute("data-path"),
+    );
+  const show = () => {
+    const slot = document.body.appendChild(document.createElement("div"));
+    render(<CaseReport run="r" evalCase={evalCase} titles={null} navSlot={slot} />);
+    return slot;
+  };
+
+  it("lists the results ticked, and says so when none is", () => {
+    show();
+    expect(shownPaths()).toEqual(["donor_details.a", "donor_details.b", "donor_details.c"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: /^correct/ }));
+    expect(shownPaths()).toEqual(["donor_details.a", "donor_details.b"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: /^wrong/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^missing/ }));
+    expect(screen.getByText("No fields with the selected results.")).toBeTruthy();
+  });
+
+  it("lists only the fields sent for review, and keeps that in the URL", () => {
+    show();
+    fireEvent.click(screen.getByRole("checkbox", { name: /sent for review only/ }));
+    expect(shownPaths()).toEqual(["donor_details.a"]);
+    expect(hashParams().get("review")).toBe("1");
+  });
+
+  it("jumps to a section from the sidebar's outline, showing every field again", () => {
+    const slot = show();
+    fireEvent.click(screen.getByRole("checkbox", { name: /^correct/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /sent for review only/ }));
+    fireEvent.click(within(slot).getAllByRole("button", { name: /^Donor/ })[0]!);
+    expect(shownPaths()).toHaveLength(3);
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: /sent for review only/ }).checked).toBe(false);
+    slot.remove();
+  });
+
+  it("switches to the page view and back, the view kept in the URL", async () => {
+    show();
+    fireEvent.click(screen.getByRole("tab", { name: "On the page" }));
+    expect(hashParams().get("view")).toBe("page");
+    expect(await screen.findByRole("button", { name: /Next mistake/ })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Field map" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /^Mistakes/ }));
+    expect(hashParams().get("view")).toBe("mistakes");
+    expect(shownPaths()).toEqual(["donor_details.a", "donor_details.b"]);
   });
 });

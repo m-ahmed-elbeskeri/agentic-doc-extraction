@@ -1,14 +1,14 @@
 import { useState } from "react";
 
-import { queries } from "../../api/queries";
-import type { DatasetInfo } from "../../api/types";
-import { listOf, useApi } from "../../api/useApi";
-import { useHashParams } from "../../hooks/useAddress";
-import { writeParams } from "../../lib/address";
-import { defaultDataset } from "../../lib/lookups";
-import { DATASET_FILE } from "../../lib/routes";
-import { readStored, writeStored } from "../../lib/storage";
-import { STORAGE_KEYS } from "../../lib/storageKeys";
+import { queries } from "@/api/queries";
+import type { DatasetInfo } from "@/api/types";
+import { listOf, useApi } from "@/api/useApi";
+import { useHashParams } from "@/hooks/useAddress";
+import { writeParams } from "@/lib/address";
+import { defaultDataset } from "@/lib/lookups";
+import { DATASET_FILE } from "@/lib/routes";
+import { readStored, writeStored } from "@/lib/storage";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 const KEY = STORAGE_KEYS.dataset;
 

@@ -16,7 +16,17 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[2] / "src" / "agentic_extractor"
 
 LAYERS: list[list[str]] = [
-    ["config", "environment", "folders", "files", "plugins", "tracing", "_version", "resources"],
+    [
+        "config",
+        "environment",
+        "loading",
+        "folders",
+        "files",
+        "plugins",
+        "tracing",
+        "_version",
+        "resources",
+    ],
     ["core"],
     ["reading"],
     ["forms"],

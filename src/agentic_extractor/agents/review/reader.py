@@ -169,8 +169,11 @@ class CropReader:
         if decision.verdict is Verdict.SKIP:
             return 0
         if decision.verdict is Verdict.CONFIRM and current is not None:
-            current.confidence = max(current.confidence, confidence)
-            current.notes.append(f"confirmed by {name}: {answer.reason}")
+            state.amend(
+                path,
+                confidence=max(current.confidence, confidence),
+                notes=[f"confirmed by {name}: {answer.reason}"],
+            )
             return 0
         if decision.verdict is Verdict.KEEP and current is not None:
             self._keep(state, current, answer, new, decision.why)
@@ -188,7 +191,7 @@ class CropReader:
     ) -> None:
         """The value stands against this answer: note the disagreement for a person."""
         note = f"{self.agent.name} read {new!r} at confidence {answer.confidence:.2f}"
-        current.notes.append(f"{note}: kept {current.value!r} ({why})")
+        state.amend(current.path, notes=[f"{note}: kept {current.value!r} ({why})"])
         self.agent.issue(
             state,
             Severity.WARNING,

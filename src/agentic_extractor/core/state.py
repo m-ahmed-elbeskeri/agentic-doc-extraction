@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -29,6 +29,9 @@ if TYPE_CHECKING:  # the forms are a layer above: the contract is given, not loo
 
 class RunStopped(Exception):
     """A run asked to stop (its ``stop`` event set) stopped before its next step."""
+
+
+_KEEP: Any = object()  # amend(): a part left out stays as it was
 
 
 @dataclass(slots=True)
@@ -123,12 +126,41 @@ class DocumentState:
     ) -> None:
         """Change an existing candidate's value, recording who changed it and why: the agent
         becomes its source and the note joins its history. ``repair`` counts it as a repair."""
+        self.amend(
+            path,
+            value=value,
+            source=by,
+            confidence=confidence,
+            raw=raw,
+            notes=[note],
+            repairs=int(repair),
+        )
+
+    def amend(
+        self,
+        path: str,
+        *,
+        value: Any = _KEEP,
+        source: str | None = None,
+        confidence: float | None = None,
+        raw: str | None = None,
+        notes: Sequence[str] = (),
+        repairs: int = 0,
+    ) -> None:
+        """The one way an agent changes a candidate in place: what it sets (value, source,
+        confidence, raw reading), with the notes that say why joining the field's history and
+        ``repairs`` counted, so no change goes unrecorded. Left out, a part stays as it was."""
         cand = self.candidates[path]
-        cand.value, cand.confidence, cand.source = value, confidence, by
+        if value is not _KEEP:
+            cand.value = value
+        if source is not None:
+            cand.source = source
+        if confidence is not None:
+            cand.confidence = confidence
         if raw is not None:
             cand.raw = raw
-        cand.notes.append(note)
-        cand.repairs += int(repair)
+        cand.notes.extend(notes)
+        cand.repairs += repairs
 
     def value(self, path: str) -> Any:
         cand = self.candidates.get(path)

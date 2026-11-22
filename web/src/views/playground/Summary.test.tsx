@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ExtractResponse, Issue } from "../../api/types";
-import { makeExtract } from "../../test/fixtures";
+import type { ExtractResponse, Issue } from "@/api/types";
+import { makeExtract } from "@/test/fixtures";
+
 import { contextOf } from "./panelState";
 import { Summary } from "./Summary";
 
@@ -55,15 +56,23 @@ describe("Summary", () => {
 describe("Summary, the document as a whole", () => {
   it("says whether the document still needs a person, apart from the share of fields flagged", () => {
     render(<Summary result={result} ctx={contextOf(result)} onLocate={() => {}} onChecks={() => {}} />);
-    expect(screen.getByText("Needs a person: yes")).toBeTruthy();
-    cleanup();
-    const clean = {
+    const withSummary = (summary: Partial<ExtractResponse["report"]["summary"]>) => ({
       ...result,
-      report: { ...result.report, summary: { ...result.report.summary, needs_human_review: false } },
+      report: { ...result.report, summary: { ...result.report.summary, ...summary } },
+    });
+    const show = (r: ExtractResponse) => {
+      cleanup();
+      render(<Summary result={r} ctx={contextOf(r)} onLocate={() => {}} onChecks={() => {}} />);
     };
-    render(<Summary result={clean} ctx={contextOf(clean)} onLocate={() => {}} onChecks={() => {}} />);
-    expect(screen.getByText("Needs a person: no")).toBeTruthy();
+    show(withSummary({ needs_human_review: true, blocking_issues: 2, advisory_issues: 1 }));
+    expect(screen.getByText("Needs a person: yes (2 blocking issues, 1 advisory)")).toBeTruthy();
+    // Advisory issues alone never make it yes.
+    show(withSummary({ needs_human_review: false, blocking_issues: 0, advisory_issues: 1 }));
+    expect(screen.getByText("Needs a person: no (1 advisory)")).toBeTruthy();
     expect(screen.getByText(/of fields not flagged/)).toBeTruthy();
+    // A run saved before the split says only yes or no.
+    show(withSummary({ needs_human_review: false, blocking_issues: undefined, advisory_issues: undefined }));
+    expect(screen.getByText("Needs a person: no")).toBeTruthy();
   });
 });
 

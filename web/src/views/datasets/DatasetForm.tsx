@@ -2,22 +2,23 @@
 import type { FormEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { api } from "../../api/client";
-import { invalidateDatasets, queries } from "../../api/queries";
-import type { Dataset as DatasetT } from "../../api/types";
-import { useApi } from "../../api/useApi";
-import { Alert } from "../../components/Alert";
-import { Skeleton } from "../../components/feedback";
-import { PageHead } from "../../components/PageHead";
-import { SafeButton } from "../../components/SafeButton";
-import { useAction } from "../../hooks/useAction";
-import { useFolders } from "../../hooks/useFolders";
-import { guardLeaving } from "../../lib/address";
-import { inFolder } from "../../lib/folders";
-import { cx, messageOf, plural } from "../../lib/format";
-import { toggle } from "../../lib/lists";
-import { go, href } from "../../lib/routes";
-import { slugify } from "../../lib/slugify";
+import { api } from "@/api/client";
+import { invalidateDatasets, queries } from "@/api/queries";
+import type { Dataset as DatasetT } from "@/api/types";
+import { useApi } from "@/api/useApi";
+import { Alert } from "@/components/Alert";
+import { Skeleton } from "@/components/feedback";
+import { PageHead } from "@/components/PageHead";
+import { SafeButton } from "@/components/SafeButton";
+import { useAction } from "@/hooks/useAction";
+import { useFolders } from "@/hooks/useFolders";
+import { guardLeaving } from "@/lib/address";
+import { inFolder } from "@/lib/folders";
+import { cx, messageOf, plural } from "@/lib/format";
+import { toggle } from "@/lib/lists";
+import { go, href } from "@/lib/routes";
+import { slugify } from "@/lib/slugify";
+
 import styles from "./DatasetForm.module.css";
 
 /** A file name's stem from a dataset's name: the server takes a file name as given only if it is

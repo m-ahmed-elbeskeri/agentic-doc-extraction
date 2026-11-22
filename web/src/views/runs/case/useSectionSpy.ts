@@ -1,7 +1,8 @@
 import type { RefObject } from "react";
 import { useEffect, useMemo, useState } from "react";
 
-import type { FieldResult } from "../../../api/types";
+import type { FieldResult } from "@/api/types";
+
 import type { SectionOutline } from "./CaseViewTabs";
 
 /** Px from the top of the window: a section is "here" once its heading passes this line. Below

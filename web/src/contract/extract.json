@@ -30,6 +30,7 @@
   },
   "report": {
     "source": "DataExtractionSmallForTest.pdf",
+    "source_path": null,
     "template": "aj_bell_bare_trust",
     "strategy": "rules",
     "summary": {
@@ -40,6 +41,8 @@
         "info": 0
       },
       "needs_human_review": true,
+      "blocking_issues": 2,
+      "advisory_issues": 1,
       "elapsed_s": 1.0
     },
     "issues": [
@@ -574,6 +577,9 @@
         "workers": 2,
         "threads_per_worker": null,
         "cache_dir": "<project>/.cache/ocr",
+        "kept_results": [
+          "<project>/evals/ocr"
+        ],
         "tesseract_lang": "eng",
         "reread_dpi": 300,
         "cross_check": false,

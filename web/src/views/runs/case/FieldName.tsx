@@ -1,5 +1,5 @@
 /** A field's name in the run tables (a result with its value is components/FieldValue). */
-import { useLabels } from "../../../hooks/useLabels";
+import { useLabels } from "@/hooks/useLabels";
 
 export function FieldName({ path, critical, short }: { path: string; critical?: boolean; short?: boolean }) {
   const { fieldTitle } = useLabels();

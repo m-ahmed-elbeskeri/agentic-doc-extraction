@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { FieldResult } from "../../../api/types";
+import type { FieldResult } from "@/api/types";
+
 import { changedAgainst, mistakesFirst } from "./caseFields";
 
 const field = (path: string, status: FieldResult["status"], critical = false): FieldResult => ({

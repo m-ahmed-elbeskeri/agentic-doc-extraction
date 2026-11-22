@@ -1,10 +1,11 @@
 /** A run's cases as a vertical list of tabs in the run page's right sidebar (on the Fields tab). */
 import { useId } from "react";
 
-import type { EvalCase } from "../../../api/types";
-import { Tabs } from "../../../components/Tabs";
-import { cx, pct } from "../../../lib/format";
-import { caseName } from "../../../lib/labels";
+import type { EvalCase } from "@/api/types";
+import { Tabs } from "@/components/Tabs";
+import { cx, pct } from "@/lib/format";
+import { caseName } from "@/lib/labels";
+
 import styles from "../runs.module.css";
 
 export function CasePicker({

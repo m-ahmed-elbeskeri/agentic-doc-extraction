@@ -22,6 +22,7 @@ def resolve_paths(given: Settings, root: Path) -> Settings:
     for section in (settings.ocr, settings.vlm):
         if section.cache_dir:
             section.cache_dir = under_root(section.cache_dir)
+    settings.ocr.kept_results = [under_root(p) for p in settings.ocr.kept_results]
     settings.vlm.handoff_dir = under_root(settings.vlm.handoff_dir)
     settings.vlm.handoff_answers = [under_root(p) for p in settings.vlm.handoff_answers]
     return settings
@@ -44,6 +45,7 @@ def shown_paths(dump: dict[str, Any], root: Path) -> dict[str, Any]:
     for section, key in (("ocr", "cache_dir"), ("vlm", "cache_dir"), ("vlm", "handoff_dir")):
         if isinstance(out.get(section), dict) and key in out[section]:
             out[section][key] = shown(out[section][key])
-    if isinstance(out.get("vlm"), dict) and isinstance(out["vlm"].get("handoff_answers"), list):
-        out["vlm"]["handoff_answers"] = [shown(p) for p in out["vlm"]["handoff_answers"]]
+    for section, key in (("vlm", "handoff_answers"), ("ocr", "kept_results")):
+        if isinstance(out.get(section), dict) and isinstance(out[section].get(key), list):
+            out[section][key] = [shown(p) for p in out[section][key]]
     return out

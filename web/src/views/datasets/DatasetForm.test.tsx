@@ -2,10 +2,11 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../../api/client";
-import type { DatasetInfo, PoolCase } from "../../api/types";
-import { go } from "../../lib/routes";
-import { makeDataset } from "../../test/fixtures";
+import { api } from "@/api/client";
+import type { DatasetInfo, PoolCase } from "@/api/types";
+import { go } from "@/lib/routes";
+import { makeDataset } from "@/test/fixtures";
+
 import { DatasetForm, slug } from "./DatasetForm";
 
 beforeEach(() => history.replaceState(null, "", "/#/datasets/new"));

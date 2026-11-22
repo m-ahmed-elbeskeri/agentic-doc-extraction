@@ -2,9 +2,10 @@
  *  cost ratio or a time ratio. (ChangedTable is the case report's list of fields that changed.) */
 import { createContext, useContext } from "react";
 
-import { cx, secs, usd } from "../../../lib/format";
-import type { Totals } from "../../../lib/metrics/figures";
-import type { Metric } from "../../../lib/metrics/metric";
+import { cx, secs, usd } from "@/lib/format";
+import type { Totals } from "@/lib/metrics/figures";
+import type { Metric } from "@/lib/metrics/metric";
+
 import type { CaseMetric } from "./caseColumns";
 import styles from "./Delta.module.css";
 

@@ -10,8 +10,8 @@ traceback (or its 500).
 
 from __future__ import annotations
 
-from agentic_extractor.config import ConfigError, SettingsRefused
 from agentic_extractor.forms import UnknownForm
+from agentic_extractor.loading import ConfigError, SettingsRefused
 from agentic_extractor.vlm.base import VlmConfigError
 
 USER_MISTAKES: tuple[type[Exception], ...] = (ConfigError, VlmConfigError, UnknownForm)

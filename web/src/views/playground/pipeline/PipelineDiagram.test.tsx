@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { makeMeta } from "../../../test/fixtures";
+import { makeMeta } from "@/test/fixtures";
+
 import { PipelineDiagram } from "./PipelineDiagram";
 
 const planOf = (file: string) => makeMeta().profiles.find((p) => p.file === file)?.plan;

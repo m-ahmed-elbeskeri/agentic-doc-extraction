@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 
-import type { Meta } from "../../api/types";
-import { useElapsed } from "../../hooks/useElapsed";
-import { usePipelineChoice } from "../../hooks/usePipelineChoice";
-import { profileOf } from "../../lib/lookups";
-import { useJobs } from "../../session/jobs";
-import { usePlaygroundStore } from "../../session/playgroundStore";
-import { useTask } from "../../session/task";
+import type { Meta } from "@/api/types";
+import { useElapsed } from "@/hooks/useElapsed";
+import { usePipelineChoice } from "@/hooks/usePipelineChoice";
+import { profileOf } from "@/lib/lookups";
+import { useJobs } from "@/session/jobs";
+import { usePlaygroundStore } from "@/session/playgroundStore";
+import { useTask } from "@/session/task";
 
 /** The sample to start on: the server's choice, else the first. */
 const firstSample = (meta: Meta) =>

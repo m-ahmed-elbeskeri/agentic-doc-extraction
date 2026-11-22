@@ -16,17 +16,10 @@ from typing import Any
 from fastapi import APIRouter
 
 from agentic_extractor import __version__
-from agentic_extractor.config import (
-    ENV_CONFIG_FILE,
-    STRATEGIES,
-    ConfigError,
-    RunStrategy,
-    Settings,
-    VlmConfig,
-    load_settings,
-)
+from agentic_extractor.config import STRATEGIES, RunStrategy, Settings, VlmConfig
 from agentic_extractor.core.template import FormTemplate
 from agentic_extractor.forms import form_contract, load_template
+from agentic_extractor.loading import ENV_CONFIG_FILE, ConfigError, load_settings
 from agentic_extractor.mistakes import one_line
 from agentic_extractor.pipeline import ExtractionPipeline
 from agentic_extractor.registries import check_settings
@@ -209,11 +202,7 @@ def folders(ctx: AppContext) -> dict[str, str]:
 
 
 def shown_path(path: Path, root: Path) -> str:
-    """``path`` relative to the project root ("configs") when it is inside it, else absolute.
-
-    The server reads every folder setting, ``AGX_CONFIG`` included, relative to the project
-    root, so a path shown this way is also one the app can write back.
-    """
+    """``path`` relative to the project root when inside it (as the app writes it back)."""
     path, root = path.resolve(), root.resolve()
     return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 

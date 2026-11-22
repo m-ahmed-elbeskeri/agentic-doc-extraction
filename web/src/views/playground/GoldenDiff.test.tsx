@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ExtractResponse, FieldResult } from "../../api/types";
-import { makeExtract, makeFieldResult } from "../../test/fixtures";
+import type { ExtractResponse, FieldResult } from "@/api/types";
+import { makeExtract, makeFieldResult } from "@/test/fixtures";
+
 import { GoldenDiff } from "./GoldenDiff";
 
 const base = makeExtract();

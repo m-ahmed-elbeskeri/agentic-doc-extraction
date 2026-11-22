@@ -1,5 +1,5 @@
 /** Comparing two runs: what differs between their setups, for the compare bar. */
-import type { EvalResult } from "../../../api/types";
+import type { EvalResult } from "@/api/types";
 
 /** Settings that differ between two runs, for the comparison line. An override is named by its
  *  last part ("escalate below"), or by its full key when two overrides share that last part. */

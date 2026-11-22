@@ -46,6 +46,43 @@ describe("rovingKeys", () => {
     expect(document.activeElement).toBe(a);
   });
 
+  it("goes to the first and last item with Home and End", () => {
+    render(<List vertical />);
+    const buttons = screen.getAllByRole("button");
+    const [a, b, c] = [nth(buttons, 0), nth(buttons, 1), nth(buttons, 2)];
+    b.focus();
+    fireEvent.keyDown(b, { key: "End" });
+    expect(document.activeElement).toBe(c);
+    fireEvent.keyDown(c, { key: "Home" });
+    expect(document.activeElement).toBe(a);
+  });
+
+  it("keeps Home and End within the row in a grid", () => {
+    const keys = rovingKeys("button", { rows: "[role=row]", onMove: (item) => item.focus() });
+    render(
+      <div role="grid" tabIndex={-1} onKeyDown={keys}>
+        {[
+          ["a1", "a2", "a3"],
+          ["b1", "b2", "b3"],
+        ].map((row) => (
+          <div role="row" key={row[0]}>
+            {row.map((id) => (
+              <button key={id} type="button">
+                {id}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>,
+    );
+    const b2 = screen.getByRole("button", { name: "b2" });
+    b2.focus();
+    fireEvent.keyDown(b2, { key: "Home" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "b1" }));
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "b3" }));
+  });
+
   it("leaves left and right alone in a vertical list", () => {
     render(<List vertical />);
     const buttons = screen.getAllByRole("button");

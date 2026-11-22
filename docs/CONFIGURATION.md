@@ -2,7 +2,7 @@
 
 ## Settings and their layers
 
-All settings live in a typed config ([`config.py`](../src/agentic_extractor/config.py)),
+All settings live in typed models ([`config.py`](../src/agentic_extractor/config.py); loaded and layered by [`loading.py`](../src/agentic_extractor/loading.py)),
 layered from lowest to highest precedence:
 
 1. built-in defaults;
@@ -46,6 +46,7 @@ Environment variables the CLI and server read:
 | `AGX_SESSION_HOURS`, `AGX_COOKIE_SECURE` | how long a session cookie lasts (12 h); `1` marks it Secure behind a TLS proxy |
 | `AGX_INSECURE` | `1`: `agx serve --host 0.0.0.0` starts without a token (the container's loopback-only setups set it) |
 | `AGX_JOB_WORKERS`, `AGX_JOB_QUEUE` | jobs run at once (2), and how many may wait |
+| `AGX_JOBS_KEEP` | finished jobs kept, and as many Playground runs (200): a job's result never outlives its run's pages |
 | `AGX_REPORTS_KEEP` | the eval runs the web app keeps in the reports folder (100); older ones are deleted after a run |
 | `AGX_API_TOKEN`, `AGX_ALLOWED_HOSTS`, `AGX_ENV_EDIT` | the API token, host names the server answers besides localhost, whether Settings may edit ([DEPLOYMENT](DEPLOYMENT.md#authentication)) |
 | `AGX_ALLOW_EXTERNAL_PATHS` | `1`: Settings may set folders outside the project (set where the server starts) |

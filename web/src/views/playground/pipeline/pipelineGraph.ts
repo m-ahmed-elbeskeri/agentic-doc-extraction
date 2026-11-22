@@ -1,8 +1,8 @@
 /** The agent pipeline as a graph: where each agent is drawn, the edges between them and the
  *  path each strategy takes. PipelineDiagram draws it; pipelineState.ts says what is lit. */
-import type { ProfilePlan, Strategy } from "../../../api/types";
-import type { AgentKey } from "../../../lib/labels";
-import { AGENT_NAMES } from "../../../lib/labels";
+import type { ProfilePlan, Strategy } from "@/api/types";
+import type { AgentKey } from "@/lib/labels";
+import { AGENT_NAMES } from "@/lib/labels";
 
 /** Every agent drawn, by its pipeline id (named in AGENT_NAMES), plus the document in and out.
  *  The OCR re-reader is experimental and not part of any pipeline drawn here. */

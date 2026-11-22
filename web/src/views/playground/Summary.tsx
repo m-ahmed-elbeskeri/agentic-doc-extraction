@@ -1,13 +1,14 @@
 /** The result at a glance: verdict, review load, the fields that need a look. */
-import type { ExtractResponse, Issue } from "../../api/types";
-import { DiffValue } from "../../components/FieldMarks";
-import { MetricStrip } from "../../components/MetricStrip";
-import { TraceLinkView } from "../../components/RunMarks";
-import { Tag } from "../../components/Tag";
-import { useLabels } from "../../hooks/useLabels";
-import { bySeverity } from "../../lib/fields";
-import { cx, fmtValue, pct, plural, secs, tokens, usd } from "../../lib/format";
-import { severityLabel, strategyLabel } from "../../lib/labels";
+import type { ExtractResponse, Issue, Report } from "@/api/types";
+import { DiffValue } from "@/components/FieldMarks";
+import { MetricStrip } from "@/components/MetricStrip";
+import { TraceLinkView } from "@/components/RunMarks";
+import { Tag } from "@/components/Tag";
+import { useLabels } from "@/hooks/useLabels";
+import { bySeverity } from "@/lib/fields";
+import { cx, fmtValue, pct, plural, secs, tokens, usd } from "@/lib/format";
+import { severityLabel, strategyLabel } from "@/lib/labels";
+
 import type { Context } from "./panelState";
 import shared from "./playground.module.css";
 import styles from "./Summary.module.css";
@@ -21,6 +22,13 @@ interface Queued {
 // Most severe first; a field with no check to show goes last.
 const queueOrder = (a: Queued, b: Queued) =>
   a.issue && b.issue ? bySeverity(a.issue, b.issue) : Number(!a.issue) - Number(!b.issue);
+
+/** The blocking and advisory issues behind "Needs a person" (advisory ones never make it yes). */
+function issueSplit({ blocking_issues: blocking, advisory_issues: advisory }: Report["summary"]): string {
+  if (blocking === undefined || advisory === undefined || blocking + advisory === 0) return "";
+  const parts = [blocking && plural(blocking, "blocking issue"), advisory && `${advisory} advisory`].filter(Boolean);
+  return ` (${parts.join(", ")})`;
+}
 
 export function Summary({
   result,
@@ -59,6 +67,7 @@ export function Summary({
         <div className={styles["summary-tags"]}>
           <Tag tone={result.report.summary.needs_human_review ? "warn" : "good"}>
             Needs a person: {result.report.summary.needs_human_review ? "yes" : "no"}
+            {issueSplit(result.report.summary)}
           </Tag>
           <Tag tone={result.validation.valid ? "good" : "bad"}>
             {result.validation.valid ? "Schema valid" : "Schema errors"}

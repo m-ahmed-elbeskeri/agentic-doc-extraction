@@ -1,6 +1,7 @@
 /** The run list's columns (components/RunsTable), one definition per column, and how runs sort
  *  by them. The case-by-case table's columns are caseColumns; the words, copy. */
-import type { RunSummary } from "../../api/types";
+import type { RunSummary } from "@/api/types";
+
 import { pct, per1000, perDoc, secs, usd } from "../format";
 import { caseName } from "../labels";
 import { F1_MEANS, SCALE_NOTE, TIPS } from "./copy";

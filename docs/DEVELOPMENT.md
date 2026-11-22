@@ -51,7 +51,8 @@ src/agentic_extractor/
                      optional API token; pages.py page images; static/ the built web app
   metrics.py         run metrics and review quality (what counts as flagged: is_flagged)
   plugins.py         loads other packages' providers, engines and forms (entry points)
-  tracing.py  files.py (atomic writes)  config.py  mistakes.py  cli.py
+  config.py (the settings models)  loading.py (profiles, AGX__ variables, --set)
+  environment.py  folders.py  tracing.py  files.py (atomic writes)  mistakes.py  cli.py
   resources/         the prompts
 tests/
   unit/              one file per module or agent (test_review.py: what an answer does and
@@ -86,7 +87,9 @@ lint, types, tests and the gated evals.
 5. For the BAML provider only, add its typed functions to `baml_src/`.
 
 `tests/integration/test_another_form.py` does all of this for a made-up one-page form (its PDF
-drawn by the test), extracted by the unchanged pipeline and scored by a one-case suite.
+drawn by the test), extracted by the unchanged pipeline and scored by a one-case suite. A
+suite of another form says so with `template:` (an id or a YAML path), and the server checks
+its labels against that form (`tests/integration/test_server.py`).
 
 A new **kind of value** needs the core: field kinds are a fixed list (`Kind` in
 `core/records.py`), each with a normaliser in `NORMALIZERS` (`reading/normalize.py`), a
@@ -143,8 +146,8 @@ library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`
 * `npm run dev:mock` needs no server. The dev server answers the API itself, from the server's
   recorded responses (`src/contract/`, through `mock/mockApi.ts`). Every run and dataset is the
   recorded one, a job finishes at once, and nothing is saved.
-* `npm run check` runs `typecheck`, `lint` (ESLint and Stylelint), `format:check` and `test`
-  in turn. `npm run format` fixes the formatting it finds.
+* `npm run check` runs `typecheck`, `lint` (ESLint and Stylelint), `format:check` and the
+  tests with coverage (`coverage`) in turn. `npm run format` fixes the formatting it finds.
 * `npm run build` writes the app into the Python package.
 
 ### Layout
@@ -171,9 +174,9 @@ web/src/
   session/         what App holds for the whole visit, across pages: task.ts (one run: start,
                    cancel, resume; it keeps its last result and the job that made it), jobs.ts
                    (the extraction and the evaluation, and the jobs a reload resumes),
-                   playgroundStore.ts (the Playground's setup, the result last opened and the
-                   case saved from it, kept while the page is not shown), resultUrl.ts (which
-                   job the Playground's URL means)
+                   playgroundStore.ts (the Playground's setup, the result last opened, its
+                   save-as-case form and the job last put in the URL, kept while the page is
+                   not shown)
   components/      UI several pages share: PageHead, PageTitle, Alert, SafeButton, SetupFoot,
                    Sidebar, RunsTable, PageViewer, PipelinePicker, Tabs, Segmented, Tip, Tag,
                    FieldMarks, RunMarks, TokenDialog ...; a component with styles of its own
@@ -208,10 +211,16 @@ web/e2e/           the browser smoke test (Playwright)
 The layers, bottom up, are `lib`, `api`, `hooks`, `session`, `components`, then one folder
 per page in `views/`. `lib` uses only itself (and the API's types), and `api` uses `lib`.
 `hooks` and `session` each use `lib` and `api`, not each other. `components` use all four. A
-page uses everything shared, never another page's folder. `eslint/layers.js` resolves every relative
-import, however it is spelled, and checks it; `src/test/layers.test.ts` proves it refuses each
-bypass. Imports are sorted (`simple-import-sort`, fixed by `npx eslint --fix`), one import per
-module but for a separate `import type` (`no-duplicate-imports`).
+page uses everything shared, never another page's folder.
+
+The app's own code is imported as `@/<path under src>` (`@/lib/format`), or relatively within
+a folder and its parent (`./Setup`, `../runs.module.css`). The alias is set in
+`tsconfig.json` and `vite.config.ts`, which `vitest.config.ts` reuses. `eslint/layers.js`
+resolves both spellings and checks the layer each lands in, and it refuses a bare path that is
+not a package (`lib/format`), which only a misconfigured resolver would find.
+`src/test/layers.test.ts` proves it refuses each bypass. Imports are sorted
+(`simple-import-sort`, fixed by `npx eslint --fix`), one import per module but for a separate
+`import type` (`no-duplicate-imports`).
 
 ### Data flow
 
@@ -260,13 +269,13 @@ flowchart LR
 * **The address.** State a link should restore lives in the address, read through
   `useHashParams` only (the route itself is just the page and its argument) and changed with
   `writeParams`: a run's tab, case, view, field and the run compared with (`vs=`); the runs'
-  dataset filter; the case open in a dataset and whether it is being edited (`edit=1`); and the job behind the
-  Playground's result (`job=`). A link, a reload or Back to another job fetches that job's
-  result while the server holds it. `session/resultUrl.ts` tells a job the app wrote there
-  from one a link put there, and is kept for the tab: while a run goes on, the URL keeps the
-  previous result's job, and the run's own result replaces it, after a reload or Back too. A
-  job the server no longer has is remembered for the tab and not asked for again. The
-  Playground's setup is kept in its store (and, but for an uploaded PDF, across a reload).
+  dataset filter; the case open in a dataset and whether it is being edited (`edit=1`); and
+  the job behind the Playground's result (`job=`). The rules for that one are at the top of
+  `views/playground/useResultAddress.ts`: a run in progress never touches the URL, a new
+  result is written there, and a job there whose result is not held (a link, Back, a reload)
+  is fetched while the server holds it. The job last written is kept for the tab, so a link
+  is told from the app's own write after a reload too. The Playground's setup is kept in its
+  store (and, but for an uploaded PDF, across a reload).
 * **Focus.** Each page's head is a `PageHead` (the error page's too), but for a run's, which
   is `RunHeader`: the way back, the title and the verdict, the same on every tab. Every page's
   `h1` is a `PageTitle`, which takes focus when
@@ -284,14 +293,13 @@ or a router when the app needs those, not before.
 
 **Why the API's types are written by hand.** `api/types.ts` is not generated from
 `/api/openapi.json` (with openapi-typescript, say), because that schema is too loose to type the
-app from. The server keeps reports as open dictionaries, so about a quarter of its schemas have
-untyped members, among them the ones the app reads most: `RunReport.fields`, `agent_trace` and
-`issues`, `EvalRunSummary.cases`, `Meta.profiles` and `CaseReport.report`. Six routes have no
-response schema at all, `POST /api/jobs` and `POST /api/eval` among them. Generated types would
-be `unknown` exactly there. The safety net is the recorded contract instead, and it checks both
-ways: `contract/contract.test.ts` fails when the server stops sending a key the types require,
-and `contract/keys.test.ts` when it sends a key the types do not know, or never sends one they
-call optional.
+app from. Every JSON route declares its response, but the server keeps reports as open
+dictionaries (`dict[str, Any]`), so many members are untyped, among them the ones the app reads
+most: `RunReport.fields`, `agent_trace` and `issues`, `EvalRunSummary.cases`, `Meta.profiles`
+and `CaseReport.report`. Generated types would be `unknown` exactly there. The safety net is
+the recorded contract instead, and it checks both ways: `contract/contract.test.ts` fails when
+the server stops sending a key the types require, and `contract/keys.test.ts` when it sends a
+key the types do not know, or never sends one they call optional.
 
 ### How to add ...
 
@@ -332,7 +340,8 @@ call optional.
      `styles["x"]`.
   2. A page's folder module (`<page>.module.css`, taken as `shared["x"]`) holds its entry's
      (index.tsx) classes, those several of its components use, and what a rule ties to them (a
-     module cannot name another's class).
+     module cannot name another's class). A folder inside a page has one of its own the same
+     way (`views/runs/case/case.module.css`); what its siblings share too stays in the page's.
   3. A class several pages use goes in the global sheet for what it draws (`controls.css`,
      `tables.css`, `viewer.css`), as a plain class name.
   4. A class code builds at run time (`status-${s}`, `tag-${tone}`), and the class it modifies,
@@ -349,10 +358,11 @@ call optional.
 * `npm test` runs Vitest once; `npx vitest` watches and runs again on each change, and `npx
   vitest run src/views/runs` (or a file, or `-t "part of a test's name"`) runs only those.
   After each test, the shared setup (`src/testSetup.ts`) clears the API cache, the API token's
-  state and sessionStorage, unmounts what the test drew, and restores mocks. Keyboard and focus tests use
-  `@testing-library/user-event`; `src/App.axe.test.tsx` runs axe on each page.
-* `npm run coverage` writes a coverage report (`coverage/index.html`); it is for reading, not
-  a gate.
+  state and sessionStorage, unmounts what the test drew, and restores mocks. Keyboard and focus
+  tests use `@testing-library/user-event`; `src/App.axe.test.tsx` runs axe on each page.
+* `npm run coverage` runs the tests and writes a coverage report (`coverage/index.html`). It
+  fails below the floor in `vitest.config.ts` (`coverage.thresholds`), set just under the
+  current figures: raise it when coverage rises, and test new code rather than lower it.
 * `npm run e2e` runs the Playwright smoke test in `e2e/`: offline, it extracts the bundled
   small sample in the Playground, evaluates the smoke dataset, opens the run and the new-dataset
   form (as the browser lays it out, where a CSS Module's classes are renamed), checking each

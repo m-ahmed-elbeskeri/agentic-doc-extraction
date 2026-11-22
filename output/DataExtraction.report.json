@@ -1,5 +1,6 @@
 {
   "source": "DataExtraction.pdf",
+  "source_path": "data/DataExtraction.pdf",
   "template": "aj_bell_bare_trust",
   "strategy": "rules",
   "summary": {
@@ -10,7 +11,9 @@
       "info": 0
     },
     "needs_human_review": true,
-    "elapsed_s": 1.1
+    "blocking_issues": 18,
+    "advisory_issues": 2,
+    "elapsed_s": 1.8
   },
   "issues": [
     {
@@ -359,7 +362,7 @@
       "bbox": null,
       "kind": "bool",
       "notes": [
-        "inferred: declaration wording present and a trustee completed the signature block"
+        "inferred: declaration wording present and a signature block was completed"
       ],
       "repairs": 0
     },
@@ -373,7 +376,7 @@
       "bbox": null,
       "kind": "bool",
       "notes": [
-        "inferred: declaration wording present and a trustee completed the signature block"
+        "inferred: declaration wording present and a signature block was completed"
       ],
       "repairs": 0
     },
@@ -1526,23 +1529,23 @@
     }
   ],
   "timings_s": {
-    "ocr": 1.036,
-    "layout": 0.01,
-    "rules_extractor": 0.044,
-    "normalizer": 0.001,
+    "ocr": 1.663,
+    "layout": 0.014,
+    "rules_extractor": 0.096,
+    "normalizer": 0.002,
     "reconciler": 0.0,
-    "validation": 0.006,
+    "validation": 0.023,
     "synthesizer": 0.002
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 1.1,
-      "per_page_s": 0.14,
-      "pages_per_minute": 435.7,
+      "total_s": 1.8,
+      "per_page_s": 0.23,
+      "pages_per_minute": 266.1,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 1.04
+        "s": 1.66
       }
     },
     "pages": {
@@ -1611,6 +1614,9 @@
       "workers": 2,
       "threads_per_worker": null,
       "cache_dir": ".cache/ocr",
+      "kept_results": [
+        "evals/ocr"
+      ],
       "tesseract_lang": "eng",
       "reread_dpi": 300,
       "cross_check": false,

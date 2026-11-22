@@ -1,44 +1,47 @@
+/**
+ * The job behind the Playground's result, kept in the URL (`#/playground?job=<id>`).
+ *
+ *   1. A run in progress never touches the URL (it keeps naming the previous result).
+ *   2. A new result is written to the URL, unless a link put another job there meanwhile.
+ *   3. A URL job whose result is not held is fetched: a link, Back, or a reload. It is asked
+ *      for once per (job, result held) on each mount, so a job the server no longer has fails
+ *      once with its message instead of being asked for in a loop.
+ *
+ * "A link" is a URL job other than the one this tab last wrote (`writtenJob`, kept in the
+ * session store so a remount or a reload still knows it).
+ */
 import { useEffect, useEffectEvent, useRef } from "react";
 
-import type { JobErrorCode } from "../../api/pollJob";
-import { useHashParams } from "../../hooks/useAddress";
-import { hashParams, writeParams } from "../../lib/address";
-import { usePlaygroundStore } from "../../session/playgroundStore";
-import type { Seen } from "../../session/resultUrl";
-import { mountState, step } from "../../session/resultUrl";
+import { useHashParams } from "@/hooks/useAddress";
+import { hashParams, writeParams } from "@/lib/address";
+import { usePlaygroundStore } from "@/session/playgroundStore";
+
 import type { Extraction } from "./useExtraction";
 
-const GONE: JobErrorCode = "job_gone";
-
-/** Keeps the job of the result shown in the URL (`#/playground?job=<id>`), and fetches the
- *  result of a job a link, a reload or Back names there. session/resultUrl decides which. A job
- *  the server no longer has is remembered for the tab and not asked for again: the returned
- *  `goneJob` names it while the URL does. */
-export function useResultAddress(extraction: Extraction): { goneJob: string | null } {
+export function useResultAddress(extraction: Extraction): void {
   const store = usePlaygroundStore();
   const named = useHashParams().get("job");
-  const { resultId, running, errorCode } = extraction.task;
-  const mounted = useRef(false);
+  const { resultId, running } = extraction.task;
+  const asked = useRef<string | null>(null);
 
   const sync = useEffectEvent(() => {
-    const now: Seen = {
-      // The URL as it is now: a job written to it in this same commit is newer than `named`.
-      named: hashParams().get("job"),
-      running: extraction.task.running,
-      resultId: extraction.task.resultId,
-      endedGone: extraction.task.errorCode === GONE,
-      gone: store.isGone,
-    };
-    const from = mounted.current ? store.resultUrl() : mountState(store.resultUrl(), now);
-    mounted.current = true;
-    const next = step(from ?? mountState(null, now), now);
-    store.setResultUrl(next.state);
-    if (next.gone) store.markGone(next.gone);
-    if (next.write) writeParams({ job: next.write });
-    if (next.follow) extraction.resume(next.follow);
+    if (extraction.task.running) return;
+    const id = extraction.task.resultId;
+    // The live URL: a job written in this same commit is newer than `named`.
+    const job = hashParams().get("job");
+    const written = store.writtenJob();
+    const linked = job !== null && job !== written;
+    if (id && id !== written && !linked) {
+      store.markWritten(id);
+      writeParams({ job: id });
+      return;
+    }
+    const ask = `${job}|${id}`;
+    if (job && job !== id && asked.current !== ask) {
+      asked.current = ask;
+      store.markWritten(job); // the URL now names what is being fetched
+      extraction.resume(job);
+    }
   });
-  useEffect(() => sync(), [named, running, resultId, errorCode]);
-
-  const goneJob = named && named !== resultId && store.isGone(named) ? named : null;
-  return { goneJob };
+  useEffect(() => sync(), [named, running, resultId]);
 }

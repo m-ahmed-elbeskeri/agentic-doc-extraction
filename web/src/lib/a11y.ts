@@ -52,20 +52,27 @@ export const focusAndClick = (item: Item): void => {
  * Arrow keys for a group with one Tab stop (a roving tabindex): the `selector` items in the group
  * (`opts.group`), in document order. Returns the keydown handler, for the items or the group.
  * Right and down go forward, left and up back; in a grid (`rows`) left and right run on through
- * every item while up and down change row.
+ * every item while up and down change row. Home and End go to the first and last item (of the
+ * row, in a grid).
  */
 export function rovingKeys(selector: string, opts: RovingOptions) {
   return (e: KeyboardEvent): void => {
     const upDown = e.key === "ArrowDown" || e.key === "ArrowUp";
     const across = e.key === "ArrowRight" || e.key === "ArrowLeft";
+    const ends = e.key === "Home" || e.key === "End";
     const here = e.currentTarget;
     const root = opts.group ? here.closest(opts.group) : here;
-    if (!root || !(upDown || (across && !opts.vertical))) return;
+    if (!root || !(upDown || ends || (across && !opts.vertical))) return;
     const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
     const from = opts.current ? opts.current(root) : (e.target as Element).closest(selector);
     const items = (within: Element) => [...within.querySelectorAll<Item>(selector)];
     let target: Item | undefined;
-    if (opts.rows && upDown) {
+    if (ends) {
+      // In a grid, the ends of the row; otherwise of the whole set.
+      const row = opts.rows ? [...root.querySelectorAll(opts.rows)].find((r) => from && r.contains(from)) : null;
+      const all = items(row ?? root);
+      target = e.key === "Home" ? all[0] : all[all.length - 1];
+    } else if (opts.rows && upDown) {
       const rows = [...root.querySelectorAll(opts.rows)];
       const r = rows.findIndex((row) => from && row.contains(from));
       const fromRow = rows[r];

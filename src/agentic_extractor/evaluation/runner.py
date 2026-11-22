@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agentic_extractor.config import MissingFile, Settings
+from agentic_extractor.config import Settings
 from agentic_extractor.core.schema import validate_document
 from agentic_extractor.core.state import RunStopped
 from agentic_extractor.evaluation.compare import (
@@ -22,6 +22,7 @@ from agentic_extractor.evaluation.compare import (
 )
 from agentic_extractor.evaluation.suite import Case, Suite, Thresholds
 from agentic_extractor.files import write_json_atomic
+from agentic_extractor.loading import MissingFile
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
 from agentic_extractor.tracing import span, tracing
 
@@ -196,9 +197,12 @@ def _run_case(
             if isinstance(value, int | float):
                 case_span.set_attribute(f"eval.{key}", value)
     report = extraction.report()
+    # What ran, which is what is gated: an `auto` run whose provider refused the key ends as a
+    # rules run, and is held to the rules gate, never to the one its profile claims.
+    ran = extraction.state.strategy
     result = CaseResult(
         case=case,
-        strategy=strategy,
+        strategy=ran,
         score=score,
         schema_errors=[
             f"{i.path or '$'}: {i.message}"
@@ -212,7 +216,12 @@ def _run_case(
         trace=report["trace"],
         review_quality=review_quality(score.fields, report["metrics"]["review"]["flagged_paths"]),
     )
-    _apply_gates(result, case, strategy, pipeline.settings.profile.gate)
+    _apply_gates(result, case, ran, pipeline.settings.profile.gate if ran == strategy else None)
+    if ran != strategy:
+        result.failures.append(
+            f"planned as {strategy} but fell back to {ran}: the model provider refused the "
+            "request, so nothing was reviewed (see the VLM_REVIEW_FAILED warning)"
+        )
     if outputs_dir:
         _write_outputs(outputs_dir, case.id, extraction.document, report)
     return result

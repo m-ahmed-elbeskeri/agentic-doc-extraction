@@ -14,9 +14,9 @@ export const TIPS = {
   critical:
     "Share of the fields matching the dataset's critical-field patterns that are exactly right: the fields where a mistake costs most.",
   notFlagged:
-    "Share of the extracted fields with no error, warning or low-confidence flag: fields a person need not look at. A document with any flagged field still needs a person (Needs a person).",
+    "Share of the extracted fields with no error, warning or low-confidence flag: fields a person need not look at.",
   needsPerson:
-    "Whether the document still has a field a check sent for review, so a person must look at it before it is used. Over several cases: how many documents.",
+    "Whether a blocking issue is left, so a person must look at the document before it is used. Advisory issues (worth a note, such as a name that looks unusual) do not count. Over several cases: how many documents.",
   flagged: "Of the values that are wrong or missing, how many the review queue flags for a person.",
   silent: "Wrong or missing values that no check flagged, so they would reach the output unseen.",
   time: "Wall time to extract every case in the run, added up. Scanned pages are mostly OCR time.",

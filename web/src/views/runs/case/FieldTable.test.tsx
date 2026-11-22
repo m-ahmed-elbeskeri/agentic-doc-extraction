@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FieldResult } from "../../../api/types";
-import { makeEvalCase } from "../../../test/fixtures";
-import { nth } from "../../../test/nth";
+import type { FieldResult } from "@/api/types";
+import { makeEvalCase } from "@/test/fixtures";
+import { nth } from "@/test/nth";
+
 import type { CaseLens } from "./CaseReport";
 import { FieldTable } from "./FieldTable";
 

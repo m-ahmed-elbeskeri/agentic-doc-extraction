@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { EvalCase, FieldResult } from "../../../api/types";
-import { STATUSES } from "../../../lib/fields";
-import { nth } from "../../../test/nth";
+import type { EvalCase, FieldResult } from "@/api/types";
+import { STATUSES } from "@/lib/fields";
+import { nth } from "@/test/nth";
+
 import {
   caseViewReducer,
   INITIAL_LOCAL,

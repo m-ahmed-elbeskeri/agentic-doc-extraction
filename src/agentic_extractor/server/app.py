@@ -31,7 +31,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from agentic_extractor import __version__
 from agentic_extractor.environment import load_dotenv, project_root
 from agentic_extractor.server import auth
-from agentic_extractor.server.context import AppContext
+from agentic_extractor.server.context import AppContext, RunStore
 from agentic_extractor.server.guards import CrossSiteGuard, allowed_hosts
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import BodyLimit, Limits
@@ -51,7 +51,9 @@ def create_app(
         jobs=JobQueue(
             workers=job_workers or limits.job_workers,
             max_queued=max_queued or limits.job_queue,
+            keep=limits.jobs_keep,
         ),
+        runs=RunStore(limits.jobs_keep),
         limits=limits,
         pages=PageCache(limits.page_cache_mb * 2**20),
     )

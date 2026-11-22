@@ -9,8 +9,9 @@ settings with its defaults, so a report shows every setting the rules used.
 
 from __future__ import annotations
 
-from agentic_extractor.config import ConfigError, Settings, ValidationConfig
+from agentic_extractor.config import Settings, ValidationConfig
 from agentic_extractor.forms.contract import validation_settings
+from agentic_extractor.loading import ConfigError
 from agentic_extractor.ocr_engines import engines
 from agentic_extractor.vlm import providers
 

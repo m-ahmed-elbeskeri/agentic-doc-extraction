@@ -16,8 +16,8 @@ export const NA = (
   </span>
 );
 
-/** Whether a document still has a field a person must look at: yes, no, or not recorded (a run
- *  older than the figure). */
+/** Whether a blocking issue is left in a document (advisory ones do not count): yes, no, or not
+ *  recorded (a run older than the figure). */
 export function NeedsPerson({ yes }: { yes: boolean | null | undefined }) {
   if (yes === undefined || yes === null) return <span className="muted">Needs a person: not recorded</span>;
   return <span className={yes ? "tone-warn" : "muted"}>Needs a person: {yes ? "yes" : "no"}</span>;

@@ -1,8 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { hashParams } from "../../../lib/address";
-import { makeEvalCase, makeFieldResult } from "../../../test/fixtures";
+import { hashParams } from "@/lib/address";
+import { makeEvalCase, makeFieldResult } from "@/test/fixtures";
+
 import { useCaseViewState } from "./useCaseViewState";
 
 beforeEach(() => history.replaceState(null, "", "/#/runs/r?case=c1"));

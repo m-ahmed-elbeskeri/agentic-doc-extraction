@@ -32,7 +32,7 @@ def one_level(
     if threads:
         # ONNX Runtime reads these at session creation; set before the engine loads.
         os.environ["OMP_NUM_THREADS"] = str(threads)
-    from agentic_extractor.config import load_settings
+    from agentic_extractor.loading import load_settings
     from agentic_extractor.pipeline import ExtractionPipeline
 
     ocr: dict[str, Any] = {"cache_dir": None, "dpi": dpi, "workers": workers}

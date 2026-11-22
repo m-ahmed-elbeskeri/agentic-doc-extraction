@@ -147,15 +147,15 @@ def job_list(ctx: Ctx) -> dict[str, Any]:
 
 @router.get("/runs/{run_id}/pages/{number}")
 def run_page(run_id: str, number: int, ctx: Ctx) -> Response:
-    pages, pdf = ctx.runs.get(run_id)
-    if not 1 <= number <= pages:
+    run = ctx.runs.get(run_id)
+    if not 1 <= number <= run.pages:
         raise HTTPException(404, "no such page")
-    return page_response(ctx.pages, pdf, number, VIEWER_DPI)
+    return page_response(ctx.pages, run.pdf, number, VIEWER_DPI)
 
 
 @router.post("/validate", response_model=ValidationReport)
 def validate(body: ValidateBody, ctx: Ctx) -> dict[str, Any]:
-    return validation_report(body.document, ctx.form())
+    return validation_report(body.document, ctx.form(body.dataset_file))
 
 
 # --------------------------------------------------------------------------- helpers

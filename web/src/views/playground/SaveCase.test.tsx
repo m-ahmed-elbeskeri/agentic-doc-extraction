@@ -2,10 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { api, ApiError } from "../../api/client";
-import * as queries from "../../api/queries";
-import { createPlaygroundStore, PlaygroundStoreContext } from "../../session/playgroundStore";
-import { makeDatasetInfo, makeExtract } from "../../test/fixtures";
+import { api, ApiError } from "@/api/client";
+import * as queries from "@/api/queries";
+import { createPlaygroundStore, PlaygroundStoreContext } from "@/session/playgroundStore";
+import { makeDatasetInfo, makeExtract } from "@/test/fixtures";
+
 import { SaveCase, suggestCaseId } from "./SaveCase";
 
 const DATASETS = [
@@ -66,11 +67,11 @@ describe("SaveCase", () => {
     expect(screen.getByRole("status").textContent).toMatch(/golden\/donor-2\.golden\.json/);
   });
 
-  it("still says it saved the case when the page is left and shown again", async () => {
+  it("keeps what was typed, and that it was saved, when the page is left and shown again", async () => {
     vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
     vi.spyOn(api, "addCase").mockResolvedValue({
-      case_id: "donor-form-2",
-      golden: "golden/donor-form-2.golden.json",
+      case_id: "donor-9",
+      golden: "golden/donor-9.golden.json",
       input: "x.pdf",
       dataset_file: "suite.yaml",
     });
@@ -78,9 +79,16 @@ describe("SaveCase", () => {
     const first = render(saveCase(store));
     fireEvent.click(screen.getByRole("button", { name: "Save as a labelled case" }));
     await screen.findByRole("option", { name: /Golden set/ });
+    fireEvent.change(field("Case id"), { target: { value: "donor-9" } });
+    fireEvent.change(field("Description"), { target: { value: "half done" } });
+    first.unmount(); // another page
+    const second = render(saveCase(store));
+    expect(field("Case id").value).toBe("donor-9");
+    expect(field("Description").value).toBe("half done");
+    await screen.findByRole("option", { name: /Golden set/ });
     fireEvent.click(screen.getByRole("button", { name: "Save case" }));
     await screen.findByRole("link", { name: "Open the case in Datasets" });
-    first.unmount(); // another page
+    second.unmount();
     render(saveCase(store));
     expect(screen.getByRole("link", { name: "Open the case in Datasets" })).toBeTruthy();
   });

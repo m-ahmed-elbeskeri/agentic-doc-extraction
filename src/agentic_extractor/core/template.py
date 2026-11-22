@@ -186,7 +186,5 @@ class FormTemplate(_Model):
 
 @lru_cache(maxsize=16)
 def parse_template(text: str) -> FormTemplate:
-    """A template from its YAML text; parsed once per version of the file, so a running server
-    picks up an edited template on its next run. Finding a template by name, and checking its
-    rule names, is ``forms.load_template``."""
+    """A template from its YAML text, cached by text (an edited file is parsed again)."""
     return FormTemplate.model_validate(yaml.safe_load(text))

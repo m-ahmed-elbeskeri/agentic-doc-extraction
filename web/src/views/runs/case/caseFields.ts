@@ -1,6 +1,6 @@
 /** Which of a case's fields its report lists, and in what order: pure, so the rules are tested
  *  without a DOM. */
-import type { FieldResult } from "../../../api/types";
+import type { FieldResult } from "@/api/types";
 
 /** The case's mistakes, most urgent first: silent errors (nobody would look at them), then
  *  critical fields, then form order. */

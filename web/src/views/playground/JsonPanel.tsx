@@ -1,9 +1,9 @@
 /** The output document and run report as JSON, to read, copy or download. */
 import { useEffect, useState } from "react";
 
-import type { ExtractResponse } from "../../api/types";
-import { JsonView } from "../../components/JsonView";
-import { cx, messageOf } from "../../lib/format";
+import type { ExtractResponse } from "@/api/types";
+import { JsonView } from "@/components/JsonView";
+import { cx, messageOf } from "@/lib/format";
 
 export function JsonPanel({ result }: { result: ExtractResponse }) {
   // The last copy: "Copied" for a moment, or why it failed (until the next try).

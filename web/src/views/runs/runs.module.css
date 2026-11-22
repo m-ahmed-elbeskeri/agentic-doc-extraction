@@ -45,59 +45,6 @@
   color: var(--warn);
   font-weight: 600;
 }
-.field-table .row-action :global(.link) {
-  opacity: 0.7;
-}
-.field-table .row-action {
-  text-align: right;
-  white-space: nowrap;
-}
-.field-table tr:global(.is-selected) td {
-  background: var(--ink-soft);
-}
-.field-table tr:global(.clickable) {
-  cursor: pointer;
-}
-.field-table tr:global(.clickable):hover td {
-  background: var(--surface-2);
-}
-.field-table tr:global(.clickable):focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
-}
-.field-table tr:hover .row-action :global(.link),
-.field-table .row-action :global(.link):focus-visible {
-  opacity: 1;
-}
-.field-table td:first-child {
-  min-width: 14ch;
-}
-.field-table td:nth-child(n + 4) {
-  white-space: nowrap;
-}
-.field-table tr {
-  scroll-margin-top: 60px;
-}
-.field-table td {
-  color: var(--text);
-}
-/* Values stay whole: the table scrolls instead of breaking them. */
-@media (max-width: 900px) {
-  .field-table td.value {
-    min-width: 10ch;
-    white-space: nowrap;
-    overflow-wrap: normal;
-  }
-}
-/* Field tables: values wrap rather than being cut off or pushing the table sideways. */
-.field-table td.value {
-  font-size: var(--fs-sm);
-  color: var(--text);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  min-width: 12ch;
-  max-width: 36ch;
-}
 :global(.run-summary) :global(.metric-sub) {
   min-height: 18px;
   display: flex;
@@ -178,14 +125,8 @@
 :global(.run-summary) {
   padding-top: 14px;
 }
-.case-empty {
-  padding: 24px 2px;
-}
 :global(.results) td {
   vertical-align: top;
-}
-.field-table tr.is-correct td {
-  color: var(--muted);
 }
 :global(.results) th:first-child,
 :global(.results) td:first-child {
@@ -198,12 +139,6 @@
 :global(.results) td:global(.num) {
   white-space: nowrap;
 }
-.field-table tr.is-correct td.value {
-  color: var(--muted);
-}
-.field-table tr.selectable {
-  cursor: default;
-}
 :global(.results) th {
   white-space: normal;
   vertical-align: bottom;
@@ -214,45 +149,8 @@
 :global(.results) td:first-child {
   min-width: 150px;
 }
-/* A silent error is marked once in a row: its Review tag. */
-.field-table tr.is-silent td:first-child {
-  box-shadow: none;
-}
-.field-table tr.group-row th {
-  padding: 14px 10px 6px;
-  text-align: left;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-  background: none;
-  border-bottom: 1px solid var(--line-strong);
-}
-.field-table tr.group-row:first-child th {
-  padding-top: 6px;
-}
-.field-table tr:hover .row-locate,
-.field-table tr:focus-within .row-locate,
-.field-table tr:global(.is-selected) .row-locate {
-  opacity: 1;
-}
-:global(.has-side) .field-table tr.group-row th {
-  scroll-margin-top: 12px;
-}
 :global(.results) th:global(.th-per1000) {
   min-width: 84px;
-}
-.field-table th.b-col {
-  max-width: 22ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.field-table tr:hover .row-locate,
-.row-locate:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 /* ---- the Runs page dataset filter (views/runs/index.tsx) ---- */
@@ -262,46 +160,6 @@
 .runs-filter :global(.label) {
   margin: 0;
 }
-:global(.cell).is-silent,
-:global(.cell):global(.status-missing).is-silent {
-  background: var(--bad);
-  box-shadow: none;
-  outline: none;
-}
-.row-locate:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
-}
 :global(.results) {
   min-width: 0;
-}
-@media (hover: none) {
-  .field-table .row-locate {
-    opacity: 1;
-  }
-}
-.row-locate {
-  all: unset;
-  cursor: pointer;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-  padding: 2px 4px;
-  border-radius: var(--r-xs);
-  opacity: 0.45;
-}
-.field-table .row-locate {
-  opacity: 0.45;
-}
-.sub-title {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--muted);
-  margin: 6px 0 8px;
-}
-.field-table .row-locate,
-.row-locate {
-  opacity: 1;
-  color: var(--ink);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
 }

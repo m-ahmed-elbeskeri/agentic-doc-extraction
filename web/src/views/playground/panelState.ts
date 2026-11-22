@@ -1,7 +1,7 @@
 /** The Playground panels' state and what they look up: the tabs, each field's checks and ground
  *  truth (`contextOf`), and which page, field and tab are shown (`PanelView`). Pure. */
-import type { ExtractResponse, Field, FieldResult, Issue } from "../../api/types";
-import { bySeverity, flaggedPaths, quarantinedPaths } from "../../lib/fields";
+import type { ExtractResponse, Field, FieldResult, Issue } from "@/api/types";
+import { bySeverity, flaggedPaths, quarantinedPaths } from "@/lib/fields";
 
 export type Tab = "fields" | "issues" | "json" | "golden";
 export const TABS: Tab[] = ["fields", "issues", "json", "golden"];

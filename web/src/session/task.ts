@@ -4,8 +4,8 @@ import { ApiError } from "../api/http";
 import { lostJob, wasCancelled } from "../api/pollJob";
 import { messageOf } from "../lib/format";
 
-/** A long piece of work as the pages see it: whether it runs, since when, with what, its latest
- *  progress report, whether it is being stopped, and how it last ended (failed, or cancelled). */
+/** A task's state. `result` and `resultId` survive later runs; the rest describes the current
+ *  or last run. */
 export interface TaskState<A, P, R = unknown> {
   running: boolean;
   since: number | null; // Date.now() when it started, while it runs
@@ -13,45 +13,41 @@ export interface TaskState<A, P, R = unknown> {
   progress: P | null;
   stopping: boolean; // Cancel was pressed: still running until the server says it stopped
   error: string | null;
-  errorCode: string | null; // the code of the ApiError the last run failed with, if it had one
   cancelled: boolean; // the last run ended cancelled, as asked
   lost: string | null; // the job the last run lost track of (it may still be running), until cancelled
   result: R | null; // the last run's result, kept while the next one runs
   resultId: string | null; // the id the work gave the run that made it (its job)
 }
 
-/** What the work is given: a signal that stops it following the job (the app is going away), a
- *  way to report progress, and a way to say how to cancel it on the server once it can be. */
+/** The hooks a task gives its work function. */
 export interface TaskIO<P> {
   signal: AbortSignal;
   progress: (p: P) => void;
-  /** How to cancel this run (DELETE its job), known once the job is queued. Cancel calls it, at
-   *  once or as soon as it is given; the work keeps going until it ends cancelled. */
+  /** Registers the server-side cancel (DELETE the job). A Cancel pressed earlier fires it as soon
+   *  as it is registered. */
   cancelWith: (request: () => Promise<unknown>) => void;
-  /** The job to follow instead of starting one: a run a reload interrupted. */
+  /** A job id to follow instead of starting a new job (resume after a reload). */
   resume: string | null;
-  /** Name this run (its job's id), to be kept with its result. */
+  /** The run's job id, stored as `resultId` with its result. */
   identify: (id: string) => void;
-  /** When the run really started (a Date.now() time), as the server tells it: a resumed job
-   *  started before this page did, and its time counts from then, not from the resume. */
+  /** The run's real start (epoch ms) as the server reports it, so a resumed job's elapsed time
+   *  counts from its queueing, not from the resume. */
   startedAt: (when: number) => void;
 }
 
 export interface Task<A, P, R> {
   getState: () => TaskState<A, P, R>;
   subscribe: (listener: () => void) => () => void;
-  /** Called with each result, by whoever is listening when it arrives. */
+  /** Listeners run on each result, before the task goes idle. */
   onDone: (listener: (result: R, args: A) => void) => () => void;
-  /** Start, unless one is still running or stopping: one at a time, so neither a second click
-   *  nor a click after Cancel can start a run beside one the server is still doing. */
+  /** No-op while a run is current (running or stopping): at most one job per task on the server. */
   start: (args: A) => void;
-  /** Follow job `id`, started before (a reload interrupted it), as if it had been started here. */
+  /** Like start, following existing job `id`. */
   resume: (args: A, id: string) => void;
-  /** Ask the server to stop the run. It stays running ("stopping") until the job ends: then it
-   *  is idle and `cancelled`, or, if it finished first, its result arrives as usual. */
+  /** Asks the server to stop the job. The task stays running (`stopping`) until the job ends,
+   *  cancelled or, if it won the race, with its result. */
   cancel: () => void;
-  /** Stop following the run without asking the server (the app is going away): idle at once,
-   *  and a late answer is dropped. */
+  /** Stops following without cancelling on the server (app teardown). Late answers are dropped. */
   abandon: () => void;
   /** Cancel the job the last run lost track of. */
   cancelLost: () => void;
@@ -65,20 +61,14 @@ const IDLE = {
   progress: null,
   stopping: false,
   error: null,
-  errorCode: null,
   cancelled: false,
   lost: null,
 };
 
-/** A cancel the server turned down because the job had already finished: not a failure, since
- *  the job's own end (done or failed) is about to be read. */
+/** 409 on cancel: the job already ended, and its own outcome is about to arrive. */
 const alreadyFinished = (e: unknown) => e instanceof ApiError && e.status === 409;
 
-/**
- * A store for one long task, held above the pages (in App) so it outlives the page that started
- * it: leaving and coming back finds it still running, with its progress, and its result still
- * arrives. Pages read it with `useTask`.
- */
+/** An external store for one long-running task (App holds it, pages read it with `useTask`). */
 export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>): Task<A, P, R> {
   let state: TaskState<A, P, R> = { ...IDLE, result: null, resultId: null };
   let current: Run | null = null;
@@ -90,7 +80,6 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
     for (const l of listeners) l();
   };
 
-  /** One run: its abort controller, how to cancel it, and whether that was asked. */
   interface Run {
     id: string | null; // the job, once the work names it
     abort: AbortController;
@@ -104,7 +93,7 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
     thisRun.cancelSent = true;
     thisRun.cancelRequest().catch((e: unknown) => {
       if (current !== thisRun || alreadyFinished(e)) return;
-      // Still running, and not asked to stop after all: say why, and let Cancel be tried again.
+      // The cancel failed: the run goes on, and Cancel can be pressed again.
       thisRun.cancelPressed = thisRun.cancelSent = false;
       set({ stopping: false, error: `Could not cancel: ${messageOf(e)}` });
     });
@@ -112,7 +101,6 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
 
   const run = async (args: A, thisRun: Run, resume: string | null) => {
     let error: string | null = null;
-    let errorCode: string | null = null;
     let cancelled = false;
     let lost: string | null = null;
     try {
@@ -131,8 +119,8 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
       });
       if (current !== thisRun) return; // abandoned meanwhile
       set({ result, resultId: thisRun.id });
-      // The result first, so listeners never see the task idle with no result yet. A listener
-      // that throws is reported as the task's error, and the others still hear the result.
+      // Result before listeners, so none sees an idle task without it. A throwing listener
+      // becomes the task's error without stopping the others.
       for (const finish of finishers) {
         try {
           finish(result, args);
@@ -143,16 +131,13 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
     } catch (e) {
       lost = lostJob(e);
       if (wasCancelled(e)) cancelled = true;
-      else {
-        error = messageOf(e);
-        errorCode = e instanceof ApiError ? (e.code ?? null) : null;
-      }
+      else error = messageOf(e);
     } finally {
-      // Always settle, so nothing can leave the task "running" with its button disabled for good.
+      // Invariant: every run settles, so the task can never stay running.
       if (current === thisRun) {
         current = null;
         lostCancel = lost ? thisRun.cancelRequest : null;
-        set({ ...IDLE, error, errorCode, cancelled, lost });
+        set({ ...IDLE, error, cancelled, lost });
       }
     }
   };

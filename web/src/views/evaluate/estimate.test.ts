@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { RunConfig, RunSummary } from "../../api/types";
-import { makeRunSummary } from "../../test/fixtures";
+import type { RunConfig, RunSummary } from "@/api/types";
+import { makeRunSummary } from "@/test/fixtures";
+
 import { lastRunLike, scaledTo } from "./estimate";
 
 const run = (name: string, config: RunConfig, extra: Partial<RunSummary> = {}): RunSummary =>

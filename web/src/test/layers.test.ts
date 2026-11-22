@@ -52,6 +52,10 @@ describe("the layers rule", () => {
     ["hooks/useLabels.tsx", "../components/Tag"],
     ["session/jobs.ts", "../hooks/useAddress"],
     ["components/Tag.tsx", "../App"],
+    ["views/runs/run/RunDetail.tsx", "@/views/playground/Setup"],
+    ["lib/format.ts", "@/hooks/useLabels"],
+    ["session/jobs.ts", "@/hooks/useAddress"],
+    ["components/Tag.tsx", "@/App"],
   ])("refuses %s importing %s", async (file, spec) => {
     expect(await fired(file, spec)).not.toEqual([]);
   });
@@ -68,12 +72,28 @@ describe("the layers rule", () => {
     ["api/cache.ts", "../lib/format"],
     ["App.tsx", "./views/runs"],
     ["lib/fields.test.ts", "../test/fixtures"],
+    ["views/runs/run/RunDetail.tsx", "@/components/Tag"],
+    ["views/runs/run/RunDetail.tsx", "@/lib/format"],
+    ["components/RunsTable.tsx", "@/lib/format"],
+    ["App.tsx", "@/views/runs"],
+    ["components/Tag.tsx", "react"],
+    ["components/Tag.tsx", "@testing-library/react"],
+    ["lib/format.ts", "node:path"],
   ])("allows %s importing %s", async (file, spec) => {
     expect(await fired(file, spec)).toEqual([]);
   });
 
+  it.each([["lib/format"], ["src/lib/format"], ["components/Tag"], ["@app/x"]])(
+    "refuses a bare path that is no package: %s",
+    async (spec) => {
+      expect(await fired("views/runs/run/RunDetail.tsx", spec)).toEqual(["layers/layers"]);
+    },
+  );
+
   it("lets lib describe the API's shapes, as types only", async () => {
     expect(await fired("lib/fields.ts", "../api/types", true)).toEqual([]);
     expect(await fired("lib/fields.ts", "../api/types")).not.toEqual([]);
+    expect(await fired("lib/fields.ts", "@/api/types", true)).toEqual([]);
+    expect(await fired("lib/fields.ts", "@/api/types")).not.toEqual([]);
   });
 });

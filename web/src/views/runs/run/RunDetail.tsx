@@ -4,18 +4,20 @@
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
 
-import { queries } from "../../../api/queries";
-import type { RunSummary } from "../../../api/types";
-import { useApi } from "../../../api/useApi";
-import { Empty, PageLoading } from "../../../components/feedback";
-import { PageTitle } from "../../../components/PageTitle";
-import { Tabs } from "../../../components/Tabs";
-import { useHashParams } from "../../../hooks/useAddress";
-import { writeParams } from "../../../lib/address";
-import { cx, fmtDate, runTitle } from "../../../lib/format";
-import { F1_MEANS } from "../../../lib/metrics/copy";
-import { totals } from "../../../lib/metrics/figures";
-import { href } from "../../../lib/routes";
+import { queries } from "@/api/queries";
+import type { RunSummary } from "@/api/types";
+import { useApi } from "@/api/useApi";
+import { Alert } from "@/components/Alert";
+import { Empty, PageLoading } from "@/components/feedback";
+import { PageTitle } from "@/components/PageTitle";
+import { Tabs } from "@/components/Tabs";
+import { useHashParams } from "@/hooks/useAddress";
+import { writeParams } from "@/lib/address";
+import { cx, fmtDate, runTitle } from "@/lib/format";
+import { F1_MEANS } from "@/lib/metrics/copy";
+import { totals } from "@/lib/metrics/figures";
+import { href } from "@/lib/routes";
+
 import { CaseReport } from "../case/CaseReport";
 import { CasePicker } from "./CasePicker";
 import { CompareBar } from "./CompareBar";
@@ -117,6 +119,11 @@ export function RunDetail({
     <div className={cx(styles["run-view"], "view", tab === "fields" && "has-side")}>
       <div className={styles["run-main"]}>
         <RunHeader run={run} silent={silent} />
+        {error && (
+          <Alert onRetry={reload}>
+            Could not load this run again: {error}. What is shown is the run as it was last loaded.
+          </Alert>
+        )}
         <CompareBar
           run={run}
           name={name}

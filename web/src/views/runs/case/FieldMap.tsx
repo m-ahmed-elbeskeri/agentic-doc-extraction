@@ -3,13 +3,14 @@
  *  one Tab stop: arrow keys move through it, up and down changing section. */
 import { useId, useState } from "react";
 
-import type { EvalCase, FieldResult } from "../../../api/types";
-import { StatusPill } from "../../../components/FieldMarks";
-import { useLabels } from "../../../hooks/useLabels";
-import { rovingKeys } from "../../../lib/a11y";
-import { STATUSES } from "../../../lib/fields";
-import { cx, fmtValue } from "../../../lib/format";
-import shared from "../runs.module.css";
+import type { EvalCase, FieldResult } from "@/api/types";
+import { StatusPill } from "@/components/FieldMarks";
+import { useLabels } from "@/hooks/useLabels";
+import { rovingKeys } from "@/lib/a11y";
+import { STATUSES } from "@/lib/fields";
+import { cx, fmtValue } from "@/lib/format";
+
+import shared from "./case.module.css";
 import type { CaseLens } from "./CaseReport";
 import styles from "./FieldMap.module.css";
 

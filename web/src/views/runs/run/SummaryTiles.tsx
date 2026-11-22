@@ -1,11 +1,12 @@
 /** The Summary tab: six tiles (the gate figures, silent errors, review load, time, cost), each
  *  with its change against B when comparing. Silent errors and review load open the Fields tab. */
-import type { EvalCase, EvalResult } from "../../../api/types";
-import { MetricStrip } from "../../../components/MetricStrip";
-import { cx, pct, plural, secs, usd } from "../../../lib/format";
-import { caseName } from "../../../lib/labels";
-import { TIPS } from "../../../lib/metrics/copy";
-import { totals, worstCases } from "../../../lib/metrics/figures";
+import type { EvalCase, EvalResult } from "@/api/types";
+import { MetricStrip } from "@/components/MetricStrip";
+import { cx, pct, plural, secs, usd } from "@/lib/format";
+import { caseName } from "@/lib/labels";
+import { TIPS } from "@/lib/metrics/copy";
+import { totals, worstCases } from "@/lib/metrics/figures";
+
 import type { GateCheck } from "../gates/gates";
 import { gateChecks, thresholdsOf } from "../gates/gates";
 import { costPer1000 } from "./caseColumns";
