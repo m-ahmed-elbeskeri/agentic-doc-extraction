@@ -42,11 +42,7 @@ export function edgeActive(e: EdgeDef, { plan, order }: DiagramState): boolean {
   const visited = (id: AgentId) => order.includes(id);
   const planned = (id: AgentId) => plan.path.includes(id);
   const ok = (id: AgentId) => (hasRun ? visited(id) : planned(id));
-  if (e.kind === "bypass") return !(hasRun ? visited("reconciler") : planned("reconciler")) && ok(e.from) && ok(e.to);
-  if (e.from === "ocr_cross_check" || e.to === "ocr_cross_check")
-    return hasRun ? visited("ocr_cross_check") : planned("ocr_cross_check");
-  if (e.kind === "loop" && (e.from === "vlm_escalation" || e.to === "vlm_escalation"))
-    return hasRun ? visited("vlm_escalation") : planned("vlm_escalation");
-  if (e.kind === "loop") return hasRun ? visited("vlm_reviewer") : planned("vlm_reviewer");
+  if (e.skipping) return !ok(e.skipping) && ok(e.from) && ok(e.to);
+  if (e.activeWhen) return ok(e.activeWhen);
   return ok(e.from) && ok(e.to);
 }

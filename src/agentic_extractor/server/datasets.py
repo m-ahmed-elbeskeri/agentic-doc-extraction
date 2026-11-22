@@ -1,0 +1,157 @@
+"""The datasets on disk, for the dataset routes: the cases every suite file holds, a case's
+golden file and pages, and keeping a run's PDF in the data folder when it becomes a case."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from fastapi import HTTPException
+
+from agentic_extractor.core.paths import flatten
+from agentic_extractor.evaluation import Case, Suite
+from agentic_extractor.evaluation.suite_edit import (
+    raw_cases,
+)
+from agentic_extractor.reading.pdf import page_count
+from agentic_extractor.server.context import AppContext
+
+
+def dataset_summary(ctx: AppContext, name: str, path: Path, s: Suite) -> dict[str, Any]:
+    per_case = [case_stats(c) for c in s.cases]
+    return {
+        "file": name,
+        "name": s.name,
+        "description": s.description,
+        "cases": len(s.cases),
+        "pages": sum(p for p, _ in per_case),
+        "fields": sum(f for _, f in per_case),
+        "critical_fields": len(s.critical_fields),
+        "default": path == ctx.suite_path(),
+        "modified": datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds"),
+    }
+
+
+def case_pool(ctx: AppContext) -> dict[str, dict[str, Any]]:
+    """Every case in any dataset, by id; the first dataset (the default) wins a clash."""
+    pool: dict[str, dict[str, Any]] = {}
+    for name, (path, s) in ctx.datasets().items():
+        raw = {str(c.get("id")): c for c in raw_cases(path)}
+        for case in s.cases:
+            if case.id in pool:
+                pool[case.id]["datasets"].append(name)
+                continue
+            pages, fields = case_stats(case)
+            pool[case.id] = {
+                "id": case.id,
+                "description": case.description,
+                "input": case.input.name,
+                "tags": case.tags,
+                "pages": pages,
+                "fields": fields,
+                "datasets": [name],
+                "entry": raw[case.id],  # as written, paths relative to the suite folder
+            }
+    return pool
+
+
+def case_stats(case: Case) -> tuple[int, int]:
+    """(pages, labelled fields) of a case."""
+    return _pages(str(case.input), _mtime(case.input)), _golden(case)[0]
+
+
+def _golden(case: Case) -> tuple[int, tuple[str, ...]]:
+    """(labelled fields, sections with an answer) of a case's golden file."""
+    return _golden_stats(str(case.golden), _mtime(case.golden))
+
+
+# Both cached until the file changes (its mtime is part of the key); 0 is a missing file.
+@lru_cache(maxsize=256)
+def _golden_stats(golden: str, mtime: float) -> tuple[int, tuple[str, ...]]:
+    if not mtime:
+        return 0, ()
+    doc = json.loads(Path(golden).read_text(encoding="utf-8"))
+    fields = sum(1 for _, v in flatten(doc) if v is not None)
+    return fields, tuple(k for k, v in doc.items() if v)
+
+
+@lru_cache(maxsize=256)
+def _pages(pdf: str, mtime: float) -> int:
+    return page_count(pdf) if mtime else 0
+
+
+def _mtime(path: Path) -> float:
+    return path.stat().st_mtime if path.exists() else 0.0
+
+
+def case_detail(case: Case) -> dict[str, Any]:
+    pages, fields = case_stats(case)
+    return {
+        "id": case.id,
+        "description": case.description,
+        "tags": case.tags,
+        "input": case.input.name,
+        "golden": case.golden.name,
+        "pages": pages,
+        "fields": fields,
+        "sections": list(_golden(case)[1]),
+        "thresholds": {k: v.model_dump() for k, v in case.thresholds.items()},
+    }
+
+
+def find_case(ctx: AppContext, dataset_file: str | None, case_id: str) -> Case:
+    case = next((c for c in ctx.load_suite(dataset_file).cases if c.id == case_id), None)
+    if case is None:
+        raise HTTPException(404, f"unknown case {case_id!r}")
+    return case
+
+
+def entries_for(ctx: AppContext, ids: list[str]) -> list[dict[str, Any]]:
+    pool = case_pool(ctx)
+    unknown = [i for i in ids if i not in pool]
+    if unknown:
+        raise HTTPException(400, f"unknown case(s): {', '.join(unknown)}")
+    return [pool[i]["entry"] for i in ids]
+
+
+def keep_in_data_dir(ctx: AppContext, pdf: Path) -> tuple[Path, bool]:
+    """The run's PDF as a file in the data folder, and whether it was copied there now.
+
+    Uploads are kept as ``<hash>-<name>``; in the data folder they get their own name back,
+    unless a *different* PDF already has it: then the name gets the content hash, so a case
+    never points at the wrong document.
+    """
+    data_dir = ctx.data_dir()
+    if pdf.parent == data_dir:
+        return pdf, False
+    try:
+        data = pdf.read_bytes()
+    except FileNotFoundError as exc:  # an upload older than AGX_UPLOAD_KEEP_DAYS is deleted
+        raise HTTPException(
+            410, f"{pdf.name} is no longer kept on the server: run the extraction again"
+        ) from exc
+    digest = hashlib.sha256(data).hexdigest()
+    name = Path(pdf.name.split("-", 1)[-1])
+    for candidate in (data_dir / name.name, data_dir / f"{name.stem}-{digest[:8]}{name.suffix}"):
+        try:
+            with candidate.open("xb") as out:  # exclusive: only one save copies it
+                out.write(data)
+            return candidate, True
+        except FileExistsError:
+            pass
+        if hashlib.sha256(candidate.read_bytes()).hexdigest() == digest:
+            return candidate, False
+    raise HTTPException(409, f"{name.name}: a different document already has this name")
+
+
+def relative_to(path: Path, folder: Path) -> str:
+    """``path`` as a suite file writes it: relative to the suite's folder where possible."""
+    try:
+        return Path(os.path.relpath(path, folder)).as_posix()
+    except ValueError:  # another drive (Windows)
+        return path.as_posix()

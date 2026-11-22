@@ -2,14 +2,14 @@
 import type { EvalResult } from "@/api/types";
 import { useFolders } from "@/hooks/useFolders";
 import { inFolder } from "@/lib/folders";
-import { strategyLabel } from "@/lib/labels";
+import { runStrategyLabel } from "@/lib/labels";
 
 import styles from "./ConfigPanel.module.css";
 
 export function ConfigPanel({ run, name, created }: { run: EvalResult; name: string; created?: string }) {
   const folders = useFolders(); // where they are now: a folder moved since the run is shown moved
   const cfg = run.config ?? {};
-  const method = strategyLabel(cfg.strategy ?? run.strategy);
+  const method = runStrategyLabel(run);
   const overrides = Object.entries(cfg.overrides ?? {});
   return (
     <div className="card">

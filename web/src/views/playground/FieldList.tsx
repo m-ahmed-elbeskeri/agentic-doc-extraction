@@ -54,7 +54,7 @@ export function FieldList({
   const tabStop = selected && visible.some((f) => f.path === selected) ? selected : visible[0]?.path;
 
   return (
-    <div className="field-groups" ref={box} title="Up and down arrows move between fields">
+    <div className="field-groups" ref={box}>
       <div className={styles["list-tools"]}>
         <span className={styles["kbd-hint"]}>↑ ↓ next field · ← → page</span>
         <Segmented

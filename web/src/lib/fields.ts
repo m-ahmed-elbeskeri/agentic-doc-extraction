@@ -1,5 +1,8 @@
 import type { Field, FieldResult, FieldStatus, Issue, Report, Severity } from "@/api/types";
 
+/** A React key for a check shown in a list: its code and message (one field can have several). */
+export const issueKey = (issue: Pick<Issue, "code" | "message">): string => `${issue.code}:${issue.message}`;
+
 export const STATUSES: FieldStatus[] = ["correct", "wrong", "missing", "unexpected"];
 
 /** True for any ground-truth mistake; false when unlabelled. */

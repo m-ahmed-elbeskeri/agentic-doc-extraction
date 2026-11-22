@@ -14,13 +14,10 @@ import { messageOf } from "@/lib/errors";
 import { inFolder } from "@/lib/folders";
 import { defaultDataset } from "@/lib/lookups";
 import { href } from "@/lib/routes";
-import { slugify } from "@/lib/slugify";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 
+import { suggestCaseId } from "./caseId";
 import styles from "./SaveCase.module.css";
-
-/** A case id suggested from a file name: "Donor Form 2.pdf" -> "donor-form-2". */
-export const suggestCaseId = (filename: string): string => slugify(filename.replace(/\.pdf$/i, ""), 64);
 
 const schemaErrors = (detail: unknown): ValidationError[] | null => {
   const errors = (detail as { errors?: unknown } | null)?.errors;
@@ -28,7 +25,7 @@ const schemaErrors = (detail: unknown): ValidationError[] | null => {
 };
 
 /** The server's refusal (400 bad id, 404 expired run, 409 id taken) or its 422 schema errors. */
-export function objection(failure: unknown): ReactNode {
+function objection(failure: unknown): ReactNode {
   const errors = failure instanceof ApiError && failure.status === 422 ? schemaErrors(failure.detail) : null;
   if (!errors) return messageOf(failure);
   return (
@@ -83,8 +80,10 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
       case_id: caseId.trim(),
       description: description.trim(),
     };
-    setSaved(await api.addCase({ ...body, run_id: result.run_id }));
+    const done = await api.addCase({ ...body, run_id: result.run_id });
+    store.markCaseSaved(result.run_id, done); // first: this component may be gone by now
     invalidateDatasets();
+    setSaved(done);
     show(false);
   });
   const save = (e: FormEvent) => {

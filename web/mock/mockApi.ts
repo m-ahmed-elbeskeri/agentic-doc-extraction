@@ -1,33 +1,25 @@
 /** `npm run dev:mock`: the API answered from src/contract/ (recorded by tests/integration/test_api_contract.py),
- *  so the UI runs without Python. Any name gets the recorded run, dataset or case; jobs finish at once; writes change
- *  nothing, except that an evaluation's run is listed under its label. Placeholder page images. Not for unit tests. */
-import { readFileSync } from "node:fs";
+ *  so the UI runs without Python. Each route of src/contract/endpoints.ts gets its recording; on top of that, any name
+ *  gets the recorded run, dataset or case, jobs finish at once, and writes change nothing, except that an evaluation's
+ *  run is listed under its label (SPECIAL). Placeholder page images. Not for unit tests. */
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { Plugin } from "vite";
 
+import { type EndpointName, ENDPOINTS, type Route as Recorded } from "../src/contract/endpoints.ts";
+
 type Json = Record<string, unknown>;
 
-const recorded = <T = Json>(name: string): T =>
-  JSON.parse(readFileSync(new URL(`../src/contract/${name}.json`, import.meta.url), "utf8")) as T;
-const caseAdded = recorded("case-added");
-const dataset = recorded("dataset");
-const datasetCase = recorded("dataset-case");
-const datasetCases = recorded<Json[]>("dataset-cases");
-const datasetDeleted = recorded("dataset-deleted");
-const datasetSaved = recorded("dataset-saved");
-const datasets = recorded<Json[]>("datasets");
-const env = recorded("env");
-const evalRun = recorded("eval-run");
-const evalRunCase = recorded("eval-run-case");
-const evalRuns = recorded<Json[]>("eval-runs");
-const extract = recorded("extract");
-const job = recorded("job");
-const jobCancelled = recorded("job-cancelled");
-const meta = recorded("meta");
+const evalRun: Json = ENDPOINTS["eval-run"].recording;
+const evalRuns: Json[] = ENDPOINTS["eval-runs"].recording;
+const extract: Json = ENDPOINTS.extract.recording;
+const job: Json = ENDPOINTS.job.recording;
+const jobCancelled: Json = ENDPOINTS["job-cancelled"].recording;
 
 type Answer = { status?: number; body: unknown; type?: string; cookie?: string };
-type Route = [method: string, path: RegExp, answer: (m: RegExpMatchArray, body: Json) => Answer];
+/** A path's `:name` parts (or a pattern's groups), decoded, and the request's JSON body. */
+type Respond = (params: string[], body: Json) => Answer;
+type Route = [method: string, path: RegExp, answer: Respond];
 
 /** Runs evaluated here (name -> requested label): listed first, opened as the recorded run under that name. */
 const made = new Map<string, string | null>();
@@ -73,8 +65,33 @@ const refused: Answer = {
   body: { detail: "this server needs its API token: send Authorization: Bearer <token>" },
 };
 
-const ROUTES: Route[] = [
-  ["GET", /^\/api\/meta$/, () => ({ body: meta })],
+/** Recordings answered otherwise than as they are, by entry; `route` is which of the entry's routes was asked. */
+const SPECIAL: { [N in EndpointName]?: (params: string[], body: Json, route: Recorded) => Answer } = {
+  "eval-runs": () => ({ body: [...[...made.keys()].reverse().map(summaryOf), ...evalRuns] }),
+  "eval-run": ([name]) => ({ body: runNamed(name!) }),
+  "job-accepted": (_params, body, [, path]) => (path === "/api/eval" ? queued("eval", body.label) : queued("extract")),
+  job: ([id]) => doneJob(id!),
+  "job-cancelled": ([id]) => ({ body: { ...jobCancelled, id } }),
+};
+
+/** A table path as a pattern: each `:name` part one path segment, captured; the rest as written. */
+const pattern = (path: string): RegExp =>
+  new RegExp(
+    `^${path
+      .split("/")
+      .map((part) => (part.startsWith(":") ? "([^/]+)" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+      .join("/")}$`,
+  );
+
+const RECORDED: Route[] = Object.entries(ENDPOINTS).flatMap(([name, entry]) =>
+  entry.routes.map((route): Route => {
+    const special = SPECIAL[name as EndpointName];
+    return [route[0], pattern(route[1]), (params, body) => special?.(params, body, route) ?? { body: entry.recording }];
+  }),
+);
+
+/** Tried before the recorded routes: what no recording answers. */
+const MOCK_ONLY: Route[] = [
   [
     "POST",
     /^\/api\/session$/,
@@ -83,31 +100,16 @@ const ROUTES: Route[] = [
       cookie: token ? `agx_session=${token}; Path=/api; HttpOnly; SameSite=Strict` : undefined,
     }),
   ],
-  ["GET", /^\/api\/env$/, () => ({ body: env })],
-  ["PUT", /^\/api\/env\/[^/]+$/, () => ({ body: env })],
-  ["GET", /^\/api\/eval\/runs$/, () => ({ body: [...[...made.keys()].reverse().map(summaryOf), ...evalRuns] })],
   // A run named "missing-…" is one the server does not have, for the error pages.
   [
     "GET",
     /^\/api\/eval\/runs\/(missing-[^/]+)$/,
-    (m) => ({ status: 404, body: { detail: `unknown run ${decodeURIComponent(m[1]!)}` } }),
+    ([name]) => ({ status: 404, body: { detail: `unknown run ${name}` } }),
   ],
-  ["GET", /^\/api\/eval\/runs\/([^/]+)$/, (m) => ({ body: runNamed(decodeURIComponent(m[1]!)) })],
-  ["GET", /^\/api\/eval\/runs\/[^/]+\/cases\/[^/]+$/, () => ({ body: evalRunCase })],
-  ["GET", /^\/api\/datasets$/, () => ({ body: datasets })],
-  ["GET", /^\/api\/datasets\/cases$/, () => ({ body: datasetCases })],
-  ["POST", /^\/api\/datasets$/, () => ({ body: datasetSaved })],
-  ["PUT", /^\/api\/datasets\/[^/]+$/, () => ({ body: datasetSaved })],
-  ["DELETE", /^\/api\/datasets\/[^/]+$/, () => ({ body: datasetDeleted })],
-  ["GET", /^\/api\/dataset$/, () => ({ body: dataset })],
-  ["GET", /^\/api\/dataset\/[^/]+$/, () => ({ body: datasetCase })],
-  ["POST", /^\/api\/dataset$/, () => ({ body: caseAdded })],
-  ["POST", /^\/api\/jobs$/, () => queued("extract")],
-  ["POST", /^\/api\/eval$/, (_m, body) => queued("eval", body.label)],
-  ["GET", /^\/api\/jobs\/([^/]+)$/, (m) => doneJob(decodeURIComponent(m[1]!))],
-  ["DELETE", /^\/api\/jobs\/([^/]+)$/, (m) => ({ body: { ...jobCancelled, id: decodeURIComponent(m[1]!) } })],
-  ["GET", /^\/api\/(?:runs|documents)\/[^/]+\/pages\/(\d+)$/, (m) => page(m[1]!)],
+  ["GET", /^\/api\/(?:runs|documents)\/[^/]+\/pages\/(\d+)$/, ([n]) => page(n!)],
 ];
+
+const ROUTES: Route[] = [...MOCK_ONLY, ...RECORDED];
 
 /** A JSON request body, or nothing (a form, or none). */
 async function bodyOf(req: IncomingMessage): Promise<Json> {
@@ -133,7 +135,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
   if (session ? token && req.headers.authorization !== `Bearer ${token}` : !authorised(req)) return send(res, refused);
   const route = ROUTES.find(([method, re]) => method === req.method && re.test(path));
   const answer = route
-    ? route[2](path.match(route[1])!, body)
+    ? route[2](path.match(route[1])!.slice(1).map(decodeURIComponent), body)
     : { status: 404, body: { detail: `no mock for ${req.method} ${path}` } };
   send(res, answer);
 }

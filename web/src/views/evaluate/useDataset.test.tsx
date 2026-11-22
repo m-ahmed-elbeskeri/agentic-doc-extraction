@@ -31,6 +31,17 @@ describe("useDataset", () => {
     expect(result.current.file).toBe("a.yaml");
   });
 
+  it("adds a history entry for each choice, so Back returns to the dataset before", async () => {
+    vi.spyOn(api, "datasets").mockResolvedValue([info("a.yaml", true), info("b.yaml")]);
+    const { result } = renderHook(() => useDataset());
+    await waitFor(() => expect(result.current.file).toBe("a.yaml"));
+    act(() => result.current.choose("b.yaml"));
+    expect(result.current.file).toBe("b.yaml");
+    expect(window.location.hash).toBe("#/evaluate?dataset_file=b.yaml");
+    act(() => history.back());
+    await waitFor(() => expect(result.current.file).toBe("a.yaml"));
+  });
+
   it("falls back to the one last chosen in this browser when the address names none", async () => {
     vi.spyOn(api, "datasets").mockResolvedValue([info("a.yaml", true), info("b.yaml")]);
     localStorage.setItem("agx.dataset", "b.yaml");

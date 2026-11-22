@@ -6,6 +6,7 @@ issue code with its meaning, registered with ``register_form``, extracted by the
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Iterator
 from datetime import date
 from enum import StrEnum
@@ -141,6 +142,7 @@ def club_form(tmp_path: Path) -> Iterator[Path]:
 
 @pytest.fixture
 def club_settings(settings: Settings, club_form: Path) -> Settings:
+    """Settings for extracting a club form directly (no suite to say which form it is)."""
     settings.pipeline.template = str(club_form)
     return settings
 
@@ -156,14 +158,13 @@ def test_another_form_is_extracted_by_the_unchanged_pipeline(
     assert found["MEMBER_UNDER_16"]["path"] == "member.date_of_birth"
 
 
-def test_another_form_has_its_own_one_case_eval_suite(
-    club_settings: Settings, club_form: Path
-) -> None:
+def _club_suite(club_form: Path) -> Path:
     suite_file = club_form.parent / "suite.yaml"
     suite_file.write_text(
         yaml.safe_dump(
             {
                 "name": "chess-club",
+                "template": club_form.name,  # the suite says which form its cases are
                 "critical_fields": ["member.full_name", "member.date_of_birth"],
                 "cases": [
                     {
@@ -177,7 +178,52 @@ def test_another_form_has_its_own_one_case_eval_suite(
         ),
         encoding="utf-8",
     )
-    result = run_suite(Suite.load(suite_file), club_settings)
+    return suite_file
+
+
+def test_another_form_has_its_own_one_case_eval_suite(settings: Settings, club_form: Path) -> None:
+    """The profile names no form: the suite's `template:` decides what the cases are read as."""
+    result = run_suite(Suite.load(_club_suite(club_form)), settings)
     case: dict[str, Any] = result.to_dict()["cases"][0]
     assert result.passed, case
     assert case["metrics"]["f1"] == 1.0
+
+
+def test_a_profile_naming_another_form_than_the_suite_is_refused(
+    settings: Settings, club_form: Path
+) -> None:
+    from agentic_extractor.loading import ConfigError
+
+    settings.pipeline.template = "aj_bell_bare_trust"  # set explicitly, as a profile would
+    with pytest.raises(ConfigError, match="is of the form 'club_membership'"):
+        run_suite(Suite.load(_club_suite(club_form)), settings)
+
+
+def test_the_cli_and_the_api_evaluate_a_suite_of_another_form(
+    club_form: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from agentic_extractor.cli import main
+    from agentic_extractor.server import create_app
+
+    suite_file = _club_suite(club_form)
+    args = ["eval", "--suite", str(suite_file), "--set", f"ocr.cache_dir={tmp_path / 'ocr'}"]
+    assert main([*args, "--out-dir", str(tmp_path / "cli")]) == 0
+
+    project = club_form.parent
+    for folder in ("configs", "data"):
+        (project / folder).mkdir(exist_ok=True)
+    (project / "configs" / "offline.yaml").write_text("pipeline: {strategy: rules}\n", "utf-8")
+    monkeypatch.setenv("AGX_SUITE", str(suite_file))
+    monkeypatch.setenv("AGX__OCR__CACHE_DIR", str(tmp_path / "ocr"))
+    with TestClient(create_app(project, job_workers=1)) as client:
+        queued = client.post("/api/eval", json={"profile": "offline.yaml"})
+        assert queued.status_code == 202, queued.text
+        for _ in range(200):
+            job = client.get(f"/api/jobs/{queued.json()['id']}").json()
+            if job["status"] != "queued" and job["status"] != "running":
+                break
+            time.sleep(0.05)
+    assert job["status"] == "done", job
+    assert job["result"]["passed"] and job["result"]["cases"][0]["metrics"]["f1"] == 1.0

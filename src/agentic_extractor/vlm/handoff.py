@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
+from agentic_extractor.loading import ConfigError
 from agentic_extractor.vlm.base import (
     VlmClient,
     VlmError,
@@ -120,15 +121,21 @@ def pending(root: str | Path) -> list[dict[str, Any]]:
     for req in sorted(base.glob(f"*/{REQUEST}"), key=lambda p: p.stat().st_mtime):
         if (req.parent / ANSWER).exists():
             continue
-        body = json.loads(req.read_text(encoding="utf-8"))
-        out.append(
-            {
-                "folder": str(req.parent),
-                "model": body.get("model", ""),
-                "schema_name": body["schema_name"],
-                "images": len(body["images"]),
-            }
-        )
+        try:
+            body = json.loads(req.read_text(encoding="utf-8"))
+            out.append(
+                {
+                    "folder": str(req.parent),
+                    "model": body.get("model", ""),
+                    "schema_name": body["schema_name"],
+                    "images": len(body["images"]),
+                }
+            )
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ConfigError(
+                f"{req} is not a hand-off request ({type(exc).__name__}: {exc}): delete the "
+                f"folder {req.parent.name} and run again to have it written afresh"
+            ) from exc
     return out
 
 

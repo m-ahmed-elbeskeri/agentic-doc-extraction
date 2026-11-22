@@ -31,7 +31,11 @@ interface Props {
 
 export function PageViewer({ pages, page, onPage, src, fields, selected, onSelect, quarantined, truth, note }: Props) {
   const { groupOf, labelOf, fieldTitle } = useLabels();
-  const [hover, setHover] = useState<Field | null>(null);
+  // The box hovered, with the page it is on: a page turn unmounts the boxes without a mouseleave,
+  // so a hover from another page is simply not shown (derived, no reset needed).
+  const [hovered, setHovered] = useState<{ field: Field; page: number } | null>(null);
+  const hover = hovered?.page === page ? hovered.field : null;
+  const setHover = (field: Field | null) => setHovered(field ? { field, page } : null);
   // A clicked box is already under the pointer: skip that one scroll, not later ones.
   const clicked = useRef<string | null>(null);
   const [fit, setFit] = useState<"page" | "width">("width");
@@ -49,12 +53,6 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
   const image = useImageStatus(url);
   const { ready, failed } = image;
 
-  // Reset the tooltip while rendering: old boxes unmount without a mouseleave. New boxes wait for `ready`.
-  const [hoverOn, setHoverOn] = useState(page);
-  if (hoverOn !== page) {
-    setHoverOn(page);
-    setHover(null);
-  }
   const imageFor = useEffectEvent(src);
   useEffect(() => {
     for (const n of [page - 1, page + 1]) if (n >= 1 && n <= pages.length) new Image().src = imageFor(n);

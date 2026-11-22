@@ -38,17 +38,21 @@ const set = (entry: Entry, patch: Partial<Snapshot>) => {
   for (const listener of [...entry.listeners]) listener();
 };
 
-/** Also clears `fetching`, else nothing would ever load the key again. */
-function dropRequest(entry: Entry): void {
+/** Also clears `fetching` (else nothing would ever load the key again), telling the views unless
+ *  `quiet` (the caller sets the snapshot right after). */
+function dropRequest(entry: Entry, quiet = false): void {
   entry.round++;
-  if (entry.inFlight) entry.snap = { ...entry.snap, fetching: false };
-  entry.inFlight?.abort();
+  const had = entry.inFlight;
   entry.inFlight = null;
+  had?.abort();
+  if (!had) return;
+  if (quiet) entry.snap = { ...entry.snap, fetching: false };
+  else set(entry, { fetching: false });
 }
 
 function fetchNow(key: string, entry: Entry): void {
   const load = entry.load;
-  dropRequest(entry);
+  dropRequest(entry, true);
   const round = entry.round;
   const controller = new AbortController();
   entry.inFlight = controller;
@@ -130,7 +134,7 @@ export function refreshKey(key: string): void {
 export function writeQuery<T>(query: Query<T>, data: T): void {
   const entry = entries.get(query.key);
   if (!entry) return; // nothing shows it: it loads when next shown
-  dropRequest(entry);
+  dropRequest(entry, true);
   entry.stale = false;
   set(entry, { data, failure: null, error: null, settled: true, fetching: false });
 }
@@ -153,8 +157,9 @@ export function forget(prefix: string): void {
   }
 }
 
-export function invalidateAll(): void {
-  for (const [key, entry] of entries) markStale(key, entry);
+/** `except`: keys just written with the server's new answer (writeQuery), not worth a reload. */
+export function invalidateAll({ except = [] }: { except?: string[] } = {}): void {
+  for (const [key, entry] of entries) if (!except.includes(key)) markStale(key, entry);
 }
 
 function markStale(key: string, entry: Entry): void {

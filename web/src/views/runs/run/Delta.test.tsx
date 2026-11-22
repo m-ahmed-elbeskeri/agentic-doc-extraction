@@ -2,7 +2,8 @@ import { cleanup, render, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
-import { Change, CostChange, DeltaOnly, POINTS, TimeChange } from "./Delta";
+import { Change, CostChange, TimeChange } from "./Delta";
+import { DeltaOnly, POINTS } from "./deltaOptions";
 
 const text = (ui: ReactElement) => render(ui).container.textContent;
 /** The classes of the change shown in `c` (its tone): the bracketed figure, or a bare one. */

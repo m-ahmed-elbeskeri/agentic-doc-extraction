@@ -6,6 +6,8 @@ import { cx } from "@/lib/format";
 import type { View } from "@/lib/routes";
 import { href, pageHref, ROUTES } from "@/lib/routes";
 
+import styles from "./Sidebar.module.css";
+
 export function Sidebar({
   open,
   onOpen,
@@ -45,6 +47,21 @@ export function Sidebar({
         >
           <MenuIcon />
         </button>
+        {/* Closed, the pages stay one click away: each by its initial, named in full. */}
+        <nav className={styles["rail-nav"]} aria-label="Pages">
+          {ROUTES.map((r) => (
+            <a
+              key={r.id}
+              href={pageHref(r.id)}
+              className={styles["rail-link"]}
+              aria-current={view === r.id ? "page" : undefined}
+              title={r.label}
+            >
+              <span aria-hidden="true">{r.label[0]}</span>
+              <span className="sr-only">{r.label}</span>
+            </a>
+          ))}
+        </nav>
       </div>
     );
   return (

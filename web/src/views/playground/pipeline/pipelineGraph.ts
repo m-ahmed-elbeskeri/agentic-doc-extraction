@@ -106,10 +106,14 @@ export const AGENTS: Record<AgentId, NodeDef> = {
 export const titleOf = (id: AgentId): string =>
   id === "input" || id === "output" ? (AGENTS[id].title ?? id) : AGENT_NAMES[id];
 
+/** An edge is lit when both ends ran (or are planned), unless it says otherwise: `activeWhen` lights
+ *  it exactly when that agent ran (a loop through it), `skipping` only when that agent did not. */
 export interface EdgeDef {
   from: AgentId;
   to: AgentId;
   kind: "main" | "vlm" | "loop" | "bypass";
+  activeWhen?: AgentId;
+  skipping?: AgentId;
 }
 
 export const EDGES: EdgeDef[] = [
@@ -121,15 +125,15 @@ export const EDGES: EdgeDef[] = [
   { from: "vlm_extractor", to: "normalizer", kind: "vlm" },
   { from: "normalizer", to: "reconciler", kind: "main" },
   { from: "reconciler", to: "validation", kind: "main" },
-  { from: "normalizer", to: "validation", kind: "bypass" },
+  { from: "normalizer", to: "validation", kind: "bypass", skipping: "reconciler" },
   { from: "validation", to: "synthesizer", kind: "main" },
   { from: "synthesizer", to: "output", kind: "main" },
-  { from: "validation", to: "vlm_reviewer", kind: "loop" },
-  { from: "vlm_reviewer", to: "normalizer", kind: "loop" },
-  { from: "vlm_reviewer", to: "vlm_escalation", kind: "loop" },
-  { from: "reconciler", to: "ocr_cross_check", kind: "loop" },
-  { from: "ocr_cross_check", to: "validation", kind: "loop" },
-  { from: "vlm_escalation", to: "normalizer", kind: "loop" },
+  { from: "validation", to: "vlm_reviewer", kind: "loop", activeWhen: "vlm_reviewer" },
+  { from: "vlm_reviewer", to: "normalizer", kind: "loop", activeWhen: "vlm_reviewer" },
+  { from: "vlm_reviewer", to: "vlm_escalation", kind: "loop", activeWhen: "vlm_escalation" },
+  { from: "reconciler", to: "ocr_cross_check", kind: "loop", activeWhen: "ocr_cross_check" },
+  { from: "ocr_cross_check", to: "validation", kind: "loop", activeWhen: "ocr_cross_check" },
+  { from: "vlm_escalation", to: "normalizer", kind: "loop", activeWhen: "vlm_escalation" },
 ];
 
 /** A profile's plan as drawn: agents in server order, the on-demand review, and each role. */

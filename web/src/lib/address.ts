@@ -18,7 +18,7 @@ export function writeParams(patch: Record<string, string | null | undefined>, pu
   if (url === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
   if (push) history.pushState(history.state, "", url);
   else history.replaceState(history.state, "", url);
-  if (guards.size) keptUrl = window.location.href; // the guarded page's URL, as it is now
+  if (guards.size) leave.keptUrl = window.location.href; // the guarded page's URL, as it is now
   window.dispatchEvent(new Event(WRITE_EVENT));
 }
 
@@ -33,23 +33,47 @@ export function subscribe(onChange: () => void): () => void {
 
 export const currentHash = () => window.location.hash;
 
-/** One per part with unsaved changes; returns true to stay. Any one saying stay keeps the page. */
-const guards = new Set<() => boolean>();
-
-/** An allowed navigation (a hash, or ANY after allowLeaving()) whose popstate won't ask again; reset on next move. */
+/**
+ * Leave guards. All their state is in `leave`:
+ *   stays    one per part with unsaved changes; true = stay (any one keeps the page)
+ *   granted  a navigation already allowed: a hash, or ANY (allowLeaving); its popstate is not asked again
+ *   keptUrl  the guarded page's URL, put back when Back/Forward is answered with stay
+ *
+ *   event                         asks the guards?      then
+ *   link click / go(to)           yes, unless ANY       yes: granted = to, navigate;  no: stay
+ *   allowLeaving()                no                    granted = ANY
+ *   popstate to keptUrl           no                    nothing (our own put-back)
+ *   popstate, granted matches     no                    keptUrl = here, granted = null
+ *   popstate, otherwise           yes                   yes: keptUrl = here;  no: push keptUrl back
+ *   writeParams (guards set)      no                    keptUrl = here
+ *   last guard removed            -                     granted = null, listeners off
+ */
 const ANY = Symbol("any navigation");
-let granted: string | typeof ANY | null = null;
+const leave = {
+  stays: new Set<() => boolean>(),
+  granted: null as string | typeof ANY | null,
+  keptUrl: "",
+};
+const guards = leave.stays;
+
+/** Tests: drop every guard and its listeners, as a fresh page. */
+export function resetGuardsForTests(): void {
+  leave.stays.clear();
+  leave.granted = null;
+  leave.keptUrl = "";
+  detach();
+}
 
 /** Leaving on purpose (saved, or discarded after its own prompt): the next navigation skips the guards. */
 export function allowLeaving(): void {
-  if (guards.size) granted = ANY;
+  if (guards.size) leave.granted = ANY;
 }
 
 /** Whether the app may go to `to`. A yes holds for that navigation, so each guard is asked once. */
 export function mayLeave(to?: string): boolean {
-  if (granted === ANY) return true;
+  if (leave.granted === ANY) return true;
   if ([...guards].some((stay) => stay())) return false;
-  granted = guards.size && to !== undefined && to !== window.location.hash ? to : null;
+  leave.granted = guards.size && to !== undefined && to !== window.location.hash ? to : null;
   return true;
 }
 
@@ -62,24 +86,22 @@ function onLinkClick(e: MouseEvent): void {
 }
 const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
 
-/** The guarded page's URL, restored if Back/Forward (already moved when heard) gets stay; writeParams updates it. */
-let keptUrl = "";
 function onHistoryMove(): void {
-  if (window.location.href === keptUrl) return;
-  const allowed = granted === ANY || (granted !== null && window.location.hash === granted);
-  granted = null;
+  if (window.location.href === leave.keptUrl) return;
+  const allowed = leave.granted === ANY || (leave.granted !== null && window.location.hash === leave.granted);
+  leave.granted = null;
   if (allowed || mayLeave()) {
-    keptUrl = window.location.href;
+    leave.keptUrl = window.location.href;
     return;
   }
-  history.pushState(history.state, "", keptUrl);
+  history.pushState(history.state, "", leave.keptUrl);
   window.dispatchEvent(new Event(WRITE_EVENT));
 }
 
 /** Ask `stay` before leaving: links and go() before, Back/Forward after (see keptUrl), tab close via beforeunload. */
 export function guardLeaving(stay: () => boolean): () => void {
   if (!guards.size) {
-    keptUrl = window.location.href;
+    leave.keptUrl = window.location.href;
     document.addEventListener("click", onLinkClick);
     window.addEventListener("beforeunload", onUnload);
     window.addEventListener("popstate", onHistoryMove);
@@ -88,9 +110,13 @@ export function guardLeaving(stay: () => boolean): () => void {
   return () => {
     guards.delete(stay);
     if (guards.size) return;
-    granted = null;
-    document.removeEventListener("click", onLinkClick);
-    window.removeEventListener("beforeunload", onUnload);
-    window.removeEventListener("popstate", onHistoryMove);
+    leave.granted = null;
+    detach();
   };
+}
+
+function detach(): void {
+  document.removeEventListener("click", onLinkClick);
+  window.removeEventListener("beforeunload", onUnload);
+  window.removeEventListener("popstate", onHistoryMove);
 }

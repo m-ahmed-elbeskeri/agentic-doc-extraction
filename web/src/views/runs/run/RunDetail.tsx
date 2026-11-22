@@ -18,6 +18,7 @@ import { totals } from "@/lib/metrics/figures";
 import { href } from "@/lib/routes";
 
 import { CaseReport } from "../case/CaseReport";
+import { BackToRuns } from "./BackToRuns";
 import { CasePicker } from "./CasePicker";
 import { CompareBar } from "./CompareBar";
 import { ConfigPanel } from "./ConfigPanel";
@@ -70,11 +71,7 @@ export function RunDetail({
       true,
     );
 
-  const back = (
-    <a href={href.runs()} className="crumb">
-      ← All runs
-    </a>
-  );
+  const back = <BackToRuns />;
   if (!run)
     return <PageLoading crumb={back} title="Run" error={error} onRetry={reload} className={styles["run-view"]} />;
   const [first] = run.cases;

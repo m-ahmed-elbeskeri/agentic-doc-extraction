@@ -58,7 +58,8 @@ export const RUN_METRICS: RunMetric[] = [
     wide: true,
     value: (r) => {
       const m = mistakesFlagged(r);
-      return m && m.errors ? m.flagged / m.errors : null;
+      if (!m) return null;
+      return m.errors ? m.flagged / m.errors : 1; // no mistakes to miss ranks as the best (cell: "0 / 0")
     },
     format: (r) => {
       const m = mistakesFlagged(r);

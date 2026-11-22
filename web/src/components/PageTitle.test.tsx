@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { APP_NAME, PageTitle } from "./PageTitle";
+import { PageTitle } from "./PageTitle";
+import { APP_NAME } from "./titleFocus";
 
 describe("PageTitle", () => {
   it("names the browser tab after the page, and follows it when it changes", () => {

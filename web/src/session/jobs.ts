@@ -4,7 +4,7 @@ import { invalidate } from "@/api/cache";
 import type { EvalRequest, ExtractOptions } from "@/api/client";
 import { api, ApiError } from "@/api/client";
 import type { JobErrorCode } from "@/api/pollJob";
-import { lostJob } from "@/api/pollJob";
+import { jobAgeMs, lostJob } from "@/api/pollJob";
 import { queries } from "@/api/queries";
 import type { EvalResult, ExtractResponse, JobStatus, Strategy } from "@/api/types";
 import { isRecord, readSession, writeSession } from "@/lib/storage";
@@ -56,7 +56,6 @@ function following<R>(
   args: unknown,
   io: TaskIO<JobStatus>,
   start: (onUpdate: (job: JobStatus) => void) => Promise<R>,
-
   resume: (id: string, onUpdate: (job: JobStatus) => void, signal: AbortSignal) => Promise<R>,
 ): Promise<R> {
   let timed = !io.resume; // a job started here started when the task did
@@ -65,7 +64,7 @@ function following<R>(
     if (!timed) {
       // Resumed: back-date the start by the job's age on the server.
       timed = true;
-      io.startedAt(Date.now() - (job.waited_s + (job.elapsed_s ?? 0)) * 1000);
+      io.startedAt(Date.now() - jobAgeMs(job));
     }
     if (followedJobs()[kind]?.id !== job.id) rememberJob(kind, { id: job.id, args });
     io.cancelWith(() => api.cancelJob(job.id));

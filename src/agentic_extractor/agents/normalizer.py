@@ -3,13 +3,23 @@
 from __future__ import annotations
 
 from agentic_extractor.agents.base import Agent
-from agentic_extractor.core.records import FieldCandidate, IssueCode, Severity, squash
+from agentic_extractor.core.records import (
+    REPAIR_CONFIDENCE_FACTOR,
+    FieldCandidate,
+    IssueCode,
+    Severity,
+    squash,
+)
 from agentic_extractor.core.state import DocumentState
-from agentic_extractor.reading.normalize import collapse, normalize
+from agentic_extractor.reading.normalize import Normalized, collapse, normalize
 
-REPAIR_CONFIDENCE_FACTOR = 0.85
 # Kinds whose normaliser only formats (case, spacing): a change to the letters is a repair.
 _FORMAT_ONLY = frozenset({"name", "text", "free_text"})
+# Identity data: a repair to one of these is never silent (VALUE_REPAIRED, for a person).
+_IDENTITY = frozenset({"name", "email", "address"})
+# Kept in a repaired identity field's notes, so the next run (which sees the repaired value)
+# still raises VALUE_REPAIRED.
+REPAIRED_IDENTITY = "identity value repaired: check it against the page"
 INVALID_CONFIDENCE_FACTOR = 0.5
 AMBIGUOUS = "ambiguous date, could also be: "  # the note that keeps a repaired date's doubt
 
@@ -35,37 +45,38 @@ class NormalizationAgent(Agent):
             if cand.value is None:
                 continue
             before = cand.value
-            result = normalize(cand.kind, before, cfg)
+            result = normalize(cand.kind, before, cfg, ocr=not _from_text_layer(state, cand))
             if result.value != cand.value:  # the reading as written stays in raw
                 raw = str(cand.value) if cand.raw is None else None
                 state.amend(cand.path, value=result.value, raw=raw)
             repairs = list(result.repairs)
-            if (
-                not repairs
-                and cand.kind in _FORMAT_ONLY
-                and isinstance(before, str)
-                and squash(str(result.value)) != squash(before)
-            ):  # a normaliser that only formats changed the letters: never silently
+            if not repairs and _letters_changed(cand.kind, before, result):
+                # A normaliser that only formats changed the letters: never silently.
                 repairs.append(f"{cand.kind}: {before!r} normalised to {result.value!r}")
-            if (
-                not repairs
-                and cand.kind in _FORMAT_ONLY
-                and isinstance(before, str)
-                and str(result.value) != collapse(before)
-                and str(result.value).casefold() == collapse(before).casefold()
-            ):  # only the case changed: worth a note in the field's history, not a repair
+            if not repairs and _case_only_changed(cand.kind, before, result):
                 note = f"{cand.kind}: case {before!r} written as {result.value!r}"
-                if note not in cand.notes:
+                if note not in cand.notes:  # worth the field's history, not a repair
                     state.amend(cand.path, notes=[note])
             new_repairs = [r for r in repairs if r not in cand.notes]
             if new_repairs:
+                marker = [REPAIRED_IDENTITY] if cand.kind in _IDENTITY else []
                 state.amend(
                     cand.path,
-                    notes=new_repairs,
+                    notes=[*new_repairs, *(m for m in marker if m not in cand.notes)],
                     repairs=len(new_repairs),
                     confidence=cand.confidence * REPAIR_CONFIDENCE_FACTOR,
                 )
                 repaired += 1
+            if REPAIRED_IDENTITY in cand.notes and cand.path not in settled:
+                # Not sent to a model (not reviewable): a person checks a repaired name, email
+                # or address, however sure the repair; a confident model reading settles it.
+                self.issue(
+                    state,
+                    Severity.WARNING,
+                    IssueCode.VALUE_REPAIRED,
+                    f"{cand.kind} repaired from what was read: check it against the page",
+                    cand.path,
+                )
             if result.alternatives:
                 state.amend(cand.path, notes=[AMBIGUOUS + ", ".join(map(str, result.alternatives))])
             # Kept as a note, so the doubt outlives the next run (which sees an ISO date).
@@ -111,3 +122,28 @@ class NormalizationAgent(Agent):
                 confidence=cand.confidence * INVALID_CONFIDENCE_FACTOR,
                 penalised_invalid=marker,
             )
+
+
+def _from_text_layer(state: DocumentState, cand: FieldCandidate) -> bool:
+    """Whether ``cand`` was read from a PDF's text layer, where no OCR misread exists to repair."""
+    if cand.source != "rules_extractor" or cand.page is None:
+        return False
+    page = next((p for p in state.pages if p.number == cand.page), None)
+    return bool(page and page.has_text_layer)
+
+
+def _letters_changed(kind: str, before: object, result: Normalized) -> bool:
+    """Whether a normaliser that only formats changed the letters themselves."""
+    return (
+        kind in _FORMAT_ONLY
+        and isinstance(before, str)
+        and squash(str(result.value)) != squash(before)
+    )
+
+
+def _case_only_changed(kind: str, before: object, result: Normalized) -> bool:
+    """Whether a normaliser that only formats changed nothing but the case."""
+    if kind not in _FORMAT_ONLY or not isinstance(before, str):
+        return False
+    shown, written = str(result.value), collapse(before)
+    return shown != written and shown.casefold() == written.casefold()

@@ -1,6 +1,15 @@
-/** Keeps the result's job in the URL (`#/playground?job=<id>`): a running job leaves it alone; a new result
- *  is written unless a link named another job meanwhile; a URL job whose result is not held is fetched once
- *  per (job, result held) per mount. "A link": a URL job other than `writtenJob` (session store). */
+/**
+ * The result's job in the URL (`#/playground?job=<id>`). Checked after each render where the URL's
+ * job, the running flag or the result held changed. "Linked": the URL names a job other than the
+ * one this tab last wrote (`writtenJob`, kept in the session store across a remount or reload).
+ *
+ *   running   result held vs URL                      action
+ *   yes       anything                                none: a run never touches the URL
+ *   no        new result, URL not linked              write it; writtenJob = it
+ *   no        URL job not held (link, Back, reload)   fetch it, once per (job, result) per mount;
+ *                                                     writtenJob = it
+ *   no        URL job is the one held                 none
+ */
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { useHashParams } from "@/hooks/useAddress";

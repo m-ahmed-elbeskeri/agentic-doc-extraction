@@ -12,32 +12,33 @@ GET  /api/datasets/cases               every case in any dataset (to build datas
 
 from __future__ import annotations
 
-import hashlib
 import json
-import os
 import re
-from datetime import datetime
-from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 import yaml
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
-from agentic_extractor.core.paths import flatten
 from agentic_extractor.core.schema import validation_report
-from agentic_extractor.evaluation import Case, Suite
-from agentic_extractor.evaluation.suite import (
+from agentic_extractor.evaluation import Suite
+from agentic_extractor.evaluation.suite_edit import (
     append_case,
     edit_suite,
     new_suite,
-    raw_cases,
     validate_case_id,
 )
 from agentic_extractor.files import write_text_atomic
-from agentic_extractor.reading.pdf import page_count
-from agentic_extractor.server.context import AppContext, Ctx
+from agentic_extractor.server.context import Ctx
+from agentic_extractor.server.datasets import (
+    case_detail,
+    case_pool,
+    dataset_summary,
+    entries_for,
+    find_case,
+    keep_in_data_dir,
+    relative_to,
+)
 from agentic_extractor.server.models import (
     CaseAdded,
     CaseSaved,
@@ -63,13 +64,13 @@ def dataset(ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
         "name": s.name,
         "description": s.description,
         "critical_fields": s.critical_fields,
-        "cases": [_case_detail(case) for case in s.cases],
+        "cases": [case_detail(case) for case in s.cases],
     }
 
 
 @router.get("/dataset/{case_id}", response_model=LabelledCase)
 def dataset_case(case_id: str, ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
-    case = _find_case(ctx, dataset_file, case_id)
+    case = find_case(ctx, dataset_file, case_id)
     notes_file = case.golden.with_name(
         case.golden.name.replace(".golden.json", ".annotations.yaml")
     )
@@ -87,7 +88,7 @@ def dataset_case(case_id: str, ctx: Ctx, dataset_file: str | None = None) -> dic
 
 @router.put("/dataset/{case_id}", response_model=CaseSaved)
 def update_case(case_id: str, body: DatasetBody, ctx: Ctx) -> dict[str, Any]:
-    case = _find_case(ctx, body.dataset_file, case_id)
+    case = find_case(ctx, body.dataset_file, case_id)
     report = validation_report(body.document, ctx.form(body.dataset_file))
     if not report["valid"]:
         raise HTTPException(422, report)
@@ -132,7 +133,7 @@ def add_case(body: DatasetBody, ctx: Ctx) -> dict[str, Any]:
         raise HTTPException(409, f"{golden_rel} already exists") from exc
 
     try:
-        target, copied = _keep_in_data_dir(ctx, pdf)
+        target, copied = keep_in_data_dir(ctx, pdf)
     except BaseException:
         golden.unlink(missing_ok=True)
         raise
@@ -142,7 +143,7 @@ def add_case(body: DatasetBody, ctx: Ctx) -> dict[str, Any]:
             suite_path,
             body.case_id,
             body.description or "Added from the web app",
-            _relative_to(target, suite_path.parent),
+            relative_to(target, suite_path.parent),
             golden_rel,
         )
     except (OSError, ValueError) as exc:
@@ -196,7 +197,7 @@ def dataset_create(body: DatasetMeta, ctx: Ctx) -> dict[str, Any]:
             body.name.strip(),
             body.description.strip(),
             critical,
-            _entries_for(ctx, body.cases),
+            entries_for(ctx, body.cases),
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -216,7 +217,7 @@ def dataset_edit(file: str, body: DatasetMeta, ctx: Ctx) -> dict[str, Any]:
             description=body.description.strip(),
             critical_fields=body.critical_fields,
             remove=[i for i in current if i not in body.cases],
-            add=_entries_for(ctx, [i for i in body.cases if i not in current]),
+            add=entries_for(ctx, [i for i in body.cases if i not in current]),
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -231,134 +232,3 @@ def dataset_delete(file: str, ctx: Ctx) -> dict[str, Any]:
         raise HTTPException(400, "the default dataset cannot be deleted")
     path.unlink()
     return {"deleted": path.name}
-
-
-# --------------------------------------------------------------------------- helpers
-def dataset_summary(ctx: AppContext, name: str, path: Path, s: Suite) -> dict[str, Any]:
-    per_case = [case_stats(c) for c in s.cases]
-    return {
-        "file": name,
-        "name": s.name,
-        "description": s.description,
-        "cases": len(s.cases),
-        "pages": sum(p for p, _ in per_case),
-        "fields": sum(f for _, f in per_case),
-        "critical_fields": len(s.critical_fields),
-        "default": path == ctx.suite_path(),
-        "modified": datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds"),
-    }
-
-
-def case_pool(ctx: AppContext) -> dict[str, dict[str, Any]]:
-    """Every case in any dataset, by id; the first dataset (the default) wins a clash."""
-    pool: dict[str, dict[str, Any]] = {}
-    for name, (path, s) in ctx.datasets().items():
-        raw = {str(c.get("id")): c for c in raw_cases(path)}
-        for case in s.cases:
-            if case.id in pool:
-                pool[case.id]["datasets"].append(name)
-                continue
-            pages, fields = case_stats(case)
-            pool[case.id] = {
-                "id": case.id,
-                "description": case.description,
-                "input": case.input.name,
-                "tags": case.tags,
-                "pages": pages,
-                "fields": fields,
-                "datasets": [name],
-                "entry": raw[case.id],  # as written, paths relative to the suite folder
-            }
-    return pool
-
-
-def case_stats(case: Case) -> tuple[int, int]:
-    """(pages, labelled fields) of a case."""
-    return _pages(str(case.input), _mtime(case.input)), _golden(case)[0]
-
-
-def _golden(case: Case) -> tuple[int, tuple[str, ...]]:
-    """(labelled fields, sections with an answer) of a case's golden file."""
-    return _golden_stats(str(case.golden), _mtime(case.golden))
-
-
-# Both cached until the file changes (its mtime is part of the key); 0 is a missing file.
-@lru_cache(maxsize=256)
-def _golden_stats(golden: str, mtime: float) -> tuple[int, tuple[str, ...]]:
-    if not mtime:
-        return 0, ()
-    doc = json.loads(Path(golden).read_text(encoding="utf-8"))
-    fields = sum(1 for _, v in flatten(doc) if v is not None)
-    return fields, tuple(k for k, v in doc.items() if v)
-
-
-@lru_cache(maxsize=256)
-def _pages(pdf: str, mtime: float) -> int:
-    return page_count(pdf) if mtime else 0
-
-
-def _mtime(path: Path) -> float:
-    return path.stat().st_mtime if path.exists() else 0.0
-
-
-def _case_detail(case: Case) -> dict[str, Any]:
-    pages, fields = case_stats(case)
-    return {
-        "id": case.id,
-        "description": case.description,
-        "tags": case.tags,
-        "input": case.input.name,
-        "golden": case.golden.name,
-        "pages": pages,
-        "fields": fields,
-        "sections": list(_golden(case)[1]),
-        "thresholds": {k: v.model_dump() for k, v in case.thresholds.items()},
-    }
-
-
-def _find_case(ctx: AppContext, dataset_file: str | None, case_id: str) -> Case:
-    case = next((c for c in ctx.load_suite(dataset_file).cases if c.id == case_id), None)
-    if case is None:
-        raise HTTPException(404, f"unknown case {case_id!r}")
-    return case
-
-
-def _entries_for(ctx: AppContext, ids: list[str]) -> list[dict[str, Any]]:
-    pool = case_pool(ctx)
-    unknown = [i for i in ids if i not in pool]
-    if unknown:
-        raise HTTPException(400, f"unknown case(s): {', '.join(unknown)}")
-    return [pool[i]["entry"] for i in ids]
-
-
-def _keep_in_data_dir(ctx: AppContext, pdf: Path) -> tuple[Path, bool]:
-    """The run's PDF as a file in the data folder, and whether it was copied there now.
-
-    Uploads are kept as ``<hash>-<name>``; in the data folder they get their own name back,
-    unless a *different* PDF already has it: then the name gets the content hash, so a case
-    never points at the wrong document.
-    """
-    data_dir = ctx.data_dir()
-    if pdf.parent == data_dir:
-        return pdf, False
-    data = pdf.read_bytes()
-    digest = hashlib.sha256(data).hexdigest()
-    name = Path(pdf.name.split("-", 1)[-1])
-    for candidate in (data_dir / name.name, data_dir / f"{name.stem}-{digest[:8]}{name.suffix}"):
-        try:
-            with candidate.open("xb") as out:  # exclusive: only one save copies it
-                out.write(data)
-            return candidate, True
-        except FileExistsError:
-            pass
-        if hashlib.sha256(candidate.read_bytes()).hexdigest() == digest:
-            return candidate, False
-    raise HTTPException(409, f"{name.name}: a different document already has this name")
-
-
-def _relative_to(path: Path, folder: Path) -> str:
-    """``path`` as a suite file writes it: relative to the suite's folder where possible."""
-    try:
-        return Path(os.path.relpath(path, folder)).as_posix()
-    except ValueError:  # another drive (Windows)
-        return path.as_posix()

@@ -89,7 +89,8 @@ def test_account_number_keeps_leading_zero() -> None:
     ("raw", "expected"),
     [
         ("Jane.doe@example.com.", "jane.doe@example.com"),
-        ("Tane.doe@examle.om.", "tane.doe@example.com"),  # domain snapped to a known domain
+        ("j.doe@examle.(om", "j.doe@example.com"),  # no domain has a "(": a misread, mended
+        ("Tane.doe@examle.om.", "tane.doe@examle.om"),  # .om is real: never guessed at
         ("T.doe @ e xamp le. Com", "t.doe@example.com"),
     ],
 )
@@ -219,3 +220,80 @@ def test_a_name_whose_case_alone_changed_gets_a_note_not_a_repair() -> None:
     cand = state.candidates["donor_details.surname"]
     assert cand.value == "Doe" and cand.repairs == 0
     assert any("case 'DOE' written as 'Doe'" in n for n in cand.notes)
+
+
+# Values a person may really have written: none is changed, so none is a "repair".
+@pytest.mark.parametrize(
+    ("kind", "raw"),
+    [
+        ("email", "jane.doe@mail.com"),  # mail.com is a real domain, not gmail.com misread
+        ("email", "a.b@aol.co.uk"),
+        ("email", "a.b@live.co.za"),
+        ("email", "a.b@yahoo.co.uk"),
+        ("email", "a.b@outlook.co.nz"),
+        ("email", "first.last@example.org"),
+        ("email", "x@my-company.co.uk"),
+        ("address", "12 The Drove"),  # Drove and Grove are both real
+        ("address", "4 Old Mews"),
+        ("address", "9 Cherry Walk"),
+        ("address", "21 Long Row"),
+        ("address", "7 Market Place"),
+        ("address", "3 High Ridge"),
+        ("name", "John"),
+        ("name", "Ann"),
+        ("name", "Siobhán"),
+    ],
+)
+def test_a_value_as_someone_may_write_it_is_never_repaired(kind: str, raw: str) -> None:
+    result = normalize(kind, raw, CFG)
+    assert result.repairs == [] and result.ok
+    assert result.value.casefold() == raw.casefold()
+
+
+# A misread is mended only where it cannot be what was written, one look-alike at a time.
+@pytest.mark.parametrize(
+    ("kind", "raw", "mended"),
+    [
+        ("email", "a@gmai1.com", "a@gmail.com"),  # a digit in a domain's name
+        ("email", "a@gmailcom", "a@gmail.com"),  # no top-level domain
+        ("address", "456 Main streer", "456 Main Street"),  # t read as r
+        ("address", "1 Station Raad", "1 Station Road"),  # o read as a
+        ("address", "H56 Main Street", "456 Main Street"),  # a house number's 4 as H
+        ("name", "J0hn", "John"),
+    ],
+)
+def test_a_misread_that_cannot_be_real_is_mended_and_logged(
+    kind: str, raw: str, mended: str
+) -> None:
+    result = normalize(kind, raw, CFG)
+    assert result.value == mended and result.repairs
+
+
+def test_a_text_layer_value_is_never_repaired() -> None:
+    """A digital PDF's text has no OCR misread: what would need a repair stays as written,
+    invalid, for a person."""
+    result = normalize("name", "J0hn", CFG, ocr=False)
+    assert result.value == "J0hn" and not result.ok and result.repairs == []
+    assert normalize("name", "John", CFG, ocr=False).value == "John"
+
+
+@pytest.mark.parametrize(
+    ("raw", "iso"),
+    [
+        ("12 Mar 1985", "1985-03-12"),
+        ("12 March 1985", "1985-03-12"),
+        ("12th March 1985", "1985-03-12"),
+        ("March 12 1985", "1985-03-12"),
+        ("Sept 3, 2001", "2001-09-03"),
+        ("1/1/49", "1949-01-01"),  # every date on the form is past: not 2049
+        ("1/1/15", "2015-01-01"),
+    ],
+)
+def test_dates_by_month_name_and_two_digit_years(raw: str, iso: str) -> None:
+    result = normalize("date", raw, CFG)
+    assert result.ok and result.value == iso
+
+
+@pytest.mark.parametrize("raw", ["1/1/198", "1/1/19800", "12 Mar 198", "12 Foo 1985"])
+def test_a_year_that_is_not_two_or_four_digits_is_no_date(raw: str) -> None:
+    assert not normalize("date", raw, CFG).ok

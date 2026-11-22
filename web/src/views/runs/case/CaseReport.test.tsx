@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/api/client";
 import type { EvalCase, FieldResult } from "@/api/types";
-import { LabelsProvider } from "@/hooks/useLabels";
+import { LabelsProvider } from "@/hooks/LabelsProvider";
 import { hashParams } from "@/lib/address";
 import { makeEvalCase, makeRunCase, makeRunMetrics } from "@/test/fixtures";
 

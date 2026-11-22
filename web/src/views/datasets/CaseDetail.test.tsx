@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { makeDatasetCase, makeDatasetDetail } from "@/test/fixtures";
 
-import { CaseDetail, notePage } from "./CaseDetail";
+import { CaseDetail } from "./CaseDetail";
+import { notePage } from "./notePage";
 
 const current = makeDatasetCase({ id: "small-form", input: "small.pdf", pages: 3 });
 const detail = makeDatasetDetail({

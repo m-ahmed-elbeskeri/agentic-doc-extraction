@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from agentic_extractor.evaluation import Suite
-from agentic_extractor.evaluation.suite import (
+from agentic_extractor.evaluation.suite_edit import (
     append_case,
     edit_suite,
     new_suite,

@@ -1,6 +1,6 @@
 /** Every metric, case by case, with totals and changes against B; columns come from CASE_METRICS. */
 import type { CaseThresholds, EvalResult } from "@/api/types";
-import { NA, TraceLinkView } from "@/components/RunMarks";
+import { NotRecorded, TraceLinkView } from "@/components/RunMarks";
 import { PassTag, Tag, VerdictTag } from "@/components/Tag";
 import { Th } from "@/components/Tip";
 import { rowPick } from "@/lib/a11y";
@@ -12,7 +12,8 @@ import { go } from "@/lib/routes";
 
 import { gateWords, thresholdsOf } from "../gates/gates";
 import { CASE_METRICS } from "./caseColumns";
-import { DeltaOnly, MetricChange } from "./Delta";
+import { MetricChange } from "./Delta";
+import { DeltaOnly } from "./deltaOptions";
 import styles from "./ResultsTable.module.css";
 
 function MetricCells({ now, before, gate }: { now: Totals; before?: Totals; gate?: CaseThresholds | null }) {
@@ -21,7 +22,7 @@ function MetricCells({ now, before, gate }: { now: Totals; before?: Totals; gate
     const low = gate && m.gateMin && value !== null && value < m.gateMin(gate);
     return (
       <td key={m.key} className={cx("num", m.strong && styles["strong"], low && "tone-bad", m.tone?.(now))}>
-        {m.format(now) ?? NA}
+        {m.format(now) ?? <NotRecorded />}
         <MetricChange m={m} now={now} before={before} />
       </td>
     );

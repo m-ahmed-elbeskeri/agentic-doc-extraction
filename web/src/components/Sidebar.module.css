@@ -1,0 +1,29 @@
+/* components/Sidebar: the closed rail's page links (the open sidebar's are global, in shell.css). */
+.rail-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+.rail-link {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.rail-link:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.rail-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.rail-link[aria-current="page"] {
+  background: var(--ink-soft);
+  color: var(--ink);
+}

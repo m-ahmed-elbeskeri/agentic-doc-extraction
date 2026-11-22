@@ -7,13 +7,13 @@
     "fields_extracted": 46,
     "issues": {
       "error": 2,
-      "warning": 18,
+      "warning": 20,
       "info": 0
     },
     "needs_human_review": true,
-    "blocking_issues": 18,
+    "blocking_issues": 20,
     "advisory_issues": 2,
-    "elapsed_s": 1.8
+    "elapsed_s": 2.43
   },
   "issues": [
     {
@@ -28,6 +28,20 @@
       "code": "DATE_AMBIGUOUS",
       "message": "repaired from a reading that fits more than one date: check the day and month on the page",
       "path": "trustee_details[0].date_of_birth",
+      "agent": "normalizer"
+    },
+    {
+      "severity": "warning",
+      "code": "VALUE_REPAIRED",
+      "message": "address repaired from what was read: check it against the page",
+      "path": "trustee_details[0].permanent_residential_address",
+      "agent": "normalizer"
+    },
+    {
+      "severity": "warning",
+      "code": "VALUE_REPAIRED",
+      "message": "email repaired from what was read: check it against the page",
+      "path": "trustee_details[0].email_address",
       "agent": "normalizer"
     },
     {
@@ -554,7 +568,9 @@
         0.1278
       ],
       "kind": "name",
-      "notes": [],
+      "notes": [
+        "name: case 'DOE' written as 'Doe'"
+      ],
       "repairs": 0
     },
     {
@@ -646,7 +662,9 @@
         0.4664
       ],
       "kind": "free_text",
-      "notes": [],
+      "notes": [
+        "free_text: case 'S+.PauIPoimary School,liverpo' written as 'S+.pauipoimary School,liverpo'"
+      ],
       "repairs": 0
     },
     {
@@ -785,7 +803,8 @@
       ],
       "kind": "email",
       "notes": [
-        "domain 'examle.(om' -> 'example.com' (closest known domain)"
+        "domain 'examle.(om' -> 'example.com' (closest known domain)",
+        "identity value repaired: check it against the page"
       ],
       "repairs": 1
     },
@@ -875,7 +894,8 @@
       "kind": "address",
       "notes": [
         "house number 'H56' -> '456'",
-        "street suffix 'streer' -> 'Street'"
+        "street suffix 'streer' -> 'Street'",
+        "identity value repaired: check it against the page"
       ],
       "repairs": 2
     },
@@ -1485,11 +1505,11 @@
       "sender": "validation",
       "recipient": "synthesizer",
       "kind": "validated",
-      "summary": "2 errors, 17 warnings, 0 info; 11 field(s) queued for review",
+      "summary": "2 errors, 19 warnings, 0 info; 11 field(s) queued for review",
       "payload": {
         "counts": {
           "error": 2,
-          "warning": 17,
+          "warning": 19,
           "info": 0
         },
         "review_queue": [
@@ -1529,23 +1549,23 @@
     }
   ],
   "timings_s": {
-    "ocr": 1.663,
-    "layout": 0.014,
-    "rules_extractor": 0.096,
-    "normalizer": 0.002,
+    "ocr": 2.204,
+    "layout": 0.026,
+    "rules_extractor": 0.155,
+    "normalizer": 0.003,
     "reconciler": 0.0,
-    "validation": 0.023,
-    "synthesizer": 0.002
+    "validation": 0.034,
+    "synthesizer": 0.005
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 1.8,
-      "per_page_s": 0.23,
-      "pages_per_minute": 266.1,
+      "total_s": 2.43,
+      "per_page_s": 0.3,
+      "pages_per_minute": 197.3,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 1.66
+        "s": 2.2
       }
     },
     "pages": {
@@ -1566,8 +1586,8 @@
     "review": {
       "needs_person": true,
       "fields_extracted": 46,
-      "fields_flagged": 13,
-      "straight_through_rate": 0.717,
+      "fields_flagged": 14,
+      "straight_through_rate": 0.696,
       "mean_confidence": 0.853,
       "repaired_fields": 8,
       "flagged_paths": [
@@ -1585,6 +1605,7 @@
         "trustee_details[0].date_of_birth",
         "trustee_details[0].email_address",
         "trustee_details[0].national_insurance_number",
+        "trustee_details[0].permanent_residential_address",
         "trustee_details[0].surname"
       ]
     }

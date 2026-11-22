@@ -4,14 +4,15 @@ contract's (``FormContract.schema``)."""
 from __future__ import annotations
 
 import copy
-import re
+import json
 from collections.abc import Sequence
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
 from jsonschema import Draft7Validator, FormatChecker
 from pydantic import ValidationError
 
-from agentic_extractor.core.paths import PathPart, format_path
+from agentic_extractor.core.paths import PathPart, format_path, parse_path
 from agentic_extractor.core.records import Issue, IssueCode, Severity
 
 if TYPE_CHECKING:
@@ -158,18 +159,33 @@ def leaf_type(path_schema: dict[str, Any]) -> str:
     return types[0] if types else "string"
 
 
-_PATH_PART = re.compile(r"[^.\[\]]+|\[\d+\]")
+def resolved(schema: dict[str, Any]) -> dict[str, Any]:
+    """``schema`` with its ``$ref``s inlined, worked out once per schema (shared: read it,
+    do not change it)."""
+    return _resolved(json.dumps(schema))  # key order kept: it orders the output
+
+
+@lru_cache(maxsize=16)
+def _resolved(text: str) -> dict[str, Any]:
+    schema = json.loads(text)
+    out: dict[str, Any] = resolve_refs(schema, schema)
+    return out
+
+
+def node_at(path: str, schema: dict[str, Any]) -> dict[str, Any] | None:
+    """The node of a resolved ``schema`` at ``path`` (``a.b[0].c``), or None: the one walk
+    of a schema by an output path."""
+    node: Any = schema
+    for part in parse_path(path):
+        if not isinstance(node, dict):
+            return None
+        node = (
+            node.get("items") if isinstance(part, int) else (node.get("properties") or {}).get(part)
+        )
+    return node if isinstance(node, dict) else None
 
 
 def type_at(path: str, schema: dict[str, Any]) -> str | None:
     """The JSON type of ``schema``'s leaf at ``path`` (``a.b[0].c``), or None."""
-    node: Any = resolve_refs(schema, schema)
-    for part in _PATH_PART.findall(path):
-        if not isinstance(node, dict):
-            return None
-        node = (
-            node.get("items") if part.startswith("[") else (node.get("properties") or {}).get(part)
-        )
-        if node is None:
-            return None
-    return leaf_type(node) if isinstance(node, dict) else None
+    node = node_at(path, resolved(schema))
+    return leaf_type(node) if node is not None else None

@@ -6,6 +6,7 @@ import { Tag } from "@/components/Tag";
 import { useLabels } from "@/hooks/useLabels";
 import { activate } from "@/lib/a11y";
 import { CONFIDENCE } from "@/lib/confidence";
+import { issueKey } from "@/lib/fields";
 import { cx, fmtValue, plural } from "@/lib/format";
 import { agentName, severityLabel } from "@/lib/labels";
 import { keyed } from "@/lib/lists";
@@ -13,8 +14,6 @@ import { keyed } from "@/lib/lists";
 import styles from "./FieldEntry.module.css";
 import type { Context } from "./panelState";
 import pageStyles from "./playground.module.css";
-
-const checkKey = (issue: Issue) => `${issue.code}:${issue.message}`;
 
 export function FieldEntry({
   field,
@@ -125,7 +124,7 @@ function FieldDetail({
           {!flagged && <span className="tone-bad">, and no check flagged it</span>}
         </div>
       )}
-      {keyed(shown, checkKey).map(([key, issue]) => (
+      {keyed(shown, issueKey).map(([key, issue]) => (
         <div key={key} className={styles["field-check"]}>
           <span className={cx(pageStyles["sev"], `sev-${issue.severity}`)}>{issue.severity}</span> {issue.message}
         </div>

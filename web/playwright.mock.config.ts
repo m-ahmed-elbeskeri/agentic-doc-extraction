@@ -9,6 +9,7 @@ const PORT = 5174;
 export default defineConfig({
   ...base,
   testIgnore: undefined, // the mock-only specs too
+  globalSetup: undefined, // the mock keeps no runs
   workers: 1, // the specs share the mock server's state (its token)
   use: { ...base.use, baseURL: `http://localhost:${PORT}` },
   webServer: {

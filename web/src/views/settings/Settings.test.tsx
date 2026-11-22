@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { api } from "@/api/client";
@@ -92,20 +92,16 @@ describe("Settings", () => {
     expect((await screen.findByText("403 Forbidden")).className).toBe("alert");
   });
 
-  it("shows the saved value at once, then what the server reads back", async () => {
+  it("shows the server's answer to the save, without asking for the environment again", async () => {
     const key = (preview: string | null) => ({ ...env.vars[0]!, set: preview !== null, preview });
     const before: EnvState = { ...env, editable: true, vars: [key(null)] };
     const getEnv = vi.spyOn(api, "env").mockResolvedValue(before);
     render(<SettingsPage meta={meta} />);
     fireEvent.change(await screen.findByLabelText("ANTHROPIC_API_KEY value"), { target: { value: "sk-new" } });
-    // The PUT answers first; the reload that follows says what the server holds by then.
-    let reread!: (state: EnvState) => void;
-    getEnv.mockReturnValue(new Promise((resolve) => (reread = resolve)));
     vi.spyOn(api, "setEnv").mockResolvedValue({ ...before, vars: [key("sk-…ew")] });
     fireEvent.click(screen.getByRole("button", { name: "Save for this session" }));
     expect(await screen.findByText("sk-…ew, from .env")).toBeTruthy();
-    reread({ ...before, vars: [key("sk-…99")] });
-    expect(await screen.findByText("sk-…99, from .env")).toBeTruthy();
-    await waitFor(() => expect(getEnv).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(getEnv).toHaveBeenCalledTimes(1); // the PUT's answer is the new environment
   });
 });

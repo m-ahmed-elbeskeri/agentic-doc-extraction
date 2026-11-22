@@ -1074,3 +1074,12 @@ def test_a_chunked_body_over_the_limit_is_refused_once_it_passes_it(
         )
         assert resp.status_code == 413, resp.text
         assert small.get("/api/health").status_code == 200
+
+
+def test_saving_a_run_whose_upload_is_gone_says_so(client: TestClient, project: Path) -> None:
+    """As its page images do (410): the upload was pruned, so the run cannot become a case."""
+    run = upload_run(client, project, "gone.pdf")
+    for upload in (project / ".cache" / "uploads").glob("*.pdf"):
+        upload.unlink()
+    resp = add(client, run, "gone-case")
+    assert resp.status_code == 410 and "no longer kept" in resp.json()["detail"]

@@ -55,6 +55,38 @@ def test_budget_is_shared_by_callers_with_different_limits() -> None:
     assert budget.busy == 0
 
 
+def test_a_caller_with_a_small_limit_is_not_starved() -> None:
+    """Callers allowed 4 at once keep the count at 1 or more; one allowed only 1 still gets
+    its turn, because waiters are served in the order they came."""
+    budget = OcrBudget()
+    stop = threading.Event()
+    served = threading.Event()
+
+    def busy() -> None:
+        while not stop.is_set():
+            with budget.slot(4):
+                time.sleep(0.005)
+
+    workers = [threading.Thread(target=busy) for _ in range(4)]
+    for t in workers:
+        t.start()
+    time.sleep(0.05)
+
+    def small() -> None:
+        with budget.slot(1):
+            served.set()
+
+    waiter = threading.Thread(target=small)
+    waiter.start()
+    try:
+        assert served.wait(5), "a limit-1 caller never got a slot"
+    finally:
+        stop.set()
+        for t in [*workers, waiter]:
+            t.join()
+    assert budget.busy == 0
+
+
 def test_shared_engine_is_one_object_per_engine_configuration() -> None:
     a = shared_engine(OcrConfig(dpi=200, cross_check=True))
     b = shared_engine(OcrConfig(dpi=300))  # dpi and cross-check do not change the engine

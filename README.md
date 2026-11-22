@@ -1,14 +1,15 @@
 # Agentic Document Extraction
 
 A team of agents that turns a scanned, handwritten **AJ Bell bare-trust application form**
-(`data/DataExtraction.pdf`) into JSON that conforms to the supplied schema, with a reason and
-a page location for every value, an eval suite that scores it, and a web app to run both. It
-runs **fully offline** by default (OCR, layout rules, pixel analysis) and can call a
-**vision-language model** to read every section or only to re-check the fields the validator
-flags. Offline, the scan scores F1 0.870 and three held-out re-fills 0.891-0.979; with the full
-agent team the scan reaches 1.000 with no silent errors, in one live run and with recorded
-stand-in answers. One scan, thresholds picked on it: see [Results](#results) for what that
-can and cannot tell you.
+(`data/DataExtraction.pdf`) into JSON that fits the supplied schema. Every value comes with
+its page, its box and its history. An eval suite scores it; a web app runs both.
+
+It runs **offline** by default (OCR, layout rules, pixel checks). It can also call a
+**vision-language model**, to read every section or only to check the fields in doubt.
+Offline, the scan scores F1 0.870 and three held-out re-fills 0.891-0.979. With the full
+agent team the scan scores 1.000 with no silent errors, in one live run and with recorded
+stand-in answers. That is one scan, with thresholds picked on it: [Results](#results) says
+what that can and cannot tell you.
 
 ## How a run works
 
@@ -186,8 +187,10 @@ package, an **issue code or business rule**, a **prompt**, or a page of the web 
   `AGX_ALLOW_EXTERNAL_PATHS=1`.
 * **What the numbers can tell you**: see [How far to trust these figures](#results). They
   show the pipelines work and how the trade-offs fall, not production accuracy.
-* **Identity data is never rewritten silently**: a repaired value loses confidence and, for
-  names, is flagged for confirmation.
+* **Identity data is never rewritten silently.** A repaired name, email or address loses
+  confidence and is flagged for a person (`VALUE_REPAIRED`). Only misreads that cannot be
+  what was written are repaired: a well-formed email domain or a real street word is left as
+  written, and a value from a PDF's text layer is never repaired.
 * **Speed**: about 90 s of OCR per cold scan on an 8-core laptop (45 more with the
   cross-check); OCR throughput sets capacity ([DEPLOYMENT](docs/DEPLOYMENT.md)).
 * **Determinism**: the offline agents always agree with themselves; the response cache pins
@@ -204,7 +207,7 @@ subagent running that model, through the `handoff` provider, not by the API.
 
 | Step | Pipeline | F1 | Critical fields | Silent errors | Fields not flagged | Per 1,000 forms |
 |---|---|---|---|---|---|---|
-| 0 | Offline: OCR, layout, template rules, normaliser, reconciler, validator | 0.870 | 0.889 | 3 | 72% | $0 |
+| 0 | Offline: OCR, layout, template rules, normaliser, reconciler, validator | 0.870 | 0.889 | 3 | 70% | $0 |
 | 1 | + **cross-check agent**: a second, independent OCR read; disagreements are flagged | 0.870 | 0.889 | **0** | 48% | $0 |
 | 2 | Step 0 + **reviewer** on the flagged crops (Haiku stand-in) | 0.936 | 0.889 | 1 | 68% | ≈ $1.00 est. |
 | 3 | + **escalation agent** re-reads only the reviewer's unsure answers (Sonnet stand-in) | 0.979 | 1.000 | 1 | 87% | ≈ $9.90 est. |

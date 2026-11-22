@@ -15,7 +15,8 @@ import { usePipelineChoice } from "@/hooks/usePipelineChoice";
 import { plural, secs, usd } from "@/lib/format";
 import { defaultDataset } from "@/lib/lookups";
 import { queueLabel } from "@/lib/queueLabel";
-import { href } from "@/lib/routes";
+import { go, href } from "@/lib/routes";
+import { useEvaluateStore } from "@/session/evaluateStore";
 import { useJobs } from "@/session/jobs";
 import { useTask } from "@/session/task";
 
@@ -24,7 +25,9 @@ import { lastRunLike, scaledTo } from "./estimate";
 import { runningText } from "./runningText";
 import { useDataset } from "./useDataset";
 
-export function EvaluatePage({ meta, onOpenRun }: { meta: Meta; onOpenRun: (name: string) => void }) {
+export function EvaluatePage({ meta }: { meta: Meta }) {
+  const store = useEvaluateStore();
+  const [saved] = useState(() => store.readSetup());
   const datasetChoice = useDataset();
   // Refetched on each visit so runs made from the command line count too.
   const runs = useApi(queries.runs(), { refetchOnMount: true }).data;
@@ -35,9 +38,10 @@ export function EvaluatePage({ meta, onOpenRun }: { meta: Meta; onOpenRun: (name
   } = useApi(datasetChoice.file ? queries.dataset(datasetChoice.file) : null);
   // The request names no cases (meaning all), so cases added since load are scored too.
   const caseCount = dataset?.cases.length ?? 0;
-  const pipeline = usePipelineChoice(meta);
+  const pipeline = usePipelineChoice(meta, saved);
   const { profile, overrides, blocked } = pipeline;
-  const [label, setLabel] = useState("");
+  const [label, setLabel] = useState(saved?.label ?? "");
+  useEffect(() => store.writeSetup({ profile, overrides, label }), [store, profile, overrides, label]);
   const task = useJobs().evaluation;
   const { running, since, error, progress: job, stopping, cancelled, lost, args: request } = useTask(task);
   const elapsed = useElapsed(since);
@@ -45,7 +49,7 @@ export function EvaluatePage({ meta, onOpenRun }: { meta: Meta; onOpenRun: (name
   const estimate = similarRun && dataset ? scaledTo(similarRun, caseCount) : null;
 
   // Opens the run only if this page is still shown, so a user who moved on is not pulled back.
-  const opened = useEffectEvent((name: string) => onOpenRun(name));
+  const opened = useEffectEvent((name: string) => go(href.run(name)));
   useEffect(() => task.onDone((res) => opened(res.name)), [task]);
 
   const run = () => {

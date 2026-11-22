@@ -10,17 +10,7 @@ from typing import Any
 
 from agentic_extractor.core.paths import parse_path, set_path
 from agentic_extractor.core.records import FieldCandidate
-from agentic_extractor.core.schema import resolve_refs
-
-
-def _node_for(path: str, resolved: dict[str, Any]) -> dict[str, Any] | None:
-    """The schema node at ``path``, in a schema whose ``$ref``s are already resolved."""
-    node: dict[str, Any] | None = resolved
-    for part in parse_path(path):
-        if node is None:
-            return None
-        node = node.get("items") if isinstance(part, int) else node.get("properties", {}).get(part)
-    return node
+from agentic_extractor.core.schema import node_at, resolved
 
 
 def _nullable(node: dict[str, Any] | None) -> bool:
@@ -70,18 +60,18 @@ def _order_like_schema(value: Any, node: dict[str, Any] | None) -> Any:
 def build_document(candidates: dict[str, FieldCandidate], schema: dict[str, Any]) -> dict[str, Any]:
     """The output document from the candidates: shaped and ordered like ``schema``, with blank
     records dropped and values outside the schema left out."""
-    resolved: dict[str, Any] = resolve_refs(schema, schema)  # once, not per candidate
+    full = resolved(schema)  # worked out once per schema
     doc: dict[str, Any] = {}
     for path in sorted(candidates, key=_sort_key):
         cand = candidates[path]
-        node = _node_for(path, resolved)
+        node = node_at(path, full)
         if node is None:
             continue  # not part of the output contract
         if cand.value is None and not _nullable(node):
             continue
         set_path(doc, path, cand.value)
     pruned = _prune(doc)
-    result: dict[str, Any] = _order_like_schema(pruned, resolved)
+    result: dict[str, Any] = _order_like_schema(pruned, full)
     return result
 
 

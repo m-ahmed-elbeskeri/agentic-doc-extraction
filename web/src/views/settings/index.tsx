@@ -21,9 +21,10 @@ export function SettingsPage({ meta }: { meta: Meta }) {
 
   // A refusal throws: the row shows the server's objection beside the field.
   const save = async (name: string, value: string | null, persist: boolean): Promise<void> => {
+    // The answer is the new environment; any other server answer may have changed with it (an API
+    // key, the runs and datasets folders), so those reload.
     writeQuery(queries.env(), await api.setEnv({ name, value, persist }));
-    // A variable can change any server answer (API key, runs and datasets folders): reload them all.
-    invalidateAll();
+    invalidateAll({ except: [queries.env().key] });
   };
 
   const groups = env ? [...new Set(env.vars.filter((v) => !v.kind).map((v) => v.group))] : [];

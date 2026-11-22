@@ -38,17 +38,16 @@ from agentic_extractor.agents import (
 )
 from agentic_extractor.agents.base import ReviewAgent
 from agentic_extractor.config import RunStrategy, Settings, VlmConfig
-from agentic_extractor.core.records import NEXT_AGENT, Issue, IssueCode, Severity, count_by_severity
+from agentic_extractor.core.records import NEXT_AGENT, Issue, IssueCode, Severity
 from agentic_extractor.core.shapes import RunMetrics, RunReport
 from agentic_extractor.core.state import DocumentState
-from agentic_extractor.environment import project_root
-from agentic_extractor.folders import shown_paths
 from agentic_extractor.forms import form_contract, load_template
 from agentic_extractor.loading import MissingFile
 from agentic_extractor.metrics import run_metrics
 from agentic_extractor.ocr_engines import OcrEngine, shared_engine
 from agentic_extractor.registries import check_settings
-from agentic_extractor.tracing import span, trace_id_of, trace_url, tracing
+from agentic_extractor.run_report import run_report
+from agentic_extractor.tracing import span, trace_id_of, tracing
 from agentic_extractor.vlm import (
     LazyVlm,
     VlmClient,
@@ -75,50 +74,8 @@ class ExtractionResult:
         return [i.to_dict() for i in self.state.issues]
 
     def report(self) -> RunReport:
-        state = self.state
-        sev = count_by_severity(state.issues)
-        advisory = state.form.advisory_codes
-        return {
-            "source": state.source.name,
-            "source_path": _project_relative(state.source),
-            "template": state.template.id,
-            "strategy": state.strategy,
-            "summary": {
-                "fields_extracted": sum(
-                    1 for c in state.candidates.values() if c.value is not None
-                ),
-                "issues": sev,
-                # The document as a whole: a person must look while a blocking issue remains;
-                # advisory ones are for the record (FormContract.advisory_codes).
-                "needs_human_review": any(i.blocks(advisory) for i in state.issues),
-                "blocking_issues": sum(1 for i in state.issues if i.blocks(advisory)),
-                "advisory_issues": sum(
-                    1 for i in state.issues if i.needs_person and not i.blocks(advisory)
-                ),
-                "elapsed_s": round(self.elapsed_s, 2),
-            },
-            "issues": self.issues,
-            "fields": [
-                c.to_dict() for _, c in sorted(state.candidates.items()) if c.value is not None
-            ],
-            # Answer areas the template located but where no value was read: shown to reviewers
-            # so a missing value is as visible as a wrong one.
-            "unread": [
-                {"path": path, "page": page, "bbox": bbox.as_list()}
-                for path, (page, bbox) in sorted(state.regions.items())
-                if state.candidates.get(path) is None or state.candidates[path].value is None
-            ],
-            "agent_trace": [m.to_dict() for m in state.messages],
-            "timings_s": {k: round(v, 3) for k, v in state.timings.items()},
-            "vlm_usage": state.usage,
-            "metrics": self.metrics or run_metrics(state, self.elapsed_s),
-            "trace": {
-                "id": state.trace_id,
-                "url": trace_url(state.settings.tracing, state.trace_id),
-            },
-            # The folders relative to the project, as a profile gives them: no machine paths.
-            "config": shown_paths(state.settings.model_dump(mode="json"), project_root()),
-        }
+        """The run report (:mod:`agentic_extractor.run_report`)."""
+        return run_report(self.state, self.elapsed_s, self.metrics)
 
 
 class ExtractionPipeline:
@@ -397,6 +354,8 @@ def _run_in_order(state: DocumentState, agents: Sequence[Agent]) -> int:
     for :func:`_address` once the orchestrator has decided.
     """
     last = len(state.messages)
+    if not agents:  # nothing to run, and nobody's messages to address
+        return last
     for agent, following in zip(agents, [*agents[1:], None], strict=True):
         state.check_stop()  # a cancelled run stops before its next agent
         last = len(state.messages)
@@ -425,11 +384,3 @@ def _span_attributes(metrics: RunMetrics) -> dict[str, Any]:
         "gen_ai.usage.input_tokens": metrics["cost"]["input_tokens"],
         "gen_ai.usage.output_tokens": metrics["cost"]["output_tokens"],
     }
-
-
-def _project_relative(path: Path) -> str | None:
-    """``path`` relative to the project (``data/heldout/x.pdf``), or None outside it: a run
-    report does not carry the machine's own folder names."""
-    root = project_root().resolve()
-    resolved = path.resolve()
-    return resolved.relative_to(root).as_posix() if resolved.is_relative_to(root) else None

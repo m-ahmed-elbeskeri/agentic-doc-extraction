@@ -11,7 +11,6 @@ from string import Template
 
 from agentic_extractor.agents.base import Agent
 from agentic_extractor.agents.model_io import Prices, kind_for, prompt, record_usage
-from agentic_extractor.agents.normalizer import REPAIR_CONFIDENCE_FACTOR
 from agentic_extractor.agents.review.answers import (
     MAX_REVIEW_CONFIDENCE,
     ReviewAnswer,
@@ -20,7 +19,15 @@ from agentic_extractor.agents.review.answers import (
     parse_answers,
     review_schema,
 )
-from agentic_extractor.core.records import MEANING, BBox, FieldCandidate, IssueCode, Kind, Severity
+from agentic_extractor.core.records import (
+    MEANING,
+    REPAIR_CONFIDENCE_FACTOR,
+    BBox,
+    FieldCandidate,
+    IssueCode,
+    Kind,
+    Severity,
+)
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.core.template import Defaults
 from agentic_extractor.reading import marks
@@ -47,6 +54,9 @@ REQUEST_OUTCOMES = frozenset(
 )
 # What a review agent wrote about a field's value: hidden from an independent second opinion.
 REVIEW_NOTES = frozenset({IssueCode.REVIEW_DISAGREES})
+# For a person only: a repair the normaliser made says nothing a model reading the crop needs
+# (and a model's question, its replay key, must not depend on it).
+FOR_A_PERSON = frozenset({IssueCode.VALUE_REPAIRED})
 
 
 def review_crop(box: BBox, g: Defaults) -> BBox:
@@ -303,7 +313,9 @@ class CropReader:
         shown = state.review.before.get(path, current) if self.independent else current
         # Why the field is in doubt; how earlier requests went is not the model's business, and
         # a second opinion must not see the first reviewer's reading in a disagreement note.
-        hidden = REQUEST_OUTCOMES | (REVIEW_NOTES if self.independent else frozenset())
+        hidden = (
+            REQUEST_OUTCOMES | FOR_A_PERSON | (REVIEW_NOTES if self.independent else frozenset())
+        )
         doubts = [i for i in state.issues if i.path == path and i.code not in hidden]
         kind = cand.kind if cand else kind_for(path, state)
         codes = tuple(dict.fromkeys(str(i.code) for i in doubts))  # in order, once each

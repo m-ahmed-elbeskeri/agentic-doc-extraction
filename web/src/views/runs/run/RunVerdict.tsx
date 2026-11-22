@@ -1,7 +1,7 @@
 /** Summary tab opening: each case against its gate (failing ones link to it), then how the run was made. */
 import type { EvalResult } from "@/api/types";
 import { plural } from "@/lib/format";
-import { caseName, strategyLabel } from "@/lib/labels";
+import { caseName, runStrategyLabel } from "@/lib/labels";
 
 import { GateFigures } from "../gates/GateChecks";
 import styles from "./RunVerdict.module.css";
@@ -21,7 +21,7 @@ export function RunVerdict({
 }) {
   const cfg = run.config ?? {};
   const overrides = Object.keys(cfg.overrides ?? {}).length;
-  const method = strategyLabel(cfg.strategy ?? run.strategy);
+  const method = runStrategyLabel(run);
   const pipeline = cfg.name ?? method;
   const failing = run.cases.filter((c) => !c.passed);
 

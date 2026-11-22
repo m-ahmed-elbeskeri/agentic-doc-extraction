@@ -3,25 +3,23 @@ import type { EvalResult } from "@/api/types";
 import { PageTitle } from "@/components/PageTitle";
 import { Tag } from "@/components/Tag";
 import { plural } from "@/lib/format";
-import { runTitle, strategyLabel } from "@/lib/labels";
-import { href } from "@/lib/routes";
+import { runStrategyLabel, runTitle, strategyLabel } from "@/lib/labels";
 import { verdictOf, verdictTone } from "@/lib/verdict";
 
+import { BackToRuns } from "./BackToRuns";
 import styles from "./RunHeader.module.css";
 
 export function RunHeader({ run, silent }: { run: EvalResult; silent: number | null }) {
   const cfg = run.config ?? {};
   // Whose thresholds the run was held to: its own gate when it records one, else its strategy's.
-  const gate = cfg.gate ? strategyLabel(cfg.gate) : strategyLabel(cfg.strategy ?? run.strategy);
+  const gate = cfg.gate ? strategyLabel(cfg.gate) : runStrategyLabel(run);
   const withSilent = (silent ?? 0) > 0 ? `, with ${plural(silent ?? 0, "silent error")}` : "";
   const verdict = verdictOf(run);
   const ungated = run.cases.filter((c) => c.gate === null).length;
   return (
     <header className={styles["run-header"]}>
       <div className={styles["run-header-main"]}>
-        <a href={href.runs()} className="crumb">
-          ← All runs
-        </a>
+        <BackToRuns />
         <div className="run-head">
           <PageTitle>{runTitle(run)}</PageTitle>
           {verdict === "not gated" ? (

@@ -6,7 +6,8 @@
 #   runtime  - slim, non-root image serving the web app + API (or running the CLI)
 #
 #   docker build -t agentic-extractor .
-#   docker run --rm -p 127.0.0.1:8000:8000 agentic-extractor       # web app on this machine
+#   docker run --rm -p 127.0.0.1:8000:8000 -e AGX_INSECURE=1 agentic-extractor
+#                    # web app on this machine only; publishing it further needs -e AGX_API_TOKEN=...
 #   docker run --rm agentic-extractor extract data/DataExtraction.pdf -s rules
 
 # ----------------------------------------------------------------------------- web

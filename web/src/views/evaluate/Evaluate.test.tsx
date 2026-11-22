@@ -6,6 +6,7 @@ import { api, ApiError } from "@/api/client";
 import { JOB_CANCELLED } from "@/api/pollJob";
 import { invalidateDatasets } from "@/api/queries";
 import type { Dataset, JobStatus, RunSummary } from "@/api/types";
+import { createEvaluateStore, EvaluateStoreContext } from "@/session/evaluateStore";
 import { createJobs, JobsContext } from "@/session/jobs";
 import {
   makeDataset,
@@ -24,7 +25,13 @@ beforeEach(() => {
   history.replaceState(null, "", "/#/evaluate");
 });
 
-const meta = makeMeta({ profiles: [makeProfile({ file: "offline.yaml", name: "Offline", values: {} })], tunables: [] });
+const meta = makeMeta({
+  profiles: [
+    makeProfile({ file: "offline.yaml", name: "Offline", values: {} }),
+    makeProfile({ file: "offline-300dpi.yaml", name: "Offline 300 dpi", values: {} }),
+  ],
+  tunables: [],
+});
 const info = (file: string, isDefault: boolean) =>
   makeDatasetInfo({ file, name: file.replace(".yaml", ""), description: "", cases: 2, default: isDefault });
 const dataset = (file: string, ids: string[]): Dataset =>
@@ -42,7 +49,7 @@ const DATASETS: Record<string, Dataset> = {
 const past = (name: string, dataset: string, elapsed: number, cases: RunSummary["cases"] = []) =>
   makeRunSummary({ name, config: { file: "offline.yaml", dataset_file: dataset }, elapsed_s: elapsed, usd: 0, cases });
 
-function renderEvaluate(runs: RunSummary[] = []) {
+function renderEvaluate(runs: RunSummary[] = [], store = createEvaluateStore()) {
   vi.spyOn(api, "datasets").mockResolvedValue([info("suite.yaml", true), info("other.yaml", false)]);
   vi.spyOn(api, "dataset").mockImplementation(async (file) => {
     const found = DATASETS[file ?? "suite.yaml"];
@@ -51,14 +58,15 @@ function renderEvaluate(runs: RunSummary[] = []) {
   });
   vi.spyOn(api, "runs").mockResolvedValue(runs);
   const evaluate = vi.spyOn(api, "evaluateJob").mockResolvedValue(makeEvalResult({ name: "run-1" }));
-  const onOpenRun = vi.fn();
   const page = (
     <JobsContext.Provider value={createJobs()}>
-      <EvaluatePage meta={meta} onOpenRun={onOpenRun} />
+      <EvaluateStoreContext.Provider value={store}>
+        <EvaluatePage meta={meta} />
+      </EvaluateStoreContext.Provider>
     </JobsContext.Provider>
   );
-  render(page);
-  return { evaluate, onOpenRun, page };
+  const view = render(page);
+  return { evaluate, page, view };
 }
 /** Hold the evaluation job: the test reports its summaries and ends it, as the server would. */
 function holdJob(evaluate: MockInstance<typeof api.evaluateJob>) {
@@ -78,12 +86,28 @@ const summary = (text: RegExp) => screen.findByText(text);
 const runButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Run evaluation" });
 
 describe("Evaluate", () => {
+  it("keeps the pipeline, its settings and the label when the page is left and shown again", async () => {
+    const store = createEvaluateStore();
+    const { view } = renderEvaluate([], store);
+    await summary(/suite: 2 cases · Offline/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Pipeline profile" }), {
+      target: { value: "offline-300dpi.yaml" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Run label" }), { target: { value: "try 300 dpi" } });
+    view.unmount(); // another page
+    renderEvaluate([], store);
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Pipeline profile" }).value).toBe(
+      "offline-300dpi.yaml",
+    );
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe("try 300 dpi");
+  });
+
   it("runs every case of the chosen dataset, naming none", async () => {
-    const { evaluate, onOpenRun } = renderEvaluate();
+    const { evaluate } = renderEvaluate();
     expect(await summary(/suite: 2 cases · Offline/)).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull(); // no cases to pick
     fireEvent.click(runButton());
-    await waitFor(() => expect(onOpenRun).toHaveBeenCalledWith("run-1"));
+    await waitFor(() => expect(window.location.hash).toBe("#/runs/run-1")); // the new run opens
     const sent = evaluate.mock.calls[0]?.[0];
     expect(sent).toMatchObject({ dataset_file: "suite.yaml", profile: "offline.yaml" });
     expect(sent).not.toHaveProperty("cases");
@@ -137,7 +161,7 @@ describe("Evaluate", () => {
   });
 
   it("cancels the job on the server, says it is stopping, then that it was cancelled", async () => {
-    const { evaluate, onOpenRun } = renderEvaluate();
+    const { evaluate } = renderEvaluate();
     const held = holdJob(evaluate);
     const cancel = vi.spyOn(api, "cancelJob").mockResolvedValue(makeJob({ status: "running", stopping: true }));
     await summary(/suite: 2 cases/);
@@ -152,7 +176,7 @@ describe("Evaluate", () => {
     await act(async () => held.end(new ApiError(200, "cancelled while it ran", JOB_CANCELLED)));
     expect(screen.getByText(/Cancelled: the evaluation stopped, and no run was saved/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
-    expect(onOpenRun).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe("#/evaluate"); // no run to open
     expect(screen.queryByRole("alert")).toBeNull(); // a cancel is not a failure
   });
 

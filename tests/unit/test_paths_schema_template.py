@@ -7,7 +7,6 @@ from pydantic import ValidationError
 
 from agentic_extractor.core.paths import flatten, get_path, parse_path, set_path
 from agentic_extractor.core.schema import (
-    resolve_refs,
     section_schema,
     to_llm_schema,
     validate_document,
@@ -82,12 +81,12 @@ def test_packaged_template_loads() -> None:
 
 
 def test_every_template_path_exists_in_schema() -> None:
-    from agentic_extractor.core.document import _node_for
+    from agentic_extractor.core.schema import node_at, resolved
 
     schema = load_schema()
     for spec in load_template("aj_bell_bare_trust").fields:
         for path in spec.path:
-            assert _node_for(path, resolve_refs(schema, schema)) is not None, path
+            assert node_at(path, resolved(schema)) is not None, path
 
 
 def test_template_validation_catches_mistakes() -> None:

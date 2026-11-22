@@ -12,12 +12,11 @@ import { SettingsPage } from "./views/settings";
 export interface PageProps {
   meta: Meta;
   route: Route;
-  openRun: (name: string | null) => void;
 }
 
 const PAGES: Record<View, (p: PageProps) => ReactNode> = {
   playground: (p) => <PlaygroundPage meta={p.meta} />,
-  evaluate: (p) => <EvaluatePage meta={p.meta} onOpenRun={p.openRun} />,
+  evaluate: (p) => <EvaluatePage meta={p.meta} />,
   runs: (p) => <RunsPage name={p.route.arg} />,
   datasets: (p) => <DatasetsPage name={p.route.arg} />,
   settings: (p) => <SettingsPage meta={p.meta} />,

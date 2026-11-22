@@ -19,12 +19,12 @@ import { cx, plural } from "@/lib/format";
 import { toggle } from "@/lib/lists";
 import { defaultDataset } from "@/lib/lookups";
 import { go, href } from "@/lib/routes";
-import { slugify } from "@/lib/slugify";
 
 import styles from "./DatasetForm.module.css";
+import { slug } from "./datasetSlug";
 
-/** File-name stem: the server keeps a name only if ≤48 letters, digits and inner "-" (routes/datasets.py). */
-export const slug = (name: string) => slugify(name, 48);
+// window.confirm, not a dialog: a guard must answer synchronously, before the navigation goes on.
+const DISCARD = "Discard your changes to this dataset?";
 
 export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: (saved: boolean) => void }) {
   const folders = useFolders();
@@ -48,10 +48,10 @@ export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: 
     cases.join() !== (initial?.cases.map((c) => c.id).join() ?? "");
   useEffect(() => {
     if (!dirty) return;
-    return guardLeaving(() => !window.confirm("Discard your changes to this dataset?"));
+    return guardLeaving(() => !window.confirm(DISCARD));
   }, [dirty]);
   const cancel = () => {
-    if (dirty && !window.confirm("Discard your changes to this dataset?")) return;
+    if (dirty && !window.confirm(DISCARD)) return;
     allowLeaving();
     if (onDone) onDone(false);
     else go(href.datasets());

@@ -43,17 +43,36 @@ src/agentic_extractor/
                      prices.py (each model's list price); handoff.py (answers kept by the
                      question asked: VlmRequest.replay); the response cache, tracing and lazy
                      wrappers (+ generated baml_client)
-  evaluation/        compare (scoring by field kind), suite (datasets, gates, edits), runner,
-                     history (past runs), report
+  evaluation/        compare (scoring by field kind), suite (a dataset: cases, gates),
+                     suite_edit (changing suite files from the web app), runner, history (past
+                     runs), report
   server/            app.py builds the FastAPI app from routes/ (extract, evals, datasets, meta,
-                     env); context.py the shared state; jobs.py the job queue (cancelling,
-                     progress) and queued.py waiting on a job from a route; auth.py the
-                     optional API token; pages.py page images; static/ the built web app
-  metrics.py         run metrics and review quality (what counts as flagged: is_flagged)
-  plugins.py         loads other packages' providers, engines and forms (entry points)
-  config.py (the settings models)  loading.py (profiles, AGX__ variables, --set)
-  environment.py  folders.py  tracing.py  files.py (atomic writes)  mistakes.py  cli.py
+                     env); datasets.py the datasets on disk for those routes; context.py the
+                     shared state; env.py the server's variables (EnvStore); jobs.py the job
+                     queue and queued.py waiting on a job from a route; auth.py the optional API
+                     token; pages.py page images; static/ the built web app
+  run_report.py      the run report (what `agx extract -r` writes, what the API returns)
   resources/         the prompts
+```
+
+The small modules at the top of the package, each one job (they are not one `settings/`
+package: `registries` needs the provider and engine registries above it, the others nothing):
+
+| Module | What it is for |
+|---|---|
+| `config.py` | the settings, typed: one model per profile section, every default |
+| `loading.py` | loading them: profile, `AGX__` variables, `--set`; the user-mistake errors |
+| `registries.py` | checking a profile's names (provider, engine, form) against what is registered |
+| `environment.py` | the project root, `.env`, the API token's variable, which hosts are local |
+| `folders.py` | a run's folders made absolute for the run and relative again in a report |
+| `files.py` | atomic writes and tolerant reads of the caches |
+| `plugins.py` | loading other packages' providers, engines and forms (entry points) |
+| `mistakes.py` | which errors are the user's (one line, exit 2 or 4xx) and which are bugs |
+| `metrics.py` | a run's latency, cost and review load; what counts as flagged |
+| `tracing.py` | OpenTelemetry: one trace per run, one span per agent and model call |
+| `cli.py` | `agx` |
+
+```
 tests/
   unit/              one file per module or agent (test_review.py: what an answer does and
                      what a round leaves flagged; test_review_agents.py: the agents themselves);
@@ -141,6 +160,13 @@ every kept hand-off answer it is part of must be asked again.
 `web/src/` is React 19 + TypeScript, built with Vite, with no UI library, no router and no data
 library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`).
 
+**Start here.**
+- Run it: `uv run agx serve` in one terminal, `cd web && npm run dev` in another (or
+  `npm run dev:mock`, no Python at all).
+- Test it: `npm run check` (types, lint, format, tests with the coverage floor); `npm run
+  e2e:mock` for the browser test.
+- Add a page or an API call: see "How to add ..." below; each is a few files.
+
 * `npm run dev` serves it on :5173, with the API proxied to `agx serve`. Start that first, in
   another terminal (`uv run agx serve`).
 * `npm run dev:mock` needs no server. The dev server answers the API itself, from the server's
@@ -159,8 +185,9 @@ web/src/
   pages.tsx        what each page of lib/routes' ROUTES draws
   lib/             pure helpers, no React code (React's types only, which ESLint enforces):
                    routes (ROUTES), address (reading and writing the URL), format, labels
-                   (display names, runTitle), errors (messageOf), confidence, fields, folders, a11y (row picks, roving focus), metrics/ (run and case
-                   figures, the run list's columns), pickerRules, queueLabel, lookups
+                   (display names, runTitle), errors (messageOf), confidence, fields, folders,
+                   a11y (row picks, roving focus), metrics/ (run and case figures, the run
+                   list's columns), pickerRules, queueLabel, lookups
                    (defaultDataset, profileOf), storageKeys (every key the app keeps in the
                    browser's storage) ...
   api/             the server's API: client.ts (every call), http.ts (JSON requests,
@@ -169,14 +196,15 @@ web/src/
                    server's own names, typed by hand to mirror server/models.py), cache.ts,
                    queries.ts, useApi.ts
   hooks/           React hooks and contexts several pages share: useAddress (the address as
-                   state), useKeys (shortcuts, as callback refs), useAction (a save or delete:
-                   under way, and what it failed with), useLabels, useFolders, useElapsed ...
+                   state), useUrlBackedReducer (state partly in the URL), useKeys (shortcuts,
+                   as callback refs), useAction (a save or delete: under way, and what it failed
+                   with), useLabels, useFolders, useElapsed ...
   session/         what App holds for the whole visit, across pages: task.ts (one run: start,
                    cancel, resume; it keeps its last result and the job that made it), jobs.ts
                    (the extraction and the evaluation, and the jobs a reload resumes),
                    playgroundStore.ts (the Playground's setup, the result last opened, its
                    save-as-case form and the job last put in the URL, kept while the page is
-                   not shown)
+                   not shown), evaluateStore.ts (Evaluate's pipeline choice and label)
   components/      UI several pages share: PageHead, PageTitle, Alert, SafeButton, SetupFoot,
                    Sidebar, RunsTable, PageViewer, PipelinePicker, Tabs, Segmented, Tip, Tag,
                    FieldMarks, RunMarks, TokenDialog ...; a component with styles of its own
@@ -221,7 +249,9 @@ resolves both spellings and checks the layer each lands in, and it refuses a bar
 not a package (`lib/format`), which only a misconfigured resolver would find.
 `src/test/layers.test.ts` proves it refuses each bypass. Imports are sorted
 (`simple-import-sort`, fixed by `npx eslint --fix`), one import per module but for a separate
-`import type` (`no-duplicate-imports`).
+`import type` (`no-duplicate-imports`). A `.tsx` file exports components only (`react-refresh/only-export-components`,
+so hot reload can swap it in place); a pure helper it needs lives in a sibling `.ts`
+(`SaveCase.tsx` takes `suggestCaseId` from `caseId.ts`).
 
 ### Data flow
 
@@ -245,8 +275,8 @@ flowchart LR
 * **Changing.** A view calls `api/client` itself, then invalidates what it changed:
   `invalidateDatasets()` after a dataset is saved or a case added, and `writeQuery` and
   `invalidateAll()` after a setting. A deleted dataset is `forgetDataset(file)`: its own
-  answer is dropped rather than loaded again (it would 404), and the lists load again. A view on screen with an invalidated key loads it again,
-  showing the old answer meanwhile.
+  answer is dropped rather than loaded again (it would 404), and the lists load again. A view
+  on screen with an invalidated key loads it again, showing the old answer meanwhile.
 * **The API token.** With `AGX_API_TOKEN` set on the server, every API request needs it,
   `/api/meta` included; only `/api/session` and `/api/health` are open. `api/auth.ts` sends
   it as a bearer header once known. On a 401 it asks once, in a modal dialog, for every
@@ -277,6 +307,13 @@ flowchart LR
   is fetched while the server holds it. The job last written is kept for the tab, so a link
   is told from the app's own write after a reload too. The Playground's setup is kept in its
   store (and, but for an uploaded PDF, across a reload).
+* **State adjusted while rendering.** Where a prop change must reset state the user changed
+  (React's "storing information from previous renders"), the component sets it during render,
+  not in an effect, so no frame shows the stale state: `RunsTable` (a tick on a run the filter
+  hides is dropped for good), `PlaygroundPage` (a new result reopens the panels on its first
+  page), `useRetry` (the backoff restarts after a success) and `useUrlBackedReducer` (a URL
+  change is read in). Anything that can be derived instead is derived (`PageViewer`'s tooltip
+  belongs to the page it was shown on).
 * **Focus.** Each page's head is a `PageHead` (the error page's too), but for a run's, which
   is `RunHeader`: the way back, the title and the verdict, the same on every tab. Every page's
   `h1` is a `PageTitle`, which takes focus when
@@ -316,14 +353,14 @@ key the types do not know, or never sends one they call optional.
   in `api/queries.ts` whose key covers every argument. A call with two or more strings takes them
   as one named object (`api.runCase({ run, caseId }, { signal })`), so none can be swapped for
   another; a URL the app links to rather than fetches (a page image) goes in `urls`. Test the
-  request and its error in
-  `client.test.ts`. Once `tests/integration/test_api_contract.py` has recorded its answer
-  into `contract/`: assign it its type in `contract/contract.test.ts` (tsc checks every
-  required key) and list it in `contract/keys.test.ts` (every key sent must be known, every
-  optional key seen); build its test data in `test/fixtures.ts` and give it a route in
-  `web/mock/mockApi.ts`. A request body's schema is in `contract/requests.json`: add a full
-  sample to `REQUEST_SAMPLES` (fixtures) and to `contract/requests.test.ts`. Why the types are
-  not generated is under Data flow.
+  request and its error in `client.test.ts`. Once `tests/integration/test_api_contract.py`
+  has recorded its answer into `contract/`, add one entry to `ENDPOINTS` in
+  `contract/endpoints.ts`: the recording, its type and its route(s). That one entry is what
+  `contract.test.ts` (tsc checks every required key), `keys.test.ts` (every key sent known,
+  every optional key seen) and the mock server (`web/mock/mockApi.ts`) read; build its test
+  data in `test/fixtures.ts` if a test needs it. A request body's schema is in
+  `contract/requests.json`: add a full sample to `REQUEST_SAMPLES` (fixtures) and to
+  `contract/requests.test.ts`. Why the types are not generated is under Data flow.
 * **A run or case metric column.** A run-list column is one entry in `RUN_METRICS`
   (`lib/metrics/runColumns.ts`); a case-by-case column one in `CASE_METRICS`
   (`views/runs/run/caseColumns.ts`). Each says how to read, format, sort and tone its value; the
@@ -372,15 +409,19 @@ key the types do not know, or never sends one they call optional.
   fails below the floor in `vitest.config.ts` (`coverage.thresholds`), set just under the
   current figures: raise it when coverage rises, and test new code rather than lower it.
   `npm run check`, `make test` and CI's web job all run it, so the floor holds everywhere.
-  On a 16-core laptop the suite takes about 30 s, about 60 s with coverage; the first test
-  of each file pays for importing the app (vmThreads, the fastest pool here).
+  It takes about a minute with coverage, less without (machine-dependent); the first test of
+  each file pays for importing the app (vmThreads, the fastest pool here).
 * `npm run e2e` runs the Playwright smoke test in `e2e/`: offline, it extracts the bundled
   small sample in the Playground, evaluates the smoke dataset, opens the run and the new-dataset
   form (as the browser lays it out, where a CSS Module's classes are renamed), checking each
   page with axe (serious and critical violations fail) and walking one path by keyboard alone.
   It does not start a server: start one first (`make web && uv run agx serve`, which serves the
-  app as built), then run it, against `AGX_URL` if that is not `http://127.0.0.1:8000`. It adds
-  a run labelled "e2e smoke" to that server's reports folder. The first time, `npx playwright
+  app as built), then run it, against `AGX_URL` if that is not `http://127.0.0.1:8000` (and
+  `AGX_API_TOKEN` if it needs one). It saves an "e2e smoke" run in the server's reports folder
+  (`AGX_REPORTS_DIR`, default `evals/reports`), which the API cannot delete, and says so when it
+  starts. To keep it out of your runs, serve a throwaway folder for the test, as CI does:
+  `AGX_REPORTS_DIR=/tmp/agx-e2e-reports uv run agx serve`; otherwise delete the "e2e smoke" run
+  folder afterwards. The first time, `npx playwright
   install chromium` fetches the browser. `npm run e2e:mock` runs the same test against `npm run
   dev:mock`, which it starts itself, and the mock-only specs (`e2e/*.mock.spec.ts`: the token
   dialog, with the mock wanting a token, and a missing run): a quick check of the UI with no

@@ -118,3 +118,13 @@ def test_kept_answers_are_read_but_new_requests_go_to_the_working_folder(tmp_pat
     (work / client.key(other) / "answer.json").write_text('{"reviews": []}', encoding="utf-8")
     assert keep_answered(work, kept) == [client.key(other)]
     assert (kept / client.key(other) / "answer.json").exists() and not list(work.iterdir())
+
+
+def test_a_damaged_request_file_is_named_not_a_crash(tmp_path: Path) -> None:
+    from agentic_extractor.loading import ConfigError
+    from agentic_extractor.vlm.handoff import pending
+
+    (tmp_path / "abc123").mkdir()
+    (tmp_path / "abc123" / "request.json").write_text('{"model": "x"}', encoding="utf-8")
+    with pytest.raises(ConfigError, match="abc123"):
+        pending(tmp_path)

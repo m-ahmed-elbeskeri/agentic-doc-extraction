@@ -11,7 +11,7 @@ import { RUN_METRICS, sortRuns } from "@/lib/metrics/runColumns";
 import { go, href } from "@/lib/routes";
 
 import { Empty, Skeleton } from "./feedback";
-import { NA } from "./RunMarks";
+import { NotRecorded } from "./RunMarks";
 import styles from "./RunsTable.module.css";
 import { SafeButton } from "./SafeButton";
 import { VerdictTag } from "./Tag";
@@ -21,9 +21,10 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
   const folders = useFolders();
   const anyModel = (runs ?? []).some((r) => r.config?.model);
   const [picked, setPicked] = useState<string[]>([]);
-  // Ticks on runs the table hides are cleared while rendering, so none is ever compared unseen.
-  const visible = runs ? picked.filter((n) => runs.some((r) => r.name === n)) : picked;
-  if (visible.length !== picked.length) setPicked(visible);
+  // Adjusted while rendering (React's "state from changed props"): a tick on a run the table no
+  // longer shows is dropped for good, not hidden, so it can't come back unseen when the filter does.
+  const ticked = runs ? picked.filter((n) => runs.some((r) => r.name === n)) : picked;
+  if (ticked.length !== picked.length) setPicked(ticked);
   const [sort, setSort] = useState<{ key: RunSortKey; desc: boolean }>({ key: "created", desc: true });
   const sorted = useMemo(() => sortRuns(runs ?? [], sort.key, sort.desc), [runs, sort]);
   const columns = RUN_METRICS.filter((m) => !compact || !m.wide);
@@ -41,27 +42,32 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
   const anyDataset = new Set((runs ?? []).map((r) => r.dataset_name ?? "")).size > 1;
   const sortName = sort.key === "created" ? "date" : RUN_METRICS.find((m) => m.key === sort.key)?.sortName;
   // At most two: ticking a third drops the first.
-  const pick = (name: string) => setPicked((p) => toggle(p, name).slice(-2));
-  // The first run ticked is B; the second, A, is the one opened and compared with it.
-  const [first, second] = picked;
+  const pick = (name: string) => setPicked(toggle(ticked, name).slice(-2));
+  // The first run ticked is A, the one opened; the second is B, compared with it. Swap flips them.
+  const [first, second] = ticked;
   if (runs === null) return <Skeleton />;
   if (!runs.length) return <Empty title="No evaluation runs">{empty}</Empty>;
   return (
     <>
       {!compact && (
-        <div className={cx("table-tools", styles["compare-bar"], picked.length > 0 && "is-active")}>
+        <div className={cx("table-tools", styles["compare-bar"], ticked.length > 0 && "is-active")}>
           <span className="muted small">
-            {picked.length === 0 &&
+            {ticked.length === 0 &&
               `${sort.key === "created" ? (sort.desc ? "Newest first" : "Oldest first") : `By ${sortName}, ${sort.desc ? "highest first" : "lowest first"}`}. Tick two runs to compare.`}
             {first && !second && "1 run selected. Tick one more to compare."}
-            {first && second && <CompareHint runs={runs} a={second} b={first} />}
+            {first && second && <CompareHint runs={runs} a={first} b={second} />}
           </span>
           {first && (
             <span className="row gap">
               {second ? (
-                <a className="button primary-link" href={href.run(second, first)}>
-                  Compare
-                </a>
+                <>
+                  <button type="button" onClick={() => setPicked([second, first])}>
+                    Swap A and B
+                  </button>
+                  <a className="button primary-link" href={href.run(first, second)}>
+                    Compare
+                  </a>
+                </>
               ) : (
                 <SafeButton type="button" className="primary" off>
                   Compare
@@ -106,7 +112,7 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
               return (
                 <tr
                   key={r.name}
-                  className={cx("clickable", picked.includes(r.name) && "is-selected")}
+                  className={cx("clickable", ticked.includes(r.name) && "is-selected")}
                   onClick={rowPick(open)}
                 >
                   {!compact && (
@@ -114,7 +120,7 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
                       <input
                         type="checkbox"
                         aria-label={`Select ${runTitle(r)} to compare`}
-                        checked={picked.includes(r.name)}
+                        checked={ticked.includes(r.name)}
                         onChange={() => pick(r.name)}
                       />
                     </td>
@@ -140,7 +146,7 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
                       {m.band && m.value(r) !== null && (
                         <span className={cx("band-dot", `band-${m.band(r) ?? "plain"}`)} aria-hidden="true" />
                       )}
-                      {m.format(r) ?? NA}
+                      {m.format(r) ?? <NotRecorded />}
                     </td>
                   ))}
                   <td>
@@ -161,7 +167,7 @@ function CompareHint({ runs, a, b }: { runs: RunSummary[]; a: string; b: string 
   const name = (n: string) => runTitle(runs.find((r) => r.name === n) ?? { name: n });
   return (
     <>
-      Compare <b>{name(a)}</b> against <b>{name(b)}</b> (the first one ticked).
+      Open <b>{name(a)}</b> (A, ticked first) compared with <b>{name(b)}</b> (B).
     </>
   );
 }

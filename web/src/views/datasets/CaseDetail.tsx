@@ -13,12 +13,7 @@ import { caseName } from "@/lib/labels";
 
 import styles from "./CaseDetail.module.css";
 import pageStyles from "./datasets.module.css";
-
-/** A note's page, written as a number or as text ("2"); anything else ("2-3", none) is on no one page. */
-export const notePage = (page: number | string | undefined): number | null => {
-  if (typeof page === "number") return Number.isInteger(page) ? page : null;
-  return typeof page === "string" && /^\s*\d+\s*$/.test(page) ? Number(page) : null;
-};
+import { notePage } from "./notePage";
 
 /** A dataset case's pages beside its notes and golden values; keyed by case, so each starts on page 1. */
 export function CaseDetail({

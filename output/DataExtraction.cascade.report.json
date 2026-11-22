@@ -7,13 +7,13 @@
     "fields_extracted": 47,
     "issues": {
       "error": 0,
-      "warning": 9,
+      "warning": 10,
       "info": 0
     },
     "needs_human_review": true,
-    "blocking_issues": 7,
+    "blocking_issues": 8,
     "advisory_issues": 2,
-    "elapsed_s": 2.81
+    "elapsed_s": 3.69
   },
   "issues": [
     {
@@ -22,6 +22,13 @@
       "message": "a second read of the answer gives 'H56 Main st-reer'",
       "path": "trustee_details[0].permanent_residential_address",
       "agent": "ocr_cross_check"
+    },
+    {
+      "severity": "warning",
+      "code": "VALUE_REPAIRED",
+      "message": "address repaired from what was read: check it against the page",
+      "path": "trustee_details[0].permanent_residential_address",
+      "agent": "normalizer"
     },
     {
       "severity": "warning",
@@ -524,6 +531,7 @@
       ],
       "kind": "name",
       "notes": [
+        "name: case 'DOE' written as 'Doe'",
         "confirmed by vlm_reviewer: Surname box reads 'Doe' (written in capitals); matches the current value."
       ],
       "repairs": 0
@@ -623,6 +631,7 @@
       ],
       "kind": "free_text",
       "notes": [
+        "free_text: case 'S+.PauIPoimary School,liverpo' written as 'S+.pauipoimary School,liverpo'",
         "review changed 'S+.pauipoimary School,liverpo' -> 'St. Paul Primary School, Liverpool': Answer reads St. Paul Primary school, liverpool as written. (vlm_reviewer)",
         "confirmed by vlm_escalation: Transcribed as written"
       ],
@@ -776,6 +785,7 @@
       "kind": "email",
       "notes": [
         "domain 'examle.(om' -> 'example.com' (closest known domain)",
+        "identity value repaired: check it against the page",
         "review changed 'tan.doe@example.com' -> 'jane.doe@example.com': Email reads Jane.doe@example.com; lower-cased per the email rule. (vlm_reviewer)"
       ],
       "repairs": 1
@@ -872,6 +882,7 @@
       "notes": [
         "house number 'H56' -> '456'",
         "street suffix 'streer' -> 'Street'",
+        "identity value repaired: check it against the page",
         "confirmed by vlm_reviewer: Scribbled-over word between Main and street is a deletion and is left out.",
         "confirmed by vlm_escalation: Scribbled-out word between Main and street omitted as deletion"
       ],
@@ -1486,11 +1497,11 @@
       "sender": "validation",
       "recipient": "vlm_reviewer",
       "kind": "validated",
-      "summary": "2 errors, 54 warnings, 0 info; 30 field(s) queued for review",
+      "summary": "2 errors, 56 warnings, 0 info; 30 field(s) queued for review",
       "payload": {
         "counts": {
           "error": 2,
-          "warning": 54,
+          "warning": 56,
           "info": 0
         },
         "review_queue": [
@@ -1651,11 +1662,11 @@
       "sender": "validation",
       "recipient": "synthesizer",
       "kind": "validated",
-      "summary": "0 errors, 9 warnings, 0 info; 0 field(s) queued for review",
+      "summary": "0 errors, 10 warnings, 0 info; 0 field(s) queued for review",
       "payload": {
         "counts": {
           "error": 0,
-          "warning": 9,
+          "warning": 10,
           "info": 0
         },
         "review_queue": []
@@ -1681,15 +1692,15 @@
     }
   ],
   "timings_s": {
-    "ocr": 1.733,
-    "layout": 0.02,
-    "rules_extractor": 0.117,
-    "normalizer": 0.003,
-    "reconciler": 0.0,
-    "ocr_cross_check": 0.16,
-    "validation": 0.034,
-    "vlm_reviewer": 0.576,
-    "vlm_escalation": 0.157,
+    "ocr": 2.419,
+    "layout": 0.023,
+    "rules_extractor": 0.15,
+    "normalizer": 0.005,
+    "reconciler": 0.001,
+    "ocr_cross_check": 0.408,
+    "validation": 0.046,
+    "vlm_reviewer": 0.507,
+    "vlm_escalation": 0.124,
     "synthesizer": 0.003
   },
   "vlm_usage": {
@@ -1720,12 +1731,12 @@
   },
   "metrics": {
     "latency": {
-      "total_s": 2.81,
-      "per_page_s": 0.35,
-      "pages_per_minute": 170.9,
+      "total_s": 3.69,
+      "per_page_s": 0.46,
+      "pages_per_minute": 130.1,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 1.73
+        "s": 2.42
       }
     },
     "pages": {

@@ -22,7 +22,8 @@ from agentic_extractor.evaluation.compare import (
 )
 from agentic_extractor.evaluation.suite import Case, Suite, Thresholds
 from agentic_extractor.files import write_json_atomic
-from agentic_extractor.loading import MissingFile
+from agentic_extractor.forms import load_template
+from agentic_extractor.loading import ConfigError, MissingFile
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
 from agentic_extractor.tracing import span, tracing
 
@@ -123,6 +124,25 @@ class UnknownCases(ValueError):
     """``case_ids`` named cases the suite does not have (a typo would otherwise pass)."""
 
 
+def with_suite_form(suite: Suite, settings: Settings) -> Settings:
+    """``settings`` reading the suite's form (its ``template:``), if it names one: a copy.
+    A profile that names another form itself is a :class:`ConfigError`, never silently
+    overridden either way."""
+    if not suite.template:
+        return settings
+    wanted = load_template(suite.template).id
+    if "template" in settings.pipeline.model_fields_set:
+        chosen = load_template(settings.pipeline.template).id
+        if chosen != wanted:
+            raise ConfigError(
+                f"dataset {suite.name!r} is of the form {wanted!r}, but the profile reads "
+                f"{chosen!r} (pipeline.template): leave pipeline.template out, or use its form"
+            )
+    out = settings.model_copy(deep=True)
+    out.pipeline.template = suite.template
+    return out
+
+
 def run_suite(
     suite: Suite,
     settings: Settings,
@@ -140,6 +160,7 @@ def run_suite(
     ``stop`` ends the run (with :class:`RunStopped`) before the next case or agent; ``progress``
     hears which case is running.
     """
+    settings = with_suite_form(suite, settings)
     known = [c.id for c in suite.cases]
     if unknown := [i for i in case_ids or [] if i not in known]:
         raise UnknownCases(

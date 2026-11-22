@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { RunSummary } from "@/api/types";
@@ -42,6 +43,17 @@ describe("RunsTable", () => {
     run("new", "2026-03-01T00:00:00", null),
     run("mid", "2026-02-01T00:00:00", 0),
   ];
+
+  it("opens the first run ticked as A, compared with the second as B, and can swap them", async () => {
+    const user = userEvent.setup();
+    render(<RunsTable runs={runs} empty="none" />);
+    await user.click(screen.getByRole("checkbox", { name: "Select old to compare" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select new to compare" }));
+    expect(screen.getByText(/compared with/).textContent).toBe("Open old (A, ticked first) compared with new (B).");
+    expect(screen.getByRole("link", { name: "Compare" }).getAttribute("href")).toBe("#/runs/old?vs=new");
+    await user.click(screen.getByRole("button", { name: "Swap A and B" }));
+    expect(screen.getByRole("link", { name: "Compare" }).getAttribute("href")).toBe("#/runs/new?vs=old");
+  });
 
   it("lists the newest run first", () => {
     render(<RunsTable runs={runs} empty="none" />);

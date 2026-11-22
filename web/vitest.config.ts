@@ -25,7 +25,7 @@ export default defineConfig({
     // `npm run coverage` (which `npm run check` runs): the report (coverage/index.html), and a floor
     // just under the current figures, so a change that leaves code untested fails the check.
     coverage: {
-      thresholds: { statements: 95, branches: 89, functions: 93, lines: 96 },
+      thresholds: { statements: 96, branches: 90, functions: 95, lines: 97 },
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
       // *.test-utils.tsx files are a page's test support, kept beside it (src/test/ may not import pages).

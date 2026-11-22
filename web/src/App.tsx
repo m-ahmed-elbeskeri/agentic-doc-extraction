@@ -7,19 +7,20 @@ import { useApi } from "./api/useApi";
 import { Alert } from "./components/Alert";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { PageLoading } from "./components/feedback";
-import { focusPageTitle, TitleFocus, useTitleFocus } from "./components/PageTitle";
 import { Sidebar } from "./components/Sidebar";
+import { focusPageTitle, TitleFocus, useTitleFocus } from "./components/titleFocus";
 import { TokenDialog } from "./components/TokenDialog";
+import { LabelsProvider } from "./hooks/LabelsProvider";
 import { useAddress, useRoute } from "./hooks/useAddress";
 import { FoldersProvider } from "./hooks/useFolders";
-import { LabelsProvider } from "./hooks/useLabels";
 import { useRetry } from "./hooks/useRetry";
 import { DEFAULT_FOLDERS } from "./lib/folders";
 import { cx } from "./lib/format";
-import { go, href, ROUTES } from "./lib/routes";
+import { ROUTES } from "./lib/routes";
 import { readStored, writeStored } from "./lib/storage";
 import { STORAGE_KEYS } from "./lib/storageKeys";
 import { CurrentPage } from "./pages";
+import { createEvaluateStore, EvaluateStoreContext } from "./session/evaluateStore";
 import { createJobs, JobsContext } from "./session/jobs";
 import { createPlaygroundStore, PlaygroundStoreContext } from "./session/playgroundStore";
 
@@ -33,6 +34,7 @@ export function App() {
   // App-level, so they outlive the page that uses them.
   const [jobs] = useState(() => createJobs());
   const [playground] = useState(() => createPlaygroundStore());
+  const [evaluate] = useState(() => createEvaluateStore());
   useEffect(() => {
     jobs.resumeFollowed();
     return () => jobs.dispose();
@@ -54,7 +56,6 @@ export function App() {
     window.scrollTo(0, 0);
   }, [page]);
 
-  const openRun = (name: string | null) => go(name ? href.run(name) : href.runs());
   const title = ROUTES.find((r) => r.id === route.view)?.label ?? "";
 
   return (
@@ -74,28 +75,30 @@ export function App() {
       <Sidebar open={sidebarOpen} onOpen={setSidebar} view={route.view} meta={meta} />
       <JobsContext.Provider value={jobs}>
         <PlaygroundStoreContext.Provider value={playground}>
-          <LabelsProvider template={meta?.template}>
-            <FoldersProvider value={meta?.folders ?? DEFAULT_FOLDERS}>
-              <TitleFocus.Provider value={titleFocus}>
-                <main className="main" ref={main} tabIndex={-1}>
-                  {/* Meta held but failing to reload: the page stays, under the problem. */}
-                  {meta && error && <Alert onRetry={reload}>{metaProblem(failure, error)}</Alert>}
-                  {!meta && (
-                    <PageLoading
-                      crumb={null}
-                      title={title}
-                      error={error && metaProblem(failure, error)}
-                      onRetry={reload}
-                    />
-                  )}
-                  {/* A page that throws shows its error here; any other address tries again. */}
-                  <ErrorBoundary resetKey={address}>
-                    {meta && <CurrentPage meta={meta} route={route} openRun={openRun} />}
-                  </ErrorBoundary>
-                </main>
-              </TitleFocus.Provider>
-            </FoldersProvider>
-          </LabelsProvider>
+          <EvaluateStoreContext.Provider value={evaluate}>
+            <LabelsProvider template={meta?.template}>
+              <FoldersProvider value={meta?.folders ?? DEFAULT_FOLDERS}>
+                <TitleFocus.Provider value={titleFocus}>
+                  <main className="main" ref={main} tabIndex={-1}>
+                    {/* Meta held but failing to reload: the page stays, under the problem. */}
+                    {meta && error && <Alert onRetry={reload}>{metaProblem(failure, error)}</Alert>}
+                    {!meta && (
+                      <PageLoading
+                        crumb={null}
+                        title={title}
+                        error={error && metaProblem(failure, error)}
+                        onRetry={reload}
+                      />
+                    )}
+                    {/* A page that throws shows its error here; any other address tries again. */}
+                    <ErrorBoundary resetKey={address}>
+                      {meta && <CurrentPage meta={meta} route={route} />}
+                    </ErrorBoundary>
+                  </main>
+                </TitleFocus.Provider>
+              </FoldersProvider>
+            </LabelsProvider>
+          </EvaluateStoreContext.Provider>
         </PlaygroundStoreContext.Provider>
       </JobsContext.Provider>
     </div>

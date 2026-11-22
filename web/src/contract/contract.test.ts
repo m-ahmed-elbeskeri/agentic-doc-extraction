@@ -1,89 +1,26 @@
 // @vitest-environment node
 /**
  * The server's JSON (recorded by tests/integration/test_api_contract.py) against api/types.ts. The
- * check is tsc's: each recorded response is assigned to the type the app reads it as, so a field
- * the type requires that the server no longer sends, or sends as another type, fails the
- * type-check. Fields the types do not know are allowed (the assignments are not object literals).
+ * type-check is tsc's, in endpoints.ts: each recorded response is given to the type the app reads
+ * it as, so a field the type requires that the server no longer sends, or sends as another type,
+ * fails it. Fields the types do not know pass there (keys.test.ts catches them). This checks what
+ * JSON cannot carry to tsc (the string unions), and that the table lists every recording.
  * When the API changes: AGX_UPDATE_CONTRACT=1 pytest tests/integration/test_api_contract.py, then
  * npm run check.
  */
+import { readdirSync, readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
-import type {
-  Dataset,
-  DatasetDeleted,
-  DatasetDetail,
-  DatasetInfo,
-  EnvState,
-  EvalResult,
-  ExtractResponse,
-  FieldStatus,
-  JobState,
-  JobStatus,
-  Meta,
-  NewCaseResult,
-  PoolCase,
-  RunCase,
-  RunSummary,
-  Severity,
-  Strategy,
-} from "@/api/types";
+import type { FieldStatus, JobState, Severity, Strategy } from "@/api/types";
 
-import caseAdded from "./case-added.json";
-import dataset from "./dataset.json";
-import datasetCase from "./dataset-case.json";
-import datasetCases from "./dataset-cases.json";
-import datasetDeleted from "./dataset-deleted.json";
-import datasetSaved from "./dataset-saved.json";
-import datasets from "./datasets.json";
-import env from "./env.json";
-import evalRun from "./eval-run.json";
-import evalRunCase from "./eval-run-case.json";
-import evalRuns from "./eval-runs.json";
-import extract from "./extract.json";
-import job from "./job.json";
-import jobAccepted from "./job-accepted.json";
-import jobCancelled from "./job-cancelled.json";
-import meta from "./meta.json";
+import { ENDPOINTS } from "./endpoints";
 
-/** A type as JSON can carry it: TypeScript reads a JSON file's strings as `string` and its arrays
- *  as arrays, so string unions widen to string and tuples to arrays. Every key, its optionality
- *  and its JSON type still count; the unions are checked at run time below. */
-type Json<T> = T extends string
-  ? string
-  : T extends number
-    ? number
-    : T extends boolean
-      ? boolean
-      : T extends null | undefined
-        ? T
-        : T extends readonly (infer Item)[]
-          ? Json<Item>[]
-          : T extends object
-            ? { [K in keyof T]: Json<T[K]> }
-            : T;
-
-const contract = {
-  meta: meta satisfies Json<Meta>,
-  datasets: datasets satisfies Json<DatasetInfo[]>,
-  dataset: dataset satisfies Json<Dataset>,
-  extract: extract satisfies Json<ExtractResponse>,
-  evalRuns: evalRuns satisfies Json<RunSummary[]>,
-  evalRun: evalRun satisfies Json<EvalResult>,
-  evalRunCase: evalRunCase satisfies Json<RunCase>,
-  datasetCase: datasetCase satisfies Json<DatasetDetail>,
-  datasetCases: datasetCases satisfies Json<PoolCase[]>,
-  datasetSaved: datasetSaved satisfies Json<DatasetInfo>,
-  datasetDeleted: datasetDeleted satisfies Json<DatasetDeleted>,
-  caseAdded: caseAdded satisfies Json<NewCaseResult>,
-  env: env satisfies Json<EnvState>,
-  jobAccepted: jobAccepted satisfies Json<JobStatus>,
-  job: job satisfies Json<JobStatus>,
-  jobCancelled: jobCancelled satisfies Json<JobStatus>,
-};
+const recorded = <N extends keyof typeof ENDPOINTS>(name: N): (typeof ENDPOINTS)[N]["recording"] =>
+  ENDPOINTS[name].recording;
 
 /** The recorded jobs: queued and answered (202), polled to the end, and cancelled. */
-const JOBS = [contract.jobAccepted, contract.job, contract.jobCancelled];
+const JOBS = [recorded("job-accepted"), recorded("job"), recorded("job-cancelled")];
 const JOB_STATES: JobState[] = ["queued", "running", "done", "failed", "cancelled"];
 
 const STRATEGIES: Strategy[] = ["auto", "rules", "vlm", "hybrid"];
@@ -101,13 +38,28 @@ function valuesOf(value: unknown, key: string): unknown[] {
 }
 
 describe("API contract", () => {
+  it("lists every recording once, under its file's name", () => {
+    const dir = new URL(".", import.meta.url);
+    // requests.json is the request bodies' schemas (requests.test.ts), not an answer.
+    const files = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "requests.json");
+    expect(Object.keys(ENDPOINTS).sort()).toEqual(files.map((f) => f.slice(0, -".json".length)).sort());
+    for (const [name, entry] of Object.entries(ENDPOINTS))
+      expect(entry.recording, name).toEqual(JSON.parse(readFileSync(new URL(`${name}.json`, dir), "utf8")));
+  });
+
+  it("answers each route with one recording", () => {
+    const routes = Object.values(ENDPOINTS).flatMap((e) => e.routes.map(([method, path]) => `${method} ${path}`));
+    expect(routes.length).toBeGreaterThan(0);
+    expect(routes.filter((r, i) => routes.indexOf(r) !== i)).toEqual([]);
+  });
+
   it("sends only the strategies, severities and field results the types name", () => {
-    const all = Object.values(contract);
+    const all = Object.values(ENDPOINTS).map((e) => e.recording);
     // `strategies` is the meta list; `strategy` the one a profile, report, case or run used.
     const strategies = all.flatMap((body) => [...valuesOf(body, "strategy"), ...valuesOf(body, "strategies").flat()]);
     expect(strategies.filter((s) => s !== undefined).every((s) => STRATEGIES.includes(s as Strategy))).toBe(true);
     expect(valuesOf(all, "severity").every((s) => SEVERITIES.includes(s as Severity))).toBe(true);
-    const statuses = valuesOf([contract.extract.golden, contract.evalRun], "status");
+    const statuses = valuesOf([recorded("extract").golden, recorded("eval-run")], "status");
     expect(statuses.length).toBeGreaterThan(0);
     expect(statuses.every((s) => STATUSES.includes(s as FieldStatus))).toBe(true);
   });
@@ -115,12 +67,12 @@ describe("API contract", () => {
   it("sends only the job states and kinds the types name, and where to poll when queuing one", () => {
     expect(JOBS.every((j) => JOB_STATES.includes(j.status as JobState))).toBe(true);
     expect(JOBS.map((j) => j.kind)).toEqual(["extract", "extract", "eval"]);
-    expect(contract.jobAccepted.status_url).toContain("/api/jobs/");
-    expect(contract.jobCancelled).toMatchObject({ status: "cancelled", stopping: false, name: "<eval-run>" });
+    expect(recorded("job-accepted").status_url).toContain("/api/jobs/");
+    expect(recorded("job-cancelled")).toMatchObject({ status: "cancelled", stopping: false, name: "<eval-run>" });
   });
 
   it("marks the CI baselines among the runs", () => {
-    expect(contract.evalRuns.map((r) => [r.name, r.baseline])).toEqual([
+    expect(recorded("eval-runs").map((r) => [r.name, r.baseline])).toEqual([
       ["<eval-run>", false],
       ["baseline:heldout-rules", true],
       ["baseline:rules", true],

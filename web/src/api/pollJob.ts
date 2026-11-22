@@ -2,6 +2,10 @@ import { apiFetch } from "./auth";
 import { ApiError, isUnreachable, parse, pause, send } from "./http";
 import type { JobStatus } from "./types";
 
+/** How long ago (ms) the server queued the job: its wait plus its run so far. */
+export const jobAgeMs = (job: Pick<JobStatus, "waited_s" | "elapsed_s">): number =>
+  ((job.waited_s || 0) + (job.elapsed_s || 0)) * 1000;
+
 export interface PollOptions {
   /** Give up after this long, cancelling the job so it does not run on unseen. */
   timeoutMs?: number;
@@ -61,7 +65,7 @@ async function follow<R>(
 ): Promise<R> {
   let { job, status } = first;
   // From the job's server-side age, not clock comparison, so a resumed job gets no second full wait.
-  const deadline = Date.now() - ((job.waited_s || 0) + (job.elapsed_s || 0)) * 1000 + timeoutMs;
+  const deadline = Date.now() - jobAgeMs(job) + timeoutMs;
   for (let i = 0; ; i++) {
     onUpdate?.(job);
     switch (job.status) {

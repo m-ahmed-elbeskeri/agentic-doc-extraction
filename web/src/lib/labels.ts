@@ -98,6 +98,10 @@ export const strategyLabel = (s?: string | null): string => (s ? (isStrategy(s) 
 
 export const strategyGroup = (s: Strategy): string => STRATEGY[s].group;
 
+/** A run's strategy name: the one its config records, else the run's own. */
+export const runStrategyLabel = (run: { strategy?: string | null; config?: { strategy?: string | null } | null }) =>
+  strategyLabel(run.config?.strategy ?? run.strategy);
+
 /** Unknown strategies sort last. */
 export const strategyRank = (s?: string | null): number => {
   const i = (STRATEGY_ORDER as string[]).indexOf(s ?? "auto");

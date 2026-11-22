@@ -6,6 +6,7 @@
 import js from "@eslint/js";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
+import reactRefresh from "eslint-plugin-react-refresh";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -40,6 +41,14 @@ export default tseslint.config(
       // One import per module, but for a separate `import type` (the app's convention).
       "no-duplicate-imports": ["error", { allowSeparateTypeImports: true }],
     },
+  },
+  // A .tsx file exports components only, so Vite's hot reload can swap it in place; pure helpers
+  // live in a sibling .ts. Tests and test support are exempt.
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/**/*.test.tsx", "src/**/*.test-utils.tsx", "src/main.tsx"],
+    plugins: { "react-refresh": reactRefresh },
+    rules: { "react-refresh/only-export-components": ["error", { allowConstantExport: true }] },
   },
   // Layers (eslint/layers.js): each relative import is resolved and checked against what its
   // folder may use, however it is spelled. A view never needs to spell "views/" to reach its own

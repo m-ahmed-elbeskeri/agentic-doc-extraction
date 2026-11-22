@@ -42,6 +42,9 @@ describe("App shell", () => {
     expect(screen.queryByRole("complementary", { name: "Sidebar" })).toBeNull();
     expect(localStorage.getItem("agx.sidebar")).toBe("closed");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open sidebar" })); // focus kept
+    // The pages stay reachable from the rail, named in full.
+    const pages = screen.getByRole("navigation", { name: "Pages" });
+    expect(within(pages).getByRole("link", { name: "Runs" }).getAttribute("href")).toBe("#/runs");
     fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
     expect(screen.getByRole("complementary", { name: "Sidebar" })).toBeTruthy();
     expect(localStorage.getItem("agx.sidebar")).toBe("open");

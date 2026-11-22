@@ -7,6 +7,7 @@ import { cx, plural } from "@/lib/format";
 
 import pageStyles from "../runs.module.css";
 import caseStyles from "./case.module.css";
+import type { CaseViewIds } from "./caseViewIds";
 import type { CaseView } from "./caseViews";
 import styles from "./CaseViewTabs.module.css";
 
@@ -20,17 +21,6 @@ export interface SectionOutline {
   wrong: number;
   silent: number;
 }
-
-/** Ids tying the view tabs to the case body they switch; made once by CaseReport, as two components draw them. */
-export interface CaseViewIds {
-  body: string;
-  tab: (v: CaseView) => string;
-}
-
-export const caseViewIds = (base: string): CaseViewIds => ({
-  body: `${base}body`,
-  tab: (v) => `${base}view-${v}`,
-});
 
 export function CaseViewTabs({
   ids,

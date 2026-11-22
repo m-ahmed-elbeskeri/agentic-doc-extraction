@@ -229,14 +229,22 @@ def norm_phone(raw: str, _cfg: NormalizationConfig) -> Normalized:
 _EMAIL = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 
 
+# A domain as one can be: letters, hyphens and dots, ending in a top-level domain.
+_PLAUSIBLE_DOMAIN = re.compile(r"^[a-z-]+(\.[a-z-]+)*\.[a-z]{2,}$")
+
+
 def norm_email(raw: str, cfg: NormalizationConfig) -> Normalized:
+    """An email address. A domain that could be real (``mail.com``, ``live.co.za``) is never
+    changed. One that cannot (a bracket or a digit in it, no top-level domain) is OCR's misread
+    of one: it becomes the known domain it is closest to, if one is close enough. A logged
+    repair either way."""
     text = re.sub(r"\s+", "", raw).strip(".,;:")
     text = text.replace("(at)", "@").replace("[at]", "@").replace("@@", "@")
     repairs: list[str] = []
     if "@" in text:
         local, _, domain = text.rpartition("@")
         domain = domain.lower().strip(".")
-        if domain not in cfg.known_email_domains:
+        if not _PLAUSIBLE_DOMAIN.match(domain) and domain not in cfg.known_email_domains:
             match = difflib.get_close_matches(
                 domain, cfg.known_email_domains, n=1, cutoff=cfg.email_domain_min_similarity
             )
@@ -274,6 +282,23 @@ _STREET_SUFFIXES = [
 ]
 
 
+# Letters a pen or OCR turns into one another; a word one of these apart from a street suffix
+# is that suffix misread.
+_LETTER_LOOK_ALIKE: frozenset[frozenset[str]] = frozenset(
+    frozenset(pair) for pair in ("rt", "tf", "ec", "ao", "il", "nm", "uv", "hb", "nr", "cl")
+)
+
+
+def _one_look_alike(word: str, suffix: str) -> bool:
+    """Whether ``word`` is ``suffix`` with exactly one letter read as its look-alike."""
+    if len(word) != len(suffix):
+        return False
+    differ = [
+        frozenset((a, b)) for a, b in zip(word.lower(), suffix.lower(), strict=True) if a != b
+    ]
+    return len(differ) == 1 and differ[0] in _LETTER_LOOK_ALIKE
+
+
 def norm_address(raw: str, cfg: NormalizationConfig) -> Normalized:
     value = strip_edge_punct(collapse(raw))
     repairs: list[str] = []
@@ -288,15 +313,16 @@ def norm_address(raw: str, cfg: NormalizationConfig) -> Normalized:
         if fixed.isdigit():
             repairs.append(f"house number {first!r} -> {fixed!r}")
             value = f"{fixed} {rest}".strip()
-    # Fuzzy-fix a misread street suffix ("streer" -> "Street").
+    # A street suffix with one letter misread as its look-alike ("streer" -> "Street"); never
+    # one real word for another ("Drove" stays "Drove", though "Grove" is a suffix too).
     words = value.split(" ")
     if len(words) >= 2:
         last = words[-1]
         if last.lower() not in {s.lower() for s in _STREET_SUFFIXES} and len(last) >= 4:
-            match = difflib.get_close_matches(last.title(), _STREET_SUFFIXES, n=1, cutoff=0.8)
+            match = next((s for s in _STREET_SUFFIXES if _one_look_alike(last, s)), None)
             if match:
-                repairs.append(f"street suffix {last!r} -> {match[0]!r}")
-                words[-1] = match[0]
+                repairs.append(f"street suffix {last!r} -> {match!r}")
+                words[-1] = match
                 value = " ".join(words)
     value = smart_title(value) if cfg.title_case_addresses else value
     return Normalized(value, ok=bool(value), repairs=repairs)
@@ -341,24 +367,70 @@ def norm_bool(raw: Any, _cfg: NormalizationConfig) -> Normalized:
 
 
 _DATE_SEP = re.compile(r"[\s/.\-]+")
+MONTHS = {
+    name: number
+    for number, names in enumerate(
+        [
+            ("jan", "january"), ("feb", "february"), ("mar", "march"), ("apr", "april"),
+            ("may",), ("jun", "june"), ("jul", "july"), ("aug", "august"),
+            ("sep", "sept", "september"), ("oct", "october"), ("nov", "november"),
+            ("dec", "december"),
+        ],
+        start=1,
+    )
+    for name in names
+}  # fmt: skip
+_ORDINAL = r"(?:st|nd|rd|th)?"
+_DAY_MONTH_YEAR = re.compile(rf"^(\d{{1,2}}){_ORDINAL}[\s.,-]*([A-Za-z]{{3,9}})\.?[\s.,-]*(\d+)$")
+_MONTH_DAY_YEAR = re.compile(rf"^([A-Za-z]{{3,9}})\.?[\s.,-]*(\d{{1,2}}){_ORDINAL}[\s.,-]+(\d+)$")
+
+
+def _full_year(digits: str) -> int | None:
+    """A written year: four digits as they are; two digits in the most recent century that
+    does not put it in the future (every date on a form is past: ``49`` is 1949); any other
+    length is no year (``198`` is not 2098)."""
+    if len(digits) == 4:
+        return int(digits)
+    if len(digits) == 2:
+        year = 2000 + int(digits)
+        return year if year <= date.today().year else year - 100
+    return None
+
+
+def _named_month(text: str) -> Normalized | None:
+    """``12 Mar 1985``, ``12th March 1985``, ``March 12, 1985``; None if it is not one."""
+    found = _DAY_MONTH_YEAR.match(text)
+    day, month, year = (found.group(1), found.group(2), found.group(3)) if found else ("", "", "")
+    if not found and (found := _MONTH_DAY_YEAR.match(text)):
+        month, day, year = found.group(1), found.group(2), found.group(3)
+    if not found or month.lower() not in MONTHS:
+        return None
+    full = _full_year(year)
+    if full is None:
+        return Normalized(text, ok=False)
+    return _mk_date(full, MONTHS[month.lower()], int(day), [])
 
 
 def norm_date(raw: str, cfg: NormalizationConfig) -> Normalized:
     """Parse a handwritten UK date into ISO-8601.
 
-    Handles ``1/1/1980``, ``01.01.1980``, ``1980-01-01`` and the common OCR failure where
-    each "/" is read as "1" (``11111980`` == ``1/1/1980``).
+    Handles ``1/1/1980``, ``01.01.1980``, ``1980-01-01``, a month by name (``12 Mar 1985``)
+    and the common OCR failure where each "/" is read as "1" (``11111980`` == ``1/1/1980``).
     """
     text = raw.strip()
     iso = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", text)
     if iso:
         return _mk_date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)), [])
+    if (named := _named_month(text)) is not None:
+        return named
     cleaned = "".join(TO_DIGIT.get(c, c) if c.isalpha() else c for c in text)
     repairs = [f"glyph repair {text!r} -> {cleaned!r}"] if cleaned != text else []
     parts = [p for p in _DATE_SEP.split(cleaned) if p]
     if len(parts) == 3 and all(p.isdigit() for p in parts):
-        a, b, c = (int(p) for p in parts)
-        year = c if len(parts[2]) == 4 else (2000 + c if c < 50 else 1900 + c)
+        year = _full_year(parts[2])
+        if year is None:  # a year of three digits, or five: not one a person writes
+            return Normalized(raw, ok=False, repairs=repairs)
+        a, b = int(parts[0]), int(parts[1])
         day, month = (a, b) if cfg.day_first_dates else (b, a)
         return _mk_date(year, month, day, repairs)
     readings: list[Normalized] = []
@@ -429,10 +501,16 @@ NORMALIZERS: dict[str, Callable[[Any, NormalizationConfig], Normalized]] = {
 }
 
 
-def normalize(kind: str, raw: Any, cfg: NormalizationConfig) -> Normalized:
+def normalize(kind: str, raw: Any, cfg: NormalizationConfig, *, ocr: bool = True) -> Normalized:
+    """``raw`` in its kind's canonical form. With ``ocr`` off (a value from a PDF's text layer,
+    which no OCR misread), nothing is repaired: a value that would need it stays as written
+    and is invalid, for a person to look at."""
     if raw is None:
         return Normalized(None)
     func = NORMALIZERS.get(kind, norm_text)
     if kind != "bool" and not isinstance(raw, str):
         raw = str(raw)
-    return func(raw, cfg)
+    result = func(raw, cfg)
+    if not ocr and result.repairs:
+        return Normalized(collapse(raw), ok=False)
+    return result

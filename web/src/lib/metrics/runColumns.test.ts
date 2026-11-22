@@ -52,6 +52,14 @@ describe("run columns", () => {
     expect(metric("caught").value(a)).toBe(0.75);
   });
 
+  it("ranks a run with no mistakes first on Mistakes flagged, still showing 0 / 0", () => {
+    const perfect = run("perfect", [{ f1: 1, errors: 0, errors_flagged: 0, silent_errors: 0 }]);
+    expect(metric("caught").format(perfect)).toBe("0 / 0");
+    expect(metric("caught").value(perfect)).toBe(1);
+    // Higher is better: descending puts the perfect run first, the run without the figure last.
+    expect(sortRuns([a, old, perfect], "caught", true).map((r) => r.name)).toEqual(["perfect", "a", "old"]);
+  });
+
   it("sorts by any column, runs without the figure last", () => {
     const b = run("b", [{ f1: 0.97, silent_errors: 0 }]);
     expect(sortRuns([a, old, b], "silent", true).map((r) => r.name)).toEqual(["a", "b", "old"]);

@@ -293,3 +293,91 @@ describe("runs, jobs and datasets", () => {
     ]);
   });
 });
+
+describe("the requests each call sends", () => {
+  /** Answer every request with `{}`, and read back what each one asked: method, address and body. */
+  function sent() {
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
+      Promise.resolve(new Response("{}", { status: 200 })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return () =>
+      fetchMock.mock.calls.map(([url, init]) => ({
+        method: init?.method ?? "GET",
+        url,
+        body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : init?.body,
+        type: new Headers(init?.headers).get("Content-Type"),
+      }));
+  }
+  const edit = { file: "a b.yaml", name: "A", description: "", critical_fields: ["*.surname"], cases: ["c1"] };
+
+  it("reads the meta, the settings, the datasets and the labelled cases with a plain GET, passing the signal", async () => {
+    const requests = sent();
+    const signal = new AbortController().signal;
+    await api.meta({ signal });
+    await api.env();
+    await api.datasets();
+    await api.datasetCases();
+    expect(requests().map(({ method, url, body }) => [method, url, body])).toEqual([
+      ["GET", "/api/meta", undefined],
+      ["GET", "/api/env", undefined],
+      ["GET", "/api/datasets", undefined],
+      ["GET", "/api/datasets/cases", undefined],
+    ]);
+    expect((vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit).signal).toBe(signal);
+  });
+
+  it("creates a dataset with a POST, and edits one by its file with a PUT, both as JSON", async () => {
+    const requests = sent();
+    await api.createDataset(edit);
+    await api.editDataset("a b.yaml", edit);
+    expect(requests()).toEqual([
+      { method: "POST", url: "/api/datasets", body: edit, type: "application/json" },
+      { method: "PUT", url: "/api/datasets/a%20b.yaml", body: edit, type: "application/json" },
+    ]);
+  });
+
+  it("queues an extraction as a form: the file or sample, the profile, the pipeline and any overrides", async () => {
+    const fetchMock = answers({ id: "j", status: "done", result: {} }, { id: "k", status: "done", result: {} });
+    const file = new File(["%PDF"], "scan.pdf", { type: "application/pdf" });
+    await api.extractJob({ file, profile: "p.yaml", strategy: "hybrid", overrides: { "ocr.dpi": 300 } });
+    await api.extractJob({ sample: "form.pdf", overrides: {} });
+    const forms = fetchMock.mock.calls.map((call: unknown[]) => {
+      const init = call[1] as RequestInit;
+      expect([call[0], init.method]).toEqual(["/api/jobs", "POST"]);
+      return [...(init.body as FormData).entries()].map(([key, value]) =>
+        value instanceof File ? [key, value.name] : [key, value],
+      );
+    });
+    expect(forms).toEqual([
+      [
+        ["file", "scan.pdf"],
+        ["profile", "p.yaml"],
+        ["strategy", "hybrid"],
+        ["overrides", '{"ocr.dpi":300}'],
+      ],
+      [["sample", "form.pdf"]], // no empty overrides
+    ]);
+  });
+
+  it("deletes a dataset by its file, with no body", async () => {
+    const requests = sent();
+    await api.deleteDataset("a/b.yaml");
+    expect(requests()).toEqual([{ method: "DELETE", url: "/api/datasets/a%2Fb.yaml", body: undefined, type: null }]);
+  });
+
+  it("sets a setting by its name, sending only its value and whether to keep it; null clears it", async () => {
+    const requests = sent();
+    await api.setEnv({ name: "OPENAI API/KEY", value: "sk-1", persist: true });
+    await api.setEnv({ name: "X", value: null, persist: false });
+    expect(requests()).toEqual([
+      {
+        method: "PUT",
+        url: "/api/env/OPENAI%20API%2FKEY",
+        body: { value: "sk-1", persist: true },
+        type: "application/json",
+      },
+      { method: "PUT", url: "/api/env/X", body: { value: null, persist: false }, type: "application/json" },
+    ]);
+  });
+});

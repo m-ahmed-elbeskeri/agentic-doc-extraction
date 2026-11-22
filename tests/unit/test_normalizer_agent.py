@@ -82,3 +82,49 @@ def test_a_name_whose_letters_change_is_a_repair_that_lowers_confidence() -> Non
     assert cand.value == "Doe" and cand.raw == "D0e"
     assert cand.repairs == 1 and cand.confidence < 0.9
     assert any("'0' read as 'O'" in note for note in cand.notes)
+
+
+def test_a_repaired_name_email_or_address_is_flagged_for_a_person_not_a_model() -> None:
+    """However sure the repair, identity data is never rewritten silently: VALUE_REPAIRED,
+    not reviewable (no model is asked, so no model's question changes), on every later run too."""
+    from agentic_extractor.agents.normalizer import NormalizationAgent
+    from agentic_extractor.core.records import IssueCode
+    from tests.conftest import make_state
+
+    state = make_state(
+        {
+            "donor_details.surname": ("D0e", "name"),
+            "trustee_details[0].email_address": ("j.doe@gmai1.com", "email"),
+            "donor_details.permanent_residential_address": ("1 Station Raad", "address"),
+            "trustee_details[0].telephone_number": ("0I234567891", "phone"),
+        },
+        conf=0.99,
+    )
+    NormalizationAgent()(state)
+    NormalizationAgent()(state)  # again, as after a review round: the flags stay
+    repaired = [i for i in state.issues if i.code == IssueCode.VALUE_REPAIRED]
+    assert sorted(str(i.path) for i in repaired) == [
+        "donor_details.permanent_residential_address",
+        "donor_details.surname",
+        "trustee_details[0].email_address",
+    ]
+    assert not any(i.reviewable for i in repaired)
+    assert state.candidates["donor_details.surname"].confidence > 0.75  # above the review bar
+
+
+def test_a_value_from_the_text_layer_is_not_repaired() -> None:
+    from agentic_extractor.agents.normalizer import NormalizationAgent
+    from agentic_extractor.core.records import BBox, IssueCode
+    from tests.conftest import make_state
+
+    state = make_state(
+        {"donor_details.surname": ("D0e", "name")},
+        pages=1,
+        boxes={"donor_details.surname": BBox(0.1, 0.1, 0.2, 0.12)},
+        source="rules_extractor",
+    )
+    state.pages[0].has_text_layer = True
+    NormalizationAgent()(state)
+    cand = state.candidates["donor_details.surname"]
+    assert cand.value == "D0e" and cand.repairs == 0
+    assert {i.code for i in state.issues} == {IssueCode.INVALID_FORMAT}

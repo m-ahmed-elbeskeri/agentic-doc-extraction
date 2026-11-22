@@ -1,13 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "@/api/client";
 import * as queries from "@/api/queries";
+import type { NewCaseResult } from "@/api/types";
 import { createPlaygroundStore, PlaygroundStoreContext } from "@/session/playgroundStore";
 import { makeDatasetInfo, makeExtract } from "@/test/fixtures";
 
-import { SaveCase, suggestCaseId } from "./SaveCase";
+import { suggestCaseId } from "./caseId";
+import { SaveCase } from "./SaveCase";
 
 const DATASETS = [
   makeDatasetInfo({ file: "suite.yaml", name: "Golden set", default: true }),
@@ -65,6 +67,25 @@ describe("SaveCase", () => {
     });
     expect(invalidate).toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toMatch(/golden\/donor-2\.golden\.json/);
+  });
+
+  it("keeps a save that finishes after the page was left, so coming back shows it (no second save)", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
+    let answer!: (r: NewCaseResult) => void;
+    const add = vi.spyOn(api, "addCase").mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const store = createPlaygroundStore();
+    const first = render(saveCase(store));
+    await user.click(screen.getByRole("button", { name: "Save as a labelled case" }));
+    await screen.findByRole("option", { name: /Golden set/ });
+    await user.click(screen.getByRole("button", { name: "Save case" }));
+    first.unmount(); // another tab, mid-request
+    await act(async () =>
+      answer({ case_id: "donor-form-2", golden: "golden/x.golden.json", input: "x.pdf", dataset_file: "suite.yaml" }),
+    );
+    render(saveCase(store));
+    expect(screen.getByRole("link", { name: "Open the case in Datasets" })).toBeTruthy();
+    expect(add).toHaveBeenCalledTimes(1);
   });
 
   it("keeps what was typed, and that it was saved, when the page is left and shown again", async () => {

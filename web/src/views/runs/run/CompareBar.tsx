@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import type { EvalResult, RunSummary } from "@/api/types";
 import { useHashParams } from "@/hooks/useAddress";
 import { cx, fmtDate } from "@/lib/format";
-import { runTitle, strategyLabel } from "@/lib/labels";
+import { runStrategyLabel, runTitle, strategyLabel } from "@/lib/labels";
 import { go, href } from "@/lib/routes";
 import { verdictOf } from "@/lib/verdict";
 
@@ -38,7 +38,7 @@ export function CompareBar({
       case: params.get("case") ?? shownCase,
     });
   const choose = (other: string) => go(to(name, other || null));
-  const method = strategyLabel(run.config?.strategy ?? run.strategy);
+  const method = runStrategyLabel(run);
 
   return (
     <>
@@ -47,6 +47,8 @@ export function CompareBar({
           <span className="muted">Compare with</span>
           <select value={vs ?? ""} onChange={(e) => choose(e.target.value)}>
             <option value="">no other run</option>
+            {/* A run compared with that the list lacks (older, or a typed address) is still the choice. */}
+            {vs && !runs.some((r) => r.name === vs) && <option value={vs}>{compare ? runTitle(compare) : vs}</option>}
             {(["Runs", "Baselines"] as const).map((group) => {
               const items = runs.filter((r) => r.name !== name && (group === "Baselines") === r.baseline);
               return items.length ? (

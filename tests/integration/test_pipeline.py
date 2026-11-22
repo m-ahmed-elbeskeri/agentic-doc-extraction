@@ -433,3 +433,11 @@ def test_an_eval_of_an_auto_run_that_fell_back_is_gated_as_what_ran(
     [case] = result.cases
     assert result.strategy == "hybrid" and case.strategy == "rules" and case.gate == "rules"
     assert not case.passed and any("fell back to rules" in f for f in case.failures)
+
+
+def test_running_no_agents_is_no_error() -> None:
+    from agentic_extractor.pipeline import _run_in_order
+    from tests.conftest import make_state
+
+    state = make_state()
+    assert _run_in_order(state, []) == len(state.messages)

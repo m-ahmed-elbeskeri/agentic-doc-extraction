@@ -4,8 +4,7 @@ import { activate } from "@/lib/a11y";
 import { cx } from "@/lib/format";
 
 import styles from "./Dropzone.module.css";
-
-export const isPdf = (f: File): boolean => f.type === "application/pdf" || (!f.type && /\.pdf$/i.test(f.name));
+import { isPdf } from "./pdf";
 
 export function Dropzone({ onFile, file }: { onFile: (f: File) => void; file: File | null }) {
   const [over, setOver] = useState(false);

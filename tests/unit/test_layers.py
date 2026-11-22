@@ -32,7 +32,7 @@ LAYERS: list[list[str]] = [
     ["forms"],
     ["ocr_engines", "vlm", "registries"],
     ["agents"],
-    ["metrics", "pipeline"],
+    ["metrics", "run_report", "pipeline"],
     ["evaluation"],
     ["mistakes", "server", "cli", "__init__", "__main__"],
 ]

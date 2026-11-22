@@ -43,6 +43,8 @@ export interface PlaygroundStore {
   markOpened: (runId: string) => void;
   caseForm: (runId: string) => CaseForm | null;
   keepCaseForm: (runId: string, form: CaseForm) => void;
+  /** Record a save into the kept form, so it survives the page unmounting mid-request. */
+  markCaseSaved: (runId: string, saved: NewCaseResult) => void;
   /** With nothing kept (a new tab), the URL's own. */
   writtenJob: () => string | null;
   markWritten: (job: string) => void;
@@ -73,6 +75,10 @@ export function createPlaygroundStore(): PlaygroundStore {
     caseForm: (runId) => (form?.runId === runId ? form.form : null),
     keepCaseForm: (runId, next) => {
       form = { runId, form: next };
+    },
+    markCaseSaved: (runId, saved) => {
+      const kept = form?.runId === runId ? form.form : { picked: null, caseId: "", description: "" };
+      form = { runId, form: { ...kept, open: false, saved } };
     },
     writtenJob: () => written,
     markWritten: (job) => {

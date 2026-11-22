@@ -8,7 +8,7 @@ export function TraceLinkView({ url }: { url?: string | null }) {
 }
 
 /** A figure a run did not record (it predates the metric). */
-export const NA = (
+export const NotRecorded = () => (
   <span className="null" title="Not recorded: this run predates the metric">
     —
   </span>

@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { FieldResult } from "@/api/types";
@@ -45,5 +46,50 @@ describe("CasePageRow", () => {
     expect(screen.getByText(/Confidence 0.81, not in output/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button"));
     expect(onFocus).toHaveBeenCalledWith("donor_details.surname");
+  });
+
+  it("is focused from the keyboard too, and says when it is the one selected", async () => {
+    const onFocus = vi.fn();
+    row({ onFocus, selected: true });
+    const button = screen.getByRole("button");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button.className).toContain("is-selected");
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard(" ");
+    expect(onFocus).toHaveBeenCalledTimes(2);
+    expect(onFocus).toHaveBeenCalledWith("donor_details.surname");
+    cleanup();
+    row();
+    expect(screen.getByRole("button").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shows the expected value for a mistake no check looked at, with neither flag", () => {
+    row();
+    expect(screen.getByText(/^Expected/).textContent).toBe("Expected Smith");
+  });
+
+  it("says a field has no label, with no expected value to show", () => {
+    row({ truth: undefined });
+    expect(screen.getByText("no label")).toBeTruthy();
+    expect(screen.queryByText(/^Expected/)).toBeNull();
+    expect(screen.getByText(/^Smyth/)).toBeTruthy();
+  });
+
+  it("shows no expected value for a field read right", () => {
+    row({ truth: { ...truth, status: "correct", expected: "Smyth" } });
+    expect(screen.queryByText(/^Expected/)).toBeNull();
+    expect(screen.getByText("Confidence 0.81")).toBeTruthy();
+  });
+
+  it("says nothing was read for a missing field, with no confidence", () => {
+    row({ field: { ...field, missing: true, value: null }, truth: { ...truth, status: "missing", predicted: null } });
+    expect(screen.getByText("missing: nothing read")).toBeTruthy();
+    expect(screen.queryByText(/^Confidence/)).toBeNull();
+  });
+
+  it("says a value read but kept out of the output was not in it", () => {
+    row({ truth: { ...truth, status: "missing", predicted: null } });
+    expect(screen.getByText(/^read/).textContent).toBe("read Smyth but not in output");
   });
 });

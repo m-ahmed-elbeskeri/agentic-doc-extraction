@@ -1,7 +1,7 @@
 import type { Issue } from "@/api/types";
 import { Empty } from "@/components/feedback";
 import { useLabels } from "@/hooks/useLabels";
-import { bySeverity } from "@/lib/fields";
+import { bySeverity, issueKey } from "@/lib/fields";
 import { cx, plural } from "@/lib/format";
 import { keyed } from "@/lib/lists";
 
@@ -56,14 +56,12 @@ export function IssueList({
                 )}
                 <span className="muted small">{list.length > 1 ? plural(list.length, "check") : top.code}</span>
               </div>
-              {keyed(open ? list : list.slice(0, 1), (issue) => `${issue.code}:${issue.message}`).map(
-                ([key, issue]) => (
-                  <div key={key} className="small muted">
-                    {list.length > 1 && open && <span className="mono">{issue.code}: </span>}
-                    {issue.message}
-                  </div>
-                ),
-              )}
+              {keyed(open ? list : list.slice(0, 1), issueKey).map(([key, issue]) => (
+                <div key={key} className="small muted">
+                  {list.length > 1 && open && <span className="mono">{issue.code}: </span>}
+                  {issue.message}
+                </div>
+              ))}
               {open && (
                 <button type="button" className="link" onClick={() => onOpen(path)}>
                   Open field

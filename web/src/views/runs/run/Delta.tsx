@@ -1,5 +1,5 @@
 /** How a figure changed against B: a signed difference, a cost ratio or a time ratio. */
-import { createContext, useContext } from "react";
+import { useContext } from "react";
 
 import { cx, secs, usd } from "@/lib/format";
 import type { Totals } from "@/lib/metrics/figures";
@@ -7,15 +7,11 @@ import type { Metric } from "@/lib/metrics/metric";
 
 import type { CaseMetric } from "./caseColumns";
 import styles from "./Delta.module.css";
+import { DeltaOnly, POINTS } from "./deltaOptions";
 
 type Dir = Metric<unknown>["better"];
 
 const B = "B";
-
-export const POINTS = { unit: " pts", better: "up" as Dir, scale: 100 };
-
-// Case-by-case table: cells show only the change, with B's figure in the tooltip.
-export const DeltaOnly = createContext(false);
 
 /** Change against the compared run: green when better, red when worse, muted when equal. */
 export function Change({

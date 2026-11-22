@@ -9,7 +9,8 @@ import { totals, worstCases } from "@/lib/metrics/figures";
 import type { GateCheck } from "../gates/gates";
 import { gateChecks, thresholdsOf } from "../gates/gates";
 import { costPer1000 } from "./caseColumns";
-import { Change, CostChange, POINTS, TimeChange } from "./Delta";
+import { Change, CostChange, TimeChange } from "./Delta";
+import { POINTS } from "./deltaOptions";
 import styles from "./SummaryTiles.module.css";
 
 const fails = (evalCase: EvalCase, figure: GateCheck["name"]) =>
@@ -116,7 +117,7 @@ export function SummaryTiles({
                   unit=""
                   better="down"
                   digits={0}
-                  show={totalsB?.silent != null ? String(totalsB.silent) : undefined}
+                  show={totalsB && totalsB.silent !== null ? String(totalsB.silent) : undefined}
                 />
               </>
             ),
@@ -134,7 +135,7 @@ export function SummaryTiles({
                 before={totalsB?.review}
                 {...POINTS}
                 digits={0}
-                show={totalsB?.review != null ? pct(totalsB.review, 0) : undefined}
+                show={totalsB && totalsB.review !== null ? pct(totalsB.review, 0) : undefined}
               />
             ),
           },

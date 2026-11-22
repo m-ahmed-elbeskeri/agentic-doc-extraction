@@ -222,3 +222,30 @@ describe("queries", () => {
     expect(load).toHaveBeenCalledTimes(3); // the case report of r, not the run named "r:2"
   });
 });
+
+describe("apiCache, a dropped request", () => {
+  it("tells the views it is no longer fetching", () => {
+    const pending = deferred<string>();
+    const listener = vi.fn();
+    subscribeKey("dataset:x.yaml", listener, () => pending.promise); // on screen, loading
+    expect(readKey("dataset:x.yaml").fetching).toBe(true);
+    listener.mockClear();
+    forget("dataset:x.yaml"); // deleted on the server while it loaded
+    expect(readKey("dataset:x.yaml").fetching).toBe(false);
+    expect(listener).toHaveBeenCalled(); // not left showing a spinner until something else changes
+  });
+});
+
+describe("apiCache, invalidateAll", () => {
+  it("reloads every key shown but the ones excepted", async () => {
+    const env = vi.fn(() => Promise.resolve("env"));
+    const runs = vi.fn(() => Promise.resolve("runs"));
+    subscribeKey("env", () => {}, env);
+    subscribeKey("runs", () => {}, runs);
+    await settle();
+    invalidateAll({ except: ["env"] });
+    await settle();
+    expect(env).toHaveBeenCalledTimes(1);
+    expect(runs).toHaveBeenCalledTimes(2);
+  });
+});

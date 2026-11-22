@@ -1,53 +1,19 @@
 // @vitest-environment node
 /**
- * The recorded answers against api/types.ts, key by key, at run time. contract.test.ts has tsc
+ * The recorded answers against api/types.ts, key by key, at run time. endpoints.ts has tsc
  * check that every key a type requires is there; this checks the other way round, which tsc
  * cannot (a JSON file may carry keys its type does not name): every key the server sends is one
  * the type knows, so a renamed field is caught, and every optional key turns up in at least one
- * recording, unless it is one only older saved runs lack (OLD_RUNS_ONLY). The types are read with
- * the TypeScript compiler, so there is no second list of keys to keep up to date.
+ * recording, unless it is one only older saved runs lack (OLD_RUNS_ONLY). The recordings and their
+ * types are contract/endpoints.ts's ENDPOINTS, the types read from it with the TypeScript compiler,
+ * so there is no second list of recordings or keys to keep up to date.
  */
 import path from "node:path";
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import caseAdded from "./case-added.json";
-import dataset from "./dataset.json";
-import datasetCase from "./dataset-case.json";
-import datasetCases from "./dataset-cases.json";
-import datasetDeleted from "./dataset-deleted.json";
-import datasetSaved from "./dataset-saved.json";
-import datasets from "./datasets.json";
-import env from "./env.json";
-import evalRun from "./eval-run.json";
-import evalRunCase from "./eval-run-case.json";
-import evalRuns from "./eval-runs.json";
-import extract from "./extract.json";
-import job from "./job.json";
-import jobAccepted from "./job-accepted.json";
-import jobCancelled from "./job-cancelled.json";
-import meta from "./meta.json";
-
-/** Each recording, and the type the app reads it as (an array of it for a list). */
-const RECORDED: [string, unknown, string][] = [
-  ["meta", meta, "Meta"],
-  ["datasets", datasets, "DatasetInfo[]"],
-  ["dataset", dataset, "Dataset"],
-  ["dataset-case", datasetCase, "DatasetDetail"],
-  ["dataset-cases", datasetCases, "PoolCase[]"],
-  ["dataset-saved", datasetSaved, "DatasetInfo"],
-  ["dataset-deleted", datasetDeleted, "DatasetDeleted"],
-  ["case-added", caseAdded, "NewCaseResult"],
-  ["env", env, "EnvState"],
-  ["extract", extract, "ExtractResponse"],
-  ["eval-runs", evalRuns, "RunSummary[]"],
-  ["eval-run", evalRun, "EvalResult"],
-  ["eval-run-case", evalRunCase, "RunCase"],
-  ["job-accepted", jobAccepted, "JobStatus"],
-  ["job", job, "JobStatus"],
-  ["job-cancelled", jobCancelled, "JobStatus"],
-];
+import { ENDPOINTS } from "./endpoints";
 
 /** Optional because older saved runs, or jobs in other states, lack them; the current recordings
  *  do not show them. Anything else optional and never sent is a key the server renamed or dropped. */
@@ -73,14 +39,27 @@ const OLD_RUNS_ONLY = new Set([
   "RunConfig.overrides",
 ]);
 
-const file = path.join(process.cwd(), "src", "api", "types.ts");
-const program = ts.createProgram([file], { strict: true, target: ts.ScriptTarget.ES2022 });
+// endpoints.ts compiled with the app's own options (its "@/" paths, JSON imports): each entry's type
+// is the `T` of its `Endpoint<T>`, read off the phantom `type` property.
+const root = process.cwd();
+const file = path.join(root, "src", "contract", "endpoints.ts");
+const config = ts.readConfigFile(path.join(root, "tsconfig.json"), (f) => ts.sys.readFile(f));
+const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
+const program = ts.createProgram([file], options);
 const checker = program.getTypeChecker();
 const source = program.getSourceFile(file);
-if (!source) throw new Error("no api/types.ts");
-const exported = new Map<string, ts.Type>();
-for (const sym of checker.getExportsOfModule(checker.getSymbolAtLocation(source)!))
-  exported.set(sym.name, checker.getDeclaredTypeOfSymbol(sym));
+if (!source) throw new Error("no contract/endpoints.ts");
+const table = checker.getExportsOfModule(checker.getSymbolAtLocation(source)!).find((s) => s.name === "ENDPOINTS");
+if (!table) throw new Error("contract/endpoints.ts exports no ENDPOINTS");
+/** Each entry's name and the type the app reads its recording as. */
+const typed = checker
+  .getTypeOfSymbol(table)
+  .getProperties()
+  .map((entry): [string, ts.Type] => {
+    const phantom = checker.getTypeOfSymbol(entry).getProperty("type");
+    if (!phantom) throw new Error(`ENDPOINTS["${entry.name}"] is not an Endpoint<T>`);
+    return [entry.name, checker.getNonNullableType(checker.getTypeOfSymbol(phantom))];
+  });
 
 /** "Owner.prop" for a property: its interface's name, or the path to an inline object type. */
 const keyName = (owner: string, prop: string) => `${owner}.${prop}`;
@@ -129,22 +108,23 @@ function walk(value: unknown, t: ts.Type, owner: string, where: string, out: Fin
   }
 }
 
-function typeOf(name: string): ts.Type {
-  const t = exported.get(name);
-  if (!t) throw new Error(`no type ${name} in api/types.ts`);
-  return t;
-}
-
 const findings: Findings = { unknown: [], optional: new Map() };
-for (const [name, value, type] of RECORDED) {
-  const one = typeOf(type.replace("[]", ""));
-  // A list: each item against the item type.
-  if (type.endsWith("[]") && Array.isArray(value))
-    value.forEach((v, i) => walk(v, one, type.slice(0, -2), `${name}[${i}]`, findings));
-  else walk(value, one, type, name, findings);
+const recordings: Record<string, unknown> = Object.fromEntries(
+  Object.entries(ENDPOINTS).map(([name, entry]) => [name, entry.recording]),
+);
+for (const [name, t] of typed) {
+  // A list's items are named for the item type.
+  const item = checker.isArrayType(t) ? checker.getTypeArguments(t as ts.TypeReference)[0] : undefined;
+  walk(recordings[name], t, checker.typeToString(item ?? t), name, findings);
 }
 
 describe("recorded keys", () => {
+  it("are read for every entry of the table, each as an object type the compiler resolved", () => {
+    expect(typed.map(([name]) => name)).toEqual(Object.keys(ENDPOINTS));
+    // An unresolved type (any, unknown) would let every key through unchecked.
+    expect(typed.filter(([, t]) => !objectMembers(t).length).map(([name]) => name)).toEqual([]);
+  });
+
   it("are all known to the type the app reads them as", () => {
     expect(findings.unknown).toEqual([]);
   });

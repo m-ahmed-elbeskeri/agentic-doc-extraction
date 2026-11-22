@@ -27,14 +27,14 @@ export function useDataset(): DatasetChoice {
   const loaded = useApi(queries.datasets());
   const list = listOf(loaded);
   const error = loaded.error;
-  const [chosen, setChosen] = useState<string | null>(remembered);
-  const wanted = useHashParams().get(DATASET_FILE) ?? chosen;
+  // The choice lives in the URL, pushed so Back returns to the previous dataset (as the runs
+  // filter does); with none there, the one this browser remembered when the page opened.
+  const [fallback] = useState<string | null>(remembered);
+  const wanted = useHashParams().get(DATASET_FILE) ?? fallback;
   const file = list && wanted && list.some((d) => d.file === wanted) ? wanted : defaultDataset(list);
 
   const choose = (next: string) => {
-    setChosen(next);
-    // The default needs no key; if storage is blocked, the URL still holds the choice.
-    writeParams({ [DATASET_FILE]: list?.find((d) => d.file === next)?.default ? null : next });
+    writeParams({ [DATASET_FILE]: next }, true);
     writeStored(KEY, next);
   };
   return { list, file, error, choose };

@@ -7,7 +7,8 @@ import type { DatasetInfo, PoolCase } from "@/api/types";
 import { go } from "@/lib/routes";
 import { makeDataset, makeDatasetInfo } from "@/test/fixtures";
 
-import { DatasetForm, slug } from "./DatasetForm";
+import { DatasetForm } from "./DatasetForm";
+import { slug } from "./datasetSlug";
 
 beforeEach(() => history.replaceState(null, "", "/#/datasets/new"));
 
