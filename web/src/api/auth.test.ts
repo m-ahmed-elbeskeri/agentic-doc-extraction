@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiToken, REFUSED, resumeSession, setApiToken, setTokenPrompt } from "./auth";
+import { REFUSED, resumeSession, setApiToken, setTokenPrompt } from "./auth";
 import { api } from "./client";
 
 beforeEach(() => {
@@ -13,6 +13,8 @@ const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: status === 401 ? { "WWW-Authenticate": "Bearer" } : {} }),
   );
 const refused = () => json({ detail: "this server needs its API token" }, 401);
+/** The token kept for the next page load; setApiToken writes it through, so it is the one in memory too. */
+const kept = () => sessionStorage.getItem("agx.token");
 const urlOf = (call: unknown[] | undefined) => String(call?.[0]);
 const sentToken = (call: unknown[] | undefined) =>
   new Headers((call?.[1] as RequestInit | undefined)?.headers).get("Authorization");
@@ -69,7 +71,7 @@ describe("the API token", () => {
     const [a, b] = await both;
     expect([a?.status, b?.status]).toEqual(["rejected", "rejected"]);
     expect(a).toMatchObject({ reason: { status: 401 } });
-    expect(apiToken()).toBeNull();
+    expect(kept()).toBeNull();
   });
 
   it("keeps a token only once the server accepts it, and asks again, saying so, when it refuses", async () => {
@@ -78,12 +80,12 @@ describe("the API token", () => {
     const answers = ["wrong", "s3cret"];
     setTokenPrompt(async (reason) => {
       asked.push(reason);
-      expect(apiToken()).toBeNull(); // the wrong one was never kept
+      expect(kept()).toBeNull(); // the wrong one was never kept
       return answers.shift() ?? null;
     });
     await expect(api.datasets()).resolves.toEqual([]);
     expect(asked).toEqual(["this server needs its API token", REFUSED]);
-    expect(apiToken()).toBe("s3cret");
+    expect(kept()).toBe("s3cret");
     expect(sessionStorage.getItem("agx.token")).toBe("s3cret");
     expect(fetchMock.mock.calls.map(urlOf)).toEqual(["/api/datasets", "/api/session", "/api/session", "/api/datasets"]);
   });
@@ -116,9 +118,9 @@ describe("the API token", () => {
     server();
     setApiToken("old");
     await resumeSession();
-    expect(apiToken()).toBeNull();
+    expect(kept()).toBeNull();
     setApiToken("s3cret");
     await resumeSession();
-    expect(apiToken()).toBe("s3cret");
+    expect(kept()).toBe("s3cret");
   });
 });

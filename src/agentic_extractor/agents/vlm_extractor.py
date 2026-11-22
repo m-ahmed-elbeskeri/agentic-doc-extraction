@@ -14,17 +14,16 @@ from string import Template
 
 from agentic_extractor.agents.base import Agent
 from agentic_extractor.agents.model_io import Prices, kind_for, prompt, record_usage
+from agentic_extractor.core.confidence import VLM_DEFAULT_CONFIDENCE
 from agentic_extractor.core.paths import flatten
 from agentic_extractor.core.records import FieldCandidate, IssueCode, Severity
-from agentic_extractor.core.schema import section_schema, to_llm_schema
+from agentic_extractor.core.schema import blank_to_none, section_schema, to_llm_schema
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.core.template import FormTemplate, VlmGroup
 from agentic_extractor.reading import marks
 from agentic_extractor.tracing import in_current_context
 from agentic_extractor.vlm import VlmClient, VlmError, VlmImage, VlmRequest, VlmResponse
 from agentic_extractor.vlm.base import prompt_hash
-
-VLM_DEFAULT_CONFIDENCE = 0.9
 
 
 class VlmExtractionAgent(Agent):
@@ -62,7 +61,7 @@ class VlmExtractionAgent(Agent):
             # Provenance: which model read the value, from which pages (no box: a model reads
             # the whole page images, so there is no one place on a page to point at).
             note = f"read by {response.model} from {_pages_text(pages)}"
-            payload = response.data.get(group.key)
+            payload = blank_to_none(response.data.get(group.key))
             for path, value in flatten({group.key: payload}):
                 if value is None or path == group.key:
                     continue

@@ -1,0 +1,26 @@
+/** A gate's limits in words, shared by the run pages and the dataset page. */
+import type { CaseThresholds } from "@/api/types";
+
+import { pct } from "./format";
+
+/** The limits in a few words ("F1 ≥ 95%, critical ≥ 100%, silent ≤ 0"), and in full. */
+export function gateWords(t: CaseThresholds): { short: string; full: string } {
+  const silent = t.max_silent_errors === null ? null : t.max_silent_errors;
+  return {
+    short: [
+      `F1 ≥ ${pct(t.min_f1, 0)}`,
+      `critical ≥ ${pct(t.min_critical_accuracy, 0)}`,
+      ...(t.min_not_flagged === undefined ? [] : [`not flagged ≥ ${pct(t.min_not_flagged, 0)}`]),
+      ...(silent === null ? [] : [`silent ≤ ${silent}`]),
+    ].join(", "),
+    full: [
+      `F1 at least ${pct(t.min_f1, 0)}`,
+      `critical fields at least ${pct(t.min_critical_accuracy, 0)}`,
+      ...(t.require_schema_valid ? ["output schema-valid"] : []),
+      ...(t.min_not_flagged === undefined
+        ? []
+        : [`at least ${pct(t.min_not_flagged, 0)} of fields not flagged for review`]),
+      ...(silent === null ? [] : [`at most ${silent} silent ${silent === 1 ? "error" : "errors"}`]),
+    ].join(", "),
+  };
+}

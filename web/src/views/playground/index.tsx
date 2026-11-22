@@ -10,7 +10,7 @@ import { cx, plural, secs } from "@/lib/format";
 import { profileOf } from "@/lib/lookups";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 
-import { contextOf, INITIAL_VIEW, locate, openOn } from "./panelState";
+import { contextOf, INITIAL_VIEW, locate, openOn, turnTo } from "./panelState";
 import { PipelineDiagram } from "./pipeline/PipelineDiagram";
 import type { AgentId } from "./pipeline/pipelineGraph";
 import styles from "./playground.module.css";
@@ -29,8 +29,9 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
   useResultAddress(extraction);
   const { result } = extraction.task;
 
-  // A result not yet opened opens on its first page. Adjusted while rendering: a new result must
-  // reset panels the user changed, which no value derived from props could do.
+  // A result that has not been opened yet opens on its first page. A new result has to reset panel
+  // choices the user made, which no value derived from props can do, so the reset happens during
+  // render (adjusting state when a prop changes; see RunsTable).
   const [openedFor, setOpenedFor] = useState(() => store.openedRun());
   if (result && result.run_id !== openedFor) {
     setOpenedFor(result.run_id);
@@ -59,7 +60,7 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
     setView((v) => locate(v, fieldsWithGaps, path, opts.keepTab));
     if (path && opts.reveal) reveal();
   };
-  const setPage = (page: number) => setView((v) => ({ ...v, page, openNote: null }));
+  const setPage = (page: number) => setView((v) => turnTo(v, page));
   const { page } = view;
   const planOf = (file: string | null | undefined) => profileOf(meta, file)?.plan;
 

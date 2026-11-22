@@ -89,3 +89,27 @@ def test_a_run_with_tracing_off_exports_nothing(settings: Settings, small_pdf: A
     result = ExtractionPipeline(settings).run(small_pdf)
     assert _EXPORTER.get_finished_spans() == ()
     assert result.report()["trace"]["id"] is None
+
+
+def test_an_enabled_destination_builds_an_otlp_provider_once() -> None:
+    """The real provider path: an OTLP exporter for the endpoint, headers expanded from the
+    environment, one provider per destination (nothing is sent: no span is ended)."""
+    from opentelemetry.sdk.trace import TracerProvider
+
+    from agentic_extractor import tracing as tracing_module
+
+    cfg = TracingConfig(
+        enabled=True,
+        endpoint="http://127.0.0.1:9/v1/traces",
+        headers={"authorization": "Bearer ${AGX_TEST_TRACE_KEY}"},
+        console=True,
+    )
+    provider = tracing_module._provider_for(cfg)
+    try:
+        assert isinstance(provider, TracerProvider)
+        assert tracing_module._provider_for(cfg) is provider  # built once per destination
+        assert tracing_module._provider_for(TracingConfig(enabled=False)) is None
+    finally:
+        if provider is not None:
+            provider.shutdown()
+        tracing_module._providers.pop(tracing_module._key(cfg), None)

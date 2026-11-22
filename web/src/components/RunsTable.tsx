@@ -15,24 +15,44 @@ import { NotRecorded } from "./RunMarks";
 import styles from "./RunsTable.module.css";
 import { SafeButton } from "./SafeButton";
 import { VerdictTag } from "./Tag";
-import { Th } from "./Tip";
+import type { ColumnNote } from "./Tip";
+import { ColumnGuide, Th } from "./Tip";
 
 export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null; empty: string; compact?: boolean }) {
   const folders = useFolders();
   const anyModel = (runs ?? []).some((r) => r.config?.model);
   const [picked, setPicked] = useState<string[]>([]);
-  // Adjusted while rendering (React's "state from changed props"): a tick on a run the table no
-  // longer shows is dropped for good, not hidden, so it can't come back unseen when the filter does.
+  // When the filter hides a ticked run, its tick is removed for good, so it cannot reappear unseen
+  // when the filter changes back. This is done during render ("adjusting state when a prop
+  // changes", https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes), so no frame shows the stale tick.
   const ticked = runs ? picked.filter((n) => runs.some((r) => r.name === n)) : picked;
   if (ticked.length !== picked.length) setPicked(ticked);
   const [sort, setSort] = useState<{ key: RunSortKey; desc: boolean }>({ key: "created", desc: true });
   const sorted = useMemo(() => sortRuns(runs ?? [], sort.key, sort.desc), [runs, sort]);
   const columns = RUN_METRICS.filter((m) => !compact || !m.wide);
-  const head = (key: RunSortKey, label: string, tip: string, num = true) => (
+  const notes: ColumnNote[] = [
+    {
+      key: "created",
+      label: "Run",
+      tip: "The run's label, or its pipeline if it has none, and when it ran. Click a row to open it; sort to order by date.",
+    },
+    {
+      key: "pipeline",
+      label: "Pipeline",
+      tip: `The config profile the run used (a file in ${folders.configs_dir}/), and under it the vision model it called${anyModel ? "" : " (none: offline)"}.`,
+    },
+    ...columns.map((m) => ({ key: m.key, label: m.label, tip: m.tip })),
+    {
+      key: "gates",
+      label: "Gates",
+      tip: "Whether every case met its gate: minimum F1, minimum critical-field accuracy and a schema-valid output, set per case and mode in the dataset's suite file.",
+    },
+  ];
+  const head = (key: RunSortKey, label: string, num = true) => (
     <Th
       key={key}
       className={cx(num && "num")}
-      tip={tip}
+      note={key}
       sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}
       onSort={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))}
     >
@@ -80,84 +100,82 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
           )}
         </div>
       )}
-      <div className="table-scroll">
-        <table className="table runs-table">
-          <thead>
-            <tr>
-              {!compact && (
-                <th className={styles["pick"]}>
-                  <span className="sr-only">Select</span>
-                </th>
-              )}
-              {head(
-                "created",
-                "Run",
-                "The run's label, or its pipeline if it has none, and when it ran. Click a row to open it; sort to order by date.",
-                false,
-              )}
-              <Th
-                tip={`The config profile the run used (a file in ${folders.configs_dir}/), and under it the vision model it called${anyModel ? "" : " (none: offline)"}.`}
-              >
-                Pipeline
-              </Th>
-              {columns.map((m) => head(m.key, m.label, m.tip))}
-              <Th tip="Whether every case met its gate: minimum F1, minimum critical-field accuracy and a schema-valid output, set per case and mode in the dataset's suite file.">
-                Gates
-              </Th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((r) => {
-              const open = () => go(href.run(r.name));
-              return (
-                <tr
-                  key={r.name}
-                  className={cx("clickable", ticked.includes(r.name) && "is-selected")}
-                  onClick={rowPick(open)}
-                >
-                  {!compact && (
-                    <td className={styles["pick"]} data-own-click>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${runTitle(r)} to compare`}
-                        checked={ticked.includes(r.name)}
-                        onChange={() => pick(r.name)}
-                      />
-                    </td>
-                  )}
-                  <td className={styles["run-cell"]}>
-                    <a href={href.run(r.name)}>{runTitle(r)}</a>
-                    <div className="muted small">
-                      {anyDataset && r.dataset_name ? <>{r.dataset_name} · </> : null}
-                      {fmtDate(r.created)}
-                    </div>
-                  </td>
-                  <td
-                    className={cx(styles["clip"], "small")}
-                    title={[r.config?.name ?? strategyLabel(r.strategy), r.config?.model].filter(Boolean).join(", ")}
+      <ColumnGuide notes={notes}>
+        <div className="table-scroll">
+          <table className="table runs-table">
+            <thead>
+              <tr>
+                {!compact && (
+                  <th className={styles["pick"]}>
+                    <span className="sr-only">Select</span>
+                  </th>
+                )}
+                {head("created", "Run", false)}
+                <Th note="pipeline">Pipeline</Th>
+                {columns.map((m) => head(m.key, m.label))}
+                <Th note="gates">Gates</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((r) => {
+                const open = () => go(href.run(r.name));
+                return (
+                  <tr
+                    key={r.name}
+                    className={cx("clickable", ticked.includes(r.name) && "is-selected")}
+                    onClick={rowPick(open)}
                   >
-                    {r.config?.name ?? strategyLabel(r.strategy)}
-                    {anyModel && (
-                      <div className="mono muted">{r.config?.model ?? (r.strategy === "rules" ? "no model" : "—")}</div>
+                    {!compact && (
+                      <td className={styles["pick"]} data-own-click>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${runTitle(r)} to compare`}
+                          checked={ticked.includes(r.name)}
+                          onChange={() => pick(r.name)}
+                        />
+                      </td>
                     )}
-                  </td>
-                  {columns.map((m) => (
-                    <td key={m.key} className={cx("num", m.tone?.(r))} title={m.title?.(r)}>
-                      {m.band && m.value(r) !== null && (
-                        <span className={cx("band-dot", `band-${m.band(r) ?? "plain"}`)} aria-hidden="true" />
-                      )}
-                      {m.format(r) ?? <NotRecorded />}
+                    <td className={styles["run-cell"]}>
+                      <a href={href.run(r.name)}>{runTitle(r)}</a>
+                      <div className="muted small">
+                        {anyDataset && r.dataset_name ? <>{r.dataset_name} · </> : null}
+                        {fmtDate(r.created)}
+                      </div>
                     </td>
-                  ))}
-                  <td>
-                    <VerdictTag run={r} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                    <td
+                      className={cx(styles["clip"], "small")}
+                      title={[r.config?.name ?? strategyLabel(r.strategy), r.config?.model].filter(Boolean).join(", ")}
+                    >
+                      {r.config?.name ?? strategyLabel(r.strategy)}
+                      {anyModel && (
+                        <div className="mono muted">
+                          {r.config?.model ?? (r.strategy === "rules" ? "no model" : "—")}
+                        </div>
+                      )}
+                    </td>
+                    {columns.map((m) => {
+                      const detail = m.detail?.(r);
+                      return (
+                        <td key={m.key} className={cx("num", m.tone?.(r))} title={detail?.join("\n")}>
+                          {m.band && m.value(r) !== null && (
+                            <span className={cx("band-dot", `band-${m.band(r) ?? "plain"}`)} aria-hidden="true" />
+                          )}
+                          {m.format(r) ?? <NotRecorded />}
+                          {/* The title is a mouse extra: the same lines are read out with the cell. */}
+                          {detail && <span className="sr-only"> ({detail.join("; ")})</span>}
+                        </td>
+                      );
+                    })}
+                    <td>
+                      <VerdictTag run={r} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </ColumnGuide>
     </>
   );
 }

@@ -11,22 +11,10 @@
 #   * critical_accuracy = accuracy over the paths matched by `critical_fields`.
 
 name: aj-bell-bare-trust
-description: Golden set for the AJ Bell bare trust application form, transcribed by Claude from the pages.
+description: Golden set for the AJ Bell bare trust application form, labelled by hand from the pages.
 
-# Fields whose errors are business-critical (identity, money movement, consent).
-# Glob-style patterns over flattened paths; `*` matches within one path segment.
-critical_fields:
-  - "*.surname"
-  - "*.forenames"
-  - "*.date_of_birth"
-  - "*.national_insurance_number"
-  - "trustee_details[*].surname"
-  - "trustee_details[*].forenames"
-  - "trustee_details[*].date_of_birth"
-  - "trustee_details[*].national_insurance_number"
-  - "trust_registration_details.HMRC_unique_reference_number"
-  - "nominated_bank_account.*"
-  - "data_privacy_statement.*_consent"
+# Critical fields: the form's own (FormContract.critical_fields); set critical_fields: to
+# hold this dataset to others.
 
 cases:
   - id: full-scanned-form
@@ -49,14 +37,17 @@ cases:
     #                evals/handoff/, so F1 1.000 only checks the code still turns those recorded
     #                answers into the same output. It says nothing about a model's accuracy.
     #   cascade-live the same cascade on the live API: 0.95 and no silent errors, room for a
-    #                real model to read differently (one live run measured 1.000).
+    #                real model to read differently (three live runs measured 0.979-1.000).
+    #   min_not_flagged, on every gate: flagging every field would clear the other bars, so a
+    #   gate also needs that share of fields left for nobody to check (measured 67% rules, 48%
+    #   cross-check, 68-85% hybrid, 91% vlm, 85% cascade, 77% live; the bars sit below).
     thresholds:
-      rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3}
-      hybrid: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 1}
-      vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true, max_silent_errors: 1}
-      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 0}
-      cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      cascade-live: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0}
+      rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, min_not_flagged: 0.55}
+      hybrid: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.55}
+      vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.80}
+      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.40}
+      cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      cascade-live: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.65}
 
   - id: small-digital-form
     description: 1-page digital PDF (text layer) covering Sections B and C.
@@ -66,9 +57,9 @@ cases:
     # Read from the PDF's text layer, not by OCR: nothing excuses a miss, so the bars are 1.0
     # (a model reading the page image, `vlm`, gets 0.95).
     thresholds:
-      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0}
-      cross-check: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      cascade-live: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      cross-check: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      cascade-live: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}

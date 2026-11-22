@@ -12,17 +12,20 @@ These are synthetic: a font, even jittered, is easier to read than a hand. The c
 whether the layout rules, normalisers, checks and thresholds tuned on the one real scan carry
 over to values they have not seen, not how well OCR reads handwriting.
 
-Run once (it needs a handwriting font: Windows' Ink Free and Segoe Print are used):
+Run once (it needs Windows' Ink Free and Segoe Print; elsewhere pass the folder holding
+them with ``--fonts`` or ``AGX_HELDOUT_FONTS``):
 
-    uv run python scripts/make_heldout.py
+    uv run python scripts/make_heldout.py [--fonts /path/to/fonts]
 
 and commit ``data/heldout/``, ``evals/golden/heldout/`` and ``evals/heldout.yaml``.
 """
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
+import os
 import random
 import sys
 from pathlib import Path
@@ -41,7 +44,9 @@ TEMPLATE = ROOT / "src" / "agentic_extractor" / "forms" / "aj_bell_bare_trust" /
 OUT_PDF = ROOT / "data" / "heldout"
 OUT_GOLDEN = ROOT / "evals" / "golden" / "heldout"
 SUITE = ROOT / "evals" / "heldout.yaml"
-FONTS = Path("C:/Windows/Fonts")
+# Ink Free and Segoe Print: Windows' own, so the default is Windows' font folder; elsewhere,
+# point AGX_HELDOUT_FONTS (or --fonts) at a folder holding the same files.
+FONTS = Path(os.environ.get("AGX_HELDOUT_FONTS", "C:/Windows/Fonts"))
 _open: Any = pymupdf.open  # PyMuPDF is untyped
 DPI = 200  # the pipeline's own resolution: its render of these pages is close to a copy
 
@@ -198,10 +203,12 @@ def written(
     return canvas.filter(ImageFilter.GaussianBlur(rng.uniform(0.4, 0.8)))
 
 
-def refill(variant: str, spec: dict[str, Any], fields: dict[str, dict[str, Any]]) -> dict[str, Any]:
+def refill(
+    variant: str, spec: dict[str, Any], fields: dict[str, dict[str, Any]], fonts: Path
+) -> dict[str, Any]:
     rng = random.Random(spec["seed"])  # noqa: S311  (jitter, reproducible; not a secret)
     np_rng = np.random.default_rng(spec["seed"])
-    font_path = FONTS / spec["font"]
+    font_path = fonts / spec["font"]
     limits = column_limits()
     golden: dict[str, Any] = json.loads(GOLDEN.read_text(encoding="utf-8"))
     scan = _open(SCAN)
@@ -265,15 +272,20 @@ def set_path(doc: dict[str, Any], path: str, value: Any) -> None:
     target[parts[-1]] = value
 
 
-def main() -> int:
-    if not (FONTS / "Inkfree.ttf").exists():
-        print("needs Windows' handwriting fonts (Ink Free, Segoe Print)", file=sys.stderr)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Build the held-out re-fills of the scan.")
+    parser.add_argument(
+        "--fonts", type=Path, default=FONTS, help="folder with Inkfree.ttf, segoepr.ttf"
+    )
+    fonts: Path = parser.parse_args(argv).fonts
+    if not (fonts / "Inkfree.ttf").exists():
+        print(f"needs Ink Free and Segoe Print in {fonts} (--fonts)", file=sys.stderr)
         return 2
     report = json.loads(REPORT.read_text(encoding="utf-8"))
     fields = {f["path"]: f for f in report["fields"] if f.get("bbox")}
     OUT_GOLDEN.mkdir(parents=True, exist_ok=True)
     for variant, spec in VARIANTS.items():
-        golden = refill(variant, spec, fields)
+        golden = refill(variant, spec, fields, fonts)
         (OUT_GOLDEN / f"{variant}.golden.json").write_text(
             json.dumps(golden, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )

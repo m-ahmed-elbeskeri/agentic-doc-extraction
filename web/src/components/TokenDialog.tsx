@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { resumeSession, setTokenPrompt } from "@/api/auth";
 import { cx } from "@/lib/format";
 
+import { ModalDialog } from "./ModalDialog";
 import styles from "./TokenDialog.module.css";
 
 interface Ask {
@@ -16,7 +17,7 @@ interface Ask {
 export function TokenDialog() {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [value, setValue] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const titleId = useId();
 
   useEffect(() => {
@@ -36,33 +37,24 @@ export function TokenDialog() {
       pending?.(null);
     };
   }, []);
-  useEffect(() => {
-    const el = dialog.current;
-    if (!ask || !el || el.open) return;
-    el.showModal(); // the page behind goes inert; closing gives focus back where it was
-    el.querySelector("input")?.focus();
-  }, [ask]);
 
   const close = (token: string | null) => {
     ask?.answer(token);
     setAsk(null);
     setValue("");
-    dialog.current?.close();
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     close(value.trim() || null);
   };
   return (
-    <dialog
-      ref={dialog}
+    <ModalDialog
+      open={ask !== null}
       className={cx(styles["token-dialog"], "card")}
-      aria-labelledby={titleId}
+      labelledBy={titleId}
+      initialFocus={input}
       // Escape, or the browser closing it: declined.
-      onCancel={(e) => {
-        e.preventDefault();
-        close(null);
-      }}
+      onCancel={() => close(null)}
     >
       {ask && (
         <form method="dialog" onSubmit={submit}>
@@ -73,7 +65,13 @@ export function TokenDialog() {
           </p>
           <label className="stack-field">
             <span className="label">API token</span>
-            <input type="password" autoComplete="off" value={value} onChange={(e) => setValue(e.target.value)} />
+            <input
+              ref={input}
+              type="password"
+              autoComplete="off"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
           </label>
           <div className={styles["token-foot"]}>
             <button type="button" onClick={() => close(null)}>
@@ -85,6 +83,6 @@ export function TokenDialog() {
           </div>
         </form>
       )}
-    </dialog>
+    </ModalDialog>
   );
 }

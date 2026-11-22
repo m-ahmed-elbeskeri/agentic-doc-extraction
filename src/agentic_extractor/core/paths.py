@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 _TOKEN = re.compile(r"([^.\[\]]+)|\[(\d+)\]")
@@ -74,3 +74,14 @@ def flatten(doc: Any, prefix: str = "") -> Iterator[tuple[str, Any]]:
             yield from flatten(value, f"{prefix}[{i}]")
     else:
         yield prefix, doc
+
+
+def glob_to_regex(pattern: str) -> re.Pattern[str]:
+    """A path glob as a regex: ``*`` matches within one path segment, ``[*]`` any list index."""
+    rx = re.escape(pattern).replace(r"\[\*\]", r"\[\d+\]").replace(r"\*", r"[^.\[\]]*")
+    return re.compile(rf"^{rx}$")
+
+
+def matches_any(path: str, patterns: Iterable[str]) -> bool:
+    """Whether ``path`` matches one of the path globs ``patterns``."""
+    return any(glob_to_regex(p).match(path) for p in patterns)

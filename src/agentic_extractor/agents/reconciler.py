@@ -15,11 +15,11 @@ import re
 from collections import defaultdict
 
 from agentic_extractor.agents.base import Agent
+from agentic_extractor.core.confidence import RECONCILED_CONFIDENCE
 from agentic_extractor.core.records import FieldCandidate, IssueCode, Severity
 from agentic_extractor.core.state import DocumentState
 
 TOKEN = re.compile(r"[a-z]{3,}")  # a word long enough to compare
-RECONCILED_CONFIDENCE = 0.85
 # Letters a hand or OCR confuses, for the short tokens where any one-letter difference could
 # just as well be another name (Dane, Jane): s/o in "Dse", t/j in "Tane".
 LOOK_ALIKE: frozenset[frozenset[str]] = frozenset(
@@ -36,16 +36,6 @@ def plausible_misread(token: str, other: str) -> bool:
         return False
     differ = [frozenset((a, b)) for a, b in zip(token, other, strict=True) if a != b]
     return len(differ) == 1 and (len(token) > 4 or differ[0] in LOOK_ALIKE)
-
-
-def edit_distance(a: str, b: str) -> int:
-    prev = list(range(len(b) + 1))
-    for i, ca in enumerate(a, 1):
-        cur = [i]
-        for j, cb in enumerate(b, 1):
-            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
-        prev = cur
-    return prev[-1]
 
 
 def _tokens(cand: FieldCandidate) -> set[str]:

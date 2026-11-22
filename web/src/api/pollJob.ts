@@ -1,5 +1,6 @@
 import { apiFetch } from "./auth";
 import { ApiError, isUnreachable, parse, pause, send } from "./http";
+import { READ_TIMEOUT_MS } from "./timeout";
 import type { JobStatus } from "./types";
 
 /** How long ago (ms) the server queued the job: its wait plus its run so far. */
@@ -48,7 +49,7 @@ const readJob = <R>(res: Response) => parse<JobStatus<R>>(res).then((job) => ({ 
 async function fetchJobStatus<R>(id: string, deadline: number, signal?: AbortSignal): Promise<JobAnswer<R>> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await apiFetch(statusUrl(id), { signal }).then((r) => readJob<R>(r));
+      return await apiFetch(statusUrl(id), { signal }, { timeoutMs: READ_TIMEOUT_MS }).then((r) => readJob<R>(r));
     } catch (e) {
       if (!isUnreachable(e)) throw e;
       if (Date.now() > deadline)

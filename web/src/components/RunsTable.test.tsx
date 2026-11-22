@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { RunSummary } from "@/api/types";
+import { RUN_METRICS } from "@/lib/metrics/runColumns";
 
 import { RunsTable } from "./RunsTable";
 
@@ -84,6 +85,50 @@ describe("RunsTable", () => {
       .slice(1)
       .map((r) => r.lastElementChild?.textContent);
     expect(verdicts).toEqual(["passes", "fails", "not gated"]);
+  });
+
+  it("stops only on real controls: the column guide, each sort button, then each row's tick and link", async () => {
+    const user = userEvent.setup();
+    render(<RunsTable runs={runs.slice(0, 2)} empty="none" />);
+    const stops: string[] = [];
+    for (;;) {
+      await user.tab();
+      const at = document.activeElement;
+      if (at === document.body) break;
+      stops.push(at?.getAttribute("aria-label") ?? at?.textContent ?? "");
+    }
+    const sorts = RUN_METRICS.map((m) => m.label);
+    expect(stops).toEqual([
+      "?What the columns mean",
+      "Run ↓", // sorted by date, newest first
+      ...sorts,
+      "Select new to compare",
+      "new",
+      "Select old to compare",
+      "old",
+    ]);
+    // Pipeline and Gates only explain: no button, no tab stop.
+    for (const name of ["Pipeline", "Gates"])
+      expect(screen.getByRole("columnheader", { name }).querySelector("button")).toBeNull();
+  });
+
+  it("describes each header by its line in the column guide, sort buttons included", () => {
+    render(<RunsTable runs={runs} empty="none" />);
+    const silent = RUN_METRICS.find((m) => m.key === "silent")!;
+    const button = screen.getByRole("button", { name: "Silent errors", description: silent.tip });
+    expect(button.closest("th")?.hasAttribute("aria-sort")).toBe(false);
+    expect(screen.getByRole("button", { name: "Run ↓" }).closest("th")?.getAttribute("aria-sort")).toBe("descending");
+    expect(screen.getByRole("columnheader", { name: "Gates", description: /met its gate/ })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Pipeline", description: /config profile/ })).toBeTruthy();
+  });
+
+  it("reads out each case's F1 and the mean with the worst-case cell, not only on hover", () => {
+    const two = { ...run("two", "2026-01-01T00:00:00", 0) };
+    two.cases = [two.cases[0]!, { ...two.cases[0]!, id: "other_case", f1: 1 }];
+    render(<RunsTable runs={[two]} empty="none" />);
+    // (jsdom's name computation drops the space before the sr-only part; a browser keeps it.)
+    const cell = screen.getByRole("cell", { name: /^90\.0% ?\(C: 90\.0%; Other case: 100\.0%; Mean: 95\.0%\)$/ });
+    expect(cell.title).toBe("C: 90.0%\nOther case: 100.0%\nMean: 95.0%"); // the same, for a mouse
   });
 
   it("says so when there are no runs", () => {

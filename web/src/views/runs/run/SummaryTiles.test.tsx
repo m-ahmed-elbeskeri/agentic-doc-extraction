@@ -75,6 +75,15 @@ describe("SummaryTiles", () => {
     expect(tile("Silent errors, all cases")).toBeTruthy();
   });
 
+  it("marks the worst critical-field figure when it is below its case's gate", () => {
+    const limits = { min_f1: 0.5, min_critical_accuracy: 1, require_schema_valid: false, max_silent_errors: null };
+    const low = { ...kase("a", 1), thresholds: limits };
+    tiles(runOf({ ...low, metrics: { ...low.metrics, critical_accuracy: 0.5 } }));
+    const critical = tile("Critical fields");
+    expect(critical.className).toContain("tone-bad");
+    expect(critical.textContent).toContain("gate 100%");
+  });
+
   it("says a worst case that was not gated is not gated, and does not mark it", () => {
     tiles(runOf({ ...kase("a", 0.5), gate: null, thresholds: null }));
     const f1 = tile("F1");
@@ -86,5 +95,63 @@ describe("SummaryTiles", () => {
   it("names no limit for an older run that did not record its limits", () => {
     tiles(runOf({ ...kase("a", 0.5), thresholds: undefined }));
     expect(tile("F1").textContent).not.toMatch(/gate [0-9]|not gated/);
+  });
+});
+
+describe("SummaryTiles, against B", () => {
+  const against = (run: EvalResult, compare: EvalResult) =>
+    render(<SummaryTiles run={run} compare={compare} onDrill={() => {}} />);
+
+  it("shows nothing for a run with no cases", () => {
+    const { container } = render(<SummaryTiles run={runOf()} compare={null} onDrill={() => {}} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("gives each tile's change against the same case, and the run's totals, in B", () => {
+    const b = { ...kase("a", 0.8, { errors: 2, errors_flagged: 0, silent: 2 }), elapsed_s: 8 };
+    against(runOf(kase("a", 0.9, { errors: 1, errors_flagged: 0, silent: 1 })), runOf(b));
+    expect(tile("F1").textContent).toContain("vs B 80.0%");
+    expect(tile("F1").textContent).toContain("(+10.0 pts)");
+    expect(tile("Critical fields").textContent).toContain("same as B");
+    expect(tile("Silent errors").textContent).toContain("vs B 2");
+    expect(tile("Silent errors").textContent).toContain("(−1)");
+    expect(tile("Fields not flagged").textContent).toContain("same as B");
+    expect(tile("Time").textContent).toContain("4.0x faster");
+    expect(tile("Model cost").textContent).toContain("vs B $0.01");
+  });
+
+  it("gives no change for figures B did not record, or for a case B did not run", () => {
+    against(runOf(kase("a", 0.9)), runOf(kase("other", 0.5, undefined, true)));
+    expect(tile("F1").textContent).not.toContain("vs B");
+    expect(tile("Silent errors").textContent).not.toContain("vs B");
+    expect(tile("Fields not flagged").textContent).not.toContain("vs B");
+    expect(tile("Model cost").textContent).not.toContain("vs B");
+  });
+
+  it("shows the not-flagged bar of the gate, in red when the case falls below it", () => {
+    const thresholds = {
+      min_f1: 0.5,
+      min_critical_accuracy: 0.5,
+      require_schema_valid: false,
+      max_silent_errors: null,
+      min_not_flagged: 0.9,
+    };
+    tiles(runOf({ ...kase("a", 1), thresholds })); // 80% not flagged, against a 90% bar
+    expect(tile("Fields not flagged").textContent).toContain("gate 90%");
+    expect(tile("Fields not flagged").className).toMatch(/bad/);
+  });
+
+  it("gives no time or cost change against a B with no cases", () => {
+    against(runOf(kase("a", 0.9)), runOf());
+    expect(tile("Time").textContent).not.toContain("vs B");
+    expect(tile("Model cost").textContent).not.toContain("vs B"); // not "vs B $0.00"
+  });
+
+  it("marks an estimated cost as estimated", () => {
+    const estimated = makeRunMetrics({ cost: { usd: 0.02, estimated: true } });
+    render(<SummaryTiles run={runOf({ ...kase("a", 1), ops: estimated })} compare={null} onDrill={() => {}} />);
+    const cost = tile("Model cost");
+    expect(cost.querySelector("dd")?.textContent).toMatch(/^≈\$/);
+    expect(cost.textContent).toContain("per 1,000 docs, estimated");
   });
 });

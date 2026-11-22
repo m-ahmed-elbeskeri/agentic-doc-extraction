@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -112,6 +112,26 @@ describe("Playground state", () => {
     await user.selectOptions(sample(), "DataExtractionSmallForTest.pdf");
     expect(sample().value).toBe("DataExtractionSmallForTest.pdf"); // the setup is the user's still
     expect(jobs.extraction.getState().args?.opts).toEqual({});
+  });
+});
+
+describe("Playground result URL, coming back by the sidebar", () => {
+  it("puts the result's job back in a plain #/playground, so a reload still finds it", async () => {
+    const jobs = createJobs();
+    const store = createPlaygroundStore();
+    const first = render(page(jobs, store));
+    await finishWith(jobs, makeExtract({ run_id: "r1" }), "job-7");
+    await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-7"));
+    first.unmount();
+    history.pushState(null, "", "/#/runs"); // another page
+    history.pushState(null, "", "/#/playground"); // the sidebar's Playground link: no job
+    render(page(jobs, store));
+    await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-7"));
+    cleanup();
+    // A reload: no result held, the URL names its job, so it is fetched again.
+    const follow = vi.spyOn(api, "followExtractJob").mockResolvedValue(makeExtract({ run_id: "r1" }));
+    render(page(createJobs(), createPlaygroundStore()));
+    await waitFor(() => expect(follow).toHaveBeenCalledWith("job-7", expect.anything(), expect.anything()));
   });
 });
 

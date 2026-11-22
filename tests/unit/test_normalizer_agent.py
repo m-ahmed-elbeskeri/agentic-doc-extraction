@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from agentic_extractor.agents import NormalizationAgent
-from agentic_extractor.core.records import IssueCode
+from agentic_extractor.core.records import IssueCode, Kind
 from tests.conftest import issue_codes, make_state
 
 
@@ -15,7 +17,8 @@ def test_normaliser_repairs_and_records_the_raw_reading() -> None:
     cand = state.candidates["donor_details.national_insurance_number"]
     assert cand.value == "NI324567A" and cand.raw == "NI 32 45 6T A"
     assert cand.repairs == 1 and cand.confidence == pytest.approx(0.95 * 0.85)
-    assert not state.issues
+    # An identifier repaired is checked by a person, however sure the reading was.
+    assert [i.code for i in state.issues] == [IssueCode.VALUE_REPAIRED]
 
 
 def test_normaliser_is_idempotent_across_review_rounds() -> None:
@@ -128,3 +131,47 @@ def test_a_value_from_the_text_layer_is_not_repaired() -> None:
     cand = state.candidates["donor_details.surname"]
     assert cand.value == "D0e" and cand.repairs == 0
     assert {i.code for i in state.issues} == {IssueCode.INVALID_FORMAT}
+
+
+# A reading of each identifier kind that needs a repair, sure enough to pass the review bar.
+REPAIRABLE: dict[Kind, tuple[str, str]] = {
+    "name": ("donor_details.surname", "D0e"),
+    "email": ("trustee_details[0].email_address", "j.doe@gmai1.com"),
+    "address": ("donor_details.permanent_residential_address", "H56 Main streer"),
+    "nino": ("donor_details.national_insurance_number", "A812345GC"),
+    "sort_code": ("nominated_bank_account.sort_code", "I2-34-S6"),
+    "account_number": ("nominated_bank_account.account_number", "I234S678"),
+    "postcode": ("donor_details.postcode", "B16BQG"),
+    "date": ("donor_details.date_of_birth", "O1/O1/198O"),
+}
+
+
+@pytest.mark.parametrize("kind", sorted(REPAIRABLE))  # each a Kind
+@pytest.mark.parametrize("conf", [1.0, 0.99, 0.95, 0.9])
+def test_a_repaired_identifier_is_never_both_unflagged_and_above_the_bar(
+    kind: Kind, conf: float
+) -> None:
+    """For every identifier kind, at any confidence: a repair is flagged for a person."""
+    from agentic_extractor.core.records import IssueCode
+    from agentic_extractor.metrics import flagged_paths
+
+    path, raw = REPAIRABLE[kind]
+    state = make_state({path: (raw, kind)}, conf=conf)
+    NormalizationAgent()(state)
+    cand = state.candidates[path]
+    assert cand.repairs, (kind, cand.value)  # the reading needed a repair
+    assert path in flagged_paths(state), (kind, cand.confidence)
+    assert IssueCode.VALUE_REPAIRED in {i.code for i in state.issues if i.path == path}
+
+
+def test_a_repair_to_any_critical_field_is_flagged() -> None:
+    """A kind not on the list (a reference) is flagged when the form calls the field critical."""
+    from agentic_extractor.core.records import IssueCode
+
+    path = "trust_registration_details.HMRC_unique_reference_number"
+    state = make_state({path: ("URN-ABCD-12345 6", "reference")}, conf=0.99)
+    state.form = replace(state.form, critical_fields=(path,))
+    state.candidates[path].notes.append("x")  # unrelated note: no effect
+    NormalizationAgent()(state)
+    repaired = [i for i in state.issues if i.code == IssueCode.VALUE_REPAIRED]
+    assert [i.path for i in repaired] == ([path] if state.candidates[path].repairs else [])

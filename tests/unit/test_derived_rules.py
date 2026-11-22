@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 
 from agentic_extractor.agents.validator import ValidationAgent
+from agentic_extractor.core.confidence import DECLARATION_CONFIDENCE
 from agentic_extractor.core.records import BBox, FieldCandidate, IssueCode, TextLine, TextSource
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.core.template import FieldSpec
 from agentic_extractor.reading.derived_rules import (
-    DECLARATION_CONFIDENCE,
     attachment_present,
     declaration_completed,
 )

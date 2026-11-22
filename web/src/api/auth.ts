@@ -3,6 +3,8 @@
 
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
+import { fetchWithin } from "./timeout";
+
 const KEY = STORAGE_KEYS.token;
 
 const stored = (): string | null => {
@@ -13,8 +15,6 @@ const stored = (): string | null => {
   }
 };
 let token: string | null = stored();
-
-export const apiToken = (): string | null => token;
 
 export function setApiToken(next: string | null): void {
   token = next;
@@ -99,13 +99,15 @@ function askOnce(reason: string): Promise<string | null> {
 }
 
 /** fetch with the token; a 401 prompts and retries once. */
-export async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
+export async function apiFetch(url: string, init?: RequestInit, { timeoutMs }: { timeoutMs?: number } = {}) {
+  // Each attempt is timed on its own, so the time spent answering the token prompt never counts.
+  const attempt = (i: RequestInit) => (timeoutMs ? fetchWithin(url, i, timeoutMs) : fetch(url, i));
   const sent = token;
-  const res = await fetch(url, withToken(init));
+  const res = await attempt(withToken(init));
   if (res.status !== 401) return res;
   // Another request already got a new token: retry with it, no prompt.
-  if (token && token !== sent) return fetch(url, bearer(init, token));
+  if (token && token !== sent) return attempt(bearer(init, token));
   const given = await askOnce(await reasonOf(res));
   if (!given) return res; // declined: the 401 stands, and says why
-  return fetch(url, bearer(init, given));
+  return attempt(bearer(init, given));
 }

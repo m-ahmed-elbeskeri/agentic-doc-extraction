@@ -67,6 +67,16 @@ describe("run columns", () => {
     expect(sortRuns([a, old, b], "created", true).map((r) => r.name)).toEqual(["old", "b", "a"]);
   });
 
+  it("gives the worst-case F1's cases and mean as lines of detail, for the cell to read out", () => {
+    const named = run("named", [
+      { id: "first_form", f1: 0.9 },
+      { id: "second_form", f1: 1 },
+    ]);
+    expect(metric("f1").detail?.(named)).toEqual(["First form: 90.0%", "Second form: 100.0%", "Mean: 95.0%"]);
+    expect(metric("f1").detail?.(run("none", []))).toEqual(["Mean: not recorded"]);
+    expect(metric("silent").detail).toBeUndefined(); // the cell says it all
+  });
+
   it("says which way is better", () => {
     expect(metric("f1").better).toBe("up");
     expect(metric("silent").better).toBe("down");

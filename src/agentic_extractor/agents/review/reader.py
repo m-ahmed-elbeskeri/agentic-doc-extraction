@@ -12,16 +12,15 @@ from string import Template
 from agentic_extractor.agents.base import Agent
 from agentic_extractor.agents.model_io import Prices, kind_for, prompt, record_usage
 from agentic_extractor.agents.review.answers import (
-    MAX_REVIEW_CONFIDENCE,
     ReviewAnswer,
     Verdict,
     decide,
     parse_answers,
     review_schema,
 )
+from agentic_extractor.core.confidence import MAX_REVIEW_CONFIDENCE, REPAIR_CONFIDENCE_FACTOR
 from agentic_extractor.core.records import (
     MEANING,
-    REPAIR_CONFIDENCE_FACTOR,
     BBox,
     FieldCandidate,
     IssueCode,

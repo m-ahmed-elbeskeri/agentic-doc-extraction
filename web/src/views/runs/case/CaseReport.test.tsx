@@ -5,6 +5,7 @@ import { api } from "@/api/client";
 import type { EvalCase, FieldResult } from "@/api/types";
 import { LabelsProvider } from "@/hooks/LabelsProvider";
 import { hashParams } from "@/lib/address";
+import { gateWords } from "@/lib/gateWords";
 import { makeEvalCase, makeRunCase, makeRunMetrics } from "@/test/fixtures";
 
 import { CaseReport } from "./CaseReport";
@@ -148,5 +149,28 @@ describe("CaseReport, All fields", () => {
     fireEvent.click(screen.getByRole("tab", { name: /^Mistakes/ }));
     expect(hashParams().get("view")).toBe("mistakes");
     expect(shownPaths()).toEqual(["donor_details.a", "donor_details.b"]);
+  });
+});
+
+describe("CaseReport gate", () => {
+  beforeEach(() => history.replaceState(null, "", "/#/runs/r?case=a"));
+
+  it("reads out the gate in full beside its checks, not only in a title", () => {
+    const limits = { min_f1: 0.95, min_critical_accuracy: 1, require_schema_valid: true, max_silent_errors: null };
+    const slot = document.body.appendChild(document.createElement("div"));
+    render(<CaseReport run="r" evalCase={{ ...now, thresholds: limits }} titles={null} navSlot={slot} />);
+    const full = gateWords(limits).full;
+    expect(full).toContain("output schema-valid"); // which the checks themselves leave out when it passed
+    const words = screen.getByText(`(the gate in full: ${full})`);
+    expect(words.className).toBe("sr-only");
+    expect(words.parentElement?.textContent).toMatch(/^Gate: F1 ≥ 95%/); // beside the checks it spells out
+    slot.remove();
+  });
+
+  it("adds nothing when the run recorded no limits", () => {
+    const slot = document.body.appendChild(document.createElement("div"));
+    render(<CaseReport run="r" evalCase={{ ...now, thresholds: undefined }} titles={null} navSlot={slot} />);
+    expect(screen.queryByText(/the gate in full/)).toBeNull();
+    slot.remove();
   });
 });

@@ -60,11 +60,49 @@ def test_llm_schema_is_strict_and_nullable() -> None:
     assert item["type"] == "object"
     assert item["additionalProperties"] is False
     assert set(item["required"]) == set(item["properties"])
-    assert "null" in item["properties"]["surname"]["type"]
-    assert None in item["properties"]["title"]["enum"]
+    # Blank text is "" (not null), so a section stays within the API's limit on nullable fields.
+    assert item["properties"]["surname"]["type"] == "string"
+    title = item["properties"]["title"]
+    assert title["type"] == "string" and "Dr" in title["enum"] and "" in title["enum"]
+    assert None not in title["enum"]
     assert "format" not in str(llm)  # moved into descriptions
     nested = item["properties"]["not_born_in_uk"]
     assert nested["type"] == "object" and nested["additionalProperties"] is False
+
+
+def test_every_section_schema_stays_within_the_api_limits() -> None:
+    """The shapes the Anthropic API refused in the first live vlm runs, for every section: an
+    enum beside a type list; more than 16 nullable or union fields; any optional field."""
+    schema = load_schema()
+
+    def unions(node: object) -> int:
+        if isinstance(node, list):
+            return sum(unions(v) for v in node)
+        if not isinstance(node, dict):
+            return 0
+        if "enum" in node:
+            assert not isinstance(node.get("type"), list), node
+            assert None not in node["enum"], node
+        if node.get("type") == "object":
+            assert set(node["required"]) == set(node["properties"]), node  # nothing optional
+        own = isinstance(node.get("type"), list) or "anyOf" in node
+        return int(own) + sum(unions(v) for v in node.values())
+
+    for key in schema["properties"]:
+        assert unions(to_llm_schema(section_schema(key, schema))) <= 16, key
+
+
+def test_blank_text_from_a_model_is_read_as_blank() -> None:
+    from agentic_extractor.core.schema import blank_to_none
+
+    answer = {"surname": "", "title": "Dr", "tick": None, "kids": [{"name": " "}], "n": 0}
+    assert blank_to_none(answer) == {
+        "surname": None,
+        "title": "Dr",
+        "tick": None,
+        "kids": [{"name": None}],
+        "n": 0,
+    }
 
 
 def test_schema_is_draft7_valid() -> None:

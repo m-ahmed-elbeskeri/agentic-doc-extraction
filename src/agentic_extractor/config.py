@@ -35,23 +35,23 @@ class PipelineConfig(_Section):
         1,
         ge=0,
         le=5,
-        description="Review rounds. A round asks only about fields no model has answered: a "
-        "field answered once is not asked again, and a doubt left after it goes to a person.",
+        description="How many times flagged fields are sent for review. A field a model has "
+        "answered is not asked again; a doubt left after the last round goes to a person.",
     )
     review_confidence_threshold: float = Field(
         0.75,
         ge=0,
         le=1,
-        description="Candidates below this confidence are sent for review; a review answer "
-        "at least this sure settles the doubts about how a field was read.",
+        description="Fields read below this confidence go to review; a review answer at "
+        "least this confident settles the doubts about the reading.",
     )
     review_override_confidence: float = Field(
         0.0,
         ge=0,
         le=1,
-        description="A reviewer may replace a value that passed every check only at this "
-        "confidence or above; otherwise the value is kept and flagged for a person. 0 = off "
-        "(it protects critical fields from a weak reviewer, at some cost in F1).",
+        description="The confidence a reviewer needs to replace a value that passed every "
+        "check; below it the value is kept and flagged for a person. Guards critical fields "
+        "against a weak reviewer, at some cost in F1. 0 = off.",
     )
 
 
@@ -94,9 +94,9 @@ class OcrConfig(_Section):
     )
     options: dict[str, Any] = Field(
         default_factory=dict,
-        description="Settings of a plug-in engine (ocr_engines.register), which reads them "
-        "from the OcrConfig its factory is given. The bundled engines keep their own keys "
-        "(rapidocr_options, tesseract_lang).",
+        description="Settings for a plug-in engine (ocr_engines.register); its factory reads "
+        "them from the OcrConfig. The bundled engines have their own keys (rapidocr_options, "
+        "tesseract_lang).",
     )
 
 
@@ -155,9 +155,9 @@ class VlmConfig(_Section):
     )
     options: dict[str, Any] = Field(
         default_factory=dict,
-        description="Settings of a plug-in provider (vlm.register_provider), which reads them "
-        "from the VlmConfig its build and has_credentials are given. The bundled providers "
-        "keep their own keys (baml_provider, litellm_options, handoff_dir, ...).",
+        description="Settings for a plug-in provider (vlm.register_provider); its build and "
+        "has_credentials read them from the VlmConfig. The bundled providers have their own "
+        "keys (baml_provider, litellm_options, handoff_dir, ...).",
     )
     handoff_dir: str = Field(
         ".agx_handoff", description="handoff provider: where requests and answers are kept."
@@ -233,6 +233,9 @@ class NormalizationConfig(_Section):
             "sky.com",
             "aol.com",
             "protonmail.com",
+            # Not a real provider: the bundled forms' addresses use it. Their scan's misread
+            # "examle.(om" is repaired to it, and that value is shown to the review model, so
+            # removing it would change the kept hand-off answers' questions.
             "example.com",
         ]
     )
@@ -240,12 +243,11 @@ class NormalizationConfig(_Section):
 
 
 class ValidationConfig(BaseModel):
-    """The settings of the forms' own rules. None are generic: each form declares its own in a
-    settings model (``FormContract.settings``), and this section holds every registered form's
-    under its template id, so ``validation.<template_id>.<key>`` in a profile or ``--set``
-    reaches the form's rules (which read them with ``FormSettings.from_config``). The forms
-    are not known here: ``registries.check_settings`` checks the keys and fills in each
-    form's defaults once the settings are loaded."""
+    """Each form's own rule settings, under its template id: ``validation.<template_id>.<key>``.
+
+    A form declares them in its settings model (``FormContract.settings``) and its rules read
+    them with ``FormSettings.from_config``. The forms are not known here, so
+    ``registries.check_settings`` checks the keys and fills in the defaults after loading."""
 
     model_config = ConfigDict(extra="allow", validate_assignment=True)
 

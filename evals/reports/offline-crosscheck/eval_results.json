@@ -1,0 +1,751 @@
+{
+  "dataset_name": "aj-bell-bare-trust",
+  "strategy": "rules",
+  "config": {
+    "name": "Offline + cross-check",
+    "description": "The offline pipeline plus a second OCR read of every handwritten answer. Same values; any field the two reads disagree on is flagged, so no mistake goes unnoticed. About 45s slower cold.",
+    "strategy": "rules",
+    "gate": "cross-check",
+    "provider": "anthropic",
+    "model": null,
+    "effort": null,
+    "tracing": false
+  },
+  "passed": true,
+  "gated": true,
+  "cases": [
+    {
+      "id": "full-scanned-form",
+      "input": "DataExtraction.pdf",
+      "strategy": "rules",
+      "passed": true,
+      "gate": "cross-check",
+      "thresholds": {
+        "min_f1": 0.85,
+        "min_critical_accuracy": 0.85,
+        "require_schema_valid": true,
+        "max_silent_errors": 0,
+        "min_not_flagged": 0.4
+      },
+      "failures": [],
+      "regressions": [],
+      "metrics": {
+        "precision": 0.8889,
+        "recall": 0.8511,
+        "f1": 0.8696,
+        "critical_accuracy": 0.8889,
+        "mean_char_similarity": 0.9486,
+        "expected_fields": 47,
+        "correct": 40,
+        "wrong": 5,
+        "missing": 2,
+        "unexpected": 0
+      },
+      "schema_valid": true,
+      "schema_errors": [],
+      "issue_counts": {
+        "error": 2,
+        "warning": 43,
+        "info": 0
+      },
+      "elapsed_s": 1.2,
+      "vlm_usage": {},
+      "ops": {
+        "latency": {
+          "total_s": 1.2,
+          "per_page_s": 0.15,
+          "pages_per_minute": 398.6,
+          "slowest_agent": {
+            "agent": "ocr",
+            "s": 1.03
+          }
+        },
+        "pages": {
+          "total": 8,
+          "ocr": 8,
+          "text_layer": 0
+        },
+        "cost": {
+          "model_requests": 0,
+          "cached_requests": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "usd": 0.0,
+          "usd_per_page": 0.0,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 46,
+          "fields_flagged": 24,
+          "straight_through_rate": 0.478,
+          "mean_confidence": 0.853,
+          "repaired_fields": 8,
+          "flagged_paths": [
+            "beneficiary_details.country",
+            "beneficiary_details.date_of_birth",
+            "beneficiary_details.email_address",
+            "beneficiary_details.permanent_residential_address",
+            "beneficiary_details.surname",
+            "data_privacy_statement.trustee_signatures[0].date",
+            "data_privacy_statement.trustee_signatures[0].name",
+            "data_privacy_statement.trustee_signatures[0].signature",
+            "donor_details.country_of_nationality",
+            "donor_details.date_of_birth",
+            "donor_details.forenames",
+            "donor_details.national_insurance_number",
+            "donor_details.permanent_residential_address",
+            "nominated_bank_account.account_holder_name",
+            "nominated_bank_account.account_number",
+            "nominated_bank_account.sort_code",
+            "security_information.security_questions.first_school_name",
+            "security_information.security_questions.mother_maiden_name",
+            "security_information.username",
+            "trust_registration_details.HMRC_unique_reference_number",
+            "trustee_details[0].country",
+            "trustee_details[0].date_of_birth",
+            "trustee_details[0].email_address",
+            "trustee_details[0].national_insurance_number",
+            "trustee_details[0].permanent_residential_address",
+            "trustee_details[0].surname"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 7,
+        "errors_flagged": 7,
+        "silent_errors": 0,
+        "silent_error_paths": [],
+        "error_detection_rate": 1.0,
+        "flag_precision": 0.28,
+        "auto_accept_accuracy": 1.0
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
+      "fields": [
+        {
+          "path": "beneficiary_details.born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.date_of_birth",
+          "expected": "2015-01-01",
+          "predicted": null,
+          "status": "missing",
+          "similarity": 0.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.email_address",
+          "expected": "j.doe@example.com",
+          "predicted": "t.doe@example.com",
+          "status": "wrong",
+          "similarity": 0.941,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.forenames",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.permanent_residential_address",
+          "expected": "678 Bridge Street",
+          "predicted": "678 Bxidge Street",
+          "status": "wrong",
+          "similarity": 0.941,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.postcode",
+          "expected": "M12 4CD",
+          "predicted": "M12 4CD",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.surname",
+          "expected": "Janice",
+          "predicted": "Janice",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.telephone_number",
+          "expected": "01234789234",
+          "predicted": "01234789234",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.title",
+          "expected": "Ms",
+          "predicted": "Ms",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.communication_preference_consent",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.fraud_prevention_checks_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.identity_verification_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].date",
+          "expected": "2025-02-13",
+          "predicted": "2025-02-13",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].name",
+          "expected": "Jane Doe",
+          "predicted": "Jane Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_nationality",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_residence",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.date_of_birth",
+          "expected": "1980-01-01",
+          "predicted": "1980-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.deceased",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.forenames",
+          "expected": "John",
+          "predicted": null,
+          "status": "missing",
+          "similarity": 0.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.national_insurance_number",
+          "expected": "NI324567A",
+          "predicted": "NI324567A",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.permanent_residential_address",
+          "expected": "123 Main Rd",
+          "predicted": "123 Main Rd",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.postcode",
+          "expected": "L12 3AB",
+          "predicted": "L12 3AB",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.surname",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.title",
+          "expected": "Mr",
+          "predicted": "Mr",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "nominated_bank_account.account_holder_name",
+          "expected": "Jane Doe",
+          "predicted": "Jane Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.account_number",
+          "expected": "02088765",
+          "predicted": "02088765",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.sort_code",
+          "expected": "01-02-03",
+          "predicted": "01-02-03",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "security_information.security_questions.first_school_name",
+          "expected": "St. Paul Primary School, Liverpool",
+          "predicted": "S+.pauipoimary School,liverpo",
+          "status": "wrong",
+          "similarity": 0.852,
+          "critical": false
+        },
+        {
+          "path": "security_information.security_questions.mother_maiden_name",
+          "expected": "Lucy Doe",
+          "predicted": "Lucy Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "security_information.username",
+          "expected": "Janedoetrustee",
+          "predicted": "Janedoetrusfee",
+          "status": "wrong",
+          "similarity": 0.929,
+          "critical": false
+        },
+        {
+          "path": "trust_registration_details.HMRC_unique_reference_number",
+          "expected": "URN-ABCD-123456",
+          "predicted": "URN-ABCD-123456",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trust_registration_details.proof_of_registration_attached",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].date_of_birth",
+          "expected": "1990-01-01",
+          "predicted": "1990-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].email_address",
+          "expected": "jane.doe@example.com",
+          "predicted": "tan.doe@example.com",
+          "status": "wrong",
+          "similarity": 0.923,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_account_number",
+          "expected": "AJB123456",
+          "predicted": "AJB123456",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_aj_bell_account",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].forenames",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].national_insurance_number",
+          "expected": "NI456789B",
+          "predicted": "NI456789B",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].permanent_residential_address",
+          "expected": "456 Main Street",
+          "predicted": "456 Main Street",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].postcode",
+          "expected": "M12 3BC",
+          "predicted": "M12 3BC",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].solely_uk_citizen",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].surname",
+          "expected": "Jane",
+          "predicted": "Jane",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].telephone_number",
+          "expected": "01234567891",
+          "predicted": "01234567891",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].title",
+          "expected": "Miss",
+          "predicted": "Miss",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "small-digital-form",
+      "input": "DataExtractionSmallForTest.pdf",
+      "strategy": "rules",
+      "passed": true,
+      "gate": "cross-check",
+      "thresholds": {
+        "min_f1": 1.0,
+        "min_critical_accuracy": 1.0,
+        "require_schema_valid": true,
+        "max_silent_errors": 0,
+        "min_not_flagged": 0.7
+      },
+      "failures": [],
+      "regressions": [],
+      "metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "critical_accuracy": 1.0,
+        "mean_char_similarity": 1.0,
+        "expected_fields": 19,
+        "correct": 19,
+        "wrong": 0,
+        "missing": 0,
+        "unexpected": 0
+      },
+      "schema_valid": true,
+      "schema_errors": [],
+      "issue_counts": {
+        "error": 0,
+        "warning": 3,
+        "info": 0
+      },
+      "elapsed_s": 0.03,
+      "vlm_usage": {},
+      "ops": {
+        "latency": {
+          "total_s": 0.03,
+          "per_page_s": 0.03,
+          "pages_per_minute": 1941.3,
+          "slowest_agent": {
+            "agent": "ocr",
+            "s": 0.02
+          }
+        },
+        "pages": {
+          "total": 1,
+          "ocr": 0,
+          "text_layer": 1
+        },
+        "cost": {
+          "model_requests": 0,
+          "cached_requests": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "usd": 0.0,
+          "usd_per_page": 0.0,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 19,
+          "fields_flagged": 3,
+          "straight_through_rate": 0.842,
+          "mean_confidence": 0.998,
+          "repaired_fields": 0,
+          "flagged_paths": [
+            "donor_details.national_insurance_number",
+            "trustee_details[0].national_insurance_number",
+            "trustee_details[0].surname"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 0,
+        "errors_flagged": 0,
+        "silent_errors": 0,
+        "silent_error_paths": [],
+        "error_detection_rate": 1.0,
+        "flag_precision": 0.0,
+        "auto_accept_accuracy": 1.0
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
+      "fields": [
+        {
+          "path": "donor_details.country_of_nationality",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_residence",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.date_of_birth",
+          "expected": "1980-01-01",
+          "predicted": "1980-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.deceased",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.forenames",
+          "expected": "John",
+          "predicted": "John",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.national_insurance_number",
+          "expected": "NI234567A",
+          "predicted": "NI234567A",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.permanent_residential_address",
+          "expected": "123 Main Road",
+          "predicted": "123 Main Road",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.postcode",
+          "expected": "L12 3AB",
+          "predicted": "L12 3AB",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.surname",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.title",
+          "expected": "Mr",
+          "predicted": "Mr",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].date_of_birth",
+          "expected": "1990-01-01",
+          "predicted": "1990-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].forenames",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].national_insurance_number",
+          "expected": "NI456789B",
+          "predicted": "NI456789B",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].permanent_residential_address",
+          "expected": "456 Broad Street",
+          "predicted": "456 Broad Street",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].postcode",
+          "expected": "M12 3BC",
+          "predicted": "M12 3BC",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].surname",
+          "expected": "Jane",
+          "predicted": "Jane",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].telephone_number",
+          "expected": "01234567891",
+          "predicted": "01234567891",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].title",
+          "expected": "Ms",
+          "predicted": "Ms",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        }
+      ]
+    }
+  ]
+}

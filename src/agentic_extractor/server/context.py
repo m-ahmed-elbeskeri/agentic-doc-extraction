@@ -231,7 +231,7 @@ class AppContext:
                     return {
                         "case_id": case.id,
                         "document": golden,
-                        "critical_fields": suite.critical_fields,
+                        "critical_fields": suite.critical_for(self.form(path.name)),
                         "dataset": path.name,
                     }
         return None

@@ -115,12 +115,16 @@ def edit_suite(
 
 
 def new_suite(
-    path: Path, name: str, description: str, critical_fields: list[str], cases: list[dict[str, Any]]
+    path: Path,
+    name: str,
+    description: str,
+    critical_fields: list[str] | None,
+    cases: list[dict[str, Any]],
 ) -> None:
     head = (
         "# Dataset created in the web app. Paths are relative to this file.\n"
         f"#   agx eval --suite evals/{path.name} --strategy rules\n\n"
-        'name: ""\ndescription: ""\n\ncritical_fields: []\n\ncases: []\n'
+        'name: ""\ndescription: ""\n\ncases: []\n'
     )
     if path.exists():
         raise ValueError(f"{path.name} already exists")

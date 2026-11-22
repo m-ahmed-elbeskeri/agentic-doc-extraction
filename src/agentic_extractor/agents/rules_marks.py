@@ -11,6 +11,11 @@ from __future__ import annotations
 import difflib
 from dataclasses import dataclass
 
+from agentic_extractor.core.confidence import (
+    BOTH_TICKED_CONFIDENCE,
+    SIGNATURE_CONFIDENCE,
+    SIGNATURE_UNSURE_CONFIDENCE,
+)
 from agentic_extractor.core.records import BBox, IssueCode, TextLine, squash
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.core.template import FieldSpec, FormTemplate
@@ -21,8 +26,6 @@ SIGNATURE_PRESENT = "[signature present]"
 # Where each box is on the page is the form's (``template.defaults``); these are not.
 _OPTIONS_MIN_LIKENESS = 0.6  # how alike a line must be to the printed title options
 _SIGNATURE_UNSURE_INK = 0.002  # ink this close to the threshold gives a low-confidence answer
-BOTH_TICKED_CONFIDENCE = 0.4  # both Yes and No look ticked: the inkier one, doubtfully
-SIGNATURE_CONFIDENCE, SIGNATURE_UNSURE_CONFIDENCE = 0.9, 0.6  # ink clearly past the bar, or near it
 
 
 @dataclass(frozen=True, slots=True)

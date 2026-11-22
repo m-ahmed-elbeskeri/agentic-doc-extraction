@@ -9,18 +9,8 @@
 name: smoke
 description: Quick check on the digital form only (no OCR), for iterating on a pipeline.
 
-critical_fields:
-  - "*.surname"
-  - "*.forenames"
-  - "*.date_of_birth"
-  - "*.national_insurance_number"
-  - "trustee_details[*].surname"
-  - "trustee_details[*].forenames"
-  - "trustee_details[*].date_of_birth"
-  - "trustee_details[*].national_insurance_number"
-  - "trust_registration_details.HMRC_unique_reference_number"
-  - "nominated_bank_account.*"
-  - "data_privacy_statement.*_consent"
+# Critical fields: the form's own (FormContract.critical_fields); set critical_fields: to
+# hold this dataset to others.
 
 cases:
   - id: small-digital-form
@@ -29,9 +19,9 @@ cases:
     golden: golden/DataExtractionSmallForTest.golden.json
     tags: [digital, text-layer, smoke]
     thresholds:
-      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0}
-      cross-check: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
-      cascade-live: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0}
+      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      cross-check: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      cascade-live: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}

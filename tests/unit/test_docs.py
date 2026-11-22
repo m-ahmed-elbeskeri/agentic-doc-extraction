@@ -97,3 +97,22 @@ def test_no_text_still_says_api_meta_is_open_without_the_token() -> None:
         if _STALE.search(text)
     ]
     assert not stale, stale
+
+
+# Normaliser examples the docs quote, as (kind, written, what the docs say it becomes).
+DOCUMENTED = [
+    ("email", "jose@example.org", "jose@example.org"),
+    ("email", "j.doe@examle.(om", "j.doe@example.com"),
+]
+
+
+@pytest.mark.parametrize(("kind", "written", "becomes"), DOCUMENTED)
+def test_the_normaliser_examples_in_the_docs_are_what_the_code_does(
+    kind: str, written: str, becomes: str
+) -> None:
+    from agentic_extractor.config import NormalizationConfig
+    from agentic_extractor.reading.normalize import normalize
+
+    docs = README + (_ROOT / "docs" / "DEVELOPMENT.md").read_text(encoding="utf-8")
+    assert f"`{written}`" in docs, f"{written!r} is no longer quoted in the docs: update DOCUMENTED"
+    assert normalize(kind, written, NormalizationConfig()).value == becomes

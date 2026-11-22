@@ -8,10 +8,11 @@ import { useLabels } from "@/hooks/useLabels";
 import { flashRow, rowFor } from "@/lib/a11y";
 import { bySection, flaggedPaths, STATUSES } from "@/lib/fields";
 import { cx } from "@/lib/format";
+import { gateWords } from "@/lib/gateWords";
 import { caseName } from "@/lib/labels";
 
 import { GateChecks } from "../gates/GateChecks";
-import { gateWords, thresholdsOf } from "../gates/gates";
+import { thresholdsOf } from "../gates/gates";
 import pageStyles from "./case.module.css";
 import { changedAgainst, mistakesFirst } from "./caseFields";
 import { CaseOnPage } from "./CaseOnPage";
@@ -123,6 +124,8 @@ export function CaseReport({
             <span className="muted">{evalCase.input}</span>
             <span className="muted" title={gateTitle}>
               <GateChecks evalCase={evalCase} />
+              {/* The title is a mouse extra: the limits in full are read out with the checks. */}
+              {gateTitle && <span className="sr-only"> (the gate in full: {gateTitle})</span>}
             </span>
             <NeedsPerson yes={evalCase.ops?.review.needs_person} />
             {evalCase.trace?.url && <TraceLinkView url={evalCase.trace.url} />}

@@ -14,6 +14,18 @@ describe("usePipelineChoice", () => {
     expect(renderHook(() => usePipelineChoice(meta)).result.current.profile).toBe("vlm-claude.yaml");
   });
 
+  it("never starts on, or restores, a tracing profile, which the picker does not list", () => {
+    const tracing = makeProfile({ file: "tracing-langfuse.yaml", name: "Langfuse", strategy: "rules", tracing: true });
+    const meta = makeMeta({ profiles: [tracing, offline], default_profile: "tracing-langfuse.yaml" });
+    expect(renderHook(() => usePipelineChoice(meta)).result.current.profile).toBe("offline.yaml");
+    const restored = renderHook(() =>
+      usePipelineChoice(meta, { profile: "tracing-langfuse.yaml", overrides: { x: 1 } }),
+    );
+    expect(restored.result.current).toMatchObject({ profile: "offline.yaml", overrides: {} });
+    const onlyTracing = makeMeta({ profiles: [tracing, claude], default_profile: null });
+    expect(renderHook(() => usePipelineChoice(onlyTracing)).result.current.profile).toBe("vlm-claude.yaml");
+  });
+
   it("starts on the offline profile when the server names no default, with its name and strategy", () => {
     const { result } = renderHook(() =>
       usePipelineChoice(makeMeta({ profiles: [claude, offline], default_profile: null })),

@@ -1,4 +1,5 @@
 import { apiFetch } from "./auth";
+import { READ_TIMEOUT_MS, RequestTimeout } from "./timeout";
 
 /** A failed request or job: HTTP `status`, FastAPI's `detail` as sent, and its `code` if any.
  *  Tell failures apart by `status` and `code`, never by the message text. */
@@ -21,9 +22,12 @@ function detailText(detail: unknown): string | null {
   return typeof message === "string" ? message : JSON.stringify(detail);
 }
 
-/** No answer, or a proxy's 502-504 for a down server; any other status is the server's real answer. */
+/** No answer (none at all, or none in time), or a proxy's 502-504 for a down server; any other
+ *  status is the server's real answer. */
 export const isUnreachable = (e: unknown): boolean =>
-  e instanceof TypeError || (e instanceof ApiError && [502, 503, 504].includes(e.status));
+  e instanceof TypeError ||
+  e instanceof RequestTimeout ||
+  (e instanceof ApiError && [502, 503, 504].includes(e.status));
 
 const codeOf = (detail: unknown): string | undefined => {
   const code = typeof detail === "object" && detail !== null ? (detail as { code?: unknown }).code : undefined;
@@ -41,7 +45,9 @@ export async function parse<T>(res: Response): Promise<T> {
   throw new ApiError(res.status, detail, codeOf(detail), detailText(detail) ?? `${res.status} ${res.statusText}`);
 }
 
-export const get = <T>(url: string, signal?: AbortSignal) => apiFetch(url, { signal }).then((r) => parse<T>(r));
+/** A read, given up after READ_TIMEOUT_MS without an answer (a RequestTimeout). */
+export const get = <T>(url: string, signal?: AbortSignal) =>
+  apiFetch(url, { signal }, { timeoutMs: READ_TIMEOUT_MS }).then((r) => parse<T>(r));
 /** A JSON request (no body when undefined), returning the raw Response. */
 export const sendRaw = (method: string, url: string, body: unknown, signal?: AbortSignal) =>
   apiFetch(

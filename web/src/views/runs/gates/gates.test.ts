@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { makeEvalCase } from "@/test/fixtures";
+import { gateWords } from "@/lib/gateWords";
+import { makeEvalCase, makeRunMetrics } from "@/test/fixtures";
 
-import { gateChecks, gateWords, thresholdsOf } from "./gates";
+import { gateChecks, thresholdsOf } from "./gates";
 
 const LIMITS = { min_f1: 0.95, min_critical_accuracy: 1, require_schema_valid: true, max_silent_errors: 0 };
 const kase = (patch: Parameters<typeof makeEvalCase>[0]) =>
@@ -28,6 +29,26 @@ describe("a case's recorded gate", () => {
     expect(gateChecks(kase({ thresholds: null }))).toEqual([]);
     expect(gateChecks(kase({ thresholds: undefined }))).toEqual([]);
     expect(thresholdsOf(kase({ thresholds: undefined }))).toBeNull();
+  });
+
+  it("checks the share of fields not flagged against its bar, when the gate sets one", () => {
+    const flagged = (rate: number) =>
+      kase({
+        thresholds: { ...LIMITS, min_not_flagged: 0.7 },
+        ops: makeRunMetrics({ review: { straight_through_rate: rate } }),
+      });
+    const notFlagged = (rate: number) => gateChecks(flagged(rate)).find((c) => c.name === "fields not flagged");
+    expect(notFlagged(0.65)).toMatchObject({ limit: 0.7, value: 0.65, most: false, ok: false });
+    expect(notFlagged(0.7)?.ok).toBe(true);
+    // A run saved before the bar existed, or one that did not count it, is not checked on it.
+    expect(gateChecks(kase({ thresholds: LIMITS })).some((c) => c.name === "fields not flagged")).toBe(false);
+    expect(
+      gateChecks(kase({ thresholds: { ...LIMITS, min_not_flagged: 0.7 }, ops: undefined })).map((c) => c.name),
+    ).not.toContain("fields not flagged");
+    expect(gateWords({ ...LIMITS, min_not_flagged: 0.7 })).toEqual({
+      short: "F1 ≥ 95%, critical ≥ 100%, not flagged ≥ 70%, silent ≤ 0",
+      full: "F1 at least 95%, critical fields at least 100%, output schema-valid, at least 70% of fields not flagged for review, at most 0 silent errors",
+    });
   });
 
   it("words the limits", () => {

@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
  *  (a refused token: each try would prompt again). */
 export function useRetry(error: string | null, refreshing: boolean, retry: () => void, auto: boolean): void {
   const [attempt, setAttempt] = useState(0);
-  // Adjusted while rendering: the backoff restarts from 1 s once a load succeeds. (Setting it in an
-  // effect would render once more with the old attempt count.)
+  // Once a load succeeds, the backoff restarts from 1 s. The count is reset during render
+  // (adjusting state when a prop changes; see RunsTable), since an effect would first render the
+  // old count.
   const [failedBefore, setFailedBefore] = useState(error !== null);
   if ((error !== null) !== failedBefore) {
     setFailedBefore(error !== null);

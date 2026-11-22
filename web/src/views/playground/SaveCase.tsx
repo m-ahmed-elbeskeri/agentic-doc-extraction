@@ -12,11 +12,10 @@ import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
 import { messageOf } from "@/lib/errors";
 import { inFolder } from "@/lib/folders";
-import { defaultDataset } from "@/lib/lookups";
 import { href } from "@/lib/routes";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 
-import { suggestCaseId } from "./caseId";
+import { APP_CASES, suggestCaseId } from "./caseId";
 import styles from "./SaveCase.module.css";
 
 const schemaErrors = (detail: unknown): ValidationError[] | null => {
@@ -71,7 +70,8 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
     () => store.keepCaseForm(result.run_id, { open, picked, caseId, description, saved }),
     [store, result.run_id, open, picked, caseId, description, saved],
   );
-  const dataset = picked ?? defaultDataset(datasets);
+  const dataset = picked ?? APP_CASES;
+  const appCasesListed = datasets?.some((d) => d.file === APP_CASES) ?? false;
 
   const saving = useAction(async (into: string) => {
     const body = {
@@ -115,18 +115,33 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
           </p>
         )}
         <div className="form-grid">
-          <label className="stack-field">
-            <span className="label">Dataset</span>
-            <select ref={firstField} value={dataset ?? ""} onChange={(e) => setPicked(e.target.value)}>
-              {datasets === null && <option value="">Loading datasets</option>}
+          <div className="stack-field">
+            <label className="label" htmlFor={`${formId}-dataset`}>
+              Dataset
+            </label>
+            <select
+              id={`${formId}-dataset`}
+              ref={firstField}
+              value={dataset}
+              onChange={(e) => setPicked(e.target.value)}
+              aria-describedby={dataset === APP_CASES ? `${formId}-ungated` : undefined}
+            >
+              {!appCasesListed && (
+                <option value={APP_CASES}>Saved from the app ({APP_CASES}, made on the first save)</option>
+              )}
               {datasets?.map((d) => (
                 <option key={d.file} value={d.file}>
                   {d.name} ({inFolder(folders.suite_dir, d.file)})
                 </option>
               ))}
             </select>
+            {dataset === APP_CASES && (
+              <span className="muted small" id={`${formId}-ungated`}>
+                Not gated: give the case its gates once its label is checked, then move it to a gated dataset.
+              </span>
+            )}
             {loaded.error && <span className="small tone-bad">Could not load the datasets: {loaded.error}</span>}
-          </label>
+          </div>
           <label className="stack-field">
             <span className="label">Case id</span>
             <input type="text" className="mono" value={caseId} onChange={(e) => setCaseId(e.target.value)} required />

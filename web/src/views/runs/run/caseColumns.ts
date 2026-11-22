@@ -6,7 +6,7 @@ import type { Totals } from "@/lib/metrics/figures";
 import type { Metric } from "@/lib/metrics/metric";
 import { orNull } from "@/lib/metrics/metric";
 
-type Minimums = Pick<CaseThresholds, "min_f1" | "min_critical_accuracy">;
+type Minimums = Pick<CaseThresholds, "min_f1" | "min_critical_accuracy" | "min_not_flagged">;
 
 /** "$12.30" for 1,000 documents at these figures' cost per document. */
 export const costPer1000 = (t: Totals): string => per1000(perDoc(t.usd, t.docs), Boolean(t.estimated && t.usd));
@@ -16,7 +16,7 @@ export interface CaseMetric extends Metric<Totals> {
   digits?: number;
   noise?: number; // changes this small are shown but not coloured
   strong?: boolean;
-  gateMin?: (g: Minimums) => number; // the case's minimum: the cell is red below it
+  gateMin?: (g: Minimums) => number | undefined; // the case's minimum (none: not gated on it); red below it
   thClass?: string;
 }
 
@@ -69,6 +69,7 @@ export const CASE_METRICS: CaseMetric[] = [
     format: (t) => orNull(t.review, (x) => pct(x, 0)),
     change: "points",
     digits: 0,
+    gateMin: (g) => g.min_not_flagged,
   },
   {
     key: "person",

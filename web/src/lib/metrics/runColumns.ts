@@ -17,7 +17,8 @@ export interface RunMetric extends Metric<RunSummary> {
   key: "f1" | "review" | "caught" | "silent" | "time" | "cost" | "per1000";
   sortName: string; // "By <sortName>, highest first"
   wide?: boolean; // left out of the compact table
-  title?: (r: RunSummary) => string;
+  /** More than the cell shows, a line each: read out with the cell (sr-only), and its title on hover. */
+  detail?: (r: RunSummary) => string[];
   band?: (r: RunSummary) => Band;
 }
 
@@ -31,12 +32,14 @@ export const RUN_METRICS: RunMetric[] = [
     key: "f1",
     label: "Worst-case F1",
     sortName: "worst-case F1",
-    tip: `${F1_MEANS} This is the lowest of any case, which is what the gates judge; hover a cell for each case and the mean. ${SCALE_NOTE}`,
+    tip: `${F1_MEANS} This is the lowest of any case, which is what the gates judge; each cell also gives every case's F1 and their mean (read out with it, or on hover). ${SCALE_NOTE}`,
     better: "up",
     value: worstF1,
     format: (r) => orNull(worstF1(r), (x) => pct(x)), // null for a run with no cases: "—"
-    title: (r) =>
-      `${r.cases.map((c) => `${caseName(c.id)}: ${pct(c.f1)}`).join("\n")}\nMean: ${orNull(meanF1(r), (x) => pct(x)) ?? "—"}`,
+    detail: (r) => [
+      ...r.cases.map((c) => `${caseName(c.id)}: ${pct(c.f1)}`),
+      `Mean: ${orNull(meanF1(r), (x) => pct(x)) ?? "not recorded"}`,
+    ],
     band: (r) => orNull(worstF1(r), band) ?? undefined,
   },
   {

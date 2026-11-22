@@ -12,7 +12,7 @@ import { PageHead } from "@/components/PageHead";
 import { SafeButton } from "@/components/SafeButton";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
-import { allowLeaving, guardLeaving } from "@/lib/address";
+import { leaveGuards } from "@/lib/address";
 import { messageOf } from "@/lib/errors";
 import { inFolder } from "@/lib/folders";
 import { cx, plural } from "@/lib/format";
@@ -40,7 +40,7 @@ export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: 
   const chosen = useMemo(() => (pool ?? []).filter((c) => cases.includes(c.id)), [pool, cases]);
   // Sent with the name, so the server writes exactly the file previewed rather than deriving its own.
   const file = initial ? initial.file : `${slug(name) || "new-dataset"}.yaml`;
-  // Unsaved changes need confirming on Cancel, in-app navigation, Back/Forward or tab close (guardLeaving).
+  // Unsaved changes need confirming on Cancel, in-app navigation, Back/Forward or tab close (leaveGuards).
   const dirty =
     name !== (initial?.name ?? "") ||
     description !== (initial?.description ?? "") ||
@@ -48,11 +48,11 @@ export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: 
     cases.join() !== (initial?.cases.map((c) => c.id).join() ?? "");
   useEffect(() => {
     if (!dirty) return;
-    return guardLeaving(() => !window.confirm(DISCARD));
+    return leaveGuards.add(() => !window.confirm(DISCARD));
   }, [dirty]);
   const cancel = () => {
     if (dirty && !window.confirm(DISCARD)) return;
-    allowLeaving();
+    leaveGuards.allowNext();
     if (onDone) onDone(false);
     else go(href.datasets());
   };
@@ -72,7 +72,7 @@ export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: 
     };
     const saved = initial ? await api.editDataset(initial.file, body) : await api.createDataset({ ...body, file });
     invalidateDatasets(); // every list and page showing datasets loads them again
-    allowLeaving();
+    leaveGuards.allowNext();
     if (onDone) onDone(true);
     else go(href.dataset(saved.file));
   });

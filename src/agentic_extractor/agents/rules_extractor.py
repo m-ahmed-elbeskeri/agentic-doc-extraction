@@ -12,13 +12,11 @@ from collections.abc import Sequence
 
 from agentic_extractor.agents.base import Agent
 from agentic_extractor.agents.rules_marks import MarkReaders, MarkReading
+from agentic_extractor.core.confidence import BLANK_BOX_CONFIDENCE
 from agentic_extractor.core.records import BBox, FieldCandidate, Severity, TextLine
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.core.template import FieldSpec, FormTemplate, Match
 from agentic_extractor.reading.derived_rules import derived_rule
-
-# How sure a reading is, where no recogniser gives a confidence.
-BLANK_BOX_CONFIDENCE = 0.9  # an empty answer box: a clear reading of "nothing written"
 
 
 class RulesExtractionAgent(Agent):

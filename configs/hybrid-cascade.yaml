@@ -1,8 +1,10 @@
 # Review cascade through the Anthropic API: offline rules first, Haiku reviews the flagged
 # fields as image crops, and the answers it is unsure of (below 0.9 confidence) go to Sonnet,
 # whose answers stand. Needs ANTHROPIC_API_KEY (or `ant auth login`).
-# Run live once (2026-11-21, one run on the scan, evals/live/): F1 1.000, no silent errors,
-# $26.50 per 1,000 forms. The hand-off figures (configs/handoff-cascade.yaml) are stand-ins.
+# Run live three times (2026-11-22, evals/reports/live-cascade-haiku-sonnet-*): F1 0.979-1.000,
+# no silent errors, about $26 per 1,000 forms; one run got a critical field wrong (flagged).
+# With --set vlm.escalate_model=claude-opus-5-5: F1 1.000 in all three, about $53 per 1,000.
+# The hand-off figures (configs/handoff-cascade.yaml) are stand-ins.
 profile:
   name: Hybrid cascade, Claude
   description: >-
@@ -23,7 +25,7 @@ vlm:
   # null sends nothing, so each model runs at its own default: adaptive thinking on both, at
   # effort medium on Haiku 5.5 and high on Sonnet 5.5 (vlm/models.py). Thinking tokens are
   # billed as output, so a live run costs more than the hand-off figures, which count none:
-  # the one live run cost 2.9 times their $9.10 estimate per 1,000 forms. Haiku 5.5 gets no
+  # the live runs cost about 2.9 times their $9.10 estimate per 1,000 forms. Haiku 5.5 gets no
   # refusal fallback (it has none); Sonnet 5.5 does.
   effort: null
   thinking: null

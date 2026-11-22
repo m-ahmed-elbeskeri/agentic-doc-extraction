@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ExtractResponse, Issue } from "@/api/types";
+import type { ExtractResponse, FieldResult, Issue } from "@/api/types";
+import { strategyLabel } from "@/lib/labels";
 import { makeExtract } from "@/test/fixtures";
 
 import { contextOf } from "./panelState";
@@ -99,5 +100,98 @@ describe("Summary, checks the review queue does not hold", () => {
     expect(screen.getByText("Needs review: 1 field")).toBeTruthy();
     expect(screen.getByText(/day and month could be swapped/)).toBeTruthy();
     expect(screen.queryByText(/derived, low confidence/)).toBeNull();
+  });
+});
+
+describe("Summary, against ground truth", () => {
+  const truth = (path: string, status: FieldResult["status"], expected: unknown, predicted: unknown): FieldResult => ({
+    path,
+    expected,
+    predicted,
+    status,
+    similarity: 0,
+    critical: false,
+  });
+  /** Two mistakes no check flagged (one misread, one missed) and one that a check did flag. */
+  const graded: ExtractResponse = {
+    ...base,
+    validation: { ...base.validation, valid: false },
+    config: { ...base.config, name: undefined },
+    golden: {
+      case_id: "case",
+      metrics: { ...base.golden!.metrics, f1: 0.5, expected_fields: 4 },
+      fields: [
+        truth("donor_details.surname", "wrong", "Doe", "Dee"),
+        truth("donor_details.postcode", "missing", "AB1 2CD", null),
+        truth("donor_details.title", "wrong", "Mr", "Ms"),
+        truth("donor_details.forename", "correct", "Jo", "Jo"),
+      ],
+    },
+    report: {
+      ...base.report,
+      strategy: "rules",
+      issues: [issue("donor_details.title", "error", "no title")],
+      summary: { ...base.report.summary, needs_human_review: true, blocking_issues: 1, advisory_issues: 0 },
+      trace: { id: "t1", url: "https://trace.example/t1" },
+      metrics: {
+        ...base.report.metrics,
+        latency: { ...base.report.metrics.latency, per_page_s: null },
+        cost: {
+          ...base.report.metrics.cost,
+          usd: 0.02,
+          estimated: true,
+          model_requests: 2,
+          input_tokens: 900,
+          output_tokens: 100,
+        },
+        review: { ...base.report.metrics.review, flagged_paths: ["donor_details.title"], straight_through_rate: null },
+      },
+    },
+  };
+
+  it("lists the silent errors, each opening its field, in place of the review queue", () => {
+    const onLocate = vi.fn();
+    const onChecks = vi.fn();
+    render(<Summary result={graded} ctx={contextOf(graded)} onLocate={onLocate} onChecks={onChecks} />);
+    expect(screen.getByText("4 fields labelled in ground truth for this file")).toBeTruthy();
+    expect(screen.getByText("F1 50.0% on this file")).toBeTruthy();
+    expect(screen.getByText("Silent errors: 2 of 3 mistakes not flagged for review")).toBeTruthy();
+    const items = screen.getAllByRole("listitem").map((li) => within(li).getByRole("button"));
+    expect(items.map((b) => b.textContent)).toEqual([
+      expect.stringMatching(/^wrong.*Surname.*read Dee, expected Doe$/),
+      expect.stringMatching(/^missing.*Postcode.*not read; expected AB1 2CD$/),
+    ]); // the flagged mistake (title) is in the queue, not here
+    fireEvent.click(items[1]!);
+    expect(onLocate).toHaveBeenCalledWith("donor_details.postcode");
+    fireEvent.click(screen.getByRole("button", { name: "Review in the Checks tab" }));
+    expect(onChecks).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows what the run did: schema errors, the strategy, the trace, estimated cost and its calls", () => {
+    render(<Summary result={graded} ctx={contextOf(graded)} onLocate={() => {}} onChecks={() => {}} />);
+    expect(screen.getByText("Needs a person: yes (1 blocking issue)")).toBeTruthy(); // no advisory: not said
+    expect(screen.getByText("Schema errors")).toBeTruthy();
+    expect(screen.getByText(strategyLabel("rules"))).toBeTruthy(); // no pipeline name: the strategy's
+    expect(screen.getByRole("link", { name: "View trace" }).getAttribute("href")).toBe("https://trace.example/t1");
+    expect(screen.getByText(/^≈/)).toBeTruthy();
+    expect(screen.getByText("2 calls, 1,000 tokens")).toBeTruthy();
+    expect(screen.queryByText(/per page/)).toBeNull();
+    expect(screen.queryByText(/of fields not flagged/)).toBeNull();
+  });
+
+  it("says nothing needs review when nothing was flagged and nothing was missed", () => {
+    const clean: ExtractResponse = {
+      ...base,
+      report: {
+        ...base.report,
+        summary: { ...base.report.summary, needs_human_review: false, blocking_issues: 0, advisory_issues: 0 },
+        metrics: { ...base.report.metrics, review: { ...base.report.metrics.review, flagged_paths: [] } },
+      },
+    };
+    render(<Summary result={clean} ctx={contextOf(clean)} onLocate={() => {}} onChecks={() => {}} />);
+    expect(screen.getByText("Needs a person: no")).toBeTruthy(); // no issues: no split to show
+    expect(screen.getByText("Nothing needs review")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Review in the Checks tab" })).toBeNull();
+    expect(screen.getByText("no model calls")).toBeTruthy();
   });
 });

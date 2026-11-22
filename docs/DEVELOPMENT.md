@@ -14,6 +14,7 @@ src/agentic_extractor/
     review_ledger.py the review lifecycle: what is in doubt, what the models said, what settles
     state.py         the blackboard every agent reads and writes (DocumentState)
     records.py       its records: candidates, issues and the generic IssueCodes, messages
+    confidence.py    every fixed confidence an agent gives or applies, named, in one place
     shapes.py        the JSON records typed (model usage, run metrics, the run report)
     document.py      assembling the output document from the candidates (schema-shaped)
     template.py      the form template: sections, labels, answer zones, each field's kind
@@ -118,9 +119,10 @@ reading the page (a template `kind:`), a branch in the rules extractor.
 Still AJ Bell's outside its package: `pipeline.template` defaults to `aj_bell_bare_trust`
 (set it in a profile); the bundled suites, golden files, profiles, sample PDFs and the BAML
 functions are this form's; the normaliser's defaults are British (postcodes, NI numbers, the
-known email domains, to which a near-miss domain is repaired, logged: `jose@example.org`
-becomes `example.com`). The Playground starts on the suite's first case found in the data
-folder.
+known email domains). A domain that could be real is never changed (`jose@example.org` stays
+as written); one that cannot be is repaired to the closest known one, logged and flagged
+(`j.doe@examle.(om` becomes `j.doe@example.com`). The Playground starts on the suite's first
+case found in the data folder.
 
 **Add an agent.**
 
@@ -204,11 +206,13 @@ web/src/
                    (the extraction and the evaluation, and the jobs a reload resumes),
                    playgroundStore.ts (the Playground's setup, the result last opened, its
                    save-as-case form and the job last put in the URL, kept while the page is
-                   not shown), evaluateStore.ts (Evaluate's pipeline choice and label)
-  components/      UI several pages share: PageHead, PageTitle, Alert, SafeButton, SetupFoot,
-                   Sidebar, RunsTable, PageViewer, PipelinePicker, Tabs, Segmented, Tip, Tag,
-                   FieldMarks, RunMarks, TokenDialog ...; a component with styles of its own
-                   has them beside it (Name.module.css)
+                   not shown), evaluateStore.ts (Evaluate's pipeline choice and label),
+                   sessionStore.ts (the context, hook and versioned session value they share)
+  components/      UI several pages share: AppProviders (App's stores and contexts), PageHead,
+                   PageTitle, Alert, SafeButton, SetupFoot, Sidebar, RunsTable, PageViewer,
+                   PipelinePicker, Tabs, Segmented, Tip (and ColumnGuide, a table's column
+                   notes), Tag, FieldMarks, RunMarks, ModalDialog, TokenDialog ...; a
+                   component with styles of its own has them beside it (Name.module.css)
   views/           one folder per page, index.tsx its entry, <page>.module.css its own styles
                    and those several of its components share; a component's own are beside it
     playground/    extract one PDF: Setup and its Dropzone, the result panels, SaveCase, the
@@ -249,9 +253,9 @@ resolves both spellings and checks the layer each lands in, and it refuses a bar
 not a package (`lib/format`), which only a misconfigured resolver would find.
 `src/test/layers.test.ts` proves it refuses each bypass. Imports are sorted
 (`simple-import-sort`, fixed by `npx eslint --fix`), one import per module but for a separate
-`import type` (`no-duplicate-imports`). A `.tsx` file exports components only (`react-refresh/only-export-components`,
-so hot reload can swap it in place); a pure helper it needs lives in a sibling `.ts`
-(`SaveCase.tsx` takes `suggestCaseId` from `caseId.ts`).
+`import type` (`no-duplicate-imports`). A `.tsx` file exports components only
+(`react-refresh/only-export-components`, so hot reload can swap it in place); a pure helper it
+needs lives in a sibling `.ts` (`SaveCase.tsx` takes `suggestCaseId` from `caseId.ts`).
 
 ### Data flow
 
@@ -269,9 +273,11 @@ flowchart LR
   which subscribes to the cache: every view asking for one key shares one request and one
   answer, kept until it is invalidated. `refetchOnMount` loads again on each visit, for what
   changes outside the app (runs made from the command line). A request still on its way when
-  the last view leaves its key is aborted. A failed load says so in an `Alert` with "Try
-  again" (`reload`); App also retries meta by itself, after 1, 2, 4 ... seconds (at most 30),
-  the wait growing until meta loads.
+  the last view leaves its key is aborted, and a read with no answer in 30 s fails as a timeout
+  ("the server did not answer within 30 s"), which counts as unreachable. Uploads and long jobs
+  are not timed: a job is queued at once and followed by polling, each poll a timed read. A
+  failed load says so in an `Alert` with "Try again" (`reload`); App also retries meta by
+  itself, after 1, 2, 4 ... seconds (at most 30), the wait growing until meta loads.
 * **Changing.** A view calls `api/client` itself, then invalidates what it changed:
   `invalidateDatasets()` after a dataset is saved or a case added, and `writeQuery` and
   `invalidateAll()` after a setting. A deleted dataset is `forgetDataset(file)`: its own
@@ -307,9 +313,11 @@ flowchart LR
   is fetched while the server holds it. The job last written is kept for the tab, so a link
   is told from the app's own write after a reload too. The Playground's setup is kept in its
   store (and, but for an uploaded PDF, across a reload).
-* **State adjusted while rendering.** Where a prop change must reset state the user changed
-  (React's "storing information from previous renders"), the component sets it during render,
-  not in an effect, so no frame shows the stale state: `RunsTable` (a tick on a run the filter
+* **State adjusted while rendering.** Where a prop change must reset state the user changed, the
+  component sets it during render, not in an effect, so no frame shows the stale state. React
+  calls this "adjusting some state when a prop changes"
+  (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes).
+  It is used in `RunsTable` (a tick on a run the filter
   hides is dropped for good), `PlaygroundPage` (a new result reopens the panels on its first
   page), `useRetry` (the backoff restarts after a success) and `useUrlBackedReducer` (a URL
   change is read in). Anything that can be derived instead is derived (`PageViewer`'s tooltip
@@ -347,20 +355,22 @@ key the types do not know, or never sends one they call optional.
   `index.tsx` exporting `<Name>Page` (as every page does), which opens with a `PageHead`, and
   its styles in `<name>.module.css` beside it.
   What two pages share goes in `components/`, `hooks/` or `lib/`.
-* **An API call.** Add the request to `api/client.ts` (`get` or `send` from `http.ts`; a
-  queued job goes through `pollJob`), its types to `api/types.ts` in the server's own names
-  (a key optional only if older saved runs lack it), and, for something views read, a builder
-  in `api/queries.ts` whose key covers every argument. A call with two or more strings takes them
-  as one named object (`api.runCase({ run, caseId }, { signal })`), so none can be swapped for
-  another; a URL the app links to rather than fetches (a page image) goes in `urls`. Test the
-  request and its error in `client.test.ts`. Once `tests/integration/test_api_contract.py`
-  has recorded its answer into `contract/`, add one entry to `ENDPOINTS` in
-  `contract/endpoints.ts`: the recording, its type and its route(s). That one entry is what
-  `contract.test.ts` (tsc checks every required key), `keys.test.ts` (every key sent known,
-  every optional key seen) and the mock server (`web/mock/mockApi.ts`) read; build its test
-  data in `test/fixtures.ts` if a test needs it. A request body's schema is in
-  `contract/requests.json`: add a full sample to `REQUEST_SAMPLES` (fixtures) and to
-  `contract/requests.test.ts`. Why the types are not generated is under Data flow.
+* **An API call.** Five steps, the last two only when they apply:
+  1. The request in `api/client.ts` (`get` or `send` from `http.ts`; a queued job goes through
+     `pollJob`). A call with two or more strings takes them as one named object
+     (`api.runCase({ run, caseId }, { signal })`), so none can be swapped for another; a URL the
+     app links to rather than fetches (a page image) goes in `urls`. Test the request and its
+     error in `client.test.ts`.
+  2. Its types in `api/types.ts`, in the server's own names (a key optional only if older saved
+     runs lack it).
+  3. Once `tests/integration/test_api_contract.py` has recorded the answer into `contract/`, one
+     entry in `ENDPOINTS` (`contract/endpoints.ts`): the recording, its type and its route(s).
+     `contract.test.ts`, `keys.test.ts` and the mock server (`web/mock/mockApi.ts`) all read it.
+  4. If views read it: a builder in `api/queries.ts` whose key covers every argument.
+  5. If it takes a body: a full sample in `REQUEST_SAMPLES` (`test/fixtures.ts`), checked by
+     `contract/requests.test.ts` against `contract/requests.json`.
+
+  Why the types are not generated is under Data flow.
 * **A run or case metric column.** A run-list column is one entry in `RUN_METRICS`
   (`lib/metrics/runColumns.ts`); a case-by-case column one in `CASE_METRICS`
   (`views/runs/run/caseColumns.ts`). Each says how to read, format, sort and tone its value; the
@@ -373,29 +383,31 @@ key the types do not know, or never sends one they call optional.
   test the round trip (a link opening on it, Back and Forward) in the view's test. A dataset
   is named by its file (`dataset_file`, as `#/datasets/<file>` does) or by its name
   (`dataset_name`, the runs' filter), as the server names them, never a bare `dataset`. A form
-  with unsaved changes asks before the app leaves it (`guardLeaving` in `lib/address.ts`). Links
-  and `go()` ask before they go. Back and Forward ask once they have moved, and put the form's
-  URL back on a "stay". Each guard is asked once per navigation (a yes to `go()` covers the
-  history move it makes). A form leaving on purpose (saved, or its own Cancel asked) calls
-  `allowLeaving()` first. Closing the tab gets the browser's own question.
-* **A style.** Five rules; the CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
-  say which one a class breaks and where to move it.
-  1. A class one component uses goes in its own `Name.module.css` beside it, taken as
-     `styles["x"]`.
-  2. A page's folder module (`<page>.module.css`, taken as `pageStyles["x"]`) holds its entry's
-     (index.tsx) classes, those several of its components use, and what a rule ties to them (a
-     module cannot name another's class). A folder inside a page has one of its own the same
-     way (`views/runs/case/case.module.css`); what its siblings share too stays in the page's.
-  3. A class several pages use goes in the global sheet for what it draws (`controls.css`,
-     `tables.css`, `viewer.css`), as a plain class name.
-  4. A class code builds at run time (`status-${s}`, `tag-${tone}`), and the class it modifies,
-     go in `styles/status.css`.
-  5. A parent that restyles a child component sets a plain hook class (`has-side`,
-     `run-summary`), and the child's own module styles itself under it:
-     `:global(.run-summary) .delta`.
+  with unsaved changes asks before the app leaves it, through `leaveGuards` in `lib/address.ts`
+  (its table of events is at the top of the module). `leaveGuards.add(stay)` registers the
+  question. Links and `go()` ask before they go. Back and Forward ask once they have moved, and
+  put the form's URL back on a "stay" as a new history entry (the move's direction is unknown
+  there). Each guard is asked once per navigation. A form leaving on purpose (saved, or its own
+  Cancel asked) calls `leaveGuards.allowNext()` first. Closing the tab gets the browser's own
+  question. `e2e/leave.mock.spec.ts` checks Back, stay and leave in a real browser, which
+  matters: there React renders between two listeners of one event, which jsdom never shows.
+* **A style.** Three rules. The CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
+  name the rule a class breaks and the file to move it to.
+  1. **Beside its user.** A class one component uses goes in its own `Name.module.css`
+     (`styles["x"]`). One that several components of a folder use goes in that folder's module,
+     `<folder>.module.css` (`pageStyles["x"]`), with the page entry's own classes and any class
+     a rule ties to them.
+  2. **Global when shared or built.** A class several pages use, or one code builds at run time
+     (`status-${s}`, `tag-${tone}`, with the class it modifies), goes in the global sheet in
+     `styles/` for what it draws (`controls.css`, `tables.css`, `viewer.css`, `status.css`), as
+     a plain class name.
+  3. **Hooks across modules.** A parent restyles a child component only through a plain hook
+     class it sets (`has-side`, `run-summary`), styled in the child's module:
+     `:global(.run-summary) .delta`. A global rule never names a module's class: the build
+     renames it, so the rule would match only in the tests, which keep the names as written.
 
-  A global rule never names a module's class: the build renames it, so the rule would match
-  only in the tests, which keep the names as written.
+  The sheets stay split by what they draw rather than merged into one utilities sheet: they are
+  one cascade layer, so merging would change nothing at run time but the file to look in.
 
 ### Testing
 
@@ -424,7 +436,7 @@ key the types do not know, or never sends one they call optional.
   folder afterwards. The first time, `npx playwright
   install chromium` fetches the browser. `npm run e2e:mock` runs the same test against `npm run
   dev:mock`, which it starts itself, and the mock-only specs (`e2e/*.mock.spec.ts`: the token
-  dialog, with the mock wanting a token, and a missing run): a quick check of the UI with no
-  Python; CI runs the real one.
+  dialog, with the mock wanting a token, a missing run, and Back on a form with changes): a
+  quick check of the UI with no Python; CI runs the real one.
 * A page's test support (rendering it with App's stores, say) sits beside it as
   `<name>.test-utils.tsx`, out of coverage; `src/test/` holds what any test may use.

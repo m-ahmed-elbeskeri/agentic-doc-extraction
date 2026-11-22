@@ -31,6 +31,7 @@ from agentic_extractor.evaluation.suite_edit import (
 from agentic_extractor.files import write_text_atomic
 from agentic_extractor.server.context import Ctx
 from agentic_extractor.server.datasets import (
+    app_cases,
     case_detail,
     case_pool,
     dataset_summary,
@@ -63,7 +64,7 @@ def dataset(ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
         "file": path.name,
         "name": s.name,
         "description": s.description,
-        "critical_fields": s.critical_fields,
+        "critical_fields": s.critical_for(ctx.form(path.name)),
         "cases": [case_detail(case) for case in s.cases],
     }
 
@@ -121,7 +122,9 @@ def add_case(body: DatasetBody, ctx: Ctx) -> dict[str, Any]:
     if not report["valid"]:
         raise HTTPException(422, report)
     pdf = run.pdf
-    suite_path = ctx.suite_file(body.dataset_file)
+    # Named: that dataset. Not named: the app's own, so a new case (which has no gates until
+    # someone checks its label) never makes the gated datasets fail.
+    suite_path = ctx.suite_file(body.dataset_file) if body.dataset_file else app_cases(ctx)
     golden_rel = f"golden/{body.case_id}.golden.json"
     golden = suite_path.parent / golden_rel
     if any(c.id == body.case_id for c in Suite.load(suite_path).cases):
@@ -188,9 +191,7 @@ def dataset_create(body: DatasetMeta, ctx: Ctx) -> dict[str, Any]:
     path = ctx.suite_path().parent / f"{stem}.yaml"
     if path.exists():
         raise HTTPException(409, f"{path.name} already exists")
-    critical = body.critical_fields
-    if critical is None:
-        critical = Suite.load(ctx.suite_path()).critical_fields
+    critical = body.critical_fields  # None: the form's own, as the bundled datasets do
     try:
         new_suite(
             path,

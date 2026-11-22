@@ -25,8 +25,11 @@ typecheck: ## mypy --strict + tsc
 	$(UV) run mypy
 	cd web && npm run typecheck
 
+# The fast tests across up to 4 processes (pytest-xdist): about 89 s here, against 107-143 s
+# in one; more workers measured slower, each importing the stack again. PARALLEL= runs one.
+PARALLEL ?= -n auto --maxprocesses 4
 test: ## fast tests (no full-scan OCR) + web unit tests (with the coverage floor)
-	$(UV) run pytest -m "not slow"
+	$(UV) run pytest -m "not slow" $(PARALLEL)
 	cd web && npm run coverage
 
 test-all: ## all tests incl. the 8-page OCR run
@@ -35,8 +38,9 @@ test-all: ## all tests incl. the 8-page OCR run
 eval: ## offline golden-set eval with gates + regression check
 	$(UV) run agx eval --strategy rules --baseline evals/baselines/rules.json
 
-CHECK_DIR := evals/reports/check
-eval-gates: eval ## as CI: + cross-check, cascade and held-out gates, nothing waiting, output/ up to date
+CHECK_DIR ?= evals/reports/check
+eval-gates: ## every gate CI and a release hold (CI: CHECK_DIR=eval-report); output/ up to date
+	$(UV) run agx eval --strategy rules --baseline evals/baselines/rules.json --out-dir $(CHECK_DIR)/rules
 	$(UV) run agx eval -c configs/offline-crosscheck.yaml --out-dir $(CHECK_DIR)/cross-check
 	$(UV) run agx eval -c configs/handoff-cascade.yaml --out-dir $(CHECK_DIR)/cascade
 	$(UV) run agx handoff -c configs/handoff-cascade.yaml --check
@@ -86,7 +90,7 @@ check-py: ## the Python side only (no Node): ruff, format check, mypy, fast test
 	$(UV) run ruff check src tests scripts
 	$(UV) run ruff format --check src tests scripts
 	$(UV) run mypy
-	$(UV) run pytest -m "not slow"
+	$(UV) run pytest -m "not slow" $(PARALLEL)
 	$(MAKE) eval-gates
 
 clean: ## remove caches and build output

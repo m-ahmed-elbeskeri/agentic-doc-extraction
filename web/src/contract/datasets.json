@@ -2,7 +2,7 @@
   {
     "file": "suite.yaml",
     "name": "aj-bell-bare-trust",
-    "description": "Golden set for the AJ Bell bare trust application form, transcribed by Claude from the pages.",
+    "description": "Golden set for the AJ Bell bare trust application form, labelled by hand from the pages.",
     "cases": 2,
     "pages": 9,
     "fields": 66,

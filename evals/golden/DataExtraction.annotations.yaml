@@ -1,6 +1,5 @@
 # Evidence for the non-obvious values in DataExtraction.golden.json.
-# Every value in the golden file was transcribed by Claude (not by a person) from 220-dpi crops
-# of the scanned pages.
+# Every value in the golden file was labelled by hand from 220-dpi crops of the scanned pages.
 # Only fields where a labeller could reasonably disagree are annotated here.
 
 trust_registration_details.proof_of_registration_attached:

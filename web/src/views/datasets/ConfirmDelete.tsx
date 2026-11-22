@@ -1,7 +1,8 @@
 /** "Delete this dataset?" as a native modal: the page behind is inert, focus starts on Cancel, Escape cancels. */
 import type { ReactNode } from "react";
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 
+import { ModalDialog } from "@/components/ModalDialog";
 import { SafeButton } from "@/components/SafeButton";
 import { cx } from "@/lib/format";
 
@@ -22,33 +23,16 @@ export function ConfirmDelete({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const describedBy = useId();
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    el.showModal();
-    cancel.current?.focus();
-    return () => {
-      el.close();
-      // The dialog has left the page, so the browser restores focus to nothing: do it here.
-      if (opener?.isConnected) opener.focus();
-    };
-  }, []);
   return (
-    <dialog
-      ref={dialog}
+    <ModalDialog
       className={cx(styles["dialog"], "alert confirm")}
       role="alertdialog"
-      aria-label={label}
-      aria-describedby={describedBy}
-      // Escape, or the browser closing it: cancelled.
-      onCancel={(e) => {
-        e.preventDefault();
-        onCancel();
-      }}
+      label={label}
+      describedBy={describedBy}
+      initialFocus={cancel}
+      onCancel={onCancel}
     >
       <span id={describedBy}>{children}</span>
       <span className="row gap">
@@ -59,6 +43,6 @@ export function ConfirmDelete({
           Cancel
         </button>
       </span>
-    </dialog>
+    </ModalDialog>
   );
 }

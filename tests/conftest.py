@@ -175,7 +175,7 @@ def fake_vlm_factory() -> Callable[[Callable[[VlmRequest], dict[str, Any]]], Fak
 # What a server test may change is copied into its project; what none writes (the PDFs, the
 # kept OCR results and hand-off answers, the live record) is hard-linked, so a test's project
 # costs a few dozen small files, not ~20 MB.
-_LINKED = ("evals/ocr", "evals/handoff", "evals/live", "data/heldout")
+_LINKED = ("evals/ocr", "evals/handoff", "data/heldout")
 
 
 def _link_or_copy(source: Path, target: Path) -> None:

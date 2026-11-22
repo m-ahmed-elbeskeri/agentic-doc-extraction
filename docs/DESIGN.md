@@ -29,8 +29,9 @@ agent-to-agent conversation part of every run report.
 The validator and VLM reviewer form a **critic loop** in hybrid mode:
 
 1. The validator queues paths that are invalid, low-confidence or inconsistent.
-2. The reviewer re-reads only those crops, in one batched request (in a cascade, a stronger
-   model re-reads the answers it was unsure of).
+2. The reviewer re-reads only those crops, in requests of up to 20 crops each
+   (`MAX_FIELDS_PER_REQUEST`); in a cascade, a stronger model re-reads the answers it was
+   unsure of.
 3. Normalisation and validation run again.
 4. The loop stops after `pipeline.max_review_rounds` rounds or when nothing new is flagged.
 
@@ -86,9 +87,9 @@ In the best setup two agents call a language model (Haiku and Sonnet), two use a
 model, and six are deterministic. That split is deliberate:
 
 * **Cost.** The models only see what the cheaper agents cannot vouch for: about 30 small crops
-  to Haiku and 10 to Sonnet per form, instead of every page. With stand-in answers that is
-  about $9.10 against about $184 per 1,000 forms (estimates without thinking tokens) for the
-  same 100% on the scan; the one live cascade run cost $26.50.
+  to Haiku and 10 to Sonnet per form, instead of every page. Measured live, three runs each,
+  the Haiku to Opus cascade costs about $53 per 1,000 forms against about $251 for Opus
+  reading every page, for the same 100% on the scan (README, Models and routes compared).
 * **Each agent does what it is best at.** OCR and template rules are fast, free and exact on
   printed structure; the validator knows the business rules; the language models handle the
   handwriting that defeats OCR. The cross-check and the escalation exist because the two

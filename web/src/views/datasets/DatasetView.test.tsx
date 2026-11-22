@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/api/client";
@@ -195,5 +195,87 @@ describe("DatasetView, another case", () => {
     expect(screen.getByRole("img", { name: "a.pdf, page 3" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "b" }));
     expect(await screen.findByRole("img", { name: "b.pdf, page 1" })).toBeTruthy(); // b has one page
+  });
+});
+
+describe("DatasetView, the cases table", () => {
+  it("picks a case from anywhere on its row, and shows a case with no offline gate as ungated", async () => {
+    const cases = [makeDatasetCase({ id: "a" }), makeDatasetCase({ id: "b", description: "second", thresholds: {} })];
+    vi.spyOn(api, "dataset").mockResolvedValue(makeDataset({ file: "scans.yaml", name: "Scans", cases }));
+    vi.spyOn(api, "datasetCase").mockImplementation(async ({ caseId: id }) => makeDatasetDetail({ id }));
+    render(<DatasetView file="scans.yaml" />);
+    const row = (await screen.findByText("second")).closest("tr")!;
+    expect(within(row).getByText("—")).toBeTruthy();
+    // A gated case lists every bar of its offline gate, not flagged included.
+    const gated = (await screen.findByRole("button", { name: "a" })).closest("tr")!;
+    expect(gated.textContent).toContain("F1 ≥ 85%, critical ≥ 85%, not flagged ≥ 55%, silent ≤ 3");
+    fireEvent.click(within(row).getByText("second"));
+    expect(window.location.hash).toBe("#/datasets/scans.yaml?case=b");
+  });
+});
+
+describe("DatasetView, what went wrong", () => {
+  const withCase = () => makeDataset({ file: "scans.yaml", name: "Scans", cases: [makeDatasetCase({ id: "a" })] });
+  const alerts = () => screen.queryAllByRole("alert");
+
+  it("offers to load the dataset again when it could not be loaded", async () => {
+    vi.spyOn(api, "dataset").mockRejectedValueOnce(new Error("server down"));
+    render(<DatasetView file="scans.yaml" />);
+    const alert = (await screen.findByText(/server down/)).closest<HTMLElement>("[role=alert]")!;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Scans" })).toBeTruthy();
+    expect(alerts()).toHaveLength(0);
+  });
+
+  it("keeps the dataset when loading it again fails, and offers to try again", async () => {
+    render(<DatasetView file="scans.yaml" />);
+    await screen.findByRole("heading", { level: 1, name: "Scans" });
+    vi.mocked(api.dataset).mockRejectedValueOnce(new Error("server down"));
+    act(() => invalidateDatasets());
+    const alert = (await screen.findByText(/server down/)).closest<HTMLElement>("[role=alert]")!;
+    expect(screen.getByRole("heading", { level: 1, name: "Scans" })).toBeTruthy(); // still shown
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(alerts()).toHaveLength(0));
+  });
+
+  it("says when the picked case could not be loaded, on its own, and loads it again on request", async () => {
+    vi.spyOn(api, "dataset").mockResolvedValue(withCase());
+    const load = vi
+      .spyOn(api, "datasetCase")
+      .mockRejectedValueOnce(new Error("labels unreadable"))
+      .mockImplementation(async ({ caseId: id }) => makeDatasetDetail({ id }));
+    render(<DatasetView file="scans.yaml" />);
+    const alert = (await screen.findByText(/labels unreadable/)).closest<HTMLElement>("[role=alert]")!;
+    expect(alerts()).toHaveLength(1); // the dataset loaded: only the case failed
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "A" })).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(alerts()).toHaveLength(0);
+  });
+
+  it("lets a refused delete be dismissed, and offers no retry for it", async () => {
+    vi.spyOn(api, "deleteDataset").mockRejectedValue(new Error("scans.yaml is in use"));
+    render(<DatasetView file="scans.yaml" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete dataset" }));
+    const alert = (await screen.findByText(/scans.yaml is in use/)).closest<HTMLElement>("[role=alert]")!;
+    expect(within(alert).queryByRole("button", { name: "Try again" })).toBeNull();
+    fireEvent.click(within(alert).getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/scans.yaml is in use/)).toBeNull();
+  });
+
+  it("shows a refused delete and a case that would not load as two alerts", async () => {
+    vi.spyOn(api, "dataset").mockResolvedValue(withCase());
+    vi.spyOn(api, "datasetCase").mockRejectedValue(new Error("labels unreadable"));
+    vi.spyOn(api, "deleteDataset").mockRejectedValue(new Error("scans.yaml is in use"));
+    render(<DatasetView file="scans.yaml" />);
+    await screen.findByText(/labels unreadable/);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete dataset" }));
+    await screen.findByText(/scans.yaml is in use/);
+    expect(alerts().map((a) => a.textContent)).toEqual([
+      expect.stringContaining("scans.yaml is in use"),
+      expect.stringContaining("labels unreadable"),
+    ]);
   });
 });

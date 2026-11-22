@@ -134,14 +134,42 @@ def _llm_node(node: dict[str, Any]) -> dict[str, Any]:
         out["items"] = _llm_node(out["items"])
         out["items"]["type"] = _non_null(out["items"]["type"])
         return out
+    # Blank text is "" rather than null. The Anthropic API allows at most 16 nullable or union
+    # fields in one schema (and at most 24 optional ones), and a section such as a trustee's
+    # has more, so only fields that cannot be text (true/false, numbers) stay nullable. It also
+    # refuses an enum beside a type list. Both were found in the first live vlm runs
+    # (docs/EVALUATION.md, experiment 26); the extractor reads "" as blank (blank_to_none).
+    types = [t for t in _as_list(typ or "string") if t != "null"]
     if "enum" in out:
-        out["enum"] = [*out["enum"], None] if None not in out["enum"] else out["enum"]
-        out["type"] = [*_as_list(typ or "string"), "null"]
-        out["type"] = list(dict.fromkeys(out["type"]))
+        values = [v for v in out["enum"] if v is not None]
+        out["enum"] = values if "" in values else [*values, ""]
+        out["type"] = "string"
+        out["description"] = _with(out.get("description", ""), BLANK_HINT)
+        return out
+    if types == ["string"]:
+        out["type"] = "string"
+        out["description"] = _with(out.get("description", ""), BLANK_HINT)
         return out
     if typ is not None:
-        out["type"] = list(dict.fromkeys([*_as_list(typ), "null"]))
+        out["type"] = list(dict.fromkeys([*types, "null"]))
     return out
+
+
+BLANK_HINT = 'An empty string "" when the box is blank.'
+
+
+def _with(desc: str, extra: str) -> str:
+    return f"{desc} {extra}" if desc else extra
+
+
+def blank_to_none(value: Any) -> Any:
+    """A model's answer with every blank text ("") as None, as the rest of the pipeline reads
+    blanks (``to_llm_schema`` asks for "" where a schema cannot hold more nullable fields)."""
+    if isinstance(value, dict):
+        return {k: blank_to_none(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [blank_to_none(v) for v in value]
+    return None if isinstance(value, str) and not value.strip() else value
 
 
 def _as_list(typ: Any) -> list[str]:

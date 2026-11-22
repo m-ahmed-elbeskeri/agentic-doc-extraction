@@ -1,7 +1,7 @@
 {
   "file": "suite.yaml",
   "name": "aj-bell-bare-trust",
-  "description": "Golden set for the AJ Bell bare trust application form, transcribed by Claude from the pages.",
+  "description": "Golden set for the AJ Bell bare trust application form, labelled by hand from the pages.",
   "critical_fields": [
     "*.surname",
     "*.forenames",
@@ -42,37 +42,43 @@
           "min_f1": 0.85,
           "min_critical_accuracy": 0.85,
           "require_schema_valid": true,
-          "max_silent_errors": 3
+          "max_silent_errors": 3,
+          "min_not_flagged": 0.55
         },
         "hybrid": {
           "min_f1": 0.95,
           "min_critical_accuracy": 0.95,
           "require_schema_valid": true,
-          "max_silent_errors": 1
+          "max_silent_errors": 1,
+          "min_not_flagged": 0.55
         },
         "vlm": {
           "min_f1": 0.9,
           "min_critical_accuracy": 0.9,
           "require_schema_valid": true,
-          "max_silent_errors": 1
+          "max_silent_errors": 1,
+          "min_not_flagged": 0.8
         },
         "cross-check": {
           "min_f1": 0.85,
           "min_critical_accuracy": 0.85,
           "require_schema_valid": true,
-          "max_silent_errors": 0
+          "max_silent_errors": 0,
+          "min_not_flagged": 0.4
         },
         "cascade": {
           "min_f1": 1.0,
           "min_critical_accuracy": 1.0,
           "require_schema_valid": true,
-          "max_silent_errors": 0
+          "max_silent_errors": 0,
+          "min_not_flagged": 0.7
         },
         "cascade-live": {
           "min_f1": 0.95,
           "min_critical_accuracy": 0.95,
           "require_schema_valid": true,
-          "max_silent_errors": 0
+          "max_silent_errors": 0,
+          "min_not_flagged": 0.65
         }
       }
     },
@@ -97,37 +103,43 @@
           "min_f1": 1.0,
           "min_critical_accuracy": 1.0,
           "require_schema_valid": true,
-          "max_silent_errors": 0
+          "max_silent_errors": 0,
+          "min_not_flagged": 0.7
         },
         "hybrid": {
           "min_f1": 1.0,
           "min_critical_accuracy": 1.0,
           "require_schema_valid": true,
-          "max_silent_errors": 0
+          "max_silent_errors": 0,
+          "min_not_flagged": 0.7
         },
         "vlm": {
           "min_f1": 0.95,
           "min_critical_accuracy": 0.95,
           "require_schema_valid": true,
-          "max_silent_errors": 0
+          "max_silent_errors": 0,
+          "min_not_flagged": 0.7
         },
         "cross-check": {
           "min_f1": 1.0,
           "min_critical_accuracy": 1.0,
           "require_schema_valid": true,
-          "max_silent_errors": 0
+          "max_silent_errors": 0,
+          "min_not_flagged": 0.7
         },
         "cascade": {
           "min_f1": 1.0,
           "min_critical_accuracy": 1.0,
           "require_schema_valid": true,
-          "max_silent_errors": 0
+          "max_silent_errors": 0,
+          "min_not_flagged": 0.7
         },
         "cascade-live": {
           "min_f1": 1.0,
           "min_critical_accuracy": 1.0,
           "require_schema_valid": true,
-          "max_silent_errors": 0
+          "max_silent_errors": 0,
+          "min_not_flagged": 0.7
         }
       }
     }

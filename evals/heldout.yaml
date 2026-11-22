@@ -12,8 +12,9 @@
 # cases measured (F1 0.891-0.979, critical 0.889-0.944; silent errors 1-3 offline, 0-1 with
 # the cross-check). F1 and critical >= 0.85 as on the real scan; offline at most 3 silent
 # errors; with the cross-check (configs/offline-crosscheck.yaml's gate) at most 1, since a
-# misread both reads agree on stays silent. A case-by-case regression is the field-level
-# baseline's job, not these bars'.
+# misread both reads agree on stays silent. Fields not flagged at least 0.65 offline and 0.30
+# with the cross-check (measured 79-89% and 37-51%): flagging everything is no pass. A
+# case-by-case regression is the field-level baseline's job, not these bars'.
 #
 #   agx eval --suite evals/heldout.yaml --strategy rules
 #   agx eval --suite evals/heldout.yaml -c configs/offline-crosscheck.yaml
@@ -21,18 +22,8 @@
 name: held-out
 description: The scanned form re-filled three times with unseen values (synthetic handwriting).
 
-critical_fields:
-  - "*.surname"
-  - "*.forenames"
-  - "*.date_of_birth"
-  - "*.national_insurance_number"
-  - "trustee_details[*].surname"
-  - "trustee_details[*].forenames"
-  - "trustee_details[*].date_of_birth"
-  - "trustee_details[*].national_insurance_number"
-  - "trust_registration_details.HMRC_unique_reference_number"
-  - "nominated_bank_account.*"
-  - "data_privacy_statement.*_consent"
+# Critical fields: the form's own (FormContract.critical_fields); set critical_fields: to
+# hold this dataset to others.
 
 cases:
   - id: heldout-patel
@@ -41,21 +32,21 @@ cases:
     golden: golden/heldout/heldout-patel.golden.json
     tags: [held-out, synthetic, scanned]
     thresholds:
-      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3}
-      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 1}
+      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, min_not_flagged: 0.65}
+      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.30}
   - id: heldout-okafor
     description: Re-filled with the Okafor family's details (Segoe Print).
     input: ../data/heldout/heldout-okafor.pdf
     golden: golden/heldout/heldout-okafor.golden.json
     tags: [held-out, synthetic, scanned]
     thresholds:
-      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3}
-      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 1}
+      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, min_not_flagged: 0.65}
+      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.30}
   - id: heldout-murphy
     description: Re-filled with the Murphy family's details (Ink Free).
     input: ../data/heldout/heldout-murphy.pdf
     golden: golden/heldout/heldout-murphy.golden.json
     tags: [held-out, synthetic, scanned]
     thresholds:
-      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3}
-      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 1}
+      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, min_not_flagged: 0.65}
+      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.30}

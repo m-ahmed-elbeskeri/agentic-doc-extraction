@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -42,7 +42,10 @@ describe("SaveCase", () => {
     open();
     expect(screen.getByText(/this extraction's output as it stands/)).toBeTruthy();
     const dataset = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Dataset" });
-    await waitFor(() => expect(dataset.value).toBe("suite.yaml")); // the default to start with
+    // It starts on the app's own dataset, named explicitly and said to be ungated, never a gated one.
+    expect(dataset.value).toBe("app-cases.yaml");
+    expect(screen.getByRole("combobox", { name: "Dataset", description: /Not gated/ })).toBe(dataset);
+    expect(screen.getByRole("option", { name: /app-cases.yaml, made on the first save/ })).toBeTruthy();
     fireEvent.change(dataset, { target: { value: "scans.yaml" } });
     expect(field("Case id").value).toBe("donor-form-2");
     fireEvent.change(field("Case id"), { target: { value: "donor-2" } });

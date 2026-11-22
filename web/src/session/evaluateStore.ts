@@ -1,9 +1,9 @@
 /** Evaluate's pipeline choice while the page is not shown (and, per tab, across a reload). */
-import { createContext, useContext } from "react";
-
 import type { TunableValues } from "@/api/types";
-import { isRecord, readSession, writeSession } from "@/lib/storage";
+import { isRecord } from "@/lib/storage";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
+
+import { sessionValue, storeContext } from "./sessionStore";
 
 export interface EvaluateSetup {
   profile: string;
@@ -22,20 +22,8 @@ export interface EvaluateStore {
 }
 
 export function createEvaluateStore(): EvaluateStore {
-  let setup: EvaluateSetup | null = null;
-  return {
-    readSetup: () => setup ?? readSession(KEY, VERSION, isSetup),
-    writeSetup: (next) => {
-      setup = next;
-      writeSession(KEY, VERSION, next);
-    },
-  };
+  const setup = sessionValue(KEY, VERSION, isSetup);
+  return { readSetup: setup.read, writeSetup: setup.write };
 }
 
-export const EvaluateStoreContext = createContext<EvaluateStore | null>(null);
-
-export function useEvaluateStore(): EvaluateStore {
-  const store = useContext(EvaluateStoreContext);
-  if (!store) throw new Error("useEvaluateStore needs an EvaluateStoreContext provider (App sets one)");
-  return store;
-}
+export const [EvaluateStoreContext, useEvaluateStore] = storeContext<EvaluateStore>("EvaluateStore");

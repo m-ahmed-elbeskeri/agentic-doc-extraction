@@ -121,6 +121,10 @@ class FormContract:
     # Its codes that are advisory: shown to a person, but no reason on their own to stop the
     # document going through (see ``records.ADVISORY``).
     advisory: frozenset[str] = frozenset()
+    # The fields whose errors matter most (identity, money, consent): glob patterns over output
+    # paths (``*`` within one segment). The eval's critical-field accuracy uses them, unless a
+    # dataset names its own, and a repair to one is always flagged for a person.
+    critical_fields: tuple[str, ...] = ()
 
     @property
     def advisory_codes(self) -> frozenset[str]:

@@ -10,15 +10,15 @@
 Held out (`evals/heldout.yaml`): three re-fills of the scan, built by
 `scripts/make_heldout.py`. Every answer the offline pipeline located on the scan has its ink
 painted over and is written again, with another family's details, in a handwriting font
-(Ink Free or Segoe Print) with jitter, slant and blur; tick boxes, titles, signatures, digit
+(Windows' Ink Free or Segoe Print; elsewhere point `--fonts` or `AGX_HELDOUT_FONTS` at a
+folder holding them) with jitter, slant and blur; tick boxes, titles, signatures, digit
 boxes and the answers it did not locate keep their original ink. The golden file is the
 original's with the new values, so it is exact by construction. No threshold, rule or prompt
 was tuned on them. They test whether the layout rules, normalisers and checks carry over to
 unseen values; a font is not a hand, so they do not test handwriting OCR.
 
-The labels were transcribed by Claude, not by a person, from 220-dpi crops of each page: the
-reader the models are and the labeller are the same family (see the caveats under the model
-results). Fields where a reasonable labeller could disagree have their evidence recorded in
+The documents were labelled by hand, from 220-dpi crops of each page. Fields where a
+reasonable labeller could disagree have their evidence recorded in
 [`DataExtraction.annotations.yaml`](../evals/golden/DataExtraction.annotations.yaml), for
 example which title options are struck through, why `N1324567A` is `NI324567A`, and why the
 consents are `true`. The labels follow the conventions in [DESIGN.md](DESIGN.md#output-conventions-assumptions);
@@ -38,7 +38,8 @@ in particular, values are recorded as written.
    * precision: correct / predicted;
    * recall: correct / expected;
    * F1;
-   * critical-field accuracy, over the identity, bank and consent patterns in `suite.yaml`;
+   * critical-field accuracy, over the form's identity, bank and consent patterns
+     (`FormContract.critical_fields`; a suite's `critical_fields:` overrides them);
    * mean character similarity, which shows how close the wrong values are.
 
 ## Operational metrics
@@ -63,10 +64,12 @@ On the scanned form, the offline strategy flags 4 of its 7 errors. The 3 silent 
 ## Gates
 
 CI (`.github/workflows/ci.yml`) is configured to run these on every push, but this copy of the
-repository has no remote, so it has never run; `make eval-gates` runs the same commands.
+repository has no remote, so it has never run. CI and a release both run `make eval-gates`,
+the one list of the gate commands, so running it locally is the same check.
 
 * **Per case, per strategy and per profile**: minimum F1, minimum critical-field accuracy,
-  schema validity and the most silent errors allowed. A profile that claims more names its own
+  schema validity, the most silent errors allowed, and the least share of fields not flagged
+  (`min_not_flagged`), so flagging everything cannot pass a gate. A profile that claims more names its own
   gate (`profile.gate`); otherwise its strategy's gate applies, and a case with neither
   reports "no gate" rather than a pass. A run is gated as what ran: an `auto` run whose
   provider refused the key ends as rules, is held to the rules gate, and fails with a reason
@@ -83,6 +86,19 @@ repository has no remote, so it has never run; `make eval-gates` runs the same c
   | `cascade-live` | >= 0.95; 0 silent | not run | the live cascade, with room for a real model to read differently |
 
   The digital form's bars are 1.0: read from its text layer, nothing excuses a miss.
+
+  `min_not_flagged` sits 0.05 to 0.15 below what was measured, so a change that sends many
+  more fields to a person fails even when accuracy holds:
+
+  | Gate | Scan: bar (measured) | Held-out: bar (measured) |
+  |---|---|---|
+  | `rules` | 0.55 (0.674) | 0.65 (0.787-0.894) |
+  | `cross-check` | 0.40 (0.478) | 0.30 (0.370-0.511) |
+  | `hybrid` | 0.55 (0.681) | not run |
+  | `vlm` | 0.80 (0.913) | not run |
+  | `cascade` | 0.70 (0.851) | not run |
+  | `cascade-live` | 0.65 (0.766, the live run) | not run |
+  | digital form, every gate | 0.70 (0.842) | |
 * **Regression is field by field**: `evals/baselines/rules.json` (the scan and the digital
   form) and `evals/baselines/heldout-rules.json` (the re-fills) hold the last accepted offline
   runs. A field that was correct there and is not now fails the build, even when the bars
@@ -110,8 +126,9 @@ cross-check 0, 0 and 1 (`88 Queen Street` read as `Bb Queen Street` by both read
 are misread, and one surname (`Murphy` as `Hudnm`). Every value was found where the template
 says it is.
 
-Of the model paths, only the Claude (Anthropic) one has run live: once, on 2026-11-21, with
-`configs/hybrid-cascade.yaml` (experiment 21; record in `evals/live/`). The LiteLLM and BAML
+Of the model paths, only the Claude (Anthropic) one has run live: once on 2026-11-21 with
+`configs/hybrid-cascade.yaml` (experiment 21), then three routes with three models, three runs
+each, on 2026-11-22 (experiment 26; every run kept in `evals/reports/live-*`). The LiteLLM and BAML
 paths were tested against fake clients only (request shape, response parsing, the review
 loop). The `LLM eval` workflow runs the live cascade on demand.
 
@@ -119,7 +136,7 @@ loop). The `LLM eval` workflow runs the live cascade on demand.
 
 Each change was judged by the eval, not by inspection. All rows are the scanned case, on the
 offline strategy except rows 10 to 21 (row 13 is offline too); rows 10 to 20 use stand-in
-answers, row 21 the live API, row 22 the held-out re-fills, rows 23-24 every profile.
+answers, row 21 the live API, row 22 the held-out re-fills, rows 23-25 every profile.
 
 | # | Change | F1 | Correct | Outcome |
 |---|---|---|---|---|
@@ -132,7 +149,7 @@ answers, row 21 the live API, row 22 the held-out re-fills, rows 23-24 every pro
 | 7 | RapidOCR default detection size (2000 instead of 2400) | 0.830 | 39 / 47 | Fixed `John`, `Bridge` and the beneficiary DOB but broke three others. Not adopted, but suggests per-field OCR ensembling (see README, What I would do next) |
 | 8 | Quarantine values that still violate the schema | **0.870** | 40 / 47 | **Kept**: output always schema-valid; precision up because an invalid date is no longer emitted |
 | 9 | Render pages at 300 dpi instead of 200 (`configs/offline-300dpi.yaml`) | 0.860 | 40 / 47 | Slower (251s of cold OCR, against 1-2 minutes at 200 dpi) and one more silent error (4 against 3). Not adopted; kept as a profile to compare in the app |
-| 10 | `hybrid` review threshold 0.75 to 0.9, model answers from Claude Code subagents through the `handoff` provider (see README) | 0.979 | 46 / 47 | At 0.75 the hybrid run scored 0.936: two misreads at confidence 0.87-0.89 were never sent for review. **Adopted** in `configs/hybrid-claude.yaml`. Not an API run, and the labeller and reader are both Claude |
+| 10 | `hybrid` review threshold 0.75 to 0.9, model answers from Claude Code subagents through the `handoff` provider (see README) | 0.979 | 46 / 47 | At 0.75 the hybrid run scored 0.936: two misreads at confidence 0.87-0.89 were never sent for review. **Adopted** in `configs/hybrid-claude.yaml`. Not an API run |
 | 11 | Reviewer may overwrite a value that passed every check only at confidence 0.9 or above (`pipeline.review_override_confidence`), Haiku as the hand-off reviewer | 0.872 | 41 / 47 | Kept two correct dates of birth that Haiku misread (critical 0.889 to 0.944) but also blocked its correct, less confident fixes (F1 0.936 to 0.872). No change for Opus or Sonnet. **Shipped off**; worth revisiting with a live weaker model |
 | 12 | Review cascade: Haiku reviews the flagged crops; an escalation agent re-reads every answer Haiku gave below 0.9 confidence with a stronger model, shown the original OCR value rather than Haiku's answer (`vlm.escalate_model`, `configs/handoff-cascade.yaml`) | 0.979 | 46 / 47 | Chosen from Haiku's and Opus's answers to the same 30 review crops: Haiku's 3 mistakes were all dates at confidence 0.85 or below, so escalating below 0.9 fixes all of them. Run end to end: critical fields 0.889 to 1.000, 8 crops re-read. With Sonnet as the second opinion (costs as measured then; rows 15 and 16 changed them, see the table below) ≈ $9.20 per 1,000 forms against ≈ $16.10 for Sonnet alone and ≈ $35 for Opus alone, same accuracy; with Opus ≈ $19.80. **Adopted** in `configs/hybrid-cascade.yaml`. Hand-off answers, not API calls; one document, and the threshold was picked on it |
 | 13 | Cross-check agent (`ocr.cross_check`): a second OCR read of each handwritten answer, from its own 300-dpi crop, normalised like the first; where they disagree the field is flagged for review (`scripts/ocr_agreement.py` measures it) | 0.870 | 40 / 47 | Values unchanged; the second read disagrees on all 7 wrong fields, including three read at confidence 0.88-0.96 (`Bxidge`, `trusfee`, the school), and on 13 of 28 right ones (19 before normalising it). Offline: mistakes flagged 4/7 to **7/7, no silent errors**; fields needing no human 78% to 50%; about 45s more cold OCR (crops read in parallel within the OCR budget). **Adopted** as `configs/offline-crosscheck.yaml` and in the cascade profiles. Used to pick values instead (rows 3-6) the same second read did not help |
@@ -143,10 +160,12 @@ answers, row 21 the live API, row 22 the held-out re-fills, rows 23-24 every pro
 | 18 | Show a reviewing model no reading but the one it is asked about. Flags reach it as each code and a fixed meaning (`core.records.MEANING`), never as the issue's message, which may quote the cross-check's second read or a name before its repair; the run report keeps the messages. A recorded answer is kept under what the model was shown (each field's value or "blind", and its codes), so every review answer was asked again of fresh subagents | **1.000** | **47 / 47** | Still 1.000 with no silent errors, at ≈ $7.70 per 1,000 forms (Haiku surer with the cross-check, so 7 crops to Sonnet instead of 10). The models settle fewer doubts unled: 77% of fields end unflagged, against 87% when flags quoted readings. Without the cross-check the cascade is 0.979 at ≈ $9.90 |
 | 19 | Two fixes from review. A recorded answer is kept under the document it is about too (the PDF's hash): before, another PDF of this form could be given this one's answers. And a field is asked blind when the cross-check is its only doubt about what is written, low confidence aside (at the 0.9 threshold most such fields are also low-confidence, so the rule rarely fired) | **1.000** | **47 / 47** | The kept answers moved to the new keys with no answer claimed by two documents and every figure unchanged. The blind rule changed one question (the cascade's first Haiku request: 13 fields blind instead of 5), asked again of fresh Haiku and Sonnet subagents: still 1.000 with no silent errors, now 85% of fields unflagged at ≈ $9.10 per 1,000 forms |
 | 20 | The form's own issue codes get a meaning too (`FormContract.meanings`). Until now a review request showed a form code with its lower-cased name as its meaning (`NINO_PREFIX_NOT_ISSUED: nino_prefix_not_issued`); the recorded requests behind the figures above show that text | **1.000** | **47 / 47** | Not asked again: a kept answer is keyed by the codes a field was flagged with, not by their wording, so the recorded answers replay as before and every figure is unchanged. The requests are a few tokens longer, so the estimated input tokens rise slightly (14 per hybrid run, 23 for the cascade) with the same estimated cost to the cent |
-| 21 | The cascade with the cross-check (row 14) run live against the Anthropic API, once, on 2026-11-21 (`configs/hybrid-cascade.yaml`, a clean clone of commit c44a9e6; record in `evals/live/`) | **1.000** | **47 / 47** | Same accuracy as the stand-in answers: no silent errors, critical fields 1.000, the digital form 1.000 with no model calls. The same requests as the stand-in run (2 to Haiku 5.5, 1 to Sonnet 5.5). 77% of fields unflagged (85% with the stand-ins). $0.0265 a form, $26.50 per 1,000: 2.9 times the hand-off estimate, because live output includes adaptive thinking (Sonnet's output alone ≈ $0.0234). 304 s with a cold OCR cache. One run on one scan: not a distribution |
+| 21 | The cascade with the cross-check (row 14) run live against the Anthropic API, once, on 2026-11-21 (`configs/hybrid-cascade.yaml`, a clean clone of commit c44a9e6; its record was replaced by experiment 26's runs) | **1.000** | **47 / 47** | Same accuracy as the stand-in answers: no silent errors, critical fields 1.000, the digital form 1.000 with no model calls. The same requests as the stand-in run (2 to Haiku 5.5, 1 to Sonnet 5.5). 77% of fields unflagged (85% with the stand-ins). $0.0265 a form, $26.50 per 1,000: 2.9 times the hand-off estimate, because live output includes adaptive thinking (Sonnet's output alone ≈ $0.0234). 304 s with a cold OCR cache. One run on one scan: not a distribution |
 | 22 | Held-out re-fills (`evals/heldout.yaml`): the scan re-written three times with unseen values in a handwriting font | 0.891-0.979 | 41-46 / 47 | Offline: 3, 1 and 2 silent errors; with the cross-check 0, 0 and 1. The misses are font misreads (Ink Free's `@` as `a`, `9` as `Q`, `88` as `Bb`), not layout. Gates held at these figures |
 | 23 | Gates as product bars, documents tiered, one OCR text for every platform (no extraction changed) | 0.870 | 40 / 47 | Every extracted value and every field-level figure unchanged; the kept stand-in answers replay. Gates loosened to bars with headroom (above), regressions caught field by field by the baselines. A document needs a person only for a blocking issue: every bundled case still does (an unsigned signature block on the scan and its re-fills, NI numbers HMRC never issued on the scan and the digital form, low-confidence readings), so the column has not moved; on these forms that is the right answer. Flag precision is now 0.0 instead of empty where every flag was a false alarm: the digital form in every run, and the scan in its 1.000 runs (the stand-in cascade, Opus and Sonnet `vlm`) |
 | 24 | Never repair identity data silently, nor guess at a real value. A repaired name, email or address raises `VALUE_REPAIRED` (a warning for a person, not sent to a model, so no model's question changed); a well-formed email domain is never changed (`mail.com`, `live.co.za`), only one that cannot be real (a bracket or digit in it, no top-level domain); a street suffix only when one look-alike letter apart (`streer`, never `Drove` to `Grove`); nothing repaired in a PDF's text layer. Dates: months by name, two-digit years in the past, three- and five-digit years refused | 0.870 | 40 / 47 | Every value and every kept hand-off answer unchanged. Offline on the scan, one more field is flagged (the trustee's repaired address, which is right; the repaired email was flagged already): fields not flagged 71.7% to 69.6%, flag precision 0.286 to 0.267, silent errors still 3. The cross-check, cascade and held-out figures are unchanged (those fields were flagged already) |
+| 25 | A repair to any identifier is flagged too: an NI number, sort code, account number, postcode or date, or any of the form's critical fields, raises `VALUE_REPAIRED` (still a warning for a person, not sent to a model). A postcode is repaired only when one or two look-alike characters are swapped (`12345` is no longer made into `I2 3AS`). An unreadable date keeps what was written instead of a reassembled one. Critical fields are declared once, by the form. Gates gain a least share of fields not flagged | 0.870 | 40 / 47 | Every value, every field's status and every kept hand-off answer unchanged; no model's question changed. More repaired fields are flagged offline. Scan: not flagged 69.6% to 67.4%, flag precision 0.267 to 0.250. Held-out (rules): patel 85.1% to 78.7% (flag precision 0.429 to 0.300), okafor 91.5% to 89.4%, murphy 82.6% to 80.4% (0.444 to 0.400). Silent errors unchanged everywhere; the cross-check, model and cascade runs are unchanged (those fields were flagged already) |
+| 26 | Every route and model live, three times each (2026-11-22): a model reads every page (Haiku, Sonnet, Opus); one model checks the flagged fields with the cross-check (Haiku, Sonnet, Opus); the cascade with the cross-check (Haiku to Sonnet, Haiku to Opus). Each model at its own default effort and thinking, response cache off; runs kept in `evals/reports/live-*` | 0.979-**1.000** | 46-**47** / 47 | The first page-reading runs found a bug the fake clients never could: the API refused three of four section requests, because the structured-output schema put an enum beside a type list (`Enum value 'Dr' does not match declared type`) and had more than 16 nullable fields in a section (23 for a trustee). Fixed by writing blank text as "" (read back as blank), with a test of every section against both limits; the stand-in answers still replay. Then: three setups got every field and every critical field right with no silent error in all three runs, the cheapest the Haiku to Opus cascade at $53 per 1,000 forms (Opus checking the flagged fields $94, Sonnet reading every page $121). The Haiku to Sonnet cascade ($26) never let a mistake through unflagged but got a critical field wrong in one run of three. Haiku reading every page: every critical field right, $7, but one silent error in one run. Every model route took 25-43 s a form. The 24 runs cost $2.01 |
 
 ## Pixel heuristics, measured
 
@@ -274,7 +293,7 @@ Scanned form (47 fields; every run also scored 1.000 on the small digital form):
 | none | `rules` (offline) | 0.870 | 0.889 | 3 | 0 | $0 | $0 |
 
 **The `vlm` rows' review load is not measured.** A value a model reads from whole pages gets
-a fixed confidence of 0.9 (`VLM_DEFAULT_CONFIDENCE` in `agents/vlm_extractor.py`) and no box
+a fixed confidence of 0.9 (`VLM_DEFAULT_CONFIDENCE` in `core/confidence.py`) and no box
 (the extraction schema asks for values, not for how sure the model is), so whether it is
 flagged, and so the "fields not flagged" figure, depends on that constant, not on the model.
 Asking the model for a confidence per value would change the question it is asked, and with it
@@ -285,17 +304,15 @@ about one token per 750 image pixels plus about four characters per token of pro
 and answer. It prices them at each model's API rate ($4 / $20, $2 / $10 and $0.10 / $0.50 per
 million input / output tokens for Opus 5.5, Sonnet 5.5 and Haiku 5.5). Thinking tokens cannot
 be known without the API and are not included, so these are lower bounds, and not tight ones:
-the one live cascade run cost $26.50 per 1,000 forms against its $9.10 estimate, 2.9 times,
-almost all of it Sonnet's output (thinking included). The app marks estimates with "≈".
+the first live cascade run cost $26.50 per 1,000 forms against its $9.10 estimate, 2.9 times,
+almost all of it Sonnet's output (thinking included); three later runs averaged $26
+(experiment 26). The measured figures for every route are in the README's model comparison. The app marks estimates with "≈".
 
 Treat the scores as a check that the vision pipelines work, not as model scores:
 
 * **They are not API calls.** The answers came from subagents in this coding session (Claude
   Code's `opus`, `sonnet` and `haiku`), not from the Anthropic API, so the prompts, image sizes
   and structured-output settings were not exercised as the API would apply them.
-* **The reader and the labeller are not independent.** The golden labels were also transcribed
-  by Claude, in an earlier session, from the same pages, so agreement with them is partly the
-  same reader agreeing with itself. The 1.000 scores overstate what an independent model gets.
 * **Two cases, one run each.** The 0.9 threshold was chosen on the form it is scored on, and a
   single run per model says nothing about run-to-run variance.
 

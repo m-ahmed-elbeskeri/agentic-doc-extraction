@@ -3,6 +3,7 @@ golden file and pages, and keeping a run's PDF in the data folder when it become
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -15,11 +16,27 @@ from fastapi import HTTPException
 
 from agentic_extractor.core.paths import flatten
 from agentic_extractor.evaluation import Case, Suite
-from agentic_extractor.evaluation.suite_edit import (
-    raw_cases,
-)
+from agentic_extractor.evaluation.suite_edit import new_suite, raw_cases
 from agentic_extractor.reading.pdf import page_count
 from agentic_extractor.server.context import AppContext
+
+APP_CASES = "app-cases.yaml"
+
+
+def app_cases(ctx: AppContext) -> Path:
+    """The dataset a Playground case is saved to when none is named, made on first use."""
+    path = ctx.suite_path().parent / APP_CASES
+    # It may exist already (or another save made it a moment ago).
+    with contextlib.suppress(ValueError):
+        new_suite(
+            path,
+            "Saved from the app",
+            "Cases saved from the Playground. Not gated: give a case its gates once its label "
+            "has been checked, then move it to a gated dataset.",
+            None,
+            [],
+        )
+    return path
 
 
 def dataset_summary(ctx: AppContext, name: str, path: Path, s: Suite) -> dict[str, Any]:
@@ -31,7 +48,7 @@ def dataset_summary(ctx: AppContext, name: str, path: Path, s: Suite) -> dict[st
         "cases": len(s.cases),
         "pages": sum(p for p, _ in per_case),
         "fields": sum(f for _, f in per_case),
-        "critical_fields": len(s.critical_fields),
+        "critical_fields": len(s.critical_for(ctx.form(name))),
         "default": path == ctx.suite_path(),
         "modified": datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds"),
     }

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from agentic_extractor.forms import FormContract
 from agentic_extractor.loading import ConfigError, read_yaml, validation_summary
 
 
@@ -18,6 +19,9 @@ class Thresholds(BaseModel):
     require_schema_valid: bool = True
     # Wrong values nobody is asked to check: the figure to keep at zero. None: not gated.
     max_silent_errors: int | None = None
+    # The least share of fields left unflagged: flagging everything would meet every other bar
+    # (no silent errors), so a gate also asks that a person not be sent the whole form.
+    min_not_flagged: float | None = None
 
 
 class Case(BaseModel):
@@ -47,7 +51,8 @@ class Suite(BaseModel):
     # The form its cases are: a registered template id, or a template YAML path relative to
     # the suite file. None: the default profile's form.
     template: str | None = None
-    critical_fields: list[str] = Field(default_factory=list)
+    # None: the form's own (FormContract.critical_fields); see critical_for().
+    critical_fields: list[str] | None = None
     cases: list[Case]
 
     @model_validator(mode="after")
@@ -72,6 +77,10 @@ class Suite(BaseModel):
             case.input = (base / case.input).resolve()
             case.golden = (base / case.golden).resolve()
         return suite
+
+    def critical_for(self, form: FormContract) -> list[str]:
+        """The critical-field patterns this dataset is scored with: its own, else its form's."""
+        return list(form.critical_fields) if self.critical_fields is None else self.critical_fields
 
     @classmethod
     def cached(cls, path: str | Path) -> Suite:

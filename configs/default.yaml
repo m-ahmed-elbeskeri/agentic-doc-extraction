@@ -99,7 +99,7 @@ normalization:
     us: United States
     u.s.a.: United States
     united states of america: United States
-  known_email_domains:              # OCR'd domains are snapped to these when very close
+  known_email_domains:              # a domain that cannot be real is repaired to the closest
   - gmail.com
   - googlemail.com
   - outlook.com
@@ -113,7 +113,7 @@ normalization:
   - sky.com
   - aol.com
   - protonmail.com
-  - example.com
+  - example.com                     # the bundled forms' addresses (see config.py)
   email_domain_min_similarity: 0.8
 
 # The form's own rules' settings (forms/aj_bell_bare_trust/settings.py); none are generic.

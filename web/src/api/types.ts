@@ -257,6 +257,8 @@ export interface CaseThresholds {
   min_critical_accuracy: number;
   require_schema_valid: boolean;
   max_silent_errors: number | null;
+  /** Least share of fields no check flagged; the gate fails below it. Runs saved before it lack it. */
+  min_not_flagged?: number;
 }
 
 export interface EvalCase {

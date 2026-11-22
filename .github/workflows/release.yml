@@ -26,18 +26,8 @@ jobs:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1
       - run: uv sync
-      - name: Eval suite - quality gates + field-level regression check
-        run: uv run agx eval --strategy rules --baseline evals/baselines/rules.json --out-dir eval-report
-      - name: Cross-check profile (gate `cross-check`, no silent errors)
-        run: uv run agx eval -c configs/offline-crosscheck.yaml --out-dir eval-report/cross-check
-      - name: Review cascade from the kept hand-off answers (gate `cascade`)
-        run: |
-          uv run agx eval -c configs/handoff-cascade.yaml --out-dir eval-report/cascade
-          uv run agx handoff -c configs/handoff-cascade.yaml --check
-      - name: The committed output/ is what the code produces
-        run: |
-          uv run agx extract data/DataExtraction.pdf --strategy rules -o eval-report/DataExtraction.json -r eval-report/DataExtraction.report.json
-          uv run python scripts/check_output.py eval-report/DataExtraction.json eval-report/DataExtraction.report.json
+      - name: Every gate, as CI (the Makefile's eval-gates)
+        run: make eval-gates CHECK_DIR=eval-report
 
   image:
     name: Publish image to GHCR

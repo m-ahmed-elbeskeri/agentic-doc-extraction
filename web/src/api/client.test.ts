@@ -65,7 +65,8 @@ describe("api.extractJob", () => {
     const added = vi.spyOn(signal, "addEventListener");
     const removed = vi.spyOn(signal, "removeEventListener");
     await api.extractJob(opts, undefined, { signal });
-    expect(added).toHaveBeenCalledTimes(2); // one per wait between polls
+    // One per wait between polls, and one per timed poll: every one taken off again.
+    expect(added.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(removed.mock.calls.map((call) => call[1])).toEqual(added.mock.calls.map((call) => call[1]));
   });
 });
@@ -313,8 +314,8 @@ describe("the requests each call sends", () => {
 
   it("reads the meta, the settings, the datasets and the labelled cases with a plain GET, passing the signal", async () => {
     const requests = sent();
-    const signal = new AbortController().signal;
-    await api.meta({ signal });
+    const controller = new AbortController();
+    await api.meta({ signal: controller.signal });
     await api.env();
     await api.datasets();
     await api.datasetCases();
@@ -324,7 +325,9 @@ describe("the requests each call sends", () => {
       ["GET", "/api/datasets", undefined],
       ["GET", "/api/datasets/cases", undefined],
     ]);
-    expect((vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit).signal).toBe(signal);
+    // The request's signal follows the caller's (it also carries the read timeout).
+    const passed = (vi.mocked(fetch).mock.calls[0]?.[1] as RequestInit).signal!;
+    expect(passed.aborted).toBe(false);
   });
 
   it("creates a dataset with a POST, and edits one by its file with a PUT, both as JSON", async () => {

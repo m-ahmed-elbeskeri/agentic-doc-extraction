@@ -7,10 +7,12 @@ import { Dropzone } from "./Dropzone";
 import type { Extraction } from "./useExtraction";
 
 export function Setup({ meta, extraction, onRun }: { meta: Meta; extraction: Extraction; onRun: () => void }) {
-  const { setup, progress: job } = extraction;
+  const { setup } = extraction;
+  const job = extraction.task.progress;
   const { pipeline } = setup;
   // A server with no samples has nothing to extract until a PDF is dropped.
   const noDocument = !setup.file && !setup.sample;
+  const hasSamples = meta.samples.length > 0;
   return (
     <section className="card setup setup-2">
       <div className="setup-col">
@@ -19,29 +21,33 @@ export function Setup({ meta, extraction, onRun }: { meta: Meta; extraction: Ext
         {setup.file && (
           // The sample list may already show the sample wanted, so choosing it would change nothing.
           <button type="button" className="link small" onClick={() => setup.setFile(null)}>
-            Remove {setup.file.name} and use the sample
+            Remove {setup.file.name}
+            {hasSamples && " and use the sample"}
           </button>
         )}
         {setup.lostFile && (
           <span className="small hint-text" role="status">
-            {setup.lostFile} was chosen before the page reloaded, and the browser does not keep it: drop it again, or
-            use a sample.
+            {setup.lostFile} was chosen before the page reloaded, and the browser does not keep it: drop it again
+            {hasSamples ? ", or use a sample." : "."}
           </span>
         )}
-        <label className="inline-field">
-          <span className="muted small">or use a sample</span>
-          <select
-            value={setup.sample}
-            onChange={(e) => {
-              setup.setSample(e.target.value);
-              setup.setFile(null);
-            }}
-          >
-            {meta.samples.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
+        {/* No samples on the server: an empty list to pick from would only look broken. */}
+        {hasSamples && (
+          <label className="inline-field">
+            <span className="muted small">or use a sample</span>
+            <select
+              value={setup.sample}
+              onChange={(e) => {
+                setup.setSample(e.target.value);
+                setup.setFile(null);
+              }}
+            >
+              {meta.samples.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       <div className="setup-col">

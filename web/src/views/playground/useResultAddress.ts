@@ -6,6 +6,7 @@
  *   running   result held vs URL                      action
  *   yes       anything                                none: a run never touches the URL
  *   no        new result, URL not linked              write it; writtenJob = it
+ *   no        a result held, URL names no job         write it (the page reopened at #/playground)
  *   no        URL job not held (link, Back, reload)   fetch it, once per (job, result) per mount;
  *                                                     writtenJob = it
  *   no        URL job is the one held                 none
@@ -31,7 +32,9 @@ export function useResultAddress(extraction: Extraction): void {
     const job = hashParams().get("job");
     const written = store.writtenJob();
     const linked = job !== null && job !== written;
-    if (id && id !== written && !linked) {
+    // A new result, or a held one the URL has lost (the page reopened at a plain #/playground):
+    // the URL names it, so a reload or a copied link keeps it.
+    if (id && (job === null || (id !== written && !linked))) {
       store.markWritten(id);
       writeParams({ job: id });
       return;

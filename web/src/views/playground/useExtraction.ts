@@ -1,18 +1,48 @@
 import { useEffect, useState } from "react";
 
-import type { Meta } from "@/api/types";
+import type { ExtractResponse, JobStatus, Meta, Strategy } from "@/api/types";
 import { useElapsed } from "@/hooks/useElapsed";
 import { usePipelineChoice } from "@/hooks/usePipelineChoice";
 import { profileOf } from "@/lib/lookups";
+import type { ExtractionArgs } from "@/session/jobs";
 import { useJobs } from "@/session/jobs";
 import { usePlaygroundStore } from "@/session/playgroundStore";
+import type { TaskState } from "@/session/task";
 import { useTask } from "@/session/task";
 
 const firstSample = (meta: Meta) =>
   meta.default_sample && meta.samples.includes(meta.default_sample) ? meta.default_sample : (meta.samples[0] ?? "");
 
+/** What the Playground extracts with, and the extraction job (useExtraction). */
+export interface Extraction {
+  /** The document and pipeline chosen, kept in the playground store as they change. */
+  setup: {
+    file: File | null; // a PDF dropped, which takes the place of a sample
+    setFile: (file: File | null) => void;
+    sample: string; // the server's sample used when no file is chosen
+    setSample: (sample: string) => void;
+    lostFile: string | null; // a PDF chosen before a reload, which the browser does not keep
+    pipeline: ReturnType<typeof usePipelineChoice>;
+  };
+  /** The extraction job (App's, from useJobs): running, its progress, error and last result. */
+  task: TaskState<ExtractionArgs, JobStatus, ExtractResponse>;
+  /** The running job's strategy (the setup may since show another), else the setup's. */
+  strategy: Strategy;
+  /** The running job's profile file, else the setup's. */
+  runningProfile: string;
+  /** Seconds since the running job started (0 when none runs). */
+  elapsed: number;
+  /** Starts an extraction with the setup shown. */
+  run: () => void;
+  /** Refetch an earlier job's result with its own settings, not the setup shown. */
+  resume: (id: string) => void;
+  cancel: () => void;
+  /** Cancels a job the last run lost track of. */
+  cancelLost: () => void;
+}
+
 /** Extraction setup and job; both live in App (useJobs), so they survive leaving or reloading the page. */
-export function useExtraction(meta: Meta) {
+export function useExtraction(meta: Meta): Extraction {
   const jobs = useJobs();
   const store = usePlaygroundStore();
   const [saved] = useState(() => store.readSetup());
@@ -51,17 +81,12 @@ export function useExtraction(meta: Meta) {
       pipeline,
     },
     task: job,
-    progress: job.progress,
-    // The running job's strategy (the setup may since show another), else the setup's.
     strategy: job.args?.strategy ?? strategyOf(job.progress?.profile) ?? pipeline.strategy,
     runningProfile: job.args?.opts.profile ?? job.progress?.profile ?? profile,
     elapsed,
     run: () => task.start(args()),
-    /** Refetch an earlier job's result with its own settings, not the setup shown. */
     resume: (id: string) => task.resume({ opts: {}, strategy: null }, id),
     cancel: task.cancel,
     cancelLost: task.cancelLost,
   };
 }
-
-export type Extraction = ReturnType<typeof useExtraction>;

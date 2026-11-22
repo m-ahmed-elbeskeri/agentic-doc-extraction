@@ -19,20 +19,15 @@ import type {
   Meta,
   Metrics,
   NewCase,
-  NewCaseResult,
-  PoolCase,
   ProfileInfo,
   Report,
   ReviewQuality,
   RunCase,
-  RunConfig,
   RunMetrics,
   RunSummary,
 } from "@/api/types";
-import caseAdded from "@/contract/case-added.json";
 import dataset from "@/contract/dataset.json";
 import datasetCase from "@/contract/dataset-case.json";
-import datasetCases from "@/contract/dataset-cases.json";
 import datasets from "@/contract/datasets.json";
 import env from "@/contract/env.json";
 import evalRun from "@/contract/eval-run.json";
@@ -54,8 +49,6 @@ const recorded = {
   dataset: dataset as unknown as Dataset,
   datasets: datasets as unknown as DatasetInfo[],
   datasetCase: datasetCase as unknown as DatasetDetail,
-  datasetCases: datasetCases as unknown as PoolCase[],
-  caseAdded: caseAdded,
   env: env as unknown as EnvState,
   jobAccepted: jobAccepted as unknown as JobStatus,
   job: job as unknown as JobStatus,
@@ -124,18 +117,8 @@ export function makeEvalCase(overrides: EvalCaseOverrides = {}): EvalCase {
   return { ...base, ...rest, metrics: { ...base.metrics, ...metrics }, review_quality: quality };
 }
 
-export const makeMetrics = (overrides: Partial<Metrics> = {}): Metrics => ({
-  ...first(recorded.evalRun.cases, "case").metrics,
-  ...overrides,
-});
-
 export const makeFieldResult = (overrides: Partial<FieldResult> = {}): FieldResult => ({
   ...first(first(recorded.evalRun.cases, "case").fields, "field result"),
-  ...overrides,
-});
-
-export const makeRunConfig = (overrides: Partial<RunConfig> = {}): RunConfig => ({
-  ...fresh(recorded.evalRun.config ?? {}),
   ...overrides,
 });
 
@@ -166,16 +149,6 @@ export const makeDatasetInfo = (overrides: Partial<DatasetInfo> = {}): DatasetIn
 
 export const makeDatasetDetail = (overrides: Partial<DatasetDetail> = {}): DatasetDetail => ({
   ...fresh(recorded.datasetCase),
-  ...overrides,
-});
-
-export const makePoolCase = (overrides: Partial<PoolCase> = {}): PoolCase => ({
-  ...first(recorded.datasetCases, "labelled case"),
-  ...overrides,
-});
-
-export const makeNewCaseResult = (overrides: Partial<NewCaseResult> = {}): NewCaseResult => ({
-  ...fresh(recorded.caseAdded),
   ...overrides,
 });
 

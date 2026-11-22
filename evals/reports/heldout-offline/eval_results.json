@@ -1,0 +1,1447 @@
+{
+  "dataset_name": "held-out",
+  "strategy": "rules",
+  "config": {
+    "name": "Defaults",
+    "description": "",
+    "strategy": "rules",
+    "gate": "rules",
+    "provider": "anthropic",
+    "model": null,
+    "effort": null,
+    "tracing": false
+  },
+  "passed": true,
+  "gated": true,
+  "cases": [
+    {
+      "id": "heldout-patel",
+      "input": "heldout-patel.pdf",
+      "strategy": "rules",
+      "passed": true,
+      "gate": "rules",
+      "thresholds": {
+        "min_f1": 0.85,
+        "min_critical_accuracy": 0.85,
+        "require_schema_valid": true,
+        "max_silent_errors": 3,
+        "min_not_flagged": 0.65
+      },
+      "failures": [],
+      "regressions": [],
+      "metrics": {
+        "precision": 0.9111,
+        "recall": 0.8723,
+        "f1": 0.8913,
+        "critical_accuracy": 0.9444,
+        "mean_char_similarity": 0.9496,
+        "expected_fields": 47,
+        "correct": 41,
+        "wrong": 4,
+        "missing": 2,
+        "unexpected": 0
+      },
+      "schema_valid": true,
+      "schema_errors": [],
+      "issue_counts": {
+        "error": 6,
+        "warning": 13,
+        "info": 0
+      },
+      "elapsed_s": 0.42,
+      "vlm_usage": {},
+      "ops": {
+        "latency": {
+          "total_s": 0.42,
+          "per_page_s": 0.05,
+          "pages_per_minute": 1151.8,
+          "slowest_agent": {
+            "agent": "ocr",
+            "s": 0.36
+          }
+        },
+        "pages": {
+          "total": 8,
+          "ocr": 8,
+          "text_layer": 0
+        },
+        "cost": {
+          "model_requests": 0,
+          "cached_requests": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "usd": 0.0,
+          "usd_per_page": 0.0,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 47,
+          "fields_flagged": 10,
+          "straight_through_rate": 0.787,
+          "mean_confidence": 0.887,
+          "repaired_fields": 3,
+          "flagged_paths": [
+            "beneficiary_details.country",
+            "beneficiary_details.email_address",
+            "beneficiary_details.postcode",
+            "data_privacy_statement.trustee_signatures[0].signature",
+            "donor_details.country_of_nationality",
+            "donor_details.country_of_residence",
+            "donor_details.national_insurance_number",
+            "nominated_bank_account.sort_code",
+            "trustee_details[0].country",
+            "trustee_details[0].email_address",
+            "trustee_details[0].postcode"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 6,
+        "errors_flagged": 3,
+        "silent_errors": 3,
+        "silent_error_paths": [
+          "beneficiary_details.permanent_residential_address",
+          "security_information.username",
+          "trustee_details[0].permanent_residential_address"
+        ],
+        "error_detection_rate": 0.5,
+        "flag_precision": 0.3,
+        "auto_accept_accuracy": 0.919
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
+      "fields": [
+        {
+          "path": "beneficiary_details.born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.date_of_birth",
+          "expected": "2016-05-22",
+          "predicted": "2016-05-22",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.email_address",
+          "expected": "arjun.p@outlook.com",
+          "predicted": null,
+          "status": "missing",
+          "similarity": 0.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.forenames",
+          "expected": "Arjun",
+          "predicted": "Arjun",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.permanent_residential_address",
+          "expected": "9 Station Road",
+          "predicted": "Q Station Road",
+          "status": "wrong",
+          "similarity": 0.929,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.postcode",
+          "expected": "B16 8QG",
+          "predicted": "B16 8QG",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.surname",
+          "expected": "Patel",
+          "predicted": "Patel",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.telephone_number",
+          "expected": "07700900456",
+          "predicted": "07700900456",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.title",
+          "expected": "Ms",
+          "predicted": "Ms",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.communication_preference_consent",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.fraud_prevention_checks_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.identity_verification_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].date",
+          "expected": "2025-03-21",
+          "predicted": "2025-03-21",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].name",
+          "expected": "Priya Patel",
+          "predicted": "Priya Patel",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_nationality",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_residence",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.date_of_birth",
+          "expected": "1962-07-14",
+          "predicted": "1962-07-14",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.deceased",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.forenames",
+          "expected": "John",
+          "predicted": "John",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.national_insurance_number",
+          "expected": "JK654321D",
+          "predicted": "JK54321D",
+          "status": "wrong",
+          "similarity": 0.941,
+          "critical": true
+        },
+        {
+          "path": "donor_details.permanent_residential_address",
+          "expected": "42 Elm Grove",
+          "predicted": "42 Elm Grove",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.postcode",
+          "expected": "B15 2TT",
+          "predicted": "B15 2TT",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.surname",
+          "expected": "Patel",
+          "predicted": "Patel",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.title",
+          "expected": "Mr",
+          "predicted": "Mr",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "nominated_bank_account.account_holder_name",
+          "expected": "Priya Patel",
+          "predicted": "Priya Patel",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.account_number",
+          "expected": "02088765",
+          "predicted": "02088765",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.sort_code",
+          "expected": "01-02-03",
+          "predicted": "01-02-03",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "security_information.security_questions.first_school_name",
+          "expected": "Oakfield Primary School",
+          "predicted": "Oakfield Primary School",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "security_information.security_questions.mother_maiden_name",
+          "expected": "Meera Shah",
+          "predicted": "Meera Shah",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "security_information.username",
+          "expected": "PriyaPatel88",
+          "predicted": "PriyaPatelBg",
+          "status": "wrong",
+          "similarity": 0.833,
+          "critical": false
+        },
+        {
+          "path": "trust_registration_details.HMRC_unique_reference_number",
+          "expected": "URN-QRST-482915",
+          "predicted": "URN-QRST-482915",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trust_registration_details.proof_of_registration_attached",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].date_of_birth",
+          "expected": "1988-11-03",
+          "predicted": "1988-11-03",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].email_address",
+          "expected": "priya.patel@gmail.com",
+          "predicted": null,
+          "status": "missing",
+          "similarity": 0.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_account_number",
+          "expected": "AJB123456",
+          "predicted": "AJB123456",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_aj_bell_account",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].forenames",
+          "expected": "Priya",
+          "predicted": "Priya",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].national_insurance_number",
+          "expected": "AB123456C",
+          "predicted": "AB123456C",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].permanent_residential_address",
+          "expected": "9 Station Road",
+          "predicted": "Q Station Road",
+          "status": "wrong",
+          "similarity": 0.929,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].postcode",
+          "expected": "B16 8QG",
+          "predicted": "B16 8QG",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].solely_uk_citizen",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].surname",
+          "expected": "Patel",
+          "predicted": "Patel",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].telephone_number",
+          "expected": "07700900123",
+          "predicted": "07700900123",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].title",
+          "expected": "Miss",
+          "predicted": "Miss",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "heldout-okafor",
+      "input": "heldout-okafor.pdf",
+      "strategy": "rules",
+      "passed": true,
+      "gate": "rules",
+      "thresholds": {
+        "min_f1": 0.85,
+        "min_critical_accuracy": 0.85,
+        "require_schema_valid": true,
+        "max_silent_errors": 3,
+        "min_not_flagged": 0.65
+      },
+      "failures": [],
+      "regressions": [],
+      "metrics": {
+        "precision": 0.9787,
+        "recall": 0.9787,
+        "f1": 0.9787,
+        "critical_accuracy": 0.9444,
+        "mean_char_similarity": 0.9984,
+        "expected_fields": 47,
+        "correct": 46,
+        "wrong": 1,
+        "missing": 0,
+        "unexpected": 0
+      },
+      "schema_valid": true,
+      "schema_errors": [],
+      "issue_counts": {
+        "error": 0,
+        "warning": 6,
+        "info": 0
+      },
+      "elapsed_s": 0.4,
+      "vlm_usage": {},
+      "ops": {
+        "latency": {
+          "total_s": 0.4,
+          "per_page_s": 0.05,
+          "pages_per_minute": 1199.5,
+          "slowest_agent": {
+            "agent": "ocr",
+            "s": 0.35
+          }
+        },
+        "pages": {
+          "total": 8,
+          "ocr": 8,
+          "text_layer": 0
+        },
+        "cost": {
+          "model_requests": 0,
+          "cached_requests": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "usd": 0.0,
+          "usd_per_page": 0.0,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 47,
+          "fields_flagged": 5,
+          "straight_through_rate": 0.894,
+          "mean_confidence": 0.94,
+          "repaired_fields": 1,
+          "flagged_paths": [
+            "beneficiary_details.country",
+            "data_privacy_statement.trustee_signatures[0].signature",
+            "donor_details.country_of_nationality",
+            "donor_details.country_of_residence",
+            "nominated_bank_account.sort_code",
+            "trustee_details[0].country"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 1,
+        "errors_flagged": 0,
+        "silent_errors": 1,
+        "silent_error_paths": [
+          "trust_registration_details.HMRC_unique_reference_number"
+        ],
+        "error_detection_rate": 0.0,
+        "flag_precision": 0.0,
+        "auto_accept_accuracy": 0.976
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
+      "fields": [
+        {
+          "path": "beneficiary_details.born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.date_of_birth",
+          "expected": "2019-12-08",
+          "predicted": "2019-12-08",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.email_address",
+          "expected": "d.okafor@yahoo.com",
+          "predicted": "d.okafor@yahoo.com",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.forenames",
+          "expected": "Daniel",
+          "predicted": "Daniel",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.permanent_residential_address",
+          "expected": "5 Park Avenue",
+          "predicted": "5 Park Avenue",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.postcode",
+          "expected": "LS8 1DX",
+          "predicted": "LS8 1DX",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.surname",
+          "expected": "Okafor",
+          "predicted": "Okafor",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.telephone_number",
+          "expected": "01132496032",
+          "predicted": "01132496032",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.title",
+          "expected": "Ms",
+          "predicted": "Ms",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.communication_preference_consent",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.fraud_prevention_checks_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.identity_verification_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].date",
+          "expected": "2025-06-02",
+          "predicted": "2025-06-02",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].name",
+          "expected": "Grace Okafor",
+          "predicted": "Grace Okafor",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_nationality",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_residence",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.date_of_birth",
+          "expected": "1958-09-30",
+          "predicted": "1958-09-30",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.deceased",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.forenames",
+          "expected": "John",
+          "predicted": "John",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.national_insurance_number",
+          "expected": "SP901234A",
+          "predicted": "SP901234A",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.permanent_residential_address",
+          "expected": "17 Mill Lane",
+          "predicted": "17 Mill Lane",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.postcode",
+          "expected": "LS6 2AB",
+          "predicted": "LS6 2AB",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.surname",
+          "expected": "Okafor",
+          "predicted": "Okafor",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.title",
+          "expected": "Mr",
+          "predicted": "Mr",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "nominated_bank_account.account_holder_name",
+          "expected": "Grace Okafor",
+          "predicted": "Grace Okafor",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.account_number",
+          "expected": "02088765",
+          "predicted": "02088765",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.sort_code",
+          "expected": "01-02-03",
+          "predicted": "01-02-03",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "security_information.security_questions.first_school_name",
+          "expected": "Hillside Primary School",
+          "predicted": "Hillside Primary School",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "security_information.security_questions.mother_maiden_name",
+          "expected": "Ada Nwosu",
+          "predicted": "Ada Nwosu",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "security_information.username",
+          "expected": "GraceOkafor",
+          "predicted": "GraceOkafor",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trust_registration_details.HMRC_unique_reference_number",
+          "expected": "URN-KLMN-907132",
+          "predicted": "URN-KLMN-9O7132",
+          "status": "wrong",
+          "similarity": 0.923,
+          "critical": true
+        },
+        {
+          "path": "trust_registration_details.proof_of_registration_attached",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].date_of_birth",
+          "expected": "1985-02-12",
+          "predicted": "1985-02-12",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].email_address",
+          "expected": "grace.okafor@hotmail.com",
+          "predicted": "grace.okafor@hotmail.com",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_account_number",
+          "expected": "AJB123456",
+          "predicted": "AJB123456",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_aj_bell_account",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].forenames",
+          "expected": "Grace",
+          "predicted": "Grace",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].national_insurance_number",
+          "expected": "CE345678B",
+          "predicted": "CE345678B",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].permanent_residential_address",
+          "expected": "5 Park Avenue",
+          "predicted": "5 Park Avenue",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].postcode",
+          "expected": "LS8 1DX",
+          "predicted": "LS8 1DX",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].solely_uk_citizen",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].surname",
+          "expected": "Okafor",
+          "predicted": "Okafor",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].telephone_number",
+          "expected": "01132496031",
+          "predicted": "01132496031",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].title",
+          "expected": "Miss",
+          "predicted": "Miss",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        }
+      ]
+    },
+    {
+      "id": "heldout-murphy",
+      "input": "heldout-murphy.pdf",
+      "strategy": "rules",
+      "passed": true,
+      "gate": "rules",
+      "thresholds": {
+        "min_f1": 0.85,
+        "min_critical_accuracy": 0.85,
+        "require_schema_valid": true,
+        "max_silent_errors": 3,
+        "min_not_flagged": 0.65
+      },
+      "failures": [],
+      "regressions": [],
+      "metrics": {
+        "precision": 0.9318,
+        "recall": 0.8723,
+        "f1": 0.9011,
+        "critical_accuracy": 0.8889,
+        "mean_char_similarity": 0.9131,
+        "expected_fields": 47,
+        "correct": 41,
+        "wrong": 3,
+        "missing": 3,
+        "unexpected": 0
+      },
+      "schema_valid": true,
+      "schema_errors": [],
+      "issue_counts": {
+        "error": 4,
+        "warning": 13,
+        "info": 0
+      },
+      "elapsed_s": 0.44,
+      "vlm_usage": {},
+      "ops": {
+        "latency": {
+          "total_s": 0.44,
+          "per_page_s": 0.06,
+          "pages_per_minute": 1088.2,
+          "slowest_agent": {
+            "agent": "ocr",
+            "s": 0.39
+          }
+        },
+        "pages": {
+          "total": 8,
+          "ocr": 8,
+          "text_layer": 0
+        },
+        "cost": {
+          "model_requests": 0,
+          "cached_requests": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "usd": 0.0,
+          "usd_per_page": 0.0,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 46,
+          "fields_flagged": 9,
+          "straight_through_rate": 0.804,
+          "mean_confidence": 0.89,
+          "repaired_fields": 3,
+          "flagged_paths": [
+            "beneficiary_details.country",
+            "beneficiary_details.email_address",
+            "data_privacy_statement.trustee_signatures[0].signature",
+            "donor_details.country_of_nationality",
+            "donor_details.country_of_residence",
+            "donor_details.forenames",
+            "donor_details.surname",
+            "nominated_bank_account.sort_code",
+            "trustee_details[0].country",
+            "trustee_details[0].email_address",
+            "trustee_details[0].surname"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 6,
+        "errors_flagged": 4,
+        "silent_errors": 2,
+        "silent_error_paths": [
+          "beneficiary_details.permanent_residential_address",
+          "trustee_details[0].permanent_residential_address"
+        ],
+        "error_detection_rate": 0.667,
+        "flag_precision": 0.4,
+        "auto_accept_accuracy": 0.946
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
+      "fields": [
+        {
+          "path": "beneficiary_details.born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.date_of_birth",
+          "expected": "2012-02-14",
+          "predicted": "2012-02-14",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.email_address",
+          "expected": "niamh.murphy@icloud.com",
+          "predicted": null,
+          "status": "missing",
+          "similarity": 0.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.forenames",
+          "expected": "Niamh",
+          "predicted": "Niamh",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.permanent_residential_address",
+          "expected": "88 Queen Street",
+          "predicted": "Bb Queen Street",
+          "status": "wrong",
+          "similarity": 0.867,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.postcode",
+          "expected": "CF10 2GP",
+          "predicted": "CF10 2GP",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.surname",
+          "expected": "Murphy",
+          "predicted": "Murphy",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.telephone_number",
+          "expected": "02920018766",
+          "predicted": "02920018766",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.title",
+          "expected": "Ms",
+          "predicted": "Ms",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.communication_preference_consent",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.fraud_prevention_checks_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.identity_verification_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].date",
+          "expected": "2025-09-11",
+          "predicted": "2025-09-11",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].name",
+          "expected": "Sean Murphy",
+          "predicted": "Sean Murphy",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_nationality",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_residence",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.date_of_birth",
+          "expected": "1971-04-05",
+          "predicted": "1971-04-05",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.deceased",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.forenames",
+          "expected": "John",
+          "predicted": null,
+          "status": "missing",
+          "similarity": 0.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.national_insurance_number",
+          "expected": "HT223344C",
+          "predicted": "HT223344C",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.permanent_residential_address",
+          "expected": "3 Church Street",
+          "predicted": "3 Church Street",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.postcode",
+          "expected": "CF10 1BH",
+          "predicted": "CF10 1BH",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.surname",
+          "expected": "Murphy",
+          "predicted": "Hudnm",
+          "status": "wrong",
+          "similarity": 0.182,
+          "critical": true
+        },
+        {
+          "path": "donor_details.title",
+          "expected": "Mr",
+          "predicted": "Mr",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "nominated_bank_account.account_holder_name",
+          "expected": "Sean Murphy",
+          "predicted": "Sean Murphy",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.account_number",
+          "expected": "02088765",
+          "predicted": "02088765",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.sort_code",
+          "expected": "01-02-03",
+          "predicted": "01-02-03",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "security_information.security_questions.first_school_name",
+          "expected": "St. Mary's School, Cardiff",
+          "predicted": "St. Mary'S School, Cardiff",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "security_information.security_questions.mother_maiden_name",
+          "expected": "Brid Kelly",
+          "predicted": "Brid Kelly",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "security_information.username",
+          "expected": "SeanMurphy79",
+          "predicted": "SeanMurphy79",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trust_registration_details.HMRC_unique_reference_number",
+          "expected": "URN-EFGH-310577",
+          "predicted": "URN-EFGH-310577",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trust_registration_details.proof_of_registration_attached",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].date_of_birth",
+          "expected": "1979-08-19",
+          "predicted": "1979-08-19",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].email_address",
+          "expected": "sean.murphy@btinternet.com",
+          "predicted": null,
+          "status": "missing",
+          "similarity": 0.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_account_number",
+          "expected": "AJB123456",
+          "predicted": "AJB123456",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_aj_bell_account",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].forenames",
+          "expected": "Sean",
+          "predicted": "Sean",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].national_insurance_number",
+          "expected": "WL778899A",
+          "predicted": "WL778899A",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].permanent_residential_address",
+          "expected": "88 Queen Street",
+          "predicted": "Bb Queen Street",
+          "status": "wrong",
+          "similarity": 0.867,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].postcode",
+          "expected": "CF10 2GP",
+          "predicted": "CF10 2GP",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].solely_uk_citizen",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].surname",
+          "expected": "Murphy",
+          "predicted": "Murphy",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].telephone_number",
+          "expected": "02920018765",
+          "predicted": "02920018765",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].title",
+          "expected": "Miss",
+          "predicted": "Miss",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        }
+      ]
+    }
+  ]
+}

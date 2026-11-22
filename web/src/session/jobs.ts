@@ -1,5 +1,3 @@
-import { createContext, useContext } from "react";
-
 import { invalidate } from "@/api/cache";
 import type { EvalRequest, ExtractOptions } from "@/api/client";
 import { api, ApiError } from "@/api/client";
@@ -7,9 +5,10 @@ import type { JobErrorCode } from "@/api/pollJob";
 import { jobAgeMs, lostJob } from "@/api/pollJob";
 import { queries } from "@/api/queries";
 import type { EvalResult, ExtractResponse, JobStatus, Strategy } from "@/api/types";
-import { isRecord, readSession, writeSession } from "@/lib/storage";
+import { isRecord } from "@/lib/storage";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
+import { sessionValue, storeContext } from "./sessionStore";
 import type { Task, TaskIO } from "./task";
 import { createTask } from "./task";
 
@@ -38,9 +37,21 @@ const isFollowed = (v: unknown, isArgs: (args: unknown) => boolean) =>
   v === undefined || (isRecord(v) && typeof v.id === "string" && isArgs(v.args));
 const isFollowedJobs = (v: unknown): v is FollowedJobs =>
   isRecord(v) && isFollowed(v.extraction, isExtractionArgs) && isFollowed(v.evaluation, isEvalRequest);
-const followedJobs = (): FollowedJobs => readSession(FOLLOWED, FOLLOWED_VERSION, isFollowedJobs) ?? {};
-const rememberJob = (kind: Kind, entry: { id: string; args: unknown } | undefined) =>
-  writeSession(FOLLOWED, FOLLOWED_VERSION, { ...followedJobs(), [kind]: entry });
+
+interface Followed {
+  all: () => FollowedJobs;
+  remember: (kind: Kind, entry: { id: string; args: unknown } | undefined) => void;
+}
+
+/** The jobs kept for a reload, held in memory: sessionStorage is read once, not on every job update. */
+function followedJobs(): Followed {
+  const kept = sessionValue(FOLLOWED, FOLLOWED_VERSION, isFollowedJobs);
+  const all = () => kept.read() ?? {};
+  return {
+    all,
+    remember: (kind, entry) => kept.write({ ...all(), [kind]: entry }),
+  };
+}
 
 export interface Jobs {
   extraction: Task<ExtractionArgs, JobStatus, ExtractResponse>;
@@ -52,6 +63,7 @@ export interface Jobs {
 
 /** Keeps the job id stored until it ends; a lost job or aborted follow stays, so a reload resumes it. */
 function following<R>(
+  followed: Followed,
   kind: Kind,
   args: unknown,
   io: TaskIO<JobStatus>,
@@ -66,7 +78,7 @@ function following<R>(
       timed = true;
       io.startedAt(Date.now() - jobAgeMs(job));
     }
-    if (followedJobs()[kind]?.id !== job.id) rememberJob(kind, { id: job.id, args });
+    if (followed.all()[kind]?.id !== job.id) followed.remember(kind, { id: job.id, args });
     io.cancelWith(() => api.cancelJob(job.id));
     io.progress(job);
   };
@@ -78,12 +90,12 @@ function following<R>(
   const work = io.resume ? resume(io.resume, onUpdate, io.signal) : start(onUpdate);
   return work.then(
     (result) => {
-      rememberJob(kind, undefined);
+      followed.remember(kind, undefined);
       return result;
     },
     (e: unknown) => {
       const ended = !io.signal.aborted && lostJob(e) === null;
-      if (ended) rememberJob(kind, undefined);
+      if (ended) followed.remember(kind, undefined);
       if (io.resume && e instanceof ApiError && e.status === 404)
         throw new ApiError(
           404,
@@ -102,8 +114,10 @@ const keptArgs = ({ opts, strategy }: ExtractionArgs): ExtractionArgs => ({
 });
 
 export function createJobs(): Jobs {
+  const followed = followedJobs();
   const extraction = createTask<ExtractionArgs, JobStatus, ExtractResponse>((args, io) =>
     following(
+      followed,
       "extraction",
       keptArgs(args),
       io,
@@ -113,6 +127,7 @@ export function createJobs(): Jobs {
   );
   const evaluation = createTask<EvalRequest, JobStatus, EvalResult>((body, io) =>
     following(
+      followed,
       "evaluation",
       body,
       io,
@@ -125,7 +140,7 @@ export function createJobs(): Jobs {
     extraction,
     evaluation,
     resumeFollowed: () => {
-      const toResume = followedJobs();
+      const toResume = followed.all();
       if (toResume.extraction) extraction.resume(toResume.extraction.args, toResume.extraction.id);
       if (toResume.evaluation) evaluation.resume(toResume.evaluation.args, toResume.evaluation.id);
     },
@@ -136,10 +151,4 @@ export function createJobs(): Jobs {
   };
 }
 
-export const JobsContext = createContext<Jobs | null>(null);
-
-export function useJobs(): Jobs {
-  const jobs = useContext(JobsContext);
-  if (!jobs) throw new Error("useJobs needs a JobsContext provider (App sets one)");
-  return jobs;
-}
+export const [JobsContext, useJobs] = storeContext<Jobs>("Jobs");

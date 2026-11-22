@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import Any
 
 from agentic_extractor.config import NormalizationConfig
-from agentic_extractor.core.paths import flatten
+from agentic_extractor.core.paths import flatten, glob_to_regex
 from agentic_extractor.core.records import Kind
 from agentic_extractor.core.shapes import ReviewQuality
 from agentic_extractor.core.template import FormTemplate
@@ -130,12 +130,6 @@ class CaseScore:
             "missing": self._count(Status.MISSING),
             "unexpected": self._count(Status.UNEXPECTED),
         }
-
-
-def glob_to_regex(pattern: str) -> re.Pattern[str]:
-    """``*`` matches within one path segment; ``[*]`` matches any list index."""
-    rx = re.escape(pattern).replace(r"\[\*\]", r"\[\d+\]").replace(r"\*", r"[^.\[\]]*")
-    return re.compile(rf"^{rx}$")
 
 
 def compare_documents(

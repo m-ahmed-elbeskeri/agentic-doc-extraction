@@ -29,7 +29,8 @@
         "min_f1": 1.0,
         "min_critical_accuracy": 1.0,
         "require_schema_valid": true,
-        "max_silent_errors": 0
+        "max_silent_errors": 0,
+        "min_not_flagged": 0.7
       },
       "failures": [],
       "regressions": [],

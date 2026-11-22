@@ -9,7 +9,6 @@ The review lifecycle as a whole is described in :mod:`agentic_extractor.core.rev
 
 from agentic_extractor.agents.review.agents import VlmEscalationAgent, VlmReviewAgent
 from agentic_extractor.agents.review.answers import (
-    MAX_REVIEW_CONFIDENCE,
     Decision,
     ReviewAnswer,
     Verdict,
@@ -17,6 +16,7 @@ from agentic_extractor.agents.review.answers import (
     parse_answers,
 )
 from agentic_extractor.agents.review.reader import CropReader
+from agentic_extractor.core.confidence import MAX_REVIEW_CONFIDENCE
 
 __all__ = [
     "MAX_REVIEW_CONFIDENCE",

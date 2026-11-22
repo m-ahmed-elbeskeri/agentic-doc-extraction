@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from agentic_extractor.config import RunStrategy, Settings
+from agentic_extractor.core.paths import glob_to_regex
 from agentic_extractor.core.records import Kind
 from agentic_extractor.evaluation import (
     Status,
@@ -19,7 +20,7 @@ from agentic_extractor.evaluation import (
     to_markdown,
     write_reports,
 )
-from agentic_extractor.evaluation.compare import canonical, glob_to_regex
+from agentic_extractor.evaluation.compare import canonical
 from agentic_extractor.evaluation.runner import CaseResult, SuiteResult, _apply_gates, load_baseline
 from agentic_extractor.forms import load_template
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
@@ -151,6 +152,34 @@ def test_silent_errors_can_be_gated() -> None:
     res.review_quality = {"silent_errors": 1}
     _apply_gates(res, case, "rules", None)
     assert res.failures == ["silent_errors 1 > max_silent_errors 0"]
+
+
+def test_flagging_everything_does_not_pass_a_gate() -> None:
+    """No silent errors because every field is flagged is no pass: min_not_flagged."""
+    suite = Suite.model_validate(
+        {
+            "name": "t",
+            "cases": [
+                {
+                    "id": "c",
+                    "input": "x.pdf",
+                    "golden": "g.json",
+                    "thresholds": {"rules": {"max_silent_errors": 0, "min_not_flagged": 0.4}},
+                }
+            ],
+        }
+    )
+    case = suite.cases[0]
+    doc = {"a": {"x": "1"}}
+    res = CaseResult(case, "rules", compare_documents(doc, doc, kinds={}), [], 0.1, {}, doc)
+    res.review_quality = {"silent_errors": 0}
+    res.ops = {"review": {"straight_through_rate": 0.0}}
+    _apply_gates(res, case, "rules", None)
+    assert res.failures == ["fields not flagged 0.000 < min_not_flagged 0.40"]
+    res.failures.clear()
+    res.ops = {"review": {"straight_through_rate": 0.5}}
+    _apply_gates(res, case, "rules", None)
+    assert res.failures == [] and res.passed
 
 
 def test_markdown_report_and_baseline_roundtrip(tmp_path: Path) -> None:

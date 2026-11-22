@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from agentic_extractor.agents.base import Agent
+from agentic_extractor.core.confidence import INVALID_CONFIDENCE_FACTOR, REPAIR_CONFIDENCE_FACTOR
+from agentic_extractor.core.paths import matches_any
 from agentic_extractor.core.records import (
-    REPAIR_CONFIDENCE_FACTOR,
     FieldCandidate,
     IssueCode,
     Severity,
@@ -15,12 +16,14 @@ from agentic_extractor.reading.normalize import Normalized, collapse, normalize
 
 # Kinds whose normaliser only formats (case, spacing): a change to the letters is a repair.
 _FORMAT_ONLY = frozenset({"name", "text", "free_text"})
-# Identity data: a repair to one of these is never silent (VALUE_REPAIRED, for a person).
-_IDENTITY = frozenset({"name", "email", "address"})
-# Kept in a repaired identity field's notes, so the next run (which sees the repaired value)
-# still raises VALUE_REPAIRED.
+# Identity data and identifiers: a repair to one of these, or to any of the form's critical
+# fields, is never silent (VALUE_REPAIRED, for a person), however sure the reading was.
+FLAG_REPAIRS_OF = frozenset(
+    {"name", "email", "address", "nino", "sort_code", "account_number", "postcode", "date"}
+)
+# Kept in a repaired field's notes, so the next run (which sees the repaired value) still
+# raises VALUE_REPAIRED.
 REPAIRED_IDENTITY = "identity value repaired: check it against the page"
-INVALID_CONFIDENCE_FACTOR = 0.5
 AMBIGUOUS = "ambiguous date, could also be: "  # the note that keeps a repaired date's doubt
 
 
@@ -59,7 +62,7 @@ class NormalizationAgent(Agent):
                     state.amend(cand.path, notes=[note])
             new_repairs = [r for r in repairs if r not in cand.notes]
             if new_repairs:
-                marker = [REPAIRED_IDENTITY] if cand.kind in _IDENTITY else []
+                marker = [REPAIRED_IDENTITY] if _repair_is_flagged(state, cand) else []
                 state.amend(
                     cand.path,
                     notes=[*new_repairs, *(m for m in marker if m not in cand.notes)],
@@ -147,3 +150,9 @@ def _case_only_changed(kind: str, before: object, result: Normalized) -> bool:
         return False
     shown, written = str(result.value), collapse(before)
     return shown != written and shown.casefold() == written.casefold()
+
+
+def _repair_is_flagged(state: DocumentState, cand: FieldCandidate) -> bool:
+    """Whether a repair to ``cand`` must be checked by a person: an identifier or identity kind,
+    or one of the form's critical fields."""
+    return cand.kind in FLAG_REPAIRS_OF or matches_any(cand.path, state.form.critical_fields)

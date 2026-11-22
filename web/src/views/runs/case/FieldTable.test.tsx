@@ -28,6 +28,14 @@ const row = (path: string, predicted: unknown): FieldResult => ({
 });
 
 describe("FieldTable", () => {
+  it("explains its columns in one guide, the headers described by it but not tab stops", () => {
+    render(<FieldTable rows={[row("donor_details.dob", "x")]} lens={lens({})} />);
+    for (const header of screen.getAllByRole("columnheader")) expect(header.querySelector("button")).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Expected" }).getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Expected", description: /ground truth/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /What the columns mean/ })).toBeTruthy();
+  });
+
   it("selects a row with the button that names it, or a click on the row, not with Locate", () => {
     const onSelect = vi.fn();
     const onPage = vi.fn();

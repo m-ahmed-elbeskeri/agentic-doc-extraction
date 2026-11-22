@@ -13,7 +13,7 @@
     "needs_human_review": true,
     "blocking_issues": 8,
     "advisory_issues": 2,
-    "elapsed_s": 3.69
+    "elapsed_s": 2.64
   },
   "issues": [
     {
@@ -415,6 +415,7 @@
       "kind": "date",
       "notes": [
         "'/' read as '1': 1111 -> 1/1/",
+        "identity value repaired: check it against the page",
         "ambiguous date, could also be: 1980-11-11",
         "review changed '1980-01-01' -> '1980-01-11': Crop shows 11/1/1980 written day-first, so the repaired value 1980-01-01 is wrong. (vlm_reviewer)",
         "review changed '1980-01-11' -> '1980-01-01': Written 1/1/1980 (vlm_escalation)"
@@ -475,6 +476,7 @@
       "kind": "nino",
       "notes": [
         "positional OCR repair N1324567A -> NI324567A",
+        "identity value repaired: check it against the page",
         "confirmed by vlm_reviewer: Written as 'N1324567A'; the second character is the letter I in NINO format (2 letters, 6 digits, 1 letter)."
       ],
       "repairs": 1
@@ -612,6 +614,7 @@
       "kind": "sort_code",
       "notes": [
         "slash read as '1': '0/-02-03' -> '010203'",
+        "identity value repaired: check it against the page",
         "confirmed by vlm_reviewer: Six digits 0 1 0 2 0 3 formatted as NN-NN-NN."
       ],
       "repairs": 1
@@ -763,6 +766,7 @@
       "kind": "date",
       "notes": [
         "'/' read as '1': 1111 -> 1/1/",
+        "identity value repaired: check it against the page",
         "ambiguous date, could also be: 1990-11-11",
         "confirmed by vlm_reviewer: Crop shows 1/1/1990 written day-first, which matches the current value.",
         "confirmed by vlm_escalation: Written 1/1/1990"
@@ -1497,11 +1501,11 @@
       "sender": "validation",
       "recipient": "vlm_reviewer",
       "kind": "validated",
-      "summary": "2 errors, 56 warnings, 0 info; 30 field(s) queued for review",
+      "summary": "2 errors, 60 warnings, 0 info; 30 field(s) queued for review",
       "payload": {
         "counts": {
           "error": 2,
-          "warning": 56,
+          "warning": 60,
           "info": 0
         },
         "review_queue": [
@@ -1692,16 +1696,16 @@
     }
   ],
   "timings_s": {
-    "ocr": 2.419,
-    "layout": 0.023,
-    "rules_extractor": 0.15,
-    "normalizer": 0.005,
-    "reconciler": 0.001,
-    "ocr_cross_check": 0.408,
-    "validation": 0.046,
-    "vlm_reviewer": 0.507,
-    "vlm_escalation": 0.124,
-    "synthesizer": 0.003
+    "ocr": 1.776,
+    "layout": 0.029,
+    "rules_extractor": 0.102,
+    "normalizer": 0.003,
+    "reconciler": 0.0,
+    "ocr_cross_check": 0.244,
+    "validation": 0.043,
+    "vlm_reviewer": 0.34,
+    "vlm_escalation": 0.097,
+    "synthesizer": 0.002
   },
   "vlm_usage": {
     "vlm_reviewer": {
@@ -1731,12 +1735,12 @@
   },
   "metrics": {
     "latency": {
-      "total_s": 3.69,
-      "per_page_s": 0.46,
-      "pages_per_minute": 130.1,
+      "total_s": 2.64,
+      "per_page_s": 0.33,
+      "pages_per_minute": 181.9,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 2.42
+        "s": 1.78
       }
     },
     "pages": {

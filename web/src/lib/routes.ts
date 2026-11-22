@@ -1,6 +1,6 @@
 /** The app's URLs, parsed and built in one place: `#/<view>/<arg>?<query>`. */
 
-import { mayLeave } from "./address";
+import { leaveGuards } from "./address";
 
 /** Pages in sidebar order (pages.tsx renders them). */
 export const ROUTES = [
@@ -68,5 +68,5 @@ export const pageHref = (view: View): string => `#/${view}`;
 
 /** Navigate in-app (adds a history entry, like a link), if the page may be left. */
 export const go = (to: string): void => {
-  if (mayLeave(to)) window.location.hash = to;
+  if (leaveGuards.mayLeave(to)) window.location.hash = to;
 };

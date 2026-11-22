@@ -13,7 +13,8 @@ export interface Action<A extends unknown[]> {
 export function useAction<A extends unknown[]>(fn: (...args: A) => Promise<unknown>): Action<A> {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  // A ref: state would only say so after the next render.
+  // A second click in the same render must see the first one's run as started. State would show
+  // that only after a re-render, so this flag is a ref, set synchronously.
   const busy = useRef(false);
   const latest = useRef(fn);
   useLayoutEffect(() => {

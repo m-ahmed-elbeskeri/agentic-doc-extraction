@@ -7,20 +7,41 @@
     "fields_extracted": 46,
     "issues": {
       "error": 2,
-      "warning": 20,
+      "warning": 24,
       "info": 0
     },
     "needs_human_review": true,
-    "blocking_issues": 20,
+    "blocking_issues": 24,
     "advisory_issues": 2,
-    "elapsed_s": 2.43
+    "elapsed_s": 1.59
   },
   "issues": [
+    {
+      "severity": "warning",
+      "code": "VALUE_REPAIRED",
+      "message": "date repaired from what was read: check it against the page",
+      "path": "donor_details.date_of_birth",
+      "agent": "normalizer"
+    },
     {
       "severity": "warning",
       "code": "DATE_AMBIGUOUS",
       "message": "repaired from a reading that fits more than one date: check the day and month on the page",
       "path": "donor_details.date_of_birth",
+      "agent": "normalizer"
+    },
+    {
+      "severity": "warning",
+      "code": "VALUE_REPAIRED",
+      "message": "nino repaired from what was read: check it against the page",
+      "path": "donor_details.national_insurance_number",
+      "agent": "normalizer"
+    },
+    {
+      "severity": "warning",
+      "code": "VALUE_REPAIRED",
+      "message": "date repaired from what was read: check it against the page",
+      "path": "trustee_details[0].date_of_birth",
       "agent": "normalizer"
     },
     {
@@ -49,6 +70,13 @@
       "code": "INVALID_FORMAT",
       "message": "date value '1/2015' is not valid after normalisation",
       "path": "beneficiary_details.date_of_birth",
+      "agent": "normalizer"
+    },
+    {
+      "severity": "warning",
+      "code": "VALUE_REPAIRED",
+      "message": "sort_code repaired from what was read: check it against the page",
+      "path": "nominated_bank_account.sort_code",
       "agent": "normalizer"
     },
     {
@@ -478,6 +506,7 @@
       "kind": "date",
       "notes": [
         "'/' read as '1': 1111 -> 1/1/",
+        "identity value repaired: check it against the page",
         "ambiguous date, could also be: 1980-11-11"
       ],
       "repairs": 1
@@ -516,7 +545,8 @@
       ],
       "kind": "nino",
       "notes": [
-        "positional OCR repair N1324567A -> NI324567A"
+        "positional OCR repair N1324567A -> NI324567A",
+        "identity value repaired: check it against the page"
       ],
       "repairs": 1
     },
@@ -644,7 +674,8 @@
       ],
       "kind": "sort_code",
       "notes": [
-        "slash read as '1': '0/-02-03' -> '010203'"
+        "slash read as '1': '0/-02-03' -> '010203'",
+        "identity value repaired: check it against the page"
       ],
       "repairs": 1
     },
@@ -784,6 +815,7 @@
       "kind": "date",
       "notes": [
         "'/' read as '1': 1111 -> 1/1/",
+        "identity value repaired: check it against the page",
         "ambiguous date, could also be: 1990-11-11"
       ],
       "repairs": 1
@@ -1505,11 +1537,11 @@
       "sender": "validation",
       "recipient": "synthesizer",
       "kind": "validated",
-      "summary": "2 errors, 19 warnings, 0 info; 11 field(s) queued for review",
+      "summary": "2 errors, 23 warnings, 0 info; 11 field(s) queued for review",
       "payload": {
         "counts": {
           "error": 2,
-          "warning": 19,
+          "warning": 23,
           "info": 0
         },
         "review_queue": [
@@ -1549,23 +1581,23 @@
     }
   ],
   "timings_s": {
-    "ocr": 2.204,
-    "layout": 0.026,
-    "rules_extractor": 0.155,
-    "normalizer": 0.003,
+    "ocr": 1.422,
+    "layout": 0.02,
+    "rules_extractor": 0.108,
+    "normalizer": 0.002,
     "reconciler": 0.0,
-    "validation": 0.034,
-    "synthesizer": 0.005
+    "validation": 0.028,
+    "synthesizer": 0.004
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 2.43,
-      "per_page_s": 0.3,
-      "pages_per_minute": 197.3,
+      "total_s": 1.59,
+      "per_page_s": 0.2,
+      "pages_per_minute": 302.5,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 2.2
+        "s": 1.42
       }
     },
     "pages": {
@@ -1586,8 +1618,8 @@
     "review": {
       "needs_person": true,
       "fields_extracted": 46,
-      "fields_flagged": 14,
-      "straight_through_rate": 0.696,
+      "fields_flagged": 15,
+      "straight_through_rate": 0.674,
       "mean_confidence": 0.853,
       "repaired_fields": 8,
       "flagged_paths": [
@@ -1601,6 +1633,7 @@
         "donor_details.forenames",
         "donor_details.national_insurance_number",
         "nominated_bank_account.account_holder_name",
+        "nominated_bank_account.sort_code",
         "trustee_details[0].country",
         "trustee_details[0].date_of_birth",
         "trustee_details[0].email_address",

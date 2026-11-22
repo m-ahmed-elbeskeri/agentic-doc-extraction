@@ -5,7 +5,7 @@ import { pct } from "@/lib/format";
 
 /** A figure the gate checks, against its limit: a minimum, or (silent errors) a maximum. */
 export interface GateCheck {
-  name: "F1" | "critical fields" | "silent errors";
+  name: "F1" | "critical fields" | "fields not flagged" | "silent errors";
   value: number;
   limit: number;
   most: boolean; // the limit is a maximum
@@ -23,6 +23,9 @@ export function gateChecks(c: EvalCase): GateCheck[] {
     { name: "F1", value: c.metrics.f1, limit: t.min_f1, most: false },
     { name: "critical fields", value: c.metrics.critical_accuracy, limit: t.min_critical_accuracy, most: false },
   ];
+  const notFlagged = c.ops?.review.straight_through_rate;
+  if (t.min_not_flagged !== undefined && typeof notFlagged === "number")
+    checks.push({ name: "fields not flagged", value: notFlagged, limit: t.min_not_flagged, most: false });
   const silent = c.review_quality?.silent_errors;
   if (t.max_silent_errors !== null && silent !== undefined)
     checks.push({ name: "silent errors", value: silent, limit: t.max_silent_errors, most: true });
@@ -34,21 +37,3 @@ export function gateChecks(c: EvalCase): GateCheck[] {
 
 export const figure = (check: Pick<GateCheck, "most">, x: number, digits?: number) =>
   check.most ? String(x) : pct(x, digits);
-
-/** The limits in a few words ("F1 ≥ 95%, critical ≥ 100%, silent ≤ 0"), and in full. */
-export function gateWords(t: CaseThresholds): { short: string; full: string } {
-  const silent = t.max_silent_errors === null ? null : t.max_silent_errors;
-  return {
-    short: [
-      `F1 ≥ ${pct(t.min_f1, 0)}`,
-      `critical ≥ ${pct(t.min_critical_accuracy, 0)}`,
-      ...(silent === null ? [] : [`silent ≤ ${silent}`]),
-    ].join(", "),
-    full: [
-      `F1 at least ${pct(t.min_f1, 0)}`,
-      `critical fields at least ${pct(t.min_critical_accuracy, 0)}`,
-      ...(t.require_schema_valid ? ["output schema-valid"] : []),
-      ...(silent === null ? [] : [`at most ${silent} silent ${silent === 1 ? "error" : "errors"}`]),
-    ].join(", "),
-  };
-}

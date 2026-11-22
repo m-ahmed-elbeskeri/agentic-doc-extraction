@@ -16,7 +16,8 @@ import { rowPick } from "@/lib/a11y";
 import { writeParams } from "@/lib/address";
 import { messageOf } from "@/lib/errors";
 import { inFolder } from "@/lib/folders";
-import { cx, pct, plural } from "@/lib/format";
+import { cx, plural } from "@/lib/format";
+import { gateWords } from "@/lib/gateWords";
 import { caseName } from "@/lib/labels";
 import { go, href } from "@/lib/routes";
 
@@ -32,7 +33,8 @@ export function DatasetView({ file }: { file: string }) {
   const info = datasets.data?.find((d) => d.file === file) ?? null;
   const loaded = useApi(queries.dataset(file));
   const dataset = loaded.data;
-  // A delete's error is tied to the data it was tried on, so the next action or a reload clears it.
+  // A failed delete's message is shown only while the page still shows the dataset object it was
+  // tried on. A reload or another action replaces that object, and the stale message disappears.
   const [triedOn, setTriedOn] = useState<Dataset | null>(null);
   const removing = useAction(async () => {
     await api.deleteDataset(file);
@@ -64,7 +66,6 @@ export function DatasetView({ file }: { file: string }) {
   // Keyed by case, so one case's labels never show under another's heading.
   const caseDetail = useApi(open ? queries.datasetCase({ datasetFile: file, caseId: open }) : null);
   const detail = caseDetail.data;
-  const error = actionError ?? loaded.error ?? caseDetail.error;
 
   const remove = async () => {
     setTriedOn(dataset);
@@ -80,7 +81,7 @@ export function DatasetView({ file }: { file: string }) {
       ← All datasets
     </a>
   );
-  if (!dataset) return <PageLoading crumb={back} title="Dataset" error={error} onRetry={loaded.reload} />;
+  if (!dataset) return <PageLoading crumb={back} title="Dataset" error={loaded.error} onRetry={loaded.reload} />;
   // A save invalidates the datasets (DatasetForm), so this page loads the edited one again.
   if (editing) return <DatasetForm initial={dataset} onDone={closeEditor} />;
 
@@ -142,7 +143,16 @@ export function DatasetView({ file }: { file: string }) {
           the app.
         </ConfirmDelete>
       )}
-      {error && <Alert>{error}</Alert>}
+      {/* Each failure on its own: a reload can be tried again, a refused delete only needs reading. */}
+      {loaded.error && <Alert onRetry={loaded.reload}>{loaded.error}</Alert>}
+      {actionError && (
+        <Alert>
+          {actionError}{" "}
+          <button type="button" className="link" onClick={removing.reset}>
+            Dismiss
+          </button>
+        </Alert>
+      )}
 
       <section className="card">
         <div className="card-head">
@@ -182,7 +192,9 @@ export function DatasetView({ file }: { file: string }) {
                       <td className="small">{datasetCase.description}</td>
                       <td className="num">{datasetCase.pages}</td>
                       <td className="num">{datasetCase.fields}</td>
-                      <td className="small">{gate ? `F1 at least ${pct(gate.min_f1, 0)}` : "—"}</td>
+                      <td className="small">
+                        {gate ? gateWords({ ...gate, max_silent_errors: gate.max_silent_errors ?? null }).short : "—"}
+                      </td>
                       <td className="small muted">{datasetCase.tags.join(", ")}</td>
                     </tr>
                   );
@@ -199,6 +211,7 @@ export function DatasetView({ file }: { file: string }) {
         )}
       </section>
 
+      {caseDetail.error && <Alert onRetry={caseDetail.reload}>{caseDetail.error}</Alert>}
       {/* A case picked but not loaded: its card waits under its name rather than vanishing. */}
       {current && !detail && caseDetail.loading && (
         <section className="card" aria-busy="true">

@@ -6,10 +6,12 @@ its page, its box and its history. An eval suite scores it; a web app runs both.
 
 It runs **offline** by default (OCR, layout rules, pixel checks). It can also call a
 **vision-language model**, to read every section or only to check the fields in doubt.
-Offline, the scan scores F1 0.870 and three held-out re-fills 0.891-0.979. With the full
-agent team the scan scores 1.000 with no silent errors, in one live run and with recorded
-stand-in answers. That is one scan, with thresholds picked on it: [Results](#results) says
-what that can and cannot tell you.
+Offline it gets 87% of the scan's fields exactly right and flags every one it gets wrong
+(with the cross-check). With models checking only the doubtful fields, the best setup got
+every field right in each of three live runs against the Anthropic API, at about 5 cents a
+form. [Results](#results) has
+the numbers and what they can and cannot tell you;
+[How it was built](#how-it-was-built-one-measured-step-at-a-time) tells how we got there.
 
 ## How a run works
 
@@ -62,7 +64,7 @@ run stays on the machine unless you choose a model: put `ANTHROPIC_API_KEY=...` 
 | Its run report: provenance per field, issues, agent trace | [`output/DataExtraction.report.json`](output/DataExtraction.report.json) |
 | JSON output from the full agent team (`configs/handoff-cascade.yaml`, the kept stand-in answers) | [`output/DataExtraction.cascade.json`](output/DataExtraction.cascade.json) |
 | Its run report | [`output/DataExtraction.cascade.report.json`](output/DataExtraction.cascade.report.json) |
-| The live cascade run (one run, 2026-11-21) | [`evals/live/`](evals/live/) |
+| The 24 live API comparison runs, and the offline and held-out runs | [`evals/reports/`](evals/reports/) |
 | Golden dataset, labelling evidence, held-out re-fills | [`evals/golden/`](evals/golden/), [`evals/heldout.yaml`](evals/heldout.yaml) |
 | Design, agents and assumptions | [`docs/DESIGN.md`](docs/DESIGN.md) |
 | Evaluation method, experiment log, model results | [`docs/EVALUATION.md`](docs/EVALUATION.md) |
@@ -107,15 +109,16 @@ prints the effective settings, and names the profile when `AGX_CONFIG` chose it.
 Profiles in [`configs/`](configs/) are complete pipelines; `--set key=value` overrides any
 setting ([CONFIGURATION](docs/CONFIGURATION.md)).
 
-| If you need | Use | Per 1,000 forms | Scanned-form result |
-|---|---|---|---|
-| No API key, nothing leaves the machine | `offline.yaml` | $0 | F1 0.870, 3 silent errors |
-| No API key, and every misread answer flagged | `offline-crosscheck.yaml` | $0 | F1 0.870, all 7 mistakes flagged |
-| The best accuracy for the money | `hybrid-cascade.yaml` (`ANTHROPIC_API_KEY`) | $26.50 in one live run | F1 1.000, no silent errors (one run, one scan) |
-| One model, simpler to reason about | `hybrid-claude.yaml` | ≈ $17-37 est. | F1 0.979 (stand-ins) |
-| A model reads every page | `vlm-claude.yaml` | ≈ $184 est. | F1 1.000 (Opus stand-in) |
-| Another provider or a local model | `litellm-*.yaml`, `baml-*.yaml`, `*-ollama.yaml` | varies | not measured |
-| To try a model without an API | `handoff-*.yaml` (see 4.) | estimated | as above |
+| If you need | Use | Measured on the scan |
+|---|---|---|
+| No API key, nothing leaves the machine | `offline.yaml` | F1 0.870, 3 silent errors, $0 |
+| No API key, and every misread answer flagged | `offline-crosscheck.yaml` | F1 0.870, all 7 mistakes flagged, $0 |
+| Every critical field right without a person | `hybrid-cascade.yaml --set vlm.escalate_model=claude-opus-5-5` | F1 1.000 and no silent errors in 3 of 3 live runs, $53 per 1,000 forms |
+| Cheaper, when a person checks flagged fields anyway | `hybrid-cascade.yaml` (Haiku then Sonnet) | F1 0.979-1.000, no silent errors in 3 live runs, $26 per 1,000 forms |
+| One model checking the flagged fields | `hybrid-claude.yaml` (Opus) | F1 1.000 in 3 of 3 live runs, $94 per 1,000 forms |
+| A model reads every page | `vlm-claude.yaml` (Opus; `--set vlm.model=...` for others) | F1 0.989-1.000, $7 (Haiku) to $251 (Opus) per 1,000 forms |
+| Another provider or a local model | `litellm-*.yaml`, `baml-*.yaml`, `*-ollama.yaml` | not run live (fake clients only) |
+| To try a pipeline's model steps without an API key | `handoff-*.yaml` (see 4.) | accuracy only, no real cost or time |
 
 ### 3. Run the eval suite
 
@@ -133,11 +136,14 @@ flagged, errors flagged, silent errors) and every wrong field, writes `eval_resu
 fails. Read silent errors first: a flagged wrong value costs a glance, an unflagged one ships.
 
 Gates are set per case in the suite file (`thresholds`): minimum F1 and critical-field
-accuracy, schema validity and the most silent errors allowed, per strategy or per profile
-(`profile.gate`). A case without the gate a run asks for is NOT GATED, and that fails too.
-To add a golden case, put the PDF in `data/`, its golden JSON in `evals/golden/` and an entry
-in a suite file, or save a Playground result as a case; it has no gates until someone checks
-the label and sets them. [EVALUATION](docs/EVALUATION.md) has the scoring rules.
+accuracy, schema validity, the most silent errors allowed and the least share of fields not
+flagged, per strategy or per profile (`profile.gate`). A case without the gate a run asks
+for is NOT GATED, and that fails too. The critical fields are the form's
+(`FormContract.critical_fields`); a suite's `critical_fields:` overrides them. To add a
+golden case, put the PDF in `data/`, its golden JSON in `evals/golden/` and an entry in a
+suite file, or save a Playground result as a case (into the dataset you pick, else
+`evals/app-cases.yaml`, made on the first save and not gated); it has no gates until
+someone checks the label and sets them. [EVALUATION](docs/EVALUATION.md) has the scoring rules.
 
 ### 4. Try a model without an API key (hand-off)
 
@@ -185,12 +191,14 @@ package, an **issue code or business rule**, a **prompt**, or a page of the web 
   machine other people use, set it, since "this machine" means every user on it. The Settings
   page keeps the folders it sets inside the project unless the server starts with
   `AGX_ALLOW_EXTERNAL_PATHS=1`.
-* **What the numbers can tell you**: see [How far to trust these figures](#results). They
-  show the pipelines work and how the trade-offs fall, not production accuracy.
-* **Identity data is never rewritten silently.** A repaired name, email or address loses
+* **What the numbers can tell you**: see [How far to trust these figures](#how-far-to-trust-these-figures).
+  They show the pipelines work and how the trade-offs fall, not production accuracy.
+* **Identity data is never rewritten silently.** A repaired name, email, address, NI
+  number, sort code, account number, postcode or date, or any repaired critical field, loses
   confidence and is flagged for a person (`VALUE_REPAIRED`). Only misreads that cannot be
   what was written are repaired: a well-formed email domain or a real street word is left as
-  written, and a value from a PDF's text layer is never repaired.
+  written, a postcode only when one or two look-alike characters are swapped, and a value
+  from a PDF's text layer is never repaired.
 * **Speed**: about 90 s of OCR per cold scan on an 8-core laptop (45 more with the
   cross-check); OCR throughput sets capacity ([DEPLOYMENT](docs/DEPLOYMENT.md)).
 * **Determinism**: the offline agents always agree with themselves; the response cache pins
@@ -199,46 +207,214 @@ package, an **issue code or business rule**, a **prompt**, or a page of the web 
 
 ## Results
 
-Each step adds one agent or one model to the one before, measured on the scanned form (47
-labelled fields; the digital form scores 1.000 at every step). The goal for a KYC form is **no
-silent errors** (no wrong value that nobody is asked to check), then as few fields as possible
-needing a person, then cost. "Stand-in" rows: the model's answers were written by a Claude Code
-subagent running that model, through the `handoff` provider, not by the API.
+All figures are measured on the scanned form (`data/DataExtraction.pdf`), whose 47 fields were
+labelled by hand. A small digital form, also labelled by hand, scores 1.000 on every pipeline.
 
-| Step | Pipeline | F1 | Critical fields | Silent errors | Fields not flagged | Per 1,000 forms |
-|---|---|---|---|---|---|---|
-| 0 | Offline: OCR, layout, template rules, normaliser, reconciler, validator | 0.870 | 0.889 | 3 | 70% | $0 |
-| 1 | + **cross-check agent**: a second, independent OCR read; disagreements are flagged | 0.870 | 0.889 | **0** | 48% | $0 |
-| 2 | Step 0 + **reviewer** on the flagged crops (Haiku stand-in) | 0.936 | 0.889 | 1 | 68% | ≈ $1.00 est. |
-| 3 | + **escalation agent** re-reads only the reviewer's unsure answers (Sonnet stand-in) | 0.979 | 1.000 | 1 | 87% | ≈ $9.90 est. |
-| **4** | **Step 3 + cross-check** (Haiku and Sonnet stand-ins, `configs/handoff-cascade.yaml`) | **1.000** | **1.000** | **0** | 85% | **≈ $9.10 est.** |
-| **live** | **Step 4 against the Anthropic API** (`configs/hybrid-cascade.yaml`): one run, one scan | **1.000** | **1.000** | **0** | 77% | **$26.50 measured** |
-| ref | Every flagged crop reviewed by a Sonnet stand-in | 0.979 | 1.000 | 1 | 85% | ≈ $17.30 est. |
-| ref | Every flagged crop reviewed by an Opus stand-in | 0.979 | 1.000 | 1 | 85% | ≈ $36.80 est. |
-| ref | An Opus stand-in reads every page (`vlm` strategy) | 1.000 | 1.000 | 0 | 92%* | ≈ $184.20 est. |
+What the columns mean:
 
-\* Not measured: a value a model reads from whole pages is given a fixed confidence of 0.9
-(`VLM_DEFAULT_CONFIDENCE`), so whether it is flagged depends on that constant, not the model.
+* **F1** is one score from 0 to 1 for how many fields came out right (it balances fields that
+  were wrong or missing against fields that were made up). 1.000 means every field matched.
+* **Critical fields** is the share right among the fields that matter most on a KYC form
+  (see below).
+* **Silent errors** are wrong values the system did not flag, so nobody would check them. For
+  a form like this they are the worst kind of mistake, so this is the number to keep at zero.
+* **Fields not flagged** is the share of fields the system was confident enough about to leave
+  unmarked. The higher it is, the less a person has to check by hand.
+* **Cost** is what the model calls cost, from the token counts the API reported, at list
+  prices. The offline pipelines make no model calls.
 
-How far to trust these figures:
+**Critical fields must be 100% right.** We decided at the start that some fields matter far
+more than the rest: the names, dates of birth and NI numbers of the donor, the beneficiary and
+each trustee; the trust's HMRC reference; every field of the nominated bank account; and the
+consent answers. A wrong value in one of these can open an account for the wrong person, send
+money to the wrong account or record a consent that was never given. So a pipeline is only
+good enough if it gets every critical field right, or at least flags it for a person; a high
+F1 does not make up for one wrong critical field. The form declares this list once
+(`FormContract.critical_fields`), the eval scores it separately, and the
+[model comparison](#models-and-routes-compared) has a column for whether every critical field
+came out right.
 
-* **One scan, labelled by Claude.** Every row is one form. Its golden labels were transcribed
-  by Claude from the scan (with written evidence for the non-obvious ones), not by a person,
-  so a model's agreement with them is partly Claude agreeing with itself. The review
-  thresholds (review below 0.9, escalate below 0.9) were picked on it.
-* **Stand-in rows are not model scores.** They show the pipeline turning answers into output.
-  The `cascade` gate replays the kept stand-in answers: it is a regression snapshot (the same
-  answers still give the same output), not an accuracy measurement.
-* **The live row is one run.** It agrees with step 4 on accuracy (2 requests to Haiku, 1 to
-  Sonnet, as in the stand-in run), but one run is not a distribution.
-* **Estimated costs count no thinking tokens.** The live run cost 2.9 times step 4's
-  estimate: its output tokens include the models' adaptive thinking. Read every "est." as a
-  lower bound.
 
-On the three held-out re-fills of the scan (`evals/heldout.yaml`, unseen values in a
-handwriting font) the offline pipeline scores F1 0.891-0.979 with 1-3 silent errors, and 0-1
-with the cross-check; what they test and where they fail is in
-[docs/EVALUATION.md](docs/EVALUATION.md#golden-dataset).
+### Models and routes compared
+
+Every route below was run **three times, live, against the Anthropic API** (2026-11-22), on
+the same code, with each model at its own default effort and adaptive thinking. Rows are
+sorted by F1, then by cost. Where the three runs differ, F1 is their average and silent errors
+are listed run by run.
+
+| Route | Models | F1 | Critical fields | All critical fields right? | Silent errors | Fields not flagged | Cost per 1,000 forms | Seconds per form |
+|---|---|---|---|---|---|---|---|---|
+| Offline + cross-check, then a **cascade**: Haiku checks the flagged fields, its unsure answers go to Opus | Haiku 5.5 → Opus 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 79% | **$53** | 43 |
+| Offline + cross-check, then one model checks the flagged fields | Opus 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 80% | $94 | 35 |
+| A model reads every page | Sonnet 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 92%* | $121 | 30 |
+| A model reads every page | Haiku 5.5 | 0.996 | 1.000 | 3 of 3 runs | 0, 0, 1 | 91%* | $7 | 35 |
+| A model reads every page | Opus 5.5 | 0.996 | 1.000 | 3 of 3 runs | 1, 0, 0 | 91%* | $251 | 29 |
+| Offline + cross-check, then a cascade (`hybrid-cascade.yaml`) | Haiku 5.5 → Sonnet 5.5 | 0.993 | 0.981 | 2 of 3 runs | 0, 0, 0 | 80% | $26 | 37 |
+| Offline + cross-check, then one model checks the flagged fields | Sonnet 5.5 | 0.989 | 1.000 | 3 of 3 runs | 1, 1, 1 | 83% | $38 | 25 |
+| Offline + cross-check, then one model checks the flagged fields | Haiku 5.5 | 0.979 | 0.944 | 0 of 3 runs | 0, 0, 0 | 54% | $3 | 35 |
+| Offline + cross-check (`offline-crosscheck.yaml`) | none | 0.870 | 0.889 | no | 0 | 48% | $0 | 1 (135 on a new scan) |
+| Offline (`offline.yaml`) | none | 0.870 | 0.889 | no | 3 | 67% | $0 | 1 (90 on a new scan) |
+
+\* When a model reads whole pages, every value it gives gets the same fixed confidence (0.9),
+so whether a field is flagged depends on that constant, not on the model, and there is no
+second reading to catch its mistakes: that is where the page-reading routes' silent errors
+come from.
+
+Seconds are per scanned form. The bundled scans' OCR is read from `evals/ocr/`, so for the
+model routes the time is almost all model calls; a new scan adds about 90 seconds of OCR
+(about 135 with the cross-check) on an 8-core laptop. Cost is from the API's own token counts
+at list prices. The 24 runs cost $2.01 in all, and every one is kept in `evals/reports/`
+(`live-<route>-<model>-<run>`), so they are on the web app's **Runs** page.
+
+What the comparison shows:
+
+* **Every critical field right, every time, and never a silent error**: three setups managed
+  it. The cheapest is the cascade from Haiku to Opus, at about 5 cents a form; one model (Opus)
+  checking the flagged fields costs nearly twice that, and Sonnet reading every page more than
+  twice.
+* **The cheaper cascade, Haiku to Sonnet** (the current `hybrid-cascade.yaml`), never let a
+  mistake through unflagged, but in one of its three runs got a critical field wrong (flagged
+  for a person). At $26 per 1,000 it suits a team that checks flagged fields anyway; where
+  critical fields must be right without a person, Haiku to Opus is the one to use
+  (`--set vlm.escalate_model=claude-opus-5-5`).
+* **Haiku reading every page** got every critical field right in all three runs for $7 per
+  1,000 forms, but one run let a mistake through unflagged, and nothing in that route checks a
+  model's reading. Cheap, but not safe on its own.
+* **The same setup does not always give the same answer.** The Haiku to Sonnet cascade scored
+  1.000 twice and 0.979 once; Opus reading every page let one mistake through once. That is why
+  every row has three runs, and why more runs on more forms come next.
+* **Speed is similar everywhere**: every model route took 25 to 43 seconds per form.
+
+On three **held-out** forms (the scan's answers re-written with new names, dates and addresses
+in a handwriting font, `evals/heldout.yaml`, never used to tune anything), the offline pipeline
+scores F1 0.891, 0.979 and 0.901 with 3, 1 and 2 silent errors, and with the cross-check 0, 0
+and 1.
+
+### How far to trust these figures
+
+* **One real scan.** Every figure comes from one hand-labelled form, and the review settings
+  (which fields count as doubtful, when to ask the stronger model) were chosen on that same
+  form. It shows the approach works and how the trade-offs fall, not how it does across many
+  forms.
+* **Three live runs per route.** Enough to see that results vary from run to run, not enough
+  to say how often a route slips.
+* **The held-out forms are synthetic.** They test new values on the same layout, typed in a
+  handwriting font, not new handwriting.
+
+## How it was built: one measured step at a time
+
+The rule from the start was: **don't build something because it sounds like it should help;
+prove it with numbers first.** So the first thing built was the scoring, not the extractor:
+hand-labelled answers for the forms, and an eval (`agx eval`) that scores every run against
+them. After that, every idea was treated as an experiment:
+
+1. **Hypothesis**: what we expect a change to do, for example "a second OCR read will catch
+   misread handwriting".
+2. **Measure, decided in advance**: silent errors first, then F1 and the critical fields, then
+   how many fields are left for a person, then cost and time.
+3. **Control**: the current pipeline, on the same labelled forms, with a per-field baseline,
+   so a change cannot fix one field and quietly break another.
+4. **Decide by the result**: keep it, remove it, or keep it switched off. Every result,
+   including the failures, is written down in the
+   [experiment log](docs/EVALUATION.md#experiment-log) (25 entries).
+
+What follows is that log as a story, in the order it happened.
+
+**Step 1: get a working offline baseline.** The first version read each page with OCR and
+picked answers out of the boxes the form's template describes. Looking at its output showed
+printed instructions leaking into answers (a postcode made of help text, a second trustee
+who did not exist). Requiring an answer to sit inside its column and stay short fixed that,
+and the scan scored F1 0.860. Values that still broke the schema (an impossible date, for
+example) were then held back from the output rather than emitted wrong, which lifted F1 to
+**0.870** and made every output valid against the schema.
+
+**Step 2: ideas that sounded right and failed.** Several "obvious" improvements to the OCR made
+things worse once measured:
+
+* Re-reading each answer box at a higher resolution dropped F1 to 0.672: the sharper crops
+  picked up bits of the printed labels around the box. Only re-reading boxes with pen ink in
+  them (0.800), or only the pen strokes (0.716), did not save it.
+* Reading the whole page at a higher resolution (300 dpi instead of 200) scored 0.860, took
+  almost three times as long, and added a silent error.
+* Choosing, per field, between two readings by which one looked more valid fixed nothing and
+  scrambled an address.
+
+All of these were removed. The lesson: the remaining mistakes were not something more OCR
+could fix by itself.
+
+**Step 3: if we can't fix the mistakes, make them visible.** The same second OCR read that
+failed as a way to *pick* values turned out to be very good at *doubting* them. The
+cross-check reads each handwritten answer again, separately, and flags the field when the two
+readings disagree. It disagreed on all 7 wrong fields, including three the first read was 88
+to 96% confident about. Silent errors went from **3 to 0**. The cost: the second read also
+disagrees on some right answers, so more fields are left for a person (48% unflagged instead
+of 67%), and OCR takes about 45 seconds longer.
+
+**Step 4: let a model look, but only at the doubtful fields.** Sending whole pages to a strong
+model also gets every field right, but it pays for every page of every form. Instead, the
+pipeline sends a vision model only small image crops of the flagged fields. Before spending on
+the API, the model steps were tried with a free stand-in: the pipeline writes each question
+(the prompt and the crops) to a folder, a Claude Code subagent running the named model answers
+it, and the answer is kept in `evals/handoff/` so the run can be repeated exactly. These
+stand-in runs were used to compare designs; the figures in the table above are from the API.
+What they showed:
+
+* Which fields count as doubtful mattered most. With "below 75% confidence" two misreads the
+  OCR was 87 to 89% sure of were never shown to the model; raising the line to 90% fixed them
+  (F1 0.936 to 0.979).
+* A cheap model alone (Haiku) got some dates of birth wrong, and every one of those answers was
+  one it was itself unsure of (85% or less). So the **cascade**: Haiku answers first, and only
+  the answers it is unsure of go to a stronger model (Sonnet). That fixed the dates for a
+  fraction of what sending everything to the stronger model costs.
+* Cascade plus cross-check got all 47 fields right with no silent errors.
+
+**Step 5: don't lead the model.** One version added a note to a doubtful date saying which
+other date it could be. Haiku then answered with exactly that other date, which was wrong, and
+was confident enough that it was not passed on: the score dropped and the gate failed. Since
+then a flag never suggests a value: the model is told what kind of doubt there is ("the two
+OCR readings disagree"), never what the other reading was, and a field whose only doubt is the
+second read is shown with no reading at all. The answers given to the leading questions were
+thrown away and asked again.
+
+**Step 6: never rewrite identity data silently.** The clean-up step fixes obvious OCR slips (a
+`0` in a name, a look-alike letter in an email domain). Code reviews of the project found
+cases where such a "fix" could change a correct value (a real email domain swapped for a
+better-known one, a real street name for a similar one) without anyone being told. Now only
+values that cannot be what was written are repaired, and every repair to a name, email,
+address, NI number, sort code, account number, postcode or date is flagged for a person.
+
+**Step 7: check it for real.** The cascade with the cross-check was first run once against
+the Anthropic API. It got the same answers as the stand-in runs, and showed what the stand-ins
+could not: the real cost, about three times what their token counts suggested, because live
+models also spend tokens thinking before they answer. Three held-out forms with new values
+then checked that the offline steps carry over to answers they were never tuned on.
+
+**Step 8: compare every route and model, live, three times each.** Eight setups (three
+routes, three models) were each run three times through the API: the
+[table above](#models-and-routes-compared). The first attempt found a bug no test had: when a
+model reads whole pages, the API refused three of the four section requests, because the
+schema we send it broke two of its rules (a "pick one of these titles, or nothing" field
+written in a form it does not accept, and more "may be empty" fields than it allows in one
+request). Every earlier test had used fake clients, which accept anything. The schema now
+writes a blank as an empty string, a test checks every section against both rules, and the
+page-reading runs were done again. The repeats also showed that the same setup can give a
+different answer on a different run, which one run could never have shown.
+
+### Run your own experiment
+
+```sh
+uv run agx eval -c configs/offline-crosscheck.yaml --out-dir evals/reports/before   # the control
+uv run agx eval -c configs/offline-crosscheck.yaml --set ocr.dpi=240 \
+    --baseline evals/reports/before/eval_results.json                               # the change
+```
+
+1. Run the pipeline you have now to get the control.
+2. Make one change: a profile in `configs/`, or a single setting with `--set`.
+3. Run it again with `--baseline` pointing at the control: the run fails if any field that was
+   right is now wrong, even if the overall score went up.
+4. Compare the two runs side by side on the web app's **Runs** page.
+5. Write the result in the [experiment log](docs/EVALUATION.md#experiment-log), whether it
+   helped or not.
 
 ## Architecture
 
@@ -253,7 +429,7 @@ flowchart LR
     Layout --> Rules[Rules extractor]
     Layout -. vlm .-> VX[VLM extractor<br/>one request per section]
     Rules --> Norm[Normalizer]
-    VX -.-> Norm
+    VX -.-> VNorm[Normalizer] -.-> Val
     Norm --> Rec[Reconciler] --> Val[Validator] --> Syn[Synthesizer] --> JSON([JSON + report])
     Rec -. cross-check .-> XC[Cross-check agent<br/>second OCR read] -.-> Val
     Val -. hybrid: flagged fields only .-> Rev[VLM reviewer] -.-> Norm
@@ -265,24 +441,27 @@ settles a field are in [docs/DESIGN.md](docs/DESIGN.md#agents-and-the-blackboard
 
 ## Evaluation
 
-The golden dataset ([`evals/golden/`](evals/golden/)) has 66 labelled fields across two
-cases, transcribed by Claude with written evidence for the non-obvious ones, and three held-out re-fills of the scan
-whose golden files are exact by construction (`scripts/make_heldout.py`). Each field is scored
-by its kind
-(canonical NINO, postcode and sort code, dates, countries, case-insensitive text), and every
-case also reports latency, cost, the share of fields needing no person and **silent errors**.
+The golden dataset ([`evals/golden/`](evals/golden/)) has 66 fields across two forms,
+labelled by hand, with written evidence for the ones a labeller could read either way. The
+three held-out re-fills of the scan have golden files that are exact by construction
+(`scripts/make_heldout.py`). Each field is compared in the way its kind needs (NI numbers,
+postcodes and sort codes in a standard form, dates as dates, countries by name, text ignoring
+case), and every run also reports time, cost, the share of fields left for a person and
+**silent errors**.
 The method, the experiment log and the full model results are in
 [docs/EVALUATION.md](docs/EVALUATION.md).
 
 **About the VLM paths.** The Anthropic, LiteLLM and BAML providers, and the `vlm` and `hybrid`
 strategies, are implemented and covered by tests against fake clients that check the exact
-request shape and response handling. The Claude (Anthropic) path was run live once, on
-2026-11-21, for the `hybrid-cascade` profile: F1 1.000 on the scan with no silent errors,
-$26.50 per 1,000 forms (record in [`evals/live/`](evals/live/)). The LiteLLM and BAML paths
-were only tested against fake clients here. `.github/workflows/llm-eval.yml` runs the live
-eval on demand once an `ANTHROPIC_API_KEY` secret is set. The stand-in results above come from
-Claude Code subagents answering the recorded requests
-([how](docs/EVALUATION.md#model-results-with-hand-off-answers)).
+request shape and response handling. The Claude (Anthropic) path has been run live: once on
+2026-11-21 for the `hybrid-cascade` profile, then 24 times on 2026-11-22 (three routes, three
+models, three runs each; [the comparison](#models-and-routes-compared), every run kept in
+[`evals/reports/`](evals/reports/)). The LiteLLM and BAML paths were only tested against fake
+clients here. `.github/workflows/llm-eval.yml` runs the live
+eval on demand once an `ANTHROPIC_API_KEY` secret is set. The stand-in runs used to compare
+designs (step 4 of [How it was built](#how-it-was-built-one-measured-step-at-a-time)) are
+described, with their limits, in
+[docs/EVALUATION.md](docs/EVALUATION.md#model-results-with-hand-off-answers).
 
 ## Development
 
@@ -307,8 +486,38 @@ CI, CD and the live LLM eval are configured in [`.github/workflows/`](.github/wo
 
 ## What I would do next
 
-1. **Run the cascade live repeatedly**, on more forms, and gate it in CI, recording the
-   responses for replay: one run is not a distribution.
-2. **Grow the golden set** with more varied scans; Playground cases start a labelling loop.
-3. **Ensemble OCR**: per-field voting across engines, the validator as tie-breaker.
-4. **Calibrate confidence** on the golden set, so the review threshold is measured.
+The biggest gap is evidence: one real form is enough to show the approach works, not to
+trust it in production. So the first steps are about data and about how it would be used,
+before more engineering.
+
+1. **Evaluate on a much larger set of real forms.** Collect a few hundred real, anonymised
+   scans with different handwriting, pens and scan quality, and label them. Choose the
+   settings (which fields count as doubtful, when to ask the stronger model) on one part of
+   the set and report the results on another part that was never used for tuning, so the
+   figures say how the system does on forms it has not seen.
+2. **Label properly, and affordably.** Labels made or checked by hand are the standard to aim
+   for. At a larger scale, a strong frontier model can make first-pass labels to save time, but
+   a person should check them: a model's labels can share a model's mistakes, and an eval
+   scored against them would not notice.
+3. **Test models properly for accuracy, speed and cost.** Run Haiku, Sonnet and Opus, other
+   providers through LiteLLM (only tested against fake clients so far), and different
+   thinking and effort settings, live through the API, many times over the larger set. Record
+   for each: F1, silent errors, seconds per form and real cost per 1,000 forms, and pick the
+   cheapest, fastest setup that keeps silent errors at zero. Today each setup has three live
+   runs on one form: enough to see that runs differ, not to say how often a setup slips.
+4. **Find out how it fits the current workflow.** Where do these forms arrive today (post,
+   email, an upload portal), who checks them, and what system do the results go into? Decide
+   how the JSON and the list of fields a person must check reach that team, for example as a
+   review queue or in the case system they already use, and what "done" means for one form.
+5. **Decide where it runs and what it needs.** Forms hold personal and financial data, so
+   decide whether it runs on the firm's own machines or in a cloud account, and whether
+   sending crops to a model provider is allowed (the offline pipeline sends nothing). Size the
+   machines: OCR is the heavy part, about 90 seconds of CPU per new 8-page scan on an 8-core
+   laptop.
+6. **Plan for the volume.** Find out how many forms arrive and when (a steady trickle or
+   month-end batches) and how fast results are needed. That decides how many OCR workers and
+   machines to run, how the job queue is sized and what the model bill comes to each month.
+   One laptop handles about 0.7 new scans a minute today ([DEPLOYMENT](docs/DEPLOYMENT.md)).
+7. **Then improve the reading itself:** combine several OCR engines and let them vote per
+   field, and calibrate the confidence scores on the larger set so the "doubtful" line is
+   measured rather than chosen.

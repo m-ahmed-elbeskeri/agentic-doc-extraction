@@ -211,7 +211,7 @@ def _run_case(
         score = compare_documents(
             golden,
             extraction.document,
-            suite.critical_fields,
+            suite.critical_for(extraction.state.form),
             kinds=field_kinds(extraction.state.template),
         )
         for key, value in score.metrics().items():
@@ -257,7 +257,7 @@ def _failed_case(suite: Suite, case: Case, strategy: str, exc: Exception) -> Cas
     return CaseResult(
         case=case,
         strategy=strategy,
-        score=compare_documents(golden, {}, suite.critical_fields, kinds={}),  # nothing to compare
+        score=compare_documents(golden, {}, suite.critical_fields or [], kinds={}),  # nothing
         schema_errors=[],
         elapsed_s=0.0,
         issue_counts={},
@@ -328,4 +328,13 @@ def _apply_gates(result: CaseResult, case: Case, strategy: str, profile_gate: st
     ):
         result.failures.append(
             f"silent_errors {silent} > max_silent_errors {gate.max_silent_errors}"
+        )
+    not_flagged = (result.ops.get("review") or {}).get("straight_through_rate")
+    if (
+        gate.min_not_flagged is not None
+        and not_flagged is not None
+        and not_flagged < gate.min_not_flagged
+    ):
+        result.failures.append(
+            f"fields not flagged {not_flagged:.3f} < min_not_flagged {gate.min_not_flagged:.2f}"
         )

@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { EvalCase } from "@/api/types";
+import { gateWords } from "@/lib/gateWords";
 import { makeEvalCase, makeEvalResult, makeRunMetrics } from "@/test/fixtures";
 
+import { CASE_METRICS } from "./caseColumns";
 import { ResultsTable } from "./ResultsTable";
 
 /** A case with every figure; `old` drops the review and cost ones, as older runs have none. */
@@ -90,6 +93,52 @@ describe("ResultsTable", () => {
     expect(screen.queryByText("passes")).toBeNull();
     expect(screen.queryByText(/^F1 ≥/)).toBeNull();
     expect(row("A")["F1"]?.className).not.toContain("tone-bad");
+  });
+});
+
+describe("ResultsTable, by keyboard and screen reader", () => {
+  const link = (id: string) => `#/runs/r?case=${id}`;
+  const traced = (id: string, f1: number) => ({ ...kase(id, f1), trace: { id, url: `https://trace.test/${id}` } });
+
+  it("stops only on real controls: the column guide, then each case's link and trace", async () => {
+    const user = userEvent.setup();
+    render(<ResultsTable run={runOf(traced("a", 1), traced("b", 0.9))} compare={null} caseLink={link} />);
+    const stops: string[] = [];
+    for (;;) {
+      await user.tab();
+      if (document.activeElement === document.body) break;
+      stops.push(`${document.activeElement?.tagName.toLowerCase()} ${document.activeElement?.textContent}`);
+    }
+    expect(stops).toEqual(["button ?What the columns mean", "a A", "a View trace", "a B", "a View trace"]);
+    expect(screen.getAllByRole("columnheader").every((th) => !th.querySelector("button, [tabindex]"))).toBe(true);
+  });
+
+  it("describes each header by its line in the column guide", async () => {
+    const user = userEvent.setup();
+    render(<ResultsTable run={runOf(traced("a", 1))} compare={null} />);
+    const f1 = CASE_METRICS.find((m) => m.key === "f1")!;
+    expect(screen.getByRole("columnheader", { name: "F1", description: f1.tip })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Trace", description: /tracing tool/ })).toBeTruthy();
+    expect(
+      screen.getByRole("columnheader", { name: "Gate", description: /“critical” critical-field accuracy/ }),
+    ).toBeTruthy();
+    // Every header points at a line, and every line belongs to a header.
+    const described = screen.getAllByRole("columnheader").map((th) => th.getAttribute("aria-describedby"));
+    expect(described.every(Boolean)).toBe(true);
+    await user.click(screen.getByRole("button", { name: "What the columns mean" }));
+    expect(screen.getAllByRole("definition").map((dd) => dd.id)).toEqual(described);
+    expect(screen.getAllByRole("term").map((dt) => dt.textContent)).toEqual(
+      screen.getAllByRole("columnheader").map((th) => th.textContent),
+    );
+  });
+
+  it("reads a case's gate in full, not only by its title", () => {
+    const limits = { min_f1: 0.95, min_critical_accuracy: 1, require_schema_valid: true, max_silent_errors: 0 };
+    render(<ResultsTable run={runOf({ ...kase("a", 0.9), thresholds: limits })} compare={null} />);
+    const full = gateWords(limits).full;
+    expect(full).toContain("output schema-valid"); // more than the short form says
+    const cell = screen.getByRole("cell", { name: new RegExp(`^fails ${full}$`) });
+    expect(cell.textContent).toContain("F1 ≥ 95%, critical ≥ 100%, silent ≤ 0"); // still shown short
   });
 });
 

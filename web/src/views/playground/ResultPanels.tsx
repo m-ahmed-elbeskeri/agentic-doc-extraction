@@ -13,7 +13,7 @@ import { GoldenDiff } from "./GoldenDiff";
 import { IssueList } from "./IssueList";
 import { JsonPanel } from "./JsonPanel";
 import type { Context, PanelView } from "./panelState";
-import { TAB_LABEL, TABS } from "./panelState";
+import { TAB_LABEL, TABS, turnTo } from "./panelState";
 import pageStyles from "./playground.module.css";
 import styles from "./ResultPanels.module.css";
 import { SaveCase } from "./SaveCase";
@@ -39,7 +39,7 @@ export function ResultPanels({
 }) {
   const ids = useId(); // the result tabs and the panel they switch
   const { page, tab } = view;
-  const setPage = (n: number) => setView((v) => ({ ...v, page: n, openNote: null }));
+  const setPage = (n: number) => setView((v) => turnTo(v, n));
   return (
     <section
       className={cx(pageStyles["split"], previous && pageStyles["is-previous"])}

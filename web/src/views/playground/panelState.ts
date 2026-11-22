@@ -77,3 +77,8 @@ export function locate(view: PanelView, fields: Field[], path: string | null, ke
     flash: view.flash + 1,
   };
 }
+
+/** Turns to `page`, dropping the note on why the viewer opened where it did. */
+export function turnTo(view: PanelView, page: number): PanelView {
+  return { ...view, page, openNote: null };
+}

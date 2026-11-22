@@ -50,3 +50,67 @@ button.tip-trigger {
 button.tip-trigger:hover {
   background: none;
 }
+
+/* ---- a table's column explanations (components/Tip.tsx: ColumnGuide) ---- */
+.guide {
+  margin-bottom: 6px;
+}
+button.guide-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 2px 8px 2px 4px;
+  border-color: var(--line);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+button.guide-button:hover,
+button.guide-button[aria-expanded="true"] {
+  color: var(--text);
+}
+button.guide-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.guide-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+}
+.guide-panel {
+  max-width: 72ch;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.guide-panel[hidden] {
+  display: none;
+}
+.guide-panel dl {
+  margin: 0;
+}
+.guide-panel dl > div + div {
+  margin-top: 6px;
+}
+.guide-panel dt {
+  display: inline;
+  font-weight: 600;
+}
+.guide-panel dt::after {
+  content: ": ";
+}
+.guide-panel dd {
+  display: inline;
+  margin: 0;
+}

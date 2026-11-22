@@ -16,7 +16,14 @@ htmlcov/
 # App caches and generated reports
 .cache/
 .agx_handoff/
-evals/reports/
+# Runs are ignored, except the reference runs committed for everyone to see (README, Results):
+# the offline and held-out runs and the live API comparison runs.
+evals/reports/*
+!evals/reports/offline/
+!evals/reports/offline-crosscheck/
+!evals/reports/heldout-offline/
+!evals/reports/heldout-crosscheck/
+!evals/reports/live-*/
 # Hand-off answers are kept (evals/handoff/<key>/answer.json and request.json), not the crops.
 evals/handoff/*/*.png
 

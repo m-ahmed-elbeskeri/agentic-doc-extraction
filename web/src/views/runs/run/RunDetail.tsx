@@ -168,8 +168,8 @@ export function RunDetail({
           "metrics",
           <>
             <p className={cx(styles["section-intro"], "muted small")}>
-              {F1_MEANS} Critical covers the fields matching the dataset's critical-field patterns. Hover a heading for
-              more.
+              {F1_MEANS} Critical covers the fields matching the dataset's critical-field patterns. Open "What the
+              columns mean" for more.
             </p>
             <div className="card">
               <ResultsTable run={run} compare={compare} caseLink={caseOnPage} />

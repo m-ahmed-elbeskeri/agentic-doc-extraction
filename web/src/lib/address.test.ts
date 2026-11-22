@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { allowLeaving, guardLeaving, mayLeave, writeParams } from "./address";
+import { leaveGuards, writeParams } from "./address";
+
+const { add: guardLeaving, mayLeave, allowNext: allowLeaving } = leaveGuards;
 import { go } from "./routes";
 
 const cleanups: (() => void)[] = [];

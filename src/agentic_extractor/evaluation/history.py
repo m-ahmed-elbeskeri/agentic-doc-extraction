@@ -60,7 +60,7 @@ def summarize_run(name: str, data: dict[str, Any], created: str) -> dict[str, An
         "dataset_name": data.get("dataset_name"),
         "config": data.get("config") or {},
         "passed": data["passed"],
-        # Every case held to a gate (runs saved before this was kept were).
+        # Every case held to a gate; a run file without the key was gated.
         "gated": data.get("gated", True),
         "elapsed_s": round(sum(c.get("elapsed_s") or 0 for c in cases), 2),
         # A run is priced only if every case is.

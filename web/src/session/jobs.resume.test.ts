@@ -59,6 +59,23 @@ describe("jobs across a reload", () => {
     expect(jobs.extraction.getState().since).toBe(1_000_000 - 32_000); // once
   });
 
+  it("reads what it kept once, not on every progress update, and still keeps each new job", () => {
+    keep({ evaluation: { id: "e1", args: { dataset_file: "suite.yaml" } } });
+    let update!: (job: JobStatus) => void;
+    vi.spyOn(api, "extractJob").mockImplementation((_opts, onUpdate) => {
+      update = (job) => onUpdate?.(job);
+      return new Promise(() => {});
+    });
+    const getItem = vi.spyOn(Storage.prototype, "getItem");
+    const jobs = createJobs();
+    jobs.extraction.start({ opts: { sample: "a.pdf" }, strategy: "rules" });
+    for (let t = 1; t <= 5; t++) update(makeJob({ id: "x1", status: "running", elapsed_s: t }));
+    expect(getItem.mock.calls.filter(([key]) => key === "agx.jobs")).toHaveLength(1);
+    getItem.mockRestore();
+    // What was kept before stays alongside the new job.
+    expect(kept()).toMatchObject({ extraction: { id: "x1" }, evaluation: { id: "e1" } });
+  });
+
   it("times a job started here from its start", () => {
     let update!: (job: JobStatus) => void;
     vi.spyOn(api, "extractJob").mockImplementation((_opts, onUpdate) => {

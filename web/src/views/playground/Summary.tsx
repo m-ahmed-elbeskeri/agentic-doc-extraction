@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { ExtractResponse, Issue, Report } from "@/api/types";
 import { DiffValue } from "@/components/FieldMarks";
 import { MetricStrip } from "@/components/MetricStrip";
@@ -26,6 +28,31 @@ function issueSplit({ blocking_issues: blocking, advisory_issues: advisory }: Re
   if (blocking === undefined || advisory === undefined || blocking + advisory === 0) return "";
   const parts = [blocking && plural(blocking, "blocking issue"), advisory && `${advisory} advisory`].filter(Boolean);
   return ` (${parts.join(", ")})`;
+}
+
+/** One field in an attention list: its tag, its name and what is wrong; clicking locates it. */
+function AttentionItem({
+  sev,
+  tag,
+  title,
+  onLocate,
+  children,
+}: {
+  sev: string; // the tag's severity class, "sev-<sev>"
+  tag: ReactNode;
+  title: string;
+  onLocate: () => void;
+  children: ReactNode; // what is wrong with it
+}) {
+  return (
+    <li>
+      <button type="button" className={styles["attention-item"]} onClick={onLocate}>
+        <span className={cx(pageStyles["sev"], `sev-${sev}`)}>{tag}</span>
+        <span className={styles["attention-where"]}>{title}</span>
+        <span className={styles["attention-what"]}>{children}</span>
+      </button>
+    </li>
+  );
 }
 
 export function Summary({
@@ -112,27 +139,27 @@ export function Summary({
             </div>
             <ul className={styles["attention"]}>
               {silent.map((f) => (
-                <li key={f.path}>
-                  <button type="button" className={styles["attention-item"]} onClick={() => onLocate(f.path)}>
-                    <span className={cx(pageStyles["sev"], "sev-error")}>{f.status}</span>
-                    <span className={styles["attention-where"]}>{fieldTitle(f.path)}</span>
-                    <span className={styles["attention-what"]}>
-                      {f.status === "missing" ? (
-                        <>
-                          not read; expected <span className="mono">{fmtValue(f.expected)}</span>
-                        </>
-                      ) : (
-                        <>
-                          read{" "}
-                          <span className="mono">
-                            <DiffValue value={fmtValue(f.predicted)} expected={fmtValue(f.expected)} />
-                          </span>
-                          , expected <span className="mono">{fmtValue(f.expected)}</span>
-                        </>
-                      )}
-                    </span>
-                  </button>
-                </li>
+                <AttentionItem
+                  key={f.path}
+                  sev="error"
+                  tag={f.status}
+                  title={fieldTitle(f.path)}
+                  onLocate={() => onLocate(f.path)}
+                >
+                  {f.status === "missing" ? (
+                    <>
+                      not read; expected <span className="mono">{fmtValue(f.expected)}</span>
+                    </>
+                  ) : (
+                    <>
+                      read{" "}
+                      <span className="mono">
+                        <DiffValue value={fmtValue(f.predicted)} expected={fmtValue(f.expected)} />
+                      </span>
+                      , expected <span className="mono">{fmtValue(f.expected)}</span>
+                    </>
+                  )}
+                </AttentionItem>
               ))}
             </ul>
           </>
@@ -150,15 +177,15 @@ export function Summary({
         {silent.length === 0 && queue.length > 0 && (
           <ul className={styles["attention"]}>
             {queue.slice(0, 5).map(({ path, issue }) => (
-              <li key={path}>
-                <button type="button" className={styles["attention-item"]} onClick={() => onLocate(path)}>
-                  <span className={cx(pageStyles["sev"], `sev-${issue?.severity ?? "warning"}`)}>
-                    {issue ? severityLabel(issue) : "review"}
-                  </span>
-                  <span className={styles["attention-where"]}>{fieldTitle(path)}</span>
-                  <span className={styles["attention-what"]}>{issue?.message ?? "sent for review"}</span>
-                </button>
-              </li>
+              <AttentionItem
+                key={path}
+                sev={issue?.severity ?? "warning"}
+                tag={issue ? severityLabel(issue) : "review"}
+                title={fieldTitle(path)}
+                onLocate={() => onLocate(path)}
+              >
+                {issue?.message ?? "sent for review"}
+              </AttentionItem>
             ))}
           </ul>
         )}

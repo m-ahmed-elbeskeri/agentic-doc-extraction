@@ -125,11 +125,6 @@ class Severity(StrEnum):
     INFO = "info"
 
 
-# A repaired value is trusted this much less than the reading it was repaired from (the
-# normaliser's repairs, a model answer that needed one).
-REPAIR_CONFIDENCE_FACTOR = 0.85
-
-
 class IssueCode(StrEnum):
     """The issues any form's agents and rules can raise. The value is what reports and the web
     app show. A form's own rules may raise codes of its own as well (``FormContract.codes``).

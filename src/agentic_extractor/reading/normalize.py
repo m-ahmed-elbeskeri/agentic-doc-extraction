@@ -194,7 +194,10 @@ def norm_postcode(raw: str, _cfg: NormalizationConfig) -> Normalized:
         outward = chars[:-3]
         fixed_outward = TO_LETTER.get(outward[0], outward[0]) + outward[1:]
         candidate = fixed_outward + fixed_inward
-        if candidate != chars:
+        changed = sum(a != b for a, b in zip(chars, candidate, strict=True))
+        # A misread letter or two in an otherwise well-formed postcode; more than that is not
+        # a postcode misread but something else, never one invented from it ("12345").
+        if 0 < changed <= 2 and _POSTCODE.match(candidate):
             repairs.append(f"positional OCR repair {chars} -> {candidate}")
             chars = candidate
     ok = bool(_POSTCODE.match(chars))
@@ -408,7 +411,7 @@ def _named_month(text: str) -> Normalized | None:
     full = _full_year(year)
     if full is None:
         return Normalized(text, ok=False)
-    return _mk_date(full, MONTHS[month.lower()], int(day), [])
+    return _mk_date(full, MONTHS[month.lower()], int(day), [], collapse(text))
 
 
 def norm_date(raw: str, cfg: NormalizationConfig) -> Normalized:
@@ -420,7 +423,7 @@ def norm_date(raw: str, cfg: NormalizationConfig) -> Normalized:
     text = raw.strip()
     iso = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", text)
     if iso:
-        return _mk_date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)), [])
+        return _mk_date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)), [], collapse(text))
     if (named := _named_month(text)) is not None:
         return named
     cleaned = "".join(TO_DIGIT.get(c, c) if c.isalpha() else c for c in text)
@@ -432,7 +435,7 @@ def norm_date(raw: str, cfg: NormalizationConfig) -> Normalized:
             return Normalized(raw, ok=False, repairs=repairs)
         a, b = int(parts[0]), int(parts[1])
         day, month = (a, b) if cfg.day_first_dates else (b, a)
-        return _mk_date(year, month, day, repairs)
+        return _mk_date(year, month, day, repairs, collapse(text))
     readings: list[Normalized] = []
     if len(parts) == 2 and all(p.isdigit() for p in parts) and len(parts[1]) == 4:
         # One separator survived: "111/2015" == "1/1/2015" with the first "/" read as "1".
@@ -474,11 +477,12 @@ def _slash_as_one_candidates(prefix: str) -> list[tuple[int, int, str]]:
     return out
 
 
-def _mk_date(year: int, month: int, day: int, repairs: list[str]) -> Normalized:
+def _mk_date(year: int, month: int, day: int, repairs: list[str], written: str = "") -> Normalized:
+    """The ISO date, or, for no such date, what was written (``written``) marked invalid."""
     try:
         return Normalized(date(year, month, day).isoformat(), repairs=repairs)
     except ValueError:
-        return Normalized(f"{day}/{month}/{year}", ok=False, repairs=repairs)
+        return Normalized(written or f"{day}/{month}/{year}", ok=False, repairs=repairs)
 
 
 NORMALIZERS: dict[str, Callable[[Any, NormalizationConfig], Normalized]] = {

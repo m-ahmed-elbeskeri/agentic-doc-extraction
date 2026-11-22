@@ -7,8 +7,6 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-MAX_REVIEW_CONFIDENCE = 0.95  # a model's answer never counts as certain
-
 
 @dataclass(frozen=True, slots=True)
 class ReviewAnswer:

@@ -274,3 +274,38 @@ def test_rapidocr_reads_a_printed_label(small_pdf: Path) -> None:
     ]
     lines = RapidOcrEngine(config).recognize(crop.copy())
     assert any(line.text.strip().lower() == "surname" for line in lines), lines
+
+
+def test_the_tesseract_engine_groups_words_into_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With pytesseract stubbed (no binary needed): words of one line become one RawLine, with
+    their box and mean confidence; blank words and -1 confidences are dropped."""
+    import sys
+    import types
+
+    from agentic_extractor.ocr_engines.tesseract import TesseractEngine
+
+    data = {
+        "text": ["Jane", "Doe", "", "Surname"],
+        "conf": ["90", "70", "-1", "80"],
+        "block_num": [1, 1, 1, 2],
+        "par_num": [1, 1, 1, 1],
+        "line_num": [1, 1, 1, 1],
+        "left": [10, 60, 0, 10],
+        "top": [5, 6, 0, 40],
+        "width": [40, 30, 0, 70],
+        "height": [12, 11, 0, 12],
+    }
+    stub = types.SimpleNamespace(
+        Output=types.SimpleNamespace(DICT="dict"),
+        image_to_data=lambda image, **kw: data,
+        get_tesseract_version=lambda: "5.3.0",
+    )
+    monkeypatch.setitem(sys.modules, "pytesseract", stub)
+    engine = TesseractEngine(OcrConfig(engine="tesseract", tesseract_lang="eng"))
+    lines = engine.recognize(np.zeros((60, 120, 3), dtype=np.uint8))
+    assert [(ln.text, ln.x0, ln.y0, ln.x1, ln.y1) for ln in lines] == [
+        ("Jane Doe", 10, 5, 90, 17),
+        ("Surname", 10, 40, 80, 52),
+    ]
+    assert lines[0].confidence == pytest.approx(0.8)
+    assert engine.version == "tesseract==5.3.0" and engine.cache_identity()[-1] == "eng"

@@ -12,15 +12,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from agentic_extractor.core.confidence import ATTACHMENT_CONFIDENCE, DECLARATION_CONFIDENCE
 from agentic_extractor.core.template import FieldSpec
 from agentic_extractor.plugins import load_plugins
 
 if TYPE_CHECKING:  # the state imports the forms, which may register rules here
     from agentic_extractor.core.state import DocumentState
-
-# How sure a derived value is, where no recogniser gives a confidence.
-ATTACHMENT_CONFIDENCE = 0.9  # the document's own pages show whether something is attached
-DECLARATION_CONFIDENCE = 0.85  # inferred from the declaration wording and a signature
 
 
 @dataclass(frozen=True, slots=True)

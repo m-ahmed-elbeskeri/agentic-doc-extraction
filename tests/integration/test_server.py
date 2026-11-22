@@ -209,14 +209,24 @@ def test_dataset_listing_detail_and_add(client: TestClient, project: Path) -> No
     run = extract_small(client)
     created = client.post(
         "/api/dataset",
-        json={"case_id": "copy-of-small", "run_id": run["run_id"], "document": run["document"]},
+        json={
+            "case_id": "copy-of-small",
+            "run_id": run["run_id"],
+            "document": run["document"],
+            "dataset_file": "suite.yaml",
+        },
     )
     assert created.status_code == 200, created.text
     assert (project / "evals" / "golden" / "copy-of-small.golden.json").exists()
     assert "id: copy-of-small" in (project / "evals" / "suite.yaml").read_text("utf-8")
     dup = client.post(
         "/api/dataset",
-        json={"case_id": "copy-of-small", "run_id": run["run_id"], "document": run["document"]},
+        json={
+            "case_id": "copy-of-small",
+            "run_id": run["run_id"],
+            "document": run["document"],
+            "dataset_file": "suite.yaml",
+        },
     )
     assert dup.status_code == 409
 
@@ -530,10 +540,9 @@ def upload_run(client: TestClient, project: Path, as_name: str, *, tweak: bytes 
 
 
 def add(client: TestClient, run: dict[str, Any], case_id: str, **extra: Any) -> Any:
-    return client.post(
-        "/api/dataset",
-        json={"case_id": case_id, "run_id": run["run_id"], "document": run["document"], **extra},
-    )
+    """Save ``run`` as a case of the default dataset (or ``dataset_file=`` another)."""
+    body = {"case_id": case_id, "run_id": run["run_id"], "document": run["document"]}
+    return client.post("/api/dataset", json={"dataset_file": "suite.yaml", **body, **extra})
 
 
 def test_adding_a_case_checks_everything_before_writing(client: TestClient, project: Path) -> None:
@@ -575,7 +584,7 @@ def test_added_case_paths_follow_moved_folders(
     server_env(client).set("AGX_DATA_DIR", "pdfs")
     server_env(client).set("AGX_SUITE", "sets/mine.yaml")
     run = upload_run(client, project, "small.pdf")
-    resp = add(client, run, "moved")
+    resp = add(client, run, "moved", dataset_file="mine.yaml")
     assert resp.status_code == 200, resp.text
     assert (project / "sets" / "golden" / "moved.golden.json").exists()
     assert "input: ../pdfs/small.pdf" in (project / "sets" / "mine.yaml").read_text("utf-8")
@@ -801,7 +810,12 @@ def test_two_saves_of_one_new_case_at_once_leave_one_whole_case(
     from concurrent.futures import ThreadPoolExecutor
 
     body = extract_small(client)
-    case = {"case_id": "raced", "run_id": body["run_id"], "document": body["document"]}
+    case = {
+        "case_id": "raced",
+        "run_id": body["run_id"],
+        "document": body["document"],
+        "dataset_file": "suite.yaml",
+    }
     barrier = threading.Barrier(2)
 
     def save() -> int:
@@ -1083,3 +1097,17 @@ def test_saving_a_run_whose_upload_is_gone_says_so(client: TestClient, project: 
         upload.unlink()
     resp = add(client, run, "gone-case")
     assert resp.status_code == 410 and "no longer kept" in resp.json()["detail"]
+
+
+def test_a_case_saved_without_a_dataset_goes_to_the_apps_own(
+    client: TestClient, project: Path
+) -> None:
+    """Not into the gated default dataset, which a case without gates would fail."""
+    run = upload_run(client, project, "mine.pdf")
+    body = {"case_id": "my-case", "run_id": run["run_id"], "document": run["document"]}
+    saved = client.post("/api/dataset", json=body)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["dataset_file"] == "app-cases.yaml"
+    assert "my-case" not in (project / "evals" / "suite.yaml").read_text(encoding="utf-8")
+    listed = {d["file"] for d in client.get("/api/datasets").json()}
+    assert "app-cases.yaml" in listed

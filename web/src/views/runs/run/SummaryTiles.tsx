@@ -17,10 +17,11 @@ const fails = (evalCase: EvalCase, figure: GateCheck["name"]) =>
   gateChecks(evalCase).some((check) => check.name === figure && !check.ok);
 
 /** A tile's limit: the recorded one, or "not gated"; nothing for older runs that recorded none. */
-const limitOf = (evalCase: EvalCase, pick: (t: NonNullable<ReturnType<typeof thresholdsOf>>) => number) => {
+const limitOf = (evalCase: EvalCase, pick: (t: NonNullable<ReturnType<typeof thresholdsOf>>) => number | undefined) => {
   if (evalCase.gate === null) return "not gated";
   const t = thresholdsOf(evalCase);
-  return t ? `gate ${pct(pick(t), 0)}` : "";
+  const limit = t ? pick(t) : undefined;
+  return limit === undefined ? "" : `gate ${pct(limit, 0)}`;
 };
 
 export function SummaryTiles({
@@ -42,6 +43,14 @@ export function SummaryTiles({
   const inB = (evalCase: EvalCase) => compare?.cases.find((other) => other.id === evalCase.id);
   const worstInB = inB(worst);
   const worstCritInB = inB(worstCrit);
+  // The case with the least share of fields not flagged, among those that recorded it.
+  const lowestNotFlagged = run.cases
+    .filter((c) => typeof c.ops?.review.straight_through_rate === "number")
+    .reduce<EvalCase | null>(
+      (low, c) =>
+        !low || (c.ops?.review.straight_through_rate ?? 1) < (low.ops?.review.straight_through_rate ?? 1) ? c : low,
+      null,
+    );
   const where = (gate: string, c: EvalCase) => [gate, several ? caseName(c.id) : ""].filter(Boolean).join(" · ");
   const openLink = (text: string, title: string, what: "flagged" | "mistakes") => (
     <button type="button" className={styles["metric-link"]} title={title} onClick={() => onDrill(what)}>
@@ -128,15 +137,24 @@ export function SummaryTiles({
               totalsA.review === null
                 ? "—"
                 : openLink(pct(totalsA.review, 0), "Show the fields sent for review", "flagged"),
+            tone: run.cases.some((c) => fails(c, "fields not flagged")) ? "bad" : undefined,
             title: several ? `${TIPS.notFlagged} Averaged over cases.` : TIPS.notFlagged,
             sub: (
-              <Change
-                now={totalsA.review}
-                before={totalsB?.review}
-                {...POINTS}
-                digits={0}
-                show={totalsB && totalsB.review !== null ? pct(totalsB.review, 0) : undefined}
-              />
+              <>
+                {/* The gate judges each case: its bar, and the case lowest against it. */}
+                {lowestNotFlagged &&
+                  where(
+                    limitOf(lowestNotFlagged, (t) => t.min_not_flagged),
+                    lowestNotFlagged,
+                  )}
+                <Change
+                  now={totalsA.review}
+                  before={totalsB?.review}
+                  {...POINTS}
+                  digits={0}
+                  show={totalsB && totalsB.review !== null ? pct(totalsB.review, 0) : undefined}
+                />
+              </>
             ),
           },
           {
@@ -153,7 +171,10 @@ export function SummaryTiles({
               <>
                 {totalsA.usd !== null &&
                   `${costPer1000(totalsA)} per 1,000 docs${totalsA.estimated ? ", estimated" : ""}`}
-                {totalsB && <CostChange now={totalsA.usd} before={totalsB.usd} estimated={totalsB.estimated} />}
+                {/* B with no cases has no cost to compare with (its total would read $0.00). */}
+                {totalsB && compare && compare.cases.length > 0 && (
+                  <CostChange now={totalsA.usd} before={totalsB.usd} estimated={totalsB.estimated} />
+                )}
               </>
             ),
           },

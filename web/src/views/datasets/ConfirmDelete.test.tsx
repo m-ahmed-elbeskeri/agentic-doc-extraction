@@ -54,3 +54,86 @@ describe("ConfirmDelete", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("ConfirmDelete, while it runs and after", () => {
+  it("sends nothing more while the delete is under way, saying so", () => {
+    const onConfirm = vi.fn();
+    render(
+      <ConfirmDelete label="Delete?" confirm="Delete dataset" busy onConfirm={onConfirm} onCancel={() => {}}>
+        Gone for good.
+      </ConfirmDelete>,
+    );
+    const confirm = screen.getByRole("button", { name: "Delete dataset" });
+    expect(confirm.getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog", { name: "Delete?" }).getAttribute("aria-describedby")).toBe(
+      screen.getByText("Gone for good.").id,
+    );
+  });
+
+  it("gives focus to nothing when what opened it left the page as the dialog closed", () => {
+    function Gone() {
+      const [open, setOpen] = useState(false);
+      const [opener, setOpener] = useState(true);
+      return (
+        <>
+          {opener && (
+            <button type="button" onClick={() => setOpen(true)}>
+              Delete
+            </button>
+          )}
+          {open && (
+            <ConfirmDelete
+              label="Delete?"
+              confirm="Delete dataset"
+              onConfirm={() => {}}
+              onCancel={() => {
+                setOpen(false);
+                setOpener(false); // the page drops the button as the dialog closes
+              }}
+            >
+              x
+            </ConfirmDelete>
+          )}
+        </>
+      );
+    }
+    render(<Gone />);
+    const opener = screen.getByRole("button", { name: "Delete" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(opener.isConnected).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("opens with nothing to give focus back to when no element had it", () => {
+    function FromSvg() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <svg tabIndex={0} data-testid="opener" onClick={() => setOpen(true)} />
+          {open && (
+            <ConfirmDelete
+              label="Delete?"
+              confirm="Delete dataset"
+              onConfirm={() => {}}
+              onCancel={() => setOpen(false)}
+            >
+              x
+            </ConfirmDelete>
+          )}
+        </>
+      );
+    }
+    render(<FromSvg />);
+    const opener = screen.getByTestId("opener");
+    opener.focus();
+    expect(document.activeElement).toBe(opener); // an SVG element: not an HTMLElement to restore
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(document.activeElement).not.toBe(opener);
+  });
+});

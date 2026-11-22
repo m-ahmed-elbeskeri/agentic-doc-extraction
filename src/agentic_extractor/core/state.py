@@ -99,8 +99,8 @@ class DocumentState:
         ]
 
     def settle_reviewed(self) -> None:
-        """A field a model has read with confidence is no longer in doubt about how it was
-        read. An answer below ``pipeline.review_confidence_threshold`` settles nothing."""
+        """Retract the reading doubts on fields a model has answered at or above
+        ``pipeline.review_confidence_threshold``; a less sure answer settles nothing."""
         sure = self.review.sure(self.settings.pipeline.review_confidence_threshold)
         self.retract(codes=SETTLED_BY_REVIEW, paths=sure)
 
@@ -148,9 +148,11 @@ class DocumentState:
         repairs: int = 0,
         penalised_invalid: str | None = None,
     ) -> None:
-        """The one way an agent changes a candidate in place: what it sets (value, source,
-        confidence, raw reading), with the notes that say why joining the field's history and
-        ``repairs`` counted, so no change goes unrecorded. Left out, a part stays as it was."""
+        """Change a candidate in place; agents change one only through this.
+
+        Sets whichever of value, source, confidence, raw and ``penalised_invalid`` are given
+        (the rest stay), appends ``notes`` to the field's history and adds ``repairs`` to its
+        count, so every change is recorded."""
         cand = self.candidates[path]
         if value is not _KEEP:
             cand.value = value

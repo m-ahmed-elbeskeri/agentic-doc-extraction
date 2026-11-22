@@ -1,11 +1,11 @@
 /** Playground state while the page is hidden: its setup (kept across reloads too, minus an uploaded PDF),
  *  the last opened result, its save-as-case form, and the job last put in the URL. */
-import { createContext, useContext } from "react";
-
 import type { NewCaseResult, TunableValues } from "@/api/types";
 import { hashParams } from "@/lib/address";
-import { isRecord, readSession, writeSession } from "@/lib/storage";
+import { isRecord } from "@/lib/storage";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
+
+import { sessionValue, storeContext } from "./sessionStore";
 
 export interface PlaygroundSetup {
   file: File | null;
@@ -52,13 +52,15 @@ export interface PlaygroundStore {
 
 export function createPlaygroundStore(): PlaygroundStore {
   let setup: PlaygroundSetup | null = null;
+  const keptSetup = sessionValue(SETUP, SETUP_VERSION, isKeptSetup);
+  const keptJob = sessionValue(WRITTEN, WRITTEN_VERSION, isJob);
   let opened: string | null = null;
   let form: { runId: string; form: CaseForm } | null = null;
-  let written = readSession(WRITTEN, WRITTEN_VERSION, isJob) ?? hashParams().get("job");
+  let written = keptJob.read() ?? hashParams().get("job");
   return {
     readSetup: () => {
       if (setup) return { ...setup, lostFile: null };
-      const kept = readSession(SETUP, SETUP_VERSION, isKeptSetup);
+      const kept = keptSetup.read();
       if (!kept) return null;
       const { fileName, ...rest } = kept;
       return { ...rest, file: null, lostFile: fileName };
@@ -66,7 +68,7 @@ export function createPlaygroundStore(): PlaygroundStore {
     writeSetup: (next) => {
       setup = next;
       const { file, ...rest } = next;
-      writeSession(SETUP, SETUP_VERSION, { ...rest, fileName: file?.name ?? null } satisfies KeptSetup);
+      keptSetup.write({ ...rest, fileName: file?.name ?? null });
     },
     openedRun: () => opened,
     markOpened: (runId) => {
@@ -83,15 +85,9 @@ export function createPlaygroundStore(): PlaygroundStore {
     writtenJob: () => written,
     markWritten: (job) => {
       written = job;
-      writeSession(WRITTEN, WRITTEN_VERSION, job);
+      keptJob.write(job);
     },
   };
 }
 
-export const PlaygroundStoreContext = createContext<PlaygroundStore | null>(null);
-
-export function usePlaygroundStore(): PlaygroundStore {
-  const store = useContext(PlaygroundStoreContext);
-  if (!store) throw new Error("usePlaygroundStore needs a PlaygroundStoreContext provider (App sets one)");
-  return store;
-}
+export const [PlaygroundStoreContext, usePlaygroundStore] = storeContext<PlaygroundStore>("PlaygroundStore");
