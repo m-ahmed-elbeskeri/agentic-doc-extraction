@@ -30,7 +30,7 @@ from agentic_extractor.loading import ENV_CONFIG_FILE, load_settings
 from agentic_extractor.mistakes import USER_MISTAKES, http_status, one_line
 from agentic_extractor.pipeline import ExtractionResult
 from agentic_extractor.registries import check_settings
-from agentic_extractor.server.env import path_from_env, resolve
+from agentic_extractor.server.env import EnvStore, path_from_env, resolve
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import Limits
 from agentic_extractor.server.pages import PageCache
@@ -83,6 +83,8 @@ class AppContext:
     runs: RunStore = field(default_factory=RunStore)
     limits: Limits = field(default_factory=Limits)  # read once at start-up (server/limits.py)
     pages: PageCache = field(default_factory=lambda: PageCache(Limits().page_cache_mb * 2**20))
+    # The server's variables, from the environment when it started (server/env.py).
+    env: EnvStore = field(default_factory=lambda: EnvStore(dict(os.environ)))
 
     # ------------------------------------------------------------------ folders
     @property
@@ -94,16 +96,16 @@ class AppContext:
         return self.root / ".cache" / "uploads"
 
     def data_dir(self) -> Path:
-        return path_from_env(self.root, "AGX_DATA_DIR")
+        return path_from_env(self.root, "AGX_DATA_DIR", self.env)
 
     def configs_dir(self) -> Path:
-        return path_from_env(self.root, "AGX_CONFIGS_DIR")
+        return path_from_env(self.root, "AGX_CONFIGS_DIR", self.env)
 
     def suite_path(self) -> Path:
-        return path_from_env(self.root, "AGX_SUITE")
+        return path_from_env(self.root, "AGX_SUITE", self.env)
 
     def reports_dir(self) -> Path:
-        return path_from_env(self.root, "AGX_REPORTS_DIR")
+        return path_from_env(self.root, "AGX_REPORTS_DIR", self.env)
 
     def baselines_dir(self) -> Path:
         return self.suite_path().parent / "baselines"
@@ -166,7 +168,7 @@ class AppContext:
         path = None
         if profile and (path := self.config_file(profile)) is None:
             raise HTTPException(400, f"unknown profile {profile!r}")
-        if path is None and (default := os.environ.get(ENV_CONFIG_FILE)):
+        if path is None and (default := self.env.get(ENV_CONFIG_FILE)):
             # The default profile is a path like every other folder setting here: relative to
             # the project root, whatever folder the server was started from.
             path = resolve(self.root, default)
@@ -180,7 +182,7 @@ class AppContext:
         if model:
             overrides.setdefault("vlm", {})["model"] = model
         try:  # a refused setting (422), a profile that is not a mapping, a missing AGX_CONFIG
-            settings = load_settings(path, overrides)
+            settings = load_settings(path, overrides, environ=self.env.snapshot())
         except USER_MISTAKES as exc:
             raise user_mistake(exc) from exc
         return resolve_paths(check_settings(settings), self.root)
@@ -202,7 +204,7 @@ class AppContext:
         files = sorted({default, *default.parent.glob("*.yaml"), *default.parent.glob("*.yml")})
         for path in sorted(files, key=lambda f: (f != default, f.name)):
             try:
-                found[path.name] = (path, Suite.load(path))
+                found[path.name] = (path, Suite.cached(path))
             except (OSError, ValueError, TypeError, yaml.YAMLError):
                 continue
         return found

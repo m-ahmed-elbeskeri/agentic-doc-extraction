@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 
-/** Whole seconds since `since` (a Date.now() time), ticking while it is set; 0 when it is null.
- *  Counted from the start time, not from mounting, so a page that comes back to a running job
- *  shows how long it has really run. A job a reload resumed has its start from the server
- *  (session/jobs.ts sets it on the job's first update), so the count survives the reload too. */
+/** Whole seconds since `since` (0 when null), from the start time, not mount, so a page coming back to
+ *  a running or resumed job shows its real run time. */
 export function useElapsed(since: number | null): number {
   const [now, setNow] = useState(() => Date.now());
   // Ticks only: before the first tick `now` may predate `since`, which reads as 0 seconds.

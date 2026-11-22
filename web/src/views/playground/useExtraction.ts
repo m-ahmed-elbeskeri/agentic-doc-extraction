@@ -8,13 +8,10 @@ import { useJobs } from "@/session/jobs";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 import { useTask } from "@/session/task";
 
-/** The sample to start on: the server's choice, else the first. */
 const firstSample = (meta: Meta) =>
   meta.default_sample && meta.samples.includes(meta.default_sample) ? meta.default_sample : (meta.samples[0] ?? "");
 
-/** What to extract and with what (a PDF or a sample, a profile and its overrides), and the
- *  extraction job itself. Both live in App (useJobs), so leaving the page, or reloading it, and
- *  coming back finds the setup that made the result and the job still going. */
+/** Extraction setup and job; both live in App (useJobs), so they survive leaving or reloading the page. */
 export function useExtraction(meta: Meta) {
   const jobs = useJobs();
   const store = usePlaygroundStore();
@@ -39,7 +36,6 @@ export function useExtraction(meta: Meta) {
   });
 
   return {
-    /** What to extract and with what, as the form shows it. */
     setup: {
       file,
       setFile: (f: File | null) => {
@@ -54,19 +50,14 @@ export function useExtraction(meta: Meta) {
       lostFile,
       pipeline,
     },
-    /** The extraction task: running, its result and how the last run ended. */
     task: job,
-    /** The running job's latest report (its place in the queue, its progress). */
     progress: job.progress,
-    // While a job runs, the strategy it runs (the setup may since show another): as it was
-    // started, else as its profile says (a job reopened from the URL), else the setup's.
+    // The running job's strategy (the setup may since show another), else the setup's.
     strategy: job.args?.strategy ?? strategyOf(job.progress?.profile) ?? pipeline.strategy,
-    /** The profile the running job runs, or the setup's. */
     runningProfile: job.args?.opts.profile ?? job.progress?.profile ?? profile,
     elapsed,
     run: () => task.start(args()),
-    /** Fetch the result of an earlier job again (a reload, a link): with the job's own settings,
-     *  not the setup shown, which the job did not run and which stays as it is. */
+    /** Refetch an earlier job's result with its own settings, not the setup shown. */
     resume: (id: string) => task.resume({ opts: {}, strategy: null }, id),
     cancel: task.cancel,
     cancelLost: task.cancelLost,

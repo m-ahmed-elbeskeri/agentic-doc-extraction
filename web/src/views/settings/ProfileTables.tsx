@@ -1,11 +1,9 @@
-/** The Settings page's lists of profiles: the pipelines, and the tracing destinations. */
 import type { ProfileInfo } from "@/api/types";
 import { cx } from "@/lib/format";
 import { strategyLabel } from "@/lib/labels";
 
 import styles from "./ProfileTables.module.css";
 
-/** The pipeline profiles, in picker order: name, what it does, how, with which model, its file. */
 export function ProfilesTable({ profiles }: { profiles: ProfileInfo[] }) {
   return (
     <table className={cx(styles["profiles-table"], "table")}>

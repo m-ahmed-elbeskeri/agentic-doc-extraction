@@ -1,10 +1,12 @@
 """Environment variables the web app can show and set: provider keys, tracing secrets, folders.
 
-Only names on :data:`ENV_VARS` can be read or written through the API, values are never sent
-back (only a masked preview), and writes are accepted from the local machine only unless
-``AGX_ENV_EDIT=1``. A value can be kept for this server process or saved to the project's
-``.env`` (git-ignored), which the server loads at start-up. Names on :data:`READ_ONLY` are
-shown (whether they are set) but never written.
+The server reads its variables from an :class:`EnvStore`, taken from the environment when the
+app starts (after the project's ``.env``) and changed only by the Settings page, never from
+``os.environ`` as it stands later. Only names on :data:`ENV_VARS` can be read or written
+through the API, values are never sent back (only a masked preview), and writes are accepted
+from the local machine only unless ``AGX_ENV_EDIT=1``. A value can be kept for this server
+process or saved to the project's ``.env`` (git-ignored) as well. Names on :data:`READ_ONLY`
+are shown (whether they are set) but never written.
 """
 
 from __future__ import annotations
@@ -126,6 +128,38 @@ PATH_DEFAULTS: dict[str, str] = {v["name"]: v["default"] for v in PATH_VARS}
 EXTERNAL_PATHS_VAR = "AGX_ALLOW_EXTERNAL_PATHS"
 
 
+class EnvStore:
+    """The server's own variables: a snapshot of the environment when the app started, and the
+    changes the Settings page made since. Provider and tracing keys (any name not starting
+    ``AGX``) are also set in ``os.environ`` when changed here: the model SDKs read them there."""
+
+    def __init__(self, values: dict[str, str]) -> None:
+        self._values = dict(values)
+        self._lock = threading.Lock()
+
+    def get(self, name: str, default: str | None = None) -> str | None:
+        with self._lock:
+            return self._values.get(name, default)
+
+    def set(self, name: str, value: str | None) -> None:
+        """Set ``name`` (``None`` unsets it)."""
+        with self._lock:
+            if value is None:
+                self._values.pop(name, None)
+            else:
+                self._values[name] = value
+        if not name.startswith("AGX"):
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+    def snapshot(self) -> dict[str, str]:
+        """Every variable, as the settings loader reads them (``AGX__`` overrides included)."""
+        with self._lock:
+            return dict(self._values)
+
+
 def mask(value: str) -> str:
     """A secret's preview: its last four characters, enough to tell two keys apart."""
     return f"...{value[-4:]}" if len(value) > 12 else "set"
@@ -137,19 +171,19 @@ def resolve(root: Path, raw: str) -> Path:
     return (path if path.is_absolute() else root / path).resolve()
 
 
-def path_from_env(root: Path, name: str) -> Path:
+def path_from_env(root: Path, name: str, env: EnvStore) -> Path:
     """Where path variable ``name`` points now: its value, else its default in PATH_VARS."""
-    return resolve(root, os.environ.get(name) or PATH_DEFAULTS[name])
+    return resolve(root, env.get(name) or PATH_DEFAULTS[name])
 
 
-def check_path(root: Path, name: str, value: str) -> str | None:
+def check_path(root: Path, name: str, value: str, env: EnvStore) -> str | None:
     """Why ``value`` is not usable for path variable ``name``, or None when it is.
 
     ``AGX_CONFIG`` must name a profile in the configs folder: a path anywhere else would let
     the Settings page point the server at any YAML file on the machine.
     """
     if name == "AGX_CONFIG":
-        configs = path_from_env(root, "AGX_CONFIGS_DIR")
+        configs = path_from_env(root, "AGX_CONFIGS_DIR", env)
         path = resolve(root, value)
         if path.parent != configs or path.suffix not in {".yaml", ".yml"} or not path.is_file():
             return f"AGX_CONFIG must name a .yaml profile in {configs.name}/"
@@ -158,7 +192,7 @@ def check_path(root: Path, name: str, value: str) -> str | None:
     if spec is None:
         return None
     path = resolve(root, value)
-    if os.environ.get(EXTERNAL_PATHS_VAR) != "1" and not path.is_relative_to(root.resolve()):
+    if env.get(EXTERNAL_PATHS_VAR) != "1" and not path.is_relative_to(root.resolve()):
         return (
             f"{name} must be inside the project folder ({root.resolve()}); set "
             f"{EXTERNAL_PATHS_VAR}=1 where the server starts to allow folders elsewhere"
@@ -171,14 +205,14 @@ def check_path(root: Path, name: str, value: str) -> str | None:
 
 
 def describe(
-    dotenv: Path, root: Path | None = None, *, editable: bool = True
+    dotenv: Path, env: EnvStore, root: Path | None = None, *, editable: bool = True
 ) -> list[dict[str, Any]]:
     """Every variable on :data:`ENV_VARS`, masked; ``editable`` says whether this request may
     change it (never a :data:`READ_ONLY` one; none when the request may not edit at all)."""
     saved = read_dotenv(dotenv)
     out = []
     for var in ENV_VARS:
-        value = os.environ.get(var["name"])
+        value = env.get(var["name"])
         source = None
         if value is not None:
             source = ".env" if saved.get(var["name"]) == value else "environment"
@@ -205,14 +239,11 @@ def _preview(var: dict[str, Any], value: str | None) -> str | None:
     return mask(value) if var["secret"] else value
 
 
-def write(dotenv: Path, name: str, value: str | None, *, persist: bool) -> None:
-    """Set (or with ``None`` unset) a variable for this process and optionally in ``.env``."""
+def write(env: EnvStore, dotenv: Path, name: str, value: str | None, *, persist: bool) -> None:
+    """Set (or with ``None`` unset) a variable for this server and optionally in ``.env``."""
     if name not in ALLOWED:
         raise KeyError(name)
-    if value is None:
-        os.environ.pop(name, None)
-    else:
-        os.environ[name] = value
+    env.set(name, value)
     if not persist:
         return
     with _DOTENV_LOCK:  # two requests saving at once: neither loses the other's line
@@ -223,4 +254,4 @@ def write(dotenv: Path, name: str, value: str | None, *, persist: bool) -> None:
         write_text_atomic(dotenv, "\n".join(kept) + "\n")
 
 
-__all__ = ["ALLOWED", "ENV_VARS", "describe", "write"]
+__all__ = ["ALLOWED", "ENV_VARS", "EnvStore", "describe", "write"]

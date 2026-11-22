@@ -14,15 +14,16 @@ import { useHashParams } from "@/hooks/useAddress";
 import { useFolders } from "@/hooks/useFolders";
 import { rowPick } from "@/lib/a11y";
 import { writeParams } from "@/lib/address";
+import { messageOf } from "@/lib/errors";
 import { inFolder } from "@/lib/folders";
-import { cx, messageOf, pct, plural } from "@/lib/format";
+import { cx, pct, plural } from "@/lib/format";
 import { caseName } from "@/lib/labels";
 import { go, href } from "@/lib/routes";
 
 import { CaseDetail } from "./CaseDetail";
 import { ConfirmDelete } from "./ConfirmDelete";
 import { DatasetForm } from "./DatasetForm";
-import shared from "./datasets.module.css";
+import pageStyles from "./datasets.module.css";
 import styles from "./DatasetView.module.css";
 
 export function DatasetView({ file }: { file: string }) {
@@ -31,20 +32,16 @@ export function DatasetView({ file }: { file: string }) {
   const info = datasets.data?.find((d) => d.file === file) ?? null;
   const loaded = useApi(queries.dataset(file));
   const dataset = loaded.data;
-  // Deleting it. Why it failed is shown against the data it was tried on: the next action
-  // clears it, and so does a reload that brings new data.
+  // A delete's error is tied to the data it was tried on, so the next action or a reload clears it.
   const [triedOn, setTriedOn] = useState<Dataset | null>(null);
   const removing = useAction(async () => {
     await api.deleteDataset(file);
     go(href.datasets());
-    // Its own keys are forgotten, not reloaded: the page still shows it until the URL change
-    // renders, and a reload now would ask the server for a dataset it no longer has.
+    // Forgotten, not reloaded: the page shows it until the URL change renders, and the server no longer has it.
     forgetDataset(file);
   });
   const actionError = removing.failure !== null && triedOn === dataset ? messageOf(removing.failure) : null;
-  // Editing is in the URL (?edit=1): a reload or a link opens the form, Back closes it. Edit
-  // adds a history entry, so closing the form it opened steps back off it (rather than adding a
-  // second entry for the same page); a form opened by a link or a reload is closed in place.
+  // ?edit=1: Edit pushes a history entry, so closing steps back; a form opened by link or reload closes in place.
   const params = useHashParams();
   const editing = params.get("edit") === "1";
   const pushedEdit = useRef(false);
@@ -58,7 +55,6 @@ export function DatasetView({ file }: { file: string }) {
     pushedEdit.current = false;
   };
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // The case picked, in the URL (?case=), so a link can open the dataset on one case.
   const wanted = params.get("case");
   const open = dataset
     ? wanted && dataset.cases.some((c) => c.id === wanted)
@@ -66,7 +62,7 @@ export function DatasetView({ file }: { file: string }) {
       : (dataset.cases[0]?.id ?? null)
     : null;
   // Keyed by case, so one case's labels never show under another's heading.
-  const caseDetail = useApi(open ? queries.datasetCase(file, open) : null);
+  const caseDetail = useApi(open ? queries.datasetCase({ datasetFile: file, caseId: open }) : null);
   const detail = caseDetail.data;
   const error = actionError ?? loaded.error ?? caseDetail.error;
 
@@ -109,7 +105,7 @@ export function DatasetView({ file }: { file: string }) {
             <button type="button" onClick={edit}>
               Edit
             </button>
-            {/* Only once the list says it is not the default dataset, which cannot be deleted. */}
+            {/* Not until the list says it is not the default dataset, which cannot be deleted. */}
             {info && !info.default && (
               <button
                 type="button"
@@ -196,14 +192,14 @@ export function DatasetView({ file }: { file: string }) {
           </div>
         )}
         {dataset.critical_fields.length > 0 && (
-          <details className={shared["critical-patterns"]}>
+          <details className={pageStyles["critical-patterns"]}>
             <summary className="small">Critical fields ({dataset.critical_fields.length} patterns)</summary>
             <div className="mono small muted">{dataset.critical_fields.join("  ")}</div>
           </details>
         )}
       </section>
 
-      {/* A case picked but not loaded yet: its card waits under its name, rather than going away. */}
+      {/* A case picked but not loaded: its card waits under its name rather than vanishing. */}
       {current && !detail && caseDetail.loading && (
         <section className="card" aria-busy="true">
           <div className="card-head">

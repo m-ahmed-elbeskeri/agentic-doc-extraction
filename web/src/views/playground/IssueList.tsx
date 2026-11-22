@@ -1,4 +1,3 @@
-/** The checks raised, one row per field, most severe first. */
 import type { Issue } from "@/api/types";
 import { Empty } from "@/components/feedback";
 import { useLabels } from "@/hooks/useLabels";
@@ -7,7 +6,7 @@ import { cx, plural } from "@/lib/format";
 import { keyed } from "@/lib/lists";
 
 import styles from "./IssueList.module.css";
-import shared from "./playground.module.css";
+import pageStyles from "./playground.module.css";
 
 export function IssueList({
   issues,
@@ -22,8 +21,7 @@ export function IssueList({
 }) {
   const { fieldTitle } = useLabels();
   if (!issues.length) return <Empty title="All checks passed" />;
-  // One row per field (a bad date raises format, schema and quarantine checks), most severe first.
-  // Each list has at least the issue that made it, so its first (most severe) one is always there.
+  // One row per field (a bad date raises several checks); each list starts with its most severe.
   const byField = new Map<string, [Issue, ...Issue[]]>();
   for (const issue of issues) {
     const list = byField.get(issue.path ?? "");
@@ -43,11 +41,10 @@ export function IssueList({
       </div>
       {rows.map(({ path, list, top }) => {
         const open = !!path && path === selected;
-        // The row is not a control: the field's name is its button (stretched over the row, so a
-        // click anywhere picks it), and "Open field" sits beside it rather than inside it.
+        // Not a control: the name's button is stretched over the row; "Open field" sits beside it.
         return (
           <div key={path || "document"} className={cx("issue", `issue-${top.severity}`, open && "is-selected")}>
-            <span className={cx(shared["sev"], `sev-${top.severity}`)}>{top.severity}</span>
+            <span className={cx(pageStyles["sev"], `sev-${top.severity}`)}>{top.severity}</span>
             <div>
               <div className="issue-head">
                 {path ? (

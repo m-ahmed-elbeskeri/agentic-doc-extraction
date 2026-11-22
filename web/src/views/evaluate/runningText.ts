@@ -1,5 +1,3 @@
-/** What a running evaluation was asked to do, in words: the Evaluate page's pickers may show
- *  another choice by now (the page was left and came back to, or changed meanwhile). */
 import type { EvalRequest } from "@/api/client";
 import type { DatasetInfo, Meta } from "@/api/types";
 import { plural } from "@/lib/format";

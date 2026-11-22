@@ -1,10 +1,10 @@
-/** The foot of a setup card (the Playground's and Evaluate's): a line about what will run, and the
- *  button that runs it, which shows a spinner and progress while it runs, with Cancel beside it.
- *  Cancel stops the job on the server; while it stops, the button says so and Cancel waits. */
+/** A setup card's foot: what will run and its run button; while the server stops a job, Cancel waits. */
 import type { ReactNode, RefObject } from "react";
 import { useLayoutEffect, useRef } from "react";
 
-import { href } from "../lib/routes";
+import { duration } from "@/lib/queueLabel";
+import { href } from "@/lib/routes";
+
 import { Spinner } from "./feedback";
 import { SafeButton } from "./SafeButton";
 
@@ -26,11 +26,13 @@ export function SetupFoot({
   onRun,
   onCancel,
   stopping = false,
+  elapsed,
 }: {
   children: ReactNode; // the line beside the button
   label: string;
   running: boolean;
-  progress: string; // the button's text while running ("Extracting, 12s")
+  progress: string; // the button's text while running ("Extracting", "Queued, 2 ahead")
+  elapsed: number; // seconds since the run started, shown beside the button
   disabled: boolean; // besides while running
   onRun: () => void;
   onCancel?: () => void; // stop the run (shown while it runs)
@@ -57,13 +59,18 @@ export function SetupFoot({
           label
         )}
       </SafeButton>
+      {/* role=timer is aria-live=off: the ticks are not announced and the button's name stays put. */}
+      {running && (
+        <span className="small muted" role="timer" aria-label="Time taken">
+          {duration(elapsed)}
+        </span>
+      )}
       {running && onCancel && <CancelButton onCancel={onCancel} stopping={stopping} back={primary} />}
     </div>
   );
 }
 
-/** Cancel, which stays focusable while the run stops, and gives its focus back to the run button
- *  when the run ends and it goes, rather than dropping it to the document body. */
+/** Stays focusable while the run stops, then hands focus back to the run button, not the body. */
 function CancelButton({
   onCancel,
   stopping,

@@ -1,12 +1,11 @@
-/** The Playground's state while the page is not shown, held by App like the jobs: its setup
- *  (kept across a reload too, but for an uploaded PDF, which the browser cannot keep), the result
- *  it last opened, the save-as-case form for that result, and the job it last put in the URL. */
+/** Playground state while the page is hidden: its setup (kept across reloads too, minus an uploaded PDF),
+ *  the last opened result, its save-as-case form, and the job last put in the URL. */
 import { createContext, useContext } from "react";
 
-import type { NewCaseResult, TunableValues } from "../api/types";
-import { hashParams } from "../lib/address";
-import { isRecord, readSession, writeSession } from "../lib/storage";
-import { STORAGE_KEYS } from "../lib/storageKeys";
+import type { NewCaseResult, TunableValues } from "@/api/types";
+import { hashParams } from "@/lib/address";
+import { isRecord, readSession, writeSession } from "@/lib/storage";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 export interface PlaygroundSetup {
   file: File | null;
@@ -29,7 +28,6 @@ const WRITTEN = STORAGE_KEYS.resultJob;
 const WRITTEN_VERSION = 1;
 const isJob = (v: unknown): v is string => typeof v === "string";
 
-/** The save-as-case form for one result, as the user left it. */
 export interface CaseForm {
   open: boolean;
   picked: string | null; // the dataset chosen, if not the default
@@ -45,7 +43,7 @@ export interface PlaygroundStore {
   markOpened: (runId: string) => void;
   caseForm: (runId: string) => CaseForm | null;
   keepCaseForm: (runId: string, form: CaseForm) => void;
-  /** The job the Playground last put in the URL. With nothing kept (a new tab), the URL's own. */
+  /** With nothing kept (a new tab), the URL's own. */
   writtenJob: () => string | null;
   markWritten: (job: string) => void;
 }

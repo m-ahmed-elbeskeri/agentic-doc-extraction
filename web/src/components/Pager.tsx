@@ -1,7 +1,7 @@
-/** A row of page buttons: "Page 1 2 3", the current one marked. */
 import type { ReactNode } from "react";
 
-import { cx } from "../lib/format";
+import { cx } from "@/lib/format";
+
 import styles from "./Pager.module.css";
 
 export function Pager({

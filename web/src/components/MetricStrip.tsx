@@ -1,7 +1,7 @@
-/** A row of headline figures, each with its explanation on hover. */
 import type { ReactNode } from "react";
 
-import { cx } from "../lib/format";
+import { cx } from "@/lib/format";
+
 import { Tip } from "./Tip";
 
 export interface MetricItem {

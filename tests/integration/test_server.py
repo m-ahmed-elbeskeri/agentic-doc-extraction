@@ -7,6 +7,7 @@ import os
 import shutil
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -16,29 +17,25 @@ from fastapi.testclient import TestClient
 from agentic_extractor.config import Settings
 from agentic_extractor.forms import UnknownForm
 from agentic_extractor.server import create_app
+from agentic_extractor.server.env import EnvStore
 from agentic_extractor.vlm import VlmConfigError
 from tests.integration.test_another_form import club_form  # noqa: F401  (a fixture)
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.fixture
-def project(tmp_path: Path) -> Path:
-    """A throwaway copy of the project data so dataset writes don't touch the repo."""
-    for name in ("configs", "evals"):
-        shutil.copytree(ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("reports"))
-    (tmp_path / "data").mkdir()
-    shutil.copy(ROOT / "data" / "DataExtractionSmallForTest.pdf", tmp_path / "data")
-    shutil.copy(ROOT / "data" / "DataExtraction.pdf", tmp_path / "data")
-    return tmp_path
+def server_env(client: TestClient) -> EnvStore:
+    """The variables the server reads (taken when it started): what tests change, as the
+    Settings page would, instead of the process environment."""
+    store: EnvStore = client.app.state.context.env  # type: ignore[attr-defined]
+    return store
 
 
 @pytest.fixture
-def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv("AGX__OCR__CACHE_DIR", str(project / ".cache" / "ocr"))
     monkeypatch.setenv("AGX__VLM__CACHE_DIR", "")
-    # The Settings API writes folder variables straight into os.environ; registering them
-    # here makes monkeypatch remove them after each test, so one test's folders never leak.
+    # A developer's own folder variables must not reach the variables the app takes in.
     for name in (
         "AGX_DATA_DIR",
         "AGX_SUITE",
@@ -47,7 +44,8 @@ def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
         "AGX__VLM__HANDOFF_DIR",
     ):
         monkeypatch.delenv(name, raising=False)
-    return TestClient(create_app(project))
+    with TestClient(create_app(project)) as running:
+        yield running
 
 
 def finished(client: TestClient, job: dict[str, Any], timeout: float = 60) -> dict[str, Any]:
@@ -280,7 +278,7 @@ def test_eval_with_profile_and_tunables_records_config(client: TestClient) -> No
 def test_env_listing_masks_and_edit_is_local_only(
     client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-abcdefghijklmnop")
+    server_env(client).set("ANTHROPIC_API_KEY", "sk-ant-abcdefghijklmnop")
     listing = client.get("/api/env").json()
     anthropic = next(v for v in listing["vars"] if v["name"] == "ANTHROPIC_API_KEY")
     assert anthropic["set"] and anthropic["preview"] == "...mnop"  # the last four only
@@ -288,8 +286,8 @@ def test_env_listing_masks_and_edit_is_local_only(
     assert not listing["editable"]  # the test client is not a loopback address
     assert client.put("/api/env/OPENAI_API_KEY", json={"value": "x"}).status_code == 403
 
-    monkeypatch.setenv("AGX_ENV_EDIT", "1")
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    server_env(client).set("AGX_ENV_EDIT", "1")
+    server_env(client).set("OPENAI_API_KEY", None)
     ok = client.put("/api/env/OPENAI_API_KEY", json={"value": "sk-test-123456789", "persist": True})
     assert ok.status_code == 200
     assert "OPENAI_API_KEY=sk-test-123456789" in (project / ".env").read_text(encoding="utf-8")
@@ -306,7 +304,7 @@ def test_each_variable_says_whether_this_request_may_change_it(
         return {v["name"]: v["editable"] for v in client.get("/api/env").json()["vars"]}
 
     assert not any(editable().values())  # not a loopback client: nothing
-    monkeypatch.setenv("AGX_ENV_EDIT", "1")
+    server_env(client).set("AGX_ENV_EDIT", "1")
     allowed = editable()
     assert allowed.pop("AGX_API_TOKEN") is False  # never from the app
     assert all(allowed.values()) and "OPENAI_API_KEY" in allowed
@@ -315,8 +313,8 @@ def test_each_variable_says_whether_this_request_may_change_it(
 def test_folders_can_be_changed_from_settings(
     client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("AGX_ENV_EDIT", "1")
-    monkeypatch.delenv("AGX_DATA_DIR", raising=False)
+    server_env(client).set("AGX_ENV_EDIT", "1")
+    server_env(client).set("AGX_DATA_DIR", None)
     listing = client.get("/api/env").json()
     data = next(v for v in listing["vars"] if v["name"] == "AGX_DATA_DIR")
     assert data["group"] == "Paths" and not data["set"] and data["exists"]
@@ -346,8 +344,8 @@ def test_settings_keeps_the_folders_inside_the_project(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Unless the server was started with AGX_ALLOW_EXTERNAL_PATHS=1."""
-    monkeypatch.setenv("AGX_ENV_EDIT", "1")
-    monkeypatch.delenv("AGX_ALLOW_EXTERNAL_PATHS", raising=False)
+    server_env(client).set("AGX_ENV_EDIT", "1")
+    server_env(client).set("AGX_ALLOW_EXTERNAL_PATHS", None)
     elsewhere = tmp_path_factory.mktemp("elsewhere")
     for value in (str(elsewhere), "../outside-the-project"):
         refused = client.put("/api/env/AGX_REPORTS_DIR", json={"value": value})
@@ -358,7 +356,7 @@ def test_settings_keeps_the_folders_inside_the_project(
     sneaky = client.put("/api/env/AGX_ALLOW_EXTERNAL_PATHS", json={"value": "1"})
     assert sneaky.status_code == 400
 
-    monkeypatch.setenv("AGX_ALLOW_EXTERNAL_PATHS", "1")
+    server_env(client).set("AGX_ALLOW_EXTERNAL_PATHS", "1")
     allowed = client.put("/api/env/AGX_REPORTS_DIR", json={"value": str(elsewhere)})
     assert allowed.status_code == 200
 
@@ -373,7 +371,7 @@ def test_meta_names_the_folders_relative_to_the_project(
         "reports_dir": "evals/reports",
     }
     shutil.copytree(project / "configs", project / "profiles")
-    monkeypatch.setenv("AGX_CONFIGS_DIR", "profiles")
+    server_env(client).set("AGX_CONFIGS_DIR", "profiles")
     assert client.get("/api/meta").json()["folders"]["configs_dir"] == "profiles"
 
 
@@ -386,9 +384,9 @@ def test_default_profile_written_from_the_folders_resolves(
     if from_root:
         monkeypatch.chdir(project)
     shutil.copytree(project / "configs", project / "profiles")
-    monkeypatch.setenv("AGX_CONFIGS_DIR", "profiles")
-    monkeypatch.setenv("AGX_ENV_EDIT", "1")
-    monkeypatch.setenv("AGX_CONFIG", "")  # restored after the test, whatever the PUT sets
+    server_env(client).set("AGX_CONFIGS_DIR", "profiles")
+    server_env(client).set("AGX_ENV_EDIT", "1")
+    server_env(client).set("AGX_CONFIG", "")  # restored after the test, whatever the PUT sets
     configs_dir = client.get("/api/meta").json()["folders"]["configs_dir"]
     value = f"{configs_dir}/offline.yaml"
     assert client.put("/api/env/AGX_CONFIG", json={"value": value}).status_code == 200
@@ -574,8 +572,8 @@ def test_added_case_paths_follow_moved_folders(
     (project / "pdfs").mkdir()
     (project / "sets").mkdir()
     (project / "sets" / "mine.yaml").write_text("name: mine\ncases: []\n", encoding="utf-8")
-    monkeypatch.setenv("AGX_DATA_DIR", "pdfs")
-    monkeypatch.setenv("AGX_SUITE", "sets/mine.yaml")
+    server_env(client).set("AGX_DATA_DIR", "pdfs")
+    server_env(client).set("AGX_SUITE", "sets/mine.yaml")
     run = upload_run(client, project, "small.pdf")
     resp = add(client, run, "moved")
     assert resp.status_code == 200, resp.text
@@ -605,7 +603,7 @@ def test_every_provider_is_offered(client: TestClient) -> None:
 def test_a_settings_value_cannot_add_lines_to_the_env_file(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("AGX_ENV_EDIT", "1")
+    server_env(client).set("AGX_ENV_EDIT", "1")
     sneaky = {"value": "sk-test\nAGX_ENV_EDIT=1", "persist": True}
     assert client.put("/api/env/ANTHROPIC_API_KEY", json=sneaky).status_code == 422
 
@@ -642,7 +640,7 @@ def test_a_settings_mistake_is_a_400_not_a_500(
     (project / "configs" / "a-list.yaml").write_text("- not\n- a mapping\n", encoding="utf-8")
     listed = client.post("/api/jobs", data={**sample, "profile": "a-list.yaml"})
     assert listed.status_code == 400 and "must contain a mapping" in listed.json()["detail"]
-    monkeypatch.setenv("AGX_CONFIG", "configs/gone.yaml")  # the default profile, missing
+    server_env(client).set("AGX_CONFIG", "configs/gone.yaml")  # the default profile, missing
     missing = client.post("/api/jobs", data=sample)
     assert missing.status_code == 400 and "file not found" in missing.json()["detail"]
     refused = client.post("/api/jobs", data={**sample, "overrides": '{"ocr.dpi": 5}'})
@@ -680,7 +678,7 @@ def test_an_eval_keeps_the_reports_folder_it_started_with(
     from agentic_extractor.evaluation import run_suite as real
 
     def moved_mid_run(*args: Any, **kwargs: Any) -> Any:
-        monkeypatch.setenv("AGX_REPORTS_DIR", str(project / "moved"))
+        server_env(client).set("AGX_REPORTS_DIR", str(project / "moved"))
         return real(*args, **kwargs)
 
     monkeypatch.setattr("agentic_extractor.server.routes.evals.run_suite", moved_mid_run)
@@ -758,13 +756,13 @@ def test_meta_plans_each_profile_once(client: TestClient, monkeypatch: pytest.Mo
 def test_meta_names_the_default_profile_when_it_is_in_the_configs_folder(
     client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.delenv("AGX_CONFIG", raising=False)
+    server_env(client).set("AGX_CONFIG", None)
     assert client.get("/api/meta").json()["default_profile"] is None
-    monkeypatch.setenv("AGX_CONFIG", "configs/offline.yaml")
+    server_env(client).set("AGX_CONFIG", "configs/offline.yaml")
     assert client.get("/api/meta").json()["default_profile"] == "offline.yaml"
     elsewhere = tmp_path / "mine.yaml"
     elsewhere.write_text((project / "configs" / "offline.yaml").read_text("utf-8"), "utf-8")
-    monkeypatch.setenv("AGX_CONFIG", str(elsewhere))
+    server_env(client).set("AGX_CONFIG", str(elsewhere))
     assert client.get("/api/meta").json()["default_profile"] is None  # not in configs/
 
 
@@ -865,8 +863,8 @@ def test_a_control_value_outside_what_the_app_offers_is_refused(
 def test_the_default_profile_can_only_be_one_in_the_configs_folder(
     client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("AGX_ENV_EDIT", "1")
-    monkeypatch.delenv("AGX_CONFIG", raising=False)
+    server_env(client).set("AGX_ENV_EDIT", "1")
+    server_env(client).set("AGX_CONFIG", None)
     outside = tmp_path / "secrets.yaml"
     outside.write_text("profile: {name: x}\n", encoding="utf-8")
     for value in (str(outside), "../secrets.yaml", "configs/missing.yaml", "evals/suite.yaml"):
@@ -1031,3 +1029,48 @@ def test_playground_runs_are_kept_as_long_as_finished_jobs(
     monkeypatch.setenv("AGX_JOBS_KEEP", "3")
     context = create_app(project).state.context
     assert context.jobs.keep == context.runs.limit == 3
+
+
+def test_without_a_built_web_app_the_root_says_how_to_build_it(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    from fastapi import FastAPI
+
+    from agentic_extractor.server.static import mount_web_app
+
+    app = FastAPI()
+    with caplog.at_level("WARNING"):
+        assert mount_web_app(app, tmp_path / "no-static") is False
+    assert "make web" in caplog.text
+    with TestClient(app) as plain:
+        page = plain.get("/")
+    assert page.status_code == 503 and "make web" in page.text
+
+
+def test_a_case_of_a_run_still_going_is_shown_without_its_results_file(
+    client: TestClient, project: Path
+) -> None:
+    """While an eval runs, its case reports exist before eval_results.json does."""
+    run = evaluate(client, {"dataset_file": "smoke.yaml", "strategy": "rules"})
+    run_dir = project / "evals" / "reports" / run["name"]
+    (run_dir / "eval_results.json").unlink()
+    case = client.get(f"/api/eval/runs/{run['name']}/cases/small-digital-form")
+    assert case.status_code == 200, case.text
+
+
+def test_a_chunked_body_over_the_limit_is_refused_once_it_passes_it(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No Content-Length to judge it by: the bytes are counted as they arrive."""
+    monkeypatch.setenv("AGX_MAX_UPLOAD_MB", "1")
+
+    def chunks() -> Iterator[bytes]:
+        for _ in range(40):  # 40 x 100 KB: past 1 MB plus the 1 MB margin
+            yield b"x" * 100_000
+
+    with TestClient(create_app(project, job_workers=1)) as small:
+        resp = small.post(
+            "/api/validate", content=chunks(), headers={"content-type": "application/json"}
+        )
+        assert resp.status_code == 413, resp.text
+        assert small.get("/api/health").status_code == 200

@@ -8,7 +8,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { REQUEST_SAMPLES } from "../test/fixtures";
+import { REQUEST_SAMPLES } from "@/test/fixtures";
+
 import requests from "./requests.json";
 
 interface Schema {

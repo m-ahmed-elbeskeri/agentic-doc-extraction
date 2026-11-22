@@ -1,6 +1,4 @@
-/** One case of a run: its field map, then its fields as a table (mistakes, changes, all) or on the
- *  page. Which view and field are shown lives in the URL (useCaseViewState), so links land
- *  on them. */
+/** One case of a run; the view and field shown live in the URL (useCaseViewState), so links land on them. */
 import { useEffect, useId, useMemo, useRef } from "react";
 
 import type { EvalCase, FieldResult } from "@/api/types";
@@ -14,7 +12,7 @@ import { caseName } from "@/lib/labels";
 
 import { GateChecks } from "../gates/GateChecks";
 import { gateWords, thresholdsOf } from "../gates/gates";
-import shared from "./case.module.css";
+import pageStyles from "./case.module.css";
 import { changedAgainst, mistakesFirst } from "./caseFields";
 import { CaseOnPage } from "./CaseOnPage";
 import styles from "./CaseReport.module.css";
@@ -27,9 +25,7 @@ import { FieldTable } from "./FieldTable";
 import { useCaseViewState } from "./useCaseViewState";
 import { useSectionSpy } from "./useSectionSpy";
 
-/** What the parts of a case report (its tables, field map and page view) read about the case
- *  shown, built once by CaseReport and passed down as one object: the lookups by path, the
- *  field focused, and what picking or locating a field does. */
+/** Shared by a case report's tables, field map and page view; built once by CaseReport. */
 export interface CaseLens {
   silent: ReadonlySet<string>; // mistakes no check flagged
   flagged: ReadonlySet<string>; // fields a check sent for review (lib/fields flaggedPaths)
@@ -54,18 +50,14 @@ export function CaseReport({
   navSlot: HTMLElement; // the run page's sidebar slot, for the view tabs and the section outline
 }) {
   const { groupOf } = useLabels();
-  // B's result for each field, by path: built once for the grid, the tables and the page view.
   const inB = useMemo(() => (previous ? new Map(previous.fields.map((f) => [f.path, f])) : undefined), [previous]);
   const silent = useMemo(() => new Set(evalCase.review_quality?.silent_error_paths ?? []), [evalCase]);
-  // Every field a check sent for review, right or wrong: what "fields not flagged" counts against.
-  // Only fields that are scored: a flagged path with no ground-truth entry has no row to show.
-  // The page view is given this set too, so the tables and the page never disagree.
+  // Scored fields a check flagged, right or wrong; shared with the page view so the two never disagree.
   const flagged = useMemo(() => flaggedPaths(evalCase.ops?.review, evalCase.fields), [evalCase]);
   const mistakes = useMemo(() => mistakesFirst(evalCase.fields, silent), [evalCase.fields, silent]);
   const changed = useMemo(() => changedAgainst(evalCase.fields, inB), [evalCase.fields, inB]);
   const changedPaths = useMemo(() => new Set(changed.map((x) => x.f.path)), [changed]);
-  // What is shown: the view, filters and focused field (all kept in the URL). Checked against
-  // the views on offer as it renders, so Changed opens as soon as the compared run arrives.
+  // Checked against the views offered as it renders, so Changed opens as soon as B arrives.
   const { view, filter, flaggedOnly, focus, pulse, pageChoice, dispatch } = useCaseViewState(
     evalCase,
     viewsFor(Boolean(previous)),
@@ -73,10 +65,8 @@ export function CaseReport({
   );
   const body = useRef<HTMLDivElement>(null);
   const ids = caseViewIds(useId()); // the view tabs and the case body they switch
-  // By the names the tables head their sections with, so the grid's rows, the sidebar's outline
-  // and the headings it scrolls to all agree (two trustees are two sections).
+  // Keyed by the tables' section headings, so the grid, the outline and its scroll targets agree.
   const sections = useMemo(() => bySection(evalCase.fields, groupOf), [evalCase.fields, groupOf]);
-  // The sidebar's section outline: jump to a section in All fields, and mark the one in view.
   const spy = useSectionSpy(body, sections, silent, {
     shown: view === "all",
     listening: view === "all",
@@ -95,7 +85,6 @@ export function CaseReport({
       changed: changedPaths.has(field.path),
       flagged: flagged.has(field.path),
     });
-  // One object for the tables, the grid and the page view, kept while what it holds is.
   const bTitle = titles?.before;
   const lens = useMemo<CaseLens>(
     () => ({
@@ -109,7 +98,7 @@ export function CaseReport({
     }),
     [silent, flagged, focus, inB, bTitle, dispatch],
   );
-  // A picked field: scroll to its row and flash it (table views; the page view does its own).
+  // A picked field: scroll to its row and flash it (the page view does its own).
   useEffect(() => {
     if (view !== "page") flashRow(rowFor(body.current, focus, "tr[data-path]"));
   }, [focus, pulse, view]);
@@ -120,7 +109,6 @@ export function CaseReport({
     { id: "page", label: "On the page" },
     { id: "all", label: "All fields", count: evalCase.fields.length },
   ];
-  // All fields: in form order, grouped by section (the Mistakes tab is the severity-ordered view).
   const rows = evalCase.fields.filter((f) => filter.includes(f.status) && (!flaggedOnly || flagged.has(f.path)));
 
   const recorded = thresholdsOf(evalCase);
@@ -157,7 +145,7 @@ export function CaseReport({
         </Alert>
       )}
 
-      {view !== "page" && <h3 className={shared["sub-title"]}>Field map</h3>}
+      {view !== "page" && <h3 className={pageStyles["sub-title"]}>Field map</h3>}
       {view !== "page" && (
         <FieldMap evalCase={evalCase} sections={sections} changed={changedPaths} lens={lens} onPick={pick} />
       )}
@@ -177,7 +165,7 @@ export function CaseReport({
           (mistakes.length ? (
             <FieldTable rows={mistakes} lens={lens} />
           ) : (
-            <div className={cx(shared["case-empty"], "muted small")}>
+            <div className={cx(pageStyles["case-empty"], "muted small")}>
               No mistakes: every field matches ground truth.
             </div>
           ))}
@@ -220,7 +208,7 @@ export function CaseReport({
             {rows.length ? (
               <FieldTable rows={rows} lens={lens} grouped />
             ) : (
-              <div className={cx(shared["case-empty"], "muted small")}>No fields with the selected results.</div>
+              <div className={cx(pageStyles["case-empty"], "muted small")}>No fields with the selected results.</div>
             )}
           </>
         )}

@@ -1,4 +1,3 @@
-/** Every field read, grouped by section, with confidence, checks and history. */
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Field } from "@/api/types";
@@ -43,8 +42,7 @@ export function FieldList({
     flashRow(rowFor(box.current, selected));
   }, [flash, selected]);
 
-  // One Tab stop for the list; Up and Down select the next field (and sync the page image).
-  // Left and right are the page's: they turn pages.
+  // One Tab stop: Up/Down select a field (syncing the page image); Left/Right stay the page's.
   const move = rovingKeys("[data-path]", {
     group: ".field-groups",
     vertical: true,

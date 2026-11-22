@@ -222,3 +222,23 @@ def test_a_stopped_run_stops_between_pages(tmp_path: Path, full_pdf: Path) -> No
     with pytest.raises(RunStopped):
         OcrAgent(OcrConfig(dpi=72, cache_dir=str(tmp_path / "ocr")), engine)(state)
     assert engine.calls == 0 and not state.pages
+
+
+def test_rapidocr_reads_a_printed_label(small_pdf: Path) -> None:
+    """The real engine and its session pool, on one line of print: the fast suite runs OCR."""
+    from agentic_extractor.agents.ocr import usable_text_layer
+    from agentic_extractor.ocr_engines.rapid import RapidOcrEngine
+    from agentic_extractor.reading.pdf import PdfDocument
+
+    config = OcrConfig()
+    with PdfDocument(small_pdf) as doc:
+        label = next(ln for ln in usable_text_layer(doc, 1, config) if ln.text == "Surname")
+        page = doc.render(1, 150)
+    h, w = page.shape[:2]
+    pad = 0.01
+    crop = page[
+        int((label.bbox.y0 - pad) * h) : int((label.bbox.y1 + pad) * h),
+        int((label.bbox.x0 - pad) * w) : int((label.bbox.x1 + pad) * w),
+    ]
+    lines = RapidOcrEngine(config).recognize(crop.copy())
+    assert any(line.text.strip().lower() == "surname" for line in lines), lines

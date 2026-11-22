@@ -1,28 +1,26 @@
-/** One case of a dataset: its pages beside its labelling notes and golden values. */
 import { useState } from "react";
 
-import { api } from "@/api/client";
+import { urls } from "@/api/client";
 import type { DatasetCase, DatasetDetail } from "@/api/types";
 import { Alert } from "@/components/Alert";
 import { JsonView } from "@/components/JsonView";
 import { Pager } from "@/components/Pager";
 import { useImageStatus } from "@/hooks/useImageStatus";
 import { useLabels } from "@/hooks/useLabels";
-import { cx, flatten, fmtValue } from "@/lib/format";
+import { flatten } from "@/lib/fields";
+import { cx, fmtValue } from "@/lib/format";
 import { caseName } from "@/lib/labels";
 
 import styles from "./CaseDetail.module.css";
-import shared from "./datasets.module.css";
+import pageStyles from "./datasets.module.css";
 
-/** The page a labelling note is about: the annotations file may write it as a number or as text
- *  ("2"); anything else ("2-3", none) is on no one page. */
+/** A note's page, written as a number or as text ("2"); anything else ("2-3", none) is on no one page. */
 export const notePage = (page: number | string | undefined): number | null => {
   if (typeof page === "number") return Number.isInteger(page) ? page : null;
   return typeof page === "string" && /^\s*\d+\s*$/.test(page) ? Number(page) : null;
 };
 
-/** One case, rendered afresh for each case (DatasetView keys it by the case): the page shown and
- *  whether every page's notes are listed belong to the case, so another starts on its page 1. */
+/** A dataset case's pages beside its notes and golden values; keyed by case, so each starts on page 1. */
 export function CaseDetail({
   current,
   detail,
@@ -35,7 +33,7 @@ export function CaseDetail({
   const [page, onPage] = useState(() => Math.min(Math.max(1, initialPage), Math.max(1, current.pages)));
   const [allNotes, onAllNotes] = useState(false); // notes for every page, not just the one shown
   const { fieldTitle } = useLabels();
-  const url = api.documentPage(current.input, page);
+  const url = urls.documentPage(current.input, page);
   const image = useImageStatus(url);
   const notes = Object.entries(detail.annotations ?? {});
   const shownNotes = allNotes ? notes : notes.filter(([, a]) => notePage(a.page) === page);
@@ -128,7 +126,7 @@ export function CaseDetail({
               </tbody>
             </table>
           </div>
-          <details className={shared["raw-json"]}>
+          <details className={pageStyles["raw-json"]}>
             <summary className="small">Raw JSON</summary>
             <JsonView value={detail.document} />
           </details>

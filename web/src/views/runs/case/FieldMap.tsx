@@ -1,6 +1,4 @@
-/** Every field of a case as one coloured cell, a row per form section. Pointing at a cell says
- *  what was expected and what was read; clicking finds the field in the table below. The grid is
- *  one Tab stop: arrow keys move through it, up and down changing section. */
+/** A case's fields as coloured cells, a row per section; one Tab stop, arrow keys move, up/down change section. */
 import { useId, useState } from "react";
 
 import type { EvalCase, FieldResult } from "@/api/types";
@@ -10,7 +8,7 @@ import { rovingKeys } from "@/lib/a11y";
 import { STATUSES } from "@/lib/fields";
 import { cx, fmtValue } from "@/lib/format";
 
-import shared from "./case.module.css";
+import pageStyles from "./case.module.css";
 import type { CaseLens } from "./CaseReport";
 import styles from "./FieldMap.module.css";
 
@@ -29,10 +27,8 @@ export function FieldMap({
 }) {
   const { fieldTitle } = useLabels();
   const { silent, focus, inB } = lens;
-  // The field pointed at, and how: the readout is announced for keyboard focus only, since a
-  // pointer sweeping the grid would read out every cell it crosses. Kept with the field focused
-  // then: once another is picked elsewhere, it replaces the one pointed at (worked out here, not
-  // reset in an effect, so the readout never shows the old one for a frame).
+  // Announced for keyboard focus only: a pointer sweep would read out every cell. Derived, not reset
+  // in an effect, so a field picked elsewhere replaces it without a stale frame.
   const [pointed, setPointed] = useState<{ field: FieldResult; by: "pointer" | "keyboard"; focus: string | null }>();
   const hover = pointed?.focus === focus ? pointed : undefined;
   const setHover = (field: FieldResult, by: "pointer" | "keyboard") => setPointed({ field, by, focus });
@@ -40,7 +36,6 @@ export function FieldMap({
   const tabStop = cursor ?? evalCase.fields[0]?.path;
   const shown = hover?.field ?? evalCase.fields.find((f) => f.path === focus) ?? null;
 
-  // Focusing a cell points at it and moves the Tab stop there (its onFocus).
   const move = rovingKeys("button[data-cell]", {
     group: `.${styles["matrix"]}`,
     rows: `.${styles["matrix-row"]}`,
@@ -58,7 +53,6 @@ export function FieldMap({
     >
       <div className={styles["matrix-rows"]}>
         {sections.map(([name, fields], i) => (
-          // Each section's cells, grouped under its name.
           <div key={name} className={styles["matrix-row"]} role="group" aria-labelledby={`${rowIds}-${i}`}>
             <div className={styles["matrix-label"]} id={`${rowIds}-${i}`}>
               {name}
@@ -74,7 +68,7 @@ export function FieldMap({
                     "cell",
                     `status-${f.status}`,
                     f.critical && styles["is-critical"],
-                    silent.has(f.path) && shared["is-silent"],
+                    silent.has(f.path) && pageStyles["is-silent"],
                     changed.has(f.path) && "is-changed",
                     focus === f.path && "is-focus",
                   )}
@@ -121,7 +115,7 @@ export function FieldMap({
           ))}
           {silent.size > 0 && (
             <span>
-              <i className={cx(shared["is-silent"], "cell status-wrong")} />
+              <i className={cx(pageStyles["is-silent"], "cell status-wrong")} />
               silent error (not flagged)
             </span>
           )}

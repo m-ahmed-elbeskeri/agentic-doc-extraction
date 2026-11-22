@@ -1,5 +1,6 @@
-/** What the colours of the boxes on a page mean: results against ground truth, or confidence. */
-import { CONFIDENCE, cx } from "../lib/format";
+import { CONFIDENCE } from "@/lib/confidence";
+import { cx } from "@/lib/format";
+
 import styles from "./ViewerLegend.module.css";
 
 export function ViewerLegend({ truth }: { truth: boolean }) {

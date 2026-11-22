@@ -168,11 +168,33 @@ def _litellm(config: VlmConfig) -> VlmClient:
     return LiteLlmVlm(config)
 
 
+# The key LiteLLM reads for a model, by the provider its name starts with ("gemini/...") or,
+# for an OpenAI or Claude model named bare, its family: known without importing LiteLLM, whose
+# import takes seconds (the web app asks on every /api/meta). Anything else asks LiteLLM.
+_LITELLM_KEYS: dict[str, tuple[str, ...]] = {
+    "openai": ("OPENAI_API_KEY",),
+    "gpt-": ("OPENAI_API_KEY",),
+    "o1": ("OPENAI_API_KEY",),
+    "o3": ("OPENAI_API_KEY",),
+    "o4": ("OPENAI_API_KEY",),
+    "anthropic": ("ANTHROPIC_API_KEY",),
+    "claude": ("ANTHROPIC_API_KEY",),
+    "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    "mistral": ("MISTRAL_API_KEY",),
+    "groq": ("GROQ_API_KEY",),
+}
+
+
 def _litellm_ready(config: VlmConfig) -> bool:
     if config.api_key_env:
         return _key_in(config)
     if config.base_url:  # a local OpenAI-compatible / Ollama server needs no key
         return True
+    model = (config.model or "").lower()
+    provider = model.split("/", 1)[0] if "/" in model else model
+    for prefix, names in _LITELLM_KEYS.items():
+        if provider.startswith(prefix):
+            return _key_in(config, *names)
     from agentic_extractor.vlm.litellm_client import import_litellm
 
     try:

@@ -1,9 +1,6 @@
-/** Which of a case's fields its report lists, and in what order: pure, so the rules are tested
- *  without a DOM. */
 import type { FieldResult } from "@/api/types";
 
-/** The case's mistakes, most urgent first: silent errors (nobody would look at them), then
- *  critical fields, then form order. */
+/** Mistakes, most urgent first: silent errors, then critical fields, then form order. */
 export function mistakesFirst(fields: readonly FieldResult[], silent: ReadonlySet<string>): FieldResult[] {
   const rank = (f: FieldResult) => (silent.has(f.path) ? 0 : 2) + (f.critical ? 0 : 1);
   return fields
@@ -13,14 +10,13 @@ export function mistakesFirst(fields: readonly FieldResult[], silent: ReadonlySe
     .map(({ f }) => f);
 }
 
-/** A field whose result differs from B's (one B has no result for counts as changed), in form
- *  order, with B's result beside it. */
+/** A field whose result differs from B's (or that B lacks), with B's result beside it. */
 export interface Changed {
   f: FieldResult;
   before?: FieldResult;
 }
 
-/** The fields whose result changed against B (`inB`: B's results by path); none when not comparing. */
+/** Fields whose result changed against B (`inB`), in form order; none when not comparing. */
 export function changedAgainst(
   fields: readonly FieldResult[],
   inB: ReadonlyMap<string, FieldResult> | undefined,

@@ -4,7 +4,6 @@ import { apiToken, REFUSED, resumeSession, setApiToken, setTokenPrompt } from ".
 import { api } from "./client";
 
 beforeEach(() => {
-  sessionStorage.clear();
   setApiToken(null);
 });
 afterEach(() => setTokenPrompt(null));

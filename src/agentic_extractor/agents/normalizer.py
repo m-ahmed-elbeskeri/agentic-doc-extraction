@@ -5,7 +5,7 @@ from __future__ import annotations
 from agentic_extractor.agents.base import Agent
 from agentic_extractor.core.records import FieldCandidate, IssueCode, Severity, squash
 from agentic_extractor.core.state import DocumentState
-from agentic_extractor.reading.normalize import normalize
+from agentic_extractor.reading.normalize import collapse, normalize
 
 REPAIR_CONFIDENCE_FACTOR = 0.85
 # Kinds whose normaliser only formats (case, spacing): a change to the letters is a repair.
@@ -47,6 +47,16 @@ class NormalizationAgent(Agent):
                 and squash(str(result.value)) != squash(before)
             ):  # a normaliser that only formats changed the letters: never silently
                 repairs.append(f"{cand.kind}: {before!r} normalised to {result.value!r}")
+            if (
+                not repairs
+                and cand.kind in _FORMAT_ONLY
+                and isinstance(before, str)
+                and str(result.value) != collapse(before)
+                and str(result.value).casefold() == collapse(before).casefold()
+            ):  # only the case changed: worth a note in the field's history, not a repair
+                note = f"{cand.kind}: case {before!r} written as {result.value!r}"
+                if note not in cand.notes:
+                    state.amend(cand.path, notes=[note])
             new_repairs = [r for r in repairs if r not in cand.notes]
             if new_repairs:
                 state.amend(
@@ -96,5 +106,8 @@ class NormalizationAgent(Agent):
         """Halve the confidence of an invalid value, once per value."""
         marker = repr(cand.value)
         if cand.penalised_invalid != marker:
-            state.amend(cand.path, confidence=cand.confidence * INVALID_CONFIDENCE_FACTOR)
-            cand.penalised_invalid = marker
+            state.amend(
+                cand.path,
+                confidence=cand.confidence * INVALID_CONFIDENCE_FACTOR,
+                penalised_invalid=marker,
+            )

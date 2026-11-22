@@ -1,8 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { ApiError } from "../api/http";
-import { JOB_LOST } from "../api/pollJob";
+import { ApiError } from "@/api/http";
+import { JOB_LOST } from "@/api/pollJob";
+
 import type { Task } from "./task";
 import { createTask, useTask } from "./task";
 

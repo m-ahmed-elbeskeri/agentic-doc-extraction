@@ -12,8 +12,7 @@ import { App } from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { useAddress } from "./hooks/useAddress";
 
-/** The app inside a last boundary of its own: an error in the shell (outside any page) shows a
- *  way out instead of a blank window, and another URL tries again. */
+/** A shell error (outside any page) shows a way out instead of a blank window; another URL retries. */
 function Root() {
   return (
     <ErrorBoundary resetKey={useAddress()}>

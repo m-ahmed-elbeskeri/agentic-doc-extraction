@@ -2,8 +2,9 @@
 
 Measured on the development machine: 8 physical cores (16 logical), 7 GB RAM, Windows,
 CPU only. Reproduce with `uv run python scripts/bench.py --pdf data/DataExtraction.pdf
---levels 1 2 4` (each level runs in a fresh process with the OCR cache off, so every document
-is a cold extraction).
+--levels 1 2 4` (each level runs in a fresh process with the OCR cache and the kept results of
+`evals/ocr/` off, so every document is a cold extraction; the figures below were measured
+before kept results existed, so they are cold too).
 
 ## What a document costs
 

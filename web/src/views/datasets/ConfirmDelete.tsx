@@ -1,6 +1,4 @@
-/** "Delete this dataset?": a native modal dialog, like the API token's, so the page behind it is
- *  inert, focus starts on Cancel (the safe answer) and stays inside, Escape cancels, and focus
- *  goes back to what opened it when it closes. */
+/** "Delete this dataset?" as a native modal: the page behind is inert, focus starts on Cancel, Escape cancels. */
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef } from "react";
 
@@ -35,7 +33,7 @@ export function ConfirmDelete({
     cancel.current?.focus();
     return () => {
       el.close();
-      // By now the dialog has left the page, so the browser gives focus back to nothing: do it.
+      // The dialog has left the page, so the browser restores focus to nothing: do it here.
       if (opener?.isConnected) opener.focus();
     };
   }, []);

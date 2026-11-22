@@ -1,11 +1,8 @@
-/** The agent pipeline as a graph: where each agent is drawn, the edges between them and the
- *  path each strategy takes. PipelineDiagram draws it; pipelineState.ts says what is lit. */
 import type { ProfilePlan, Strategy } from "@/api/types";
 import type { AgentKey } from "@/lib/labels";
 import { AGENT_NAMES } from "@/lib/labels";
 
-/** Every agent drawn, by its pipeline id (named in AGENT_NAMES), plus the document in and out.
- *  The OCR re-reader is experimental and not part of any pipeline drawn here. */
+/** Every drawn agent plus the document in and out; the experimental OCR re-reader is not drawn. */
 export type AgentId = "input" | "output" | Exclude<AgentKey, "ocr_refiner">;
 
 export interface NodeDef {
@@ -135,19 +132,15 @@ export const EDGES: EdgeDef[] = [
   { from: "vlm_escalation", to: "normalizer", kind: "loop" },
 ];
 
-/** A profile's plan as the diagram draws it: the agents in the order the server runs them
- *  (between the document in and out), the review that runs only when a field needs it, and each
- *  agent's role. A step the graph has no node for is not drawn (the plan test catches that). */
+/** A profile's plan as drawn: agents in server order, the on-demand review, and each role. */
 export interface AgentPlan {
   path: AgentId[];
   conditional: ReadonlySet<AgentId>;
   roles: ReadonlyMap<AgentId, string>;
-  /** Agents the plan names that the graph has no place for (a server newer than this app): drawn
-   *  as plain nodes in a row of their own, named and with their role, rather than left out. */
+  /** Agents with no node in the graph (a newer server): drawn as plain nodes in a row below. */
   others: { name: string; role: string }[];
 }
 
-/** Whether the graph has a node for an agent named in a plan or a run's messages. */
 export const isDrawn = (name: string): name is AgentId =>
   Object.hasOwn(AGENTS, name) && name !== "input" && name !== "output";
 
@@ -180,15 +173,14 @@ export function viewBoxWith(box: string, extra: number): string {
   return `${x} ${y} ${w} ${h + extra * (H + 24)}`;
 }
 
-/** Where the plan's `n`th agent the graph has no place for is drawn, below the graph. */
+/** Where the plan's `n`th undrawn agent goes, below the graph. */
 export function otherAt(box: string, n: number): { x: number; y: number } {
   const [, y, , h] = box.split(" ").map(Number) as [number, number, number, number];
   const perRow = 8;
   return { x: 16 + (n % perRow) * (W + 18), y: y + h + 12 + Math.floor(n / perRow) * (H + 24) };
 }
 
-/** The lanes' names, drawn only where there is more than one lane (hybrid and automatic): above
- *  the offline extractor, below the vision-model one, and below the review loop. */
+/** Lane names, drawn only when there are several lanes (hybrid and automatic). */
 export const LANE_LABELS: { x: number; y: number; text: string }[] = [
   { x: AGENTS.rules_extractor.x, y: 44, text: "Offline path" },
   { x: AGENTS.vlm_extractor.x, y: 372, text: "Vision-model path" },

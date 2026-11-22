@@ -1,5 +1,4 @@
-/** The case-by-case table's columns (views/runs/run/ResultsTable): per case, with totals. The run
- *  list's columns are runColumns; the words, copy. */
+/** The case-by-case table's columns (ResultsTable); the run list's are runColumns. */
 import type { CaseThresholds } from "@/api/types";
 import { pct, per1000, perDoc, secs } from "@/lib/format";
 import { F1_MEANS, TIPS } from "@/lib/metrics/copy";
@@ -7,7 +6,6 @@ import type { Totals } from "@/lib/metrics/figures";
 import type { Metric } from "@/lib/metrics/metric";
 import { orNull } from "@/lib/metrics/metric";
 
-/** The minimums a case's gate sets, as its run recorded them (EvalCase.thresholds). */
 type Minimums = Pick<CaseThresholds, "min_f1" | "min_critical_accuracy">;
 
 /** "$12.30" for 1,000 documents at these figures' cost per document. */
@@ -78,7 +76,6 @@ export const CASE_METRICS: CaseMetric[] = [
     tip: TIPS.needsPerson,
     better: "down",
     value: (t) => t.needsPerson,
-    // One document: yes or no; several: how many of them.
     format: (t) => orNull(t.needsPerson, (n) => (t.docs === 1 ? (n ? "yes" : "no") : `${n} / ${t.docs}`)),
     tone: (t) => (t.needsPerson ? "tone-warn" : undefined),
     change: "count",

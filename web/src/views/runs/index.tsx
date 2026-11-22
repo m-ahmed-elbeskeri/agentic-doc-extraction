@@ -14,10 +14,8 @@ import { RunDetail } from "./run/RunDetail";
 import { runDatasets, runsOn } from "./runFilter";
 import styles from "./runs.module.css";
 
-export function Runs({ name }: { name: string | null }) {
-  // Loaded again on each visit to the Runs pages (this stays mounted from run to run), showing the
-  // list held meanwhile: runs made from the command line are listed, and moving between runs
-  // keeps the list, and the compare options, steady. An evaluation finished in the app reloads it.
+export function RunsPage({ name }: { name: string | null }) {
+  // Refetched per visit (to list CLI runs) while the held list shows, so switching runs stays steady.
   const loaded = useApi(queries.runs(), { refetchOnMount: true });
   const runs = listOf(loaded);
   const error = loaded.error;

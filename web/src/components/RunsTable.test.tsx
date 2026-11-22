@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { RunSummary } from "../api/types";
+import type { RunSummary } from "@/api/types";
+
 import { RunsTable } from "./RunsTable";
 
 const run = (name: string, created: string, silent: number | null, f1 = 0.9): RunSummary => ({

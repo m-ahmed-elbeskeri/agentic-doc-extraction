@@ -75,12 +75,12 @@ describe("DatasetView", () => {
     const cases = ["a", "b"].map((id) => makeDatasetCase({ id, pages: 1 }));
     vi.spyOn(api, "dataset").mockResolvedValue(makeDataset({ file: "scans.yaml", name: "Scans", cases }));
     let answer: (d: DatasetDetail) => void = () => {};
-    vi.spyOn(api, "datasetCase").mockImplementation((id) =>
+    vi.spyOn(api, "datasetCase").mockImplementation(({ caseId: id }) =>
       id === "b" ? Promise.resolve(makeDatasetDetail({ id })) : new Promise((resolve) => (answer = resolve)),
     );
     render(<DatasetView file="scans.yaml" />);
     expect(await screen.findByRole("heading", { level: 2, name: "B" })).toBeTruthy();
-    expect(api.datasetCase).toHaveBeenCalledWith("b", "scans.yaml", expect.anything());
+    expect(api.datasetCase).toHaveBeenCalledWith({ datasetFile: "scans.yaml", caseId: "b" }, expect.anything());
     fireEvent.click(screen.getByRole("button", { name: "a" }));
     expect(window.location.hash).toBe("#/datasets/scans.yaml?case=a");
     // Loading: the card stays, under the new case's name, as a skeleton.
@@ -188,7 +188,7 @@ describe("DatasetView, another case", () => {
       makeDatasetCase({ id: "b", pages: 1, input: "b.pdf" }),
     ];
     vi.spyOn(api, "dataset").mockResolvedValue(makeDataset({ file: "scans.yaml", name: "Scans", cases }));
-    vi.spyOn(api, "datasetCase").mockImplementation(async (id) => makeDatasetDetail({ id }));
+    vi.spyOn(api, "datasetCase").mockImplementation(async ({ caseId: id }) => makeDatasetDetail({ id }));
     render(<DatasetView file="scans.yaml" />);
     expect(await screen.findByRole("img", { name: "a.pdf, page 1" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Page 3" }));

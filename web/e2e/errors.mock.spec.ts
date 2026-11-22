@@ -1,16 +1,9 @@
-// Against `npm run e2e:mock` only (the mock API, which can want a token and lacks "missing-…"
-// runs): the API token dialog on a server that wants one, and a page whose data is missing.
-import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+// `npm run e2e:mock` only (its API can want a token and lacks "missing-…" runs): the token dialog, missing data.
 import { expect, test } from "@playwright/test";
 
-test.describe.configure({ mode: "serial" }); // the token is the mock server's, shared
+import { expectAccessible } from "./axe";
 
-async function expectAccessible(page: Page, where: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id);
-  expect(bad, `axe on ${where}`).toEqual([]);
-}
+test.describe.configure({ mode: "serial" }); // the token is the mock server's, shared
 
 test("asks for the API token when the server wants one, again for a wrong one, then loads", async ({
   page,

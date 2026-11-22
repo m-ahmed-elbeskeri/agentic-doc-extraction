@@ -1,5 +1,4 @@
-/** One field in the list beside a run case's page: its name and result, what was read, what was
- *  expected, whether a check flagged it, and B's value when comparing. */
+/** A field in the list beside a case's page: name, result, read vs expected, flag, and B's value. */
 import type { Field, FieldResult } from "@/api/types";
 import { StatusPill } from "@/components/FieldMarks";
 import { ReadValue } from "@/components/FieldValue";

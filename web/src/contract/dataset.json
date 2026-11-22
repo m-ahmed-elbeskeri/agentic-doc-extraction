@@ -1,7 +1,7 @@
 {
   "file": "suite.yaml",
   "name": "aj-bell-bare-trust",
-  "description": "Hand-labelled golden set for the AJ Bell bare trust application form.",
+  "description": "Golden set for the AJ Bell bare trust application form, transcribed by Claude from the pages.",
   "critical_fields": [
     "*.surname",
     "*.forenames",

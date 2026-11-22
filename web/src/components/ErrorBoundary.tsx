@@ -1,10 +1,10 @@
-/** The last line of defence around a page: an error while it renders shows what went wrong and a
- *  way out, instead of a blank app. */
+/** Around a page: a render error shows what went wrong and a way out, not a blank app. */
 import type { ErrorInfo, ReactNode } from "react";
 import { Component } from "react";
 
-import { messageOf } from "../lib/format";
-import { pageHref, ROUTES } from "../lib/routes";
+import { messageOf } from "@/lib/errors";
+import { pageHref, ROUTES } from "@/lib/routes";
+
 import { PageHead } from "./PageHead";
 
 interface Props {
@@ -43,7 +43,7 @@ export class ErrorBoundary extends Component<Props, { error: unknown; key: strin
             <button type="button" onClick={() => window.location.reload()}>
               Reload
             </button>
-            {/* Somewhere else to go: not the page that failed. */}
+            {/* Somewhere else to go, not the page that failed. */}
             {(["playground", "runs"] as const)
               .filter((view) => !window.location.hash.startsWith(pageHref(view)))
               .map((view) => (

@@ -10,8 +10,6 @@ import { App } from "./App";
 import { makeDataset, makeDatasetInfo, makeEnvState, makeEvalResult, makeMeta, makeRunSummary } from "./test/fixtures";
 
 beforeEach(() => {
-  localStorage.clear();
-  sessionStorage.clear();
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.spyOn(api, "meta").mockResolvedValue(makeMeta());
   vi.spyOn(api, "runs").mockResolvedValue([makeRunSummary()]);

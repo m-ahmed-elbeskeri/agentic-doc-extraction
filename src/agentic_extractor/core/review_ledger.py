@@ -1,7 +1,8 @@
 """The review lifecycle of one document: which fields are in doubt and what the models said.
 
-Every rule about "is this field still in doubt?" is here or in :func:`needs_person`, and the
-ledger's methods are the only way to change its state:
+Every rule about "is this field still in doubt?" is here or in the
+:attr:`~agentic_extractor.core.records.Issue.needs_person` property, and the ledger's methods
+are the only way to change its state:
 
 1. The validation agent queues the fields whose issues are ``reviewable`` (:meth:`requeue`),
    each time it runs, leaving out fields a model has already answered.

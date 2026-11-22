@@ -10,12 +10,12 @@ import { JobsContext } from "@/session/jobs";
 import type { PlaygroundStore } from "@/session/playgroundStore";
 import { PlaygroundStoreContext } from "@/session/playgroundStore";
 
-import { Playground } from ".";
+import { PlaygroundPage } from ".";
 
 export const playgroundPage = (meta: Meta, jobs: Jobs, store: PlaygroundStore) => (
   <JobsContext.Provider value={jobs}>
     <PlaygroundStoreContext.Provider value={store}>
-      <Playground meta={meta} />
+      <PlaygroundPage meta={meta} />
     </PlaygroundStoreContext.Provider>
   </JobsContext.Provider>
 );

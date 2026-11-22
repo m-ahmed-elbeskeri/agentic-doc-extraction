@@ -1,10 +1,6 @@
-/**
- * Typed builders for tests. Each starts from the server's own recorded answer where there is one
- * (contract/, recorded by tests/integration/test_api_contract.py and checked against api/types.ts by
- * contract/contract.test.ts), returns a fresh copy, and lays `overrides` over it, so a test names
- * only what it is about and still gets every field the type requires.
- */
-import type { EvalRequest } from "../api/client";
+/** Typed builders: each copies the server's recorded answer (contract/) where there is one and lays
+ *  `overrides` over it, so a test names only what it is about yet gets every required field. */
+import type { EvalRequest } from "@/api/client";
 import type {
   Dataset,
   DatasetCase,
@@ -32,24 +28,23 @@ import type {
   RunConfig,
   RunMetrics,
   RunSummary,
-} from "../api/types";
-import caseAdded from "../contract/case-added.json";
-import dataset from "../contract/dataset.json";
-import datasetCase from "../contract/dataset-case.json";
-import datasetCases from "../contract/dataset-cases.json";
-import datasets from "../contract/datasets.json";
-import env from "../contract/env.json";
-import evalRun from "../contract/eval-run.json";
-import evalRunCase from "../contract/eval-run-case.json";
-import evalRuns from "../contract/eval-runs.json";
-import extract from "../contract/extract.json";
-import job from "../contract/job.json";
-import jobAccepted from "../contract/job-accepted.json";
-import jobCancelled from "../contract/job-cancelled.json";
-import meta from "../contract/meta.json";
+} from "@/api/types";
+import caseAdded from "@/contract/case-added.json";
+import dataset from "@/contract/dataset.json";
+import datasetCase from "@/contract/dataset-case.json";
+import datasetCases from "@/contract/dataset-cases.json";
+import datasets from "@/contract/datasets.json";
+import env from "@/contract/env.json";
+import evalRun from "@/contract/eval-run.json";
+import evalRunCase from "@/contract/eval-run-case.json";
+import evalRuns from "@/contract/eval-runs.json";
+import extract from "@/contract/extract.json";
+import job from "@/contract/job.json";
+import jobAccepted from "@/contract/job-accepted.json";
+import jobCancelled from "@/contract/job-cancelled.json";
+import meta from "@/contract/meta.json";
 
-/** Read once as its type: JSON widens the types' string unions to string and tuples to arrays,
- *  which contract.test.ts allows for and checks at run time, so these casts are the only ones. */
+/** JSON widens unions to string and tuples to arrays; contract.test.ts checks them, so these are the only casts. */
 const recorded = {
   meta: meta as unknown as Meta,
   extract: extract as unknown as ExtractResponse,
@@ -67,7 +62,7 @@ const recorded = {
   jobCancelled: jobCancelled as unknown as JobStatus,
 };
 
-/** A deep copy, so no test changes what another builds from. */
+/** Deep copy, so no test changes what another builds from. */
 const fresh = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const first = <T>(list: T[], what: string): T => {
   const item = list[0];
@@ -92,7 +87,7 @@ export const makeReport = (overrides: Partial<Report> = {}): Report => ({
   ...overrides,
 });
 
-/** A run's operational figures; each part given is laid over the recorded one, key by key. */
+/** Each part given is laid over the recorded one, key by key. */
 export function makeRunMetrics(overrides: { [K in keyof RunMetrics]?: Partial<RunMetrics[K]> } = {}): RunMetrics {
   const base = fresh(recorded.extract.report.metrics);
   return {
@@ -113,8 +108,7 @@ export const makeEvalResult = (overrides: Partial<EvalResult> = {}): EvalResult 
   ...overrides,
 });
 
-/** A case's overrides: its metrics and review quality are laid over the recorded ones key by
- *  key; `ops` and `review_quality` given as undefined leave them out (a run that predates them). */
+/** Metrics and review quality merge key by key; `ops` or `review_quality` undefined omits them (older run). */
 export type EvalCaseOverrides = Partial<Omit<EvalCase, "metrics" | "review_quality">> & {
   metrics?: Partial<Metrics>;
   review_quality?: Partial<ReviewQuality>;
@@ -192,28 +186,25 @@ export const makeEnvVar = (overrides: Partial<EnvVar> = {}): EnvVar => ({
   ...overrides,
 });
 
-/** A job as GET /api/jobs/{id} answers it (recorded done, an extraction), with `overrides`;
- *  `makeJob({ status: "running" })` and so on for the other states. */
+/** Recorded as a done extraction; `makeJob({ status: "running" })` and so on for other states. */
 export const makeJob = <R = unknown>(overrides: Partial<JobStatus<R>> = {}): JobStatus<R> => ({
   ...(fresh(recorded.job) as JobStatus<R>),
   ...overrides,
 });
 
-/** The 202 answer that queued a job, with where to poll it. */
 export const makeJobAccepted = (overrides: Partial<JobStatus> = {}): JobStatus => ({
   ...fresh(recorded.jobAccepted),
   ...overrides,
 });
 
-/** A job cancelled before it ran (an evaluation, as recorded). */
+/** Recorded as an evaluation cancelled before it ran. */
 export const makeJobCancelled = (overrides: Partial<JobStatus> = {}): JobStatus => ({
   ...fresh(recorded.jobCancelled),
   ...overrides,
 });
 
-/** Every request the app sends, with every key its type allows set, so the request contract
- *  (contract/requests.test.ts) checks them all. `Required<>` makes a new key a compile error here
- *  until it is added. */
+/** Every request with every key set, so contract/requests.test.ts checks them all; `Required<>` makes
+ *  a new key a compile error here until it is added. */
 export const REQUEST_SAMPLES = {
   EvalRequest: {
     dataset_file: "smoke.yaml",

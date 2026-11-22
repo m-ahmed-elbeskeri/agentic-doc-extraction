@@ -1,37 +1,34 @@
 import { createContext, useContext } from "react";
 
-import { invalidate } from "../api/cache";
-import type { EvalRequest, ExtractOptions } from "../api/client";
-import { api, ApiError } from "../api/client";
-import type { JobErrorCode } from "../api/pollJob";
-import { lostJob } from "../api/pollJob";
-import { queries } from "../api/queries";
-import type { EvalResult, ExtractResponse, JobStatus, Strategy } from "../api/types";
-import { isRecord, readSession, writeSession } from "../lib/storage";
-import { STORAGE_KEYS } from "../lib/storageKeys";
+import { invalidate } from "@/api/cache";
+import type { EvalRequest, ExtractOptions } from "@/api/client";
+import { api, ApiError } from "@/api/client";
+import type { JobErrorCode } from "@/api/pollJob";
+import { lostJob } from "@/api/pollJob";
+import { queries } from "@/api/queries";
+import type { EvalResult, ExtractResponse, JobStatus, Strategy } from "@/api/types";
+import { isRecord, readSession, writeSession } from "@/lib/storage";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
+
 import type { Task, TaskIO } from "./task";
 import { createTask } from "./task";
 
-/** What an extraction was started with: the request, and the strategy to draw while it runs. */
 export interface ExtractionArgs {
   opts: ExtractOptions;
-  /** The profile's strategy, for showing what runs; null for a job reopened by its id (from the
-   *  URL), whose settings are its own: its updates name its profile. */
+  /** null for a job reopened by its id from the URL: its updates name its own profile. */
   strategy: Strategy | null;
 }
 
 type Kind = "extraction" | "evaluation";
 
-/** The followed jobs, in sessionStorage for resuming after a reload. The uploaded file is not
- *  kept: the queued job already has it. */
+/** For resuming after a reload. The upload is not kept: the queued job already has it. */
 const FOLLOWED = STORAGE_KEYS.jobs;
 const FOLLOWED_VERSION = 1;
 interface FollowedJobs {
   extraction?: { id: string; args: ExtractionArgs };
   evaluation?: { id: string; args: EvalRequest };
 }
-// The args are only displayed (a resumed job runs with its own settings), so the guards check
-// only what the page reads.
+// Args are only displayed (a resumed job uses its own settings), so guards check only what is read.
 const maybe = (v: unknown, type: "string" | "object") => v === undefined || v === null || typeof v === type;
 const isExtractionArgs = (v: unknown): v is ExtractionArgs =>
   isRecord(v) && isRecord(v.opts) && maybe(v.opts.profile, "string") && maybe(v.strategy, "string");
@@ -48,14 +45,12 @@ const rememberJob = (kind: Kind, entry: { id: string; args: unknown } | undefine
 export interface Jobs {
   extraction: Task<ExtractionArgs, JobStatus, ExtractResponse>;
   evaluation: Task<EvalRequest, JobStatus, EvalResult>;
-  /** Resume the jobs kept in sessionStorage. */
   resumeFollowed: () => void;
-  /** Stop following everything; the server's jobs run on. */
+  /** The server's jobs run on. */
   dispose: () => void;
 }
 
-/** Runs one job for a task and keeps its id in sessionStorage until it ends. A lost job (or an
- *  aborted follow) stays kept, so a reload resumes it. */
+/** Keeps the job id stored until it ends; a lost job or aborted follow stays, so a reload resumes it. */
 function following<R>(
   kind: Kind,
   args: unknown,
@@ -102,13 +97,11 @@ function following<R>(
   );
 }
 
-/** An extraction's request, as it can be kept (without the file itself). */
 const keptArgs = ({ opts, strategy }: ExtractionArgs): ExtractionArgs => ({
   opts: { ...opts, file: undefined },
   strategy,
 });
 
-/** The app's two long-running tasks. */
 export function createJobs(): Jobs {
   const extraction = createTask<ExtractionArgs, JobStatus, ExtractResponse>((args, io) =>
     following(
@@ -128,7 +121,6 @@ export function createJobs(): Jobs {
       (id, onUpdate, signal) => api.followEvalJob(id, onUpdate, { signal }),
     ),
   );
-  // A finished evaluation adds a run.
   evaluation.onDone(() => invalidate(queries.runs().key));
   return {
     extraction,
@@ -147,7 +139,6 @@ export function createJobs(): Jobs {
 
 export const JobsContext = createContext<Jobs | null>(null);
 
-/** The app's jobs (App provides them). */
 export function useJobs(): Jobs {
   const jobs = useContext(JobsContext);
   if (!jobs) throw new Error("useJobs needs a JobsContext provider (App sets one)");

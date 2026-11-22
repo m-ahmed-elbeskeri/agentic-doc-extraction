@@ -16,7 +16,8 @@ function Runner({ onRun }: { onRun: () => void }) {
         label="Run"
         running={running}
         stopping={stopping}
-        progress="Running, 3s"
+        progress="Running"
+        elapsed={3}
         disabled={false}
         onRun={() => {
           onRun();
@@ -47,7 +48,8 @@ describe("SetupFoot", () => {
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Run" }));
     await user.keyboard("{Enter}");
-    const busy = screen.getByRole("button", { name: /Running, 3s/ });
+    const busy = screen.getByRole("button", { name: /Running/ });
+    expect(screen.getByRole("timer", { name: "Time taken" }).textContent).toBe("3s"); // beside, not in, the name
     expect(document.activeElement).toBe(busy); // not dropped to the document body
     expect(busy.getAttribute("aria-disabled")).toBe("true");
     await user.keyboard("{Enter}");

@@ -1,5 +1,3 @@
-/** One environment setting on the Settings page: what it is, whether it is set and from where,
- *  and (when the server allows) a field to set, save or clear it. */
 import { useRef, useState } from "react";
 
 import type { EnvVar } from "@/api/types";
@@ -7,16 +5,15 @@ import { SafeButton } from "@/components/SafeButton";
 import { Tag } from "@/components/Tag";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
+import { messageOf } from "@/lib/errors";
 import { inFolder } from "@/lib/folders";
-import { cx, messageOf } from "@/lib/format";
+import { cx } from "@/lib/format";
 
 import styles from "./EnvRow.module.css";
 
-// The setting that names the default profile (server/env.py lists it): chosen from the profiles
-// rather than typed, so it gets a list instead of a text box.
+// Names the default profile, so it gets a list of profiles instead of a text box.
 const PROFILE_VAR = "AGX_CONFIG";
 
-/** What a save did, in words. */
 const doneText = (cleared: boolean, isPath: boolean, persist: boolean, dotenv: string): string => {
   if (cleared) return isPath ? "Back to the default." : "Cleared.";
   return persist ? `Saved to ${dotenv}.` : "Set for this server session.";
@@ -38,10 +35,8 @@ export function EnvRow({
   const folders = useFolders();
   const [value, setValue] = useState("");
   const [persist, setPersist] = useState(false);
-  // What the last save did; why one failed is the action's failure.
   const [done, setDone] = useState<string | null>(null);
-  // The box (or the profile list): a save that went through empties it, which takes away the
-  // Save button, and a clear takes away Clear; focus on either goes here first, not to the page.
+  // A save removes the Save button and a clear removes Clear: focus on either moves here, not to the page.
   const field = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const keepFocus = () => {
@@ -124,8 +119,7 @@ export function EnvRow({
               aria-label={`${v.name} value`}
             >
               <option value="">Choose a profile</option>
-              {/* In the configs folder as the server finds it now, so the path resolves even after
-                  the folder is moved (the server reads AGX_CONFIG from its working directory). */}
+              {/* The configs folder as the server finds it now, so the path still resolves if it moves. */}
               {profiles.map((file) => (
                 <option key={file} value={inFolder(folders.configs_dir, file)}>
                   {inFolder(folders.configs_dir, file)}

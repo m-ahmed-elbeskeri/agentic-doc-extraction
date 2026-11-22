@@ -35,7 +35,8 @@ def one_level(
     from agentic_extractor.loading import load_settings
     from agentic_extractor.pipeline import ExtractionPipeline
 
-    ocr: dict[str, Any] = {"cache_dir": None, "dpi": dpi, "workers": workers}
+    # Cold: no cache, and not the OCR results kept for the bundled PDFs (evals/ocr) either.
+    ocr: dict[str, Any] = {"cache_dir": None, "kept_results": [], "dpi": dpi, "workers": workers}
     overrides: dict[str, Any] = {
         "pipeline": {"strategy": "rules"},
         "ocr": ocr,

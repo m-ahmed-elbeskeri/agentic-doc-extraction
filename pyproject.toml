@@ -127,7 +127,7 @@ testpaths = ["tests"]
 # The full-scan OCR test (about 90s cold) is opt-in: `make test-all` or `pytest -m ""`.
 addopts = "-ra --strict-markers --strict-config -m 'not slow'"
 markers = [
-  "slow: runs full OCR over the 8-page scanned PDF (~1 min)",
+  "slow: runs RapidOCR over all 8 pages of the scanned PDF, no cache or kept results (~1-2 min)",
   "live_vlm: calls a real VLM API (needs credentials; never runs in default CI)",
 ]
 filterwarnings = [

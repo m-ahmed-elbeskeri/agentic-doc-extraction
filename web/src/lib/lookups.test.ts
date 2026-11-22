@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { makeDatasetInfo, makeMeta, makeProfile } from "../test/fixtures";
+import { makeDatasetInfo, makeMeta, makeProfile } from "@/test/fixtures";
+
 import { defaultDataset, profileOf } from "./lookups";
 
 describe("lookups", () => {

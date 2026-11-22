@@ -25,9 +25,9 @@ typecheck: ## mypy --strict + tsc
 	$(UV) run mypy
 	cd web && npm run typecheck
 
-test: ## fast tests (no full-scan OCR) + web unit tests
+test: ## fast tests (no full-scan OCR) + web unit tests (with the coverage floor)
 	$(UV) run pytest -m "not slow"
-	cd web && npm test
+	cd web && npm run coverage
 
 test-all: ## all tests incl. the 8-page OCR run
 	$(UV) run pytest -m "" --cov

@@ -1,9 +1,9 @@
 import { Fragment, useMemo } from "react";
 
-import { jsonTokens } from "../lib/jsonTokens";
+import { jsonTokens } from "@/lib/jsonTokens";
+
 import styles from "./JsonView.module.css";
 
-/** Small dependency-free JSON syntax highlighter. */
 export function JsonView({ value }: { value: unknown }) {
   const parts = useMemo(() => jsonTokens(value), [value]);
   return (

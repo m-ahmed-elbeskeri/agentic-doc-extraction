@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
 import { makeRunSummary } from "@/test/fixtures";
 
-import { Runs } from ".";
+import { RunsPage } from ".";
 import { runDatasets, runsOn } from "./runFilter";
 
 beforeEach(() => history.replaceState(null, "", "/#/runs"));
@@ -38,7 +38,7 @@ describe("runFilter", () => {
 describe("Runs dataset filter", () => {
   it("filters the list newest first, keeping the choice in the address", async () => {
     vi.spyOn(api, "runs").mockResolvedValue(RUNS);
-    render(<Runs name={null} />);
+    render(<RunsPage name={null} />);
     await waitFor(() => expect(titles()).toEqual(["third", "second", "first"]));
     expect([...filter().options].map((o) => o.text)).toEqual(["All datasets", "aj-bell", "smoke"]);
     fireEvent.change(filter(), { target: { value: "smoke" } });
@@ -55,7 +55,7 @@ describe("Runs dataset filter", () => {
   it("opens on the dataset a link names, and says so when no run is on it", async () => {
     history.replaceState(null, "", "/#/runs?dataset_name=gone");
     vi.spyOn(api, "runs").mockResolvedValue(RUNS);
-    render(<Runs name={null} />);
+    render(<RunsPage name={null} />);
     expect(await screen.findByText("No runs on this dataset")).toBeTruthy();
     expect(filter().value).toBe("gone");
     fireEvent.click(screen.getByRole("button", { name: "Show all datasets" }));
@@ -65,7 +65,7 @@ describe("Runs dataset filter", () => {
 
   it("clears a compare tick on a run the filter hides", async () => {
     vi.spyOn(api, "runs").mockResolvedValue(RUNS);
-    render(<Runs name={null} />);
+    render(<RunsPage name={null} />);
     const tick = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Select second to compare" });
     fireEvent.click(tick);
     fireEvent.click(screen.getByRole("checkbox", { name: "Select third to compare" }));
@@ -80,7 +80,7 @@ describe("Runs dataset filter", () => {
 describe("Runs, when the list cannot be loaded", () => {
   it("says why, and loads it again on Try again", async () => {
     const runs = vi.spyOn(api, "runs").mockRejectedValueOnce(new Error("502 Bad Gateway")).mockResolvedValue(RUNS);
-    render(<Runs name={null} />);
+    render(<RunsPage name={null} />);
     expect(await screen.findByText("Could not load the runs: 502 Bad Gateway")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
     await waitFor(() => expect(titles().length).toBeGreaterThan(0));

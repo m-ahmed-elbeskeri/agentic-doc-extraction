@@ -1,4 +1,3 @@
-/** The Playground's setup card: the document, the pipeline, and the Extract button. */
 import type { Meta } from "@/api/types";
 import { PipelinePicker } from "@/components/PipelinePicker";
 import { NoKeyHint, SetupFoot } from "@/components/SetupFoot";
@@ -59,7 +58,8 @@ export function Setup({ meta, extraction, onRun }: { meta: Meta; extraction: Ext
       <SetupFoot
         label="Extract"
         running={extraction.task.running}
-        progress={queueLabel(job, extraction.elapsed, "Extracting")}
+        progress={queueLabel(job, "Extracting")}
+        elapsed={extraction.elapsed}
         disabled={pipeline.blocked || noDocument}
         onRun={onRun}
         onCancel={extraction.cancel}

@@ -1,4 +1,3 @@
-/** The result at a glance: verdict, review load, the fields that need a look. */
 import type { ExtractResponse, Issue, Report } from "@/api/types";
 import { DiffValue } from "@/components/FieldMarks";
 import { MetricStrip } from "@/components/MetricStrip";
@@ -10,10 +9,9 @@ import { cx, fmtValue, pct, plural, secs, tokens, usd } from "@/lib/format";
 import { severityLabel, strategyLabel } from "@/lib/labels";
 
 import type { Context } from "./panelState";
-import shared from "./playground.module.css";
+import pageStyles from "./playground.module.css";
 import styles from "./Summary.module.css";
 
-/** A field sent for review, with its most severe check (none when no check names its path). */
 interface Queued {
   path: string;
   issue?: Issue;
@@ -43,8 +41,7 @@ export function Summary({
 }) {
   const { fieldTitle } = useLabels();
   const m = result.report.metrics;
-  // One definition of "needs review" everywhere: the flagged paths the metrics count, every one
-  // of them, so the count here is the metrics' count.
+  // Every flagged path the metrics count, so this count matches theirs.
   const queue = m.review.flagged_paths
     .map((path): Queued => ({ path, issue: ctx.checks.get(path)?.[0] }))
     .sort(queueOrder);
@@ -54,7 +51,7 @@ export function Summary({
   const g = result.golden?.metrics;
   const stp = m.review.straight_through_rate;
   return (
-    <section className={cx(shared["summary"], "card")}>
+    <section className={cx(pageStyles["summary"], "card")}>
       <div className="summary-main">
         <div className={styles["summary-line"]}>
           {m.review.fields_extracted} fields read from {plural(m.pages.total, "page")}
@@ -117,7 +114,7 @@ export function Summary({
               {silent.map((f) => (
                 <li key={f.path}>
                   <button type="button" className={styles["attention-item"]} onClick={() => onLocate(f.path)}>
-                    <span className={cx(shared["sev"], "sev-error")}>{f.status}</span>
+                    <span className={cx(pageStyles["sev"], "sev-error")}>{f.status}</span>
                     <span className={styles["attention-where"]}>{fieldTitle(f.path)}</span>
                     <span className={styles["attention-what"]}>
                       {f.status === "missing" ? (
@@ -155,7 +152,7 @@ export function Summary({
             {queue.slice(0, 5).map(({ path, issue }) => (
               <li key={path}>
                 <button type="button" className={styles["attention-item"]} onClick={() => onLocate(path)}>
-                  <span className={cx(shared["sev"], `sev-${issue?.severity ?? "warning"}`)}>
+                  <span className={cx(pageStyles["sev"], `sev-${issue?.severity ?? "warning"}`)}>
                     {issue ? severityLabel(issue) : "review"}
                   </span>
                   <span className={styles["attention-where"]}>{fieldTitle(path)}</span>

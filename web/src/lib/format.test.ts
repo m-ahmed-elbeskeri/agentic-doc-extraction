@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { cx, humanize, messageOf, pct, per1000, perDoc, plural, secs, usd } from "./format";
+import { messageOf } from "./errors";
+import { cx, humanize, pct, per1000, perDoc, plural, secs, usd } from "./format";
 
 describe("numbers", () => {
   it("formats rates, seconds and counts", () => {

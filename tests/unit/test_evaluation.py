@@ -235,3 +235,18 @@ def test_a_dataset_that_does_not_load_is_a_mistake_naming_its_file(tmp_path: Pat
         Suite.load(broken)
     with pytest.raises(MissingFile):
         Suite.load(tmp_path / "missing.yaml")
+
+
+def test_a_suite_is_parsed_once_per_version_of_its_file(tmp_path: Path) -> None:
+    import os
+
+    from agentic_extractor.evaluation import Suite
+
+    root = Path(__file__).resolve().parents[2]
+    suite_file = tmp_path / "s.yaml"
+    suite_file.write_text((root / "evals" / "smoke.yaml").read_text("utf-8"), encoding="utf-8")
+    first = Suite.cached(suite_file)
+    assert Suite.cached(suite_file) is first  # the same file: not parsed again
+    suite_file.write_text(suite_file.read_text("utf-8").replace("name: ", "name: x"), "utf-8")
+    os.utime(suite_file, ns=(1, 10**18))  # a new version, whatever the clock's resolution
+    assert Suite.cached(suite_file) is not first

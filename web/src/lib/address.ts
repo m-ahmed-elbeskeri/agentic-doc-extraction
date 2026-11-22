@@ -1,20 +1,11 @@
-/**
- * Page state kept in the URL after the route: `#/runs/<name>?case=...&view=...`.
- * Links open on the same state, reloads keep it, and Back and Forward step through it.
- * Components read it with useHashParams, which re-renders them; hashParams is a one-off read, for
- * an event handler that needs the URL as it is now (after a writeParams in the same event)
- * and for tests.
- */
+/** Page state in the URL after the route (`#/runs/<name>?case=...`), so links, reloads and Back/Forward keep it.
+ *  Components use useHashParams; hashParams is a one-off read for handlers (after a writeParams) and tests. */
 export const hashParams = (): URLSearchParams => new URLSearchParams(window.location.hash.split("?")[1] ?? "");
 
-// writeParams changes the URL with the History API, which fires no event of its own: this
-// one tells the URL store (useHashParams) to re-read it.
+// History API writes fire no event, so this one tells useHashParams to re-read the URL.
 const WRITE_EVENT = "agx:params";
 
-/** Update the URL's query without re-routing the app. `push` adds a history entry (Back
- *  returns to the old state); otherwise the entry is replaced, for state too fine-grained to step
- *  back through. A null or empty value removes the key. A patch that changes nothing writes
- *  nothing, so it never adds an entry that Back would step through to no effect. */
+/** Update the query without re-routing; `push` adds a history entry. Null/empty removes a key; no-ops write nothing. */
 export function writeParams(patch: Record<string, string | null | undefined>, push = false): void {
   const [path, query = ""] = window.location.hash.split("?");
   const params = new URLSearchParams(query);
@@ -42,28 +33,42 @@ export function subscribe(onChange: () => void): () => void {
 
 export const currentHash = () => window.location.hash;
 
-/** One per part with unsaved changes: true to stay. The first to say stay keeps the page. */
+/** One per part with unsaved changes; returns true to stay. Any one saying stay keeps the page. */
 const guards = new Set<() => boolean>();
 
-/** Whether the app may leave the page shown (go() and the app's links ask). */
-export const mayLeave = (): boolean => ![...guards].some((stay) => stay());
+/** An allowed navigation (a hash, or ANY after allowLeaving()) whose popstate won't ask again; reset on next move. */
+const ANY = Symbol("any navigation");
+let granted: string | typeof ANY | null = null;
 
-/** A link in the app is followed only if the page may be left. A link that handled itself (a
- *  form's Cancel) has already prevented the default. */
+/** Leaving on purpose (saved, or discarded after its own prompt): the next navigation skips the guards. */
+export function allowLeaving(): void {
+  if (guards.size) granted = ANY;
+}
+
+/** Whether the app may go to `to`. A yes holds for that navigation, so each guard is asked once. */
+export function mayLeave(to?: string): boolean {
+  if (granted === ANY) return true;
+  if ([...guards].some((stay) => stay())) return false;
+  granted = guards.size && to !== undefined && to !== window.location.hash ? to : null;
+  return true;
+}
+
+/** Follow an in-app link only if the page may be left; one that handled itself (a form's Cancel) is skipped. */
 function onLinkClick(e: MouseEvent): void {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const link = (e.target as Element | null)?.closest?.('a[href^="#"]');
-  if (link && !link.getAttribute("target") && link.getAttribute("href") !== window.location.hash && !mayLeave())
-    e.preventDefault();
+  const to = link?.getAttribute("href");
+  if (link && to && !link.getAttribute("target") && to !== window.location.hash && !mayLeave(to)) e.preventDefault();
 }
 const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
 
-/** The guarded page's URL, put back when Back or Forward (already moved when heard) is answered
- *  with stay. writeParams keeps it current. */
+/** The guarded page's URL, restored if Back/Forward (already moved when heard) gets stay; writeParams updates it. */
 let keptUrl = "";
 function onHistoryMove(): void {
   if (window.location.href === keptUrl) return;
-  if (mayLeave()) {
+  const allowed = granted === ANY || (granted !== null && window.location.hash === granted);
+  granted = null;
+  if (allowed || mayLeave()) {
     keptUrl = window.location.href;
     return;
   }
@@ -71,9 +76,7 @@ function onHistoryMove(): void {
   window.dispatchEvent(new Event(WRITE_EVENT));
 }
 
-/** Ask `stay` before the app leaves the page: links and go() before they go, Back and Forward
- *  after (see keptUrl), and closing the tab through the browser's own question. Returns the
- *  cleanup. */
+/** Ask `stay` before leaving: links and go() before, Back/Forward after (see keptUrl), tab close via beforeunload. */
 export function guardLeaving(stay: () => boolean): () => void {
   if (!guards.size) {
     keptUrl = window.location.href;
@@ -85,6 +88,7 @@ export function guardLeaving(stay: () => boolean): () => void {
   return () => {
     guards.delete(stay);
     if (guards.size) return;
+    granted = null;
     document.removeEventListener("click", onLinkClick);
     window.removeEventListener("beforeunload", onUnload);
     window.removeEventListener("popstate", onHistoryMove);

@@ -11,7 +11,6 @@ describe("playgroundStore", () => {
   });
 
   it("keeps the setup for this visit, and all but the uploaded PDF across a reload", () => {
-    sessionStorage.clear();
     const file = new File(["%PDF"], "mine.pdf");
     const store = createPlaygroundStore();
     store.writeSetup({ file, sample: "a.pdf", profile: "offline.yaml", overrides: { x: 1 } });

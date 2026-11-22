@@ -27,7 +27,8 @@ import type {
   RunSummary,
   Severity,
   Strategy,
-} from "../api/types";
+} from "@/api/types";
+
 import caseAdded from "./case-added.json";
 import dataset from "./dataset.json";
 import datasetCase from "./dataset-case.json";

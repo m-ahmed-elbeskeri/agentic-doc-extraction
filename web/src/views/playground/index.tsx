@@ -1,4 +1,3 @@
-/** The Playground: extract one PDF with a pipeline and see what each agent read, where, and why. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Field, Meta } from "@/api/types";
@@ -21,7 +20,7 @@ import { Summary } from "./Summary";
 import { useExtraction } from "./useExtraction";
 import { useResultAddress } from "./useResultAddress";
 
-export function Playground({ meta }: { meta: Meta }) {
+export function PlaygroundPage({ meta }: { meta: Meta }) {
   const store = usePlaygroundStore();
   const [view, setView] = useState(INITIAL_VIEW);
   const [agent, setAgent] = useState<AgentId | null>(null);
@@ -30,10 +29,8 @@ export function Playground({ meta }: { meta: Meta }) {
   useResultAddress(extraction);
   const { result } = extraction.task;
 
-  // A result the panels have not opened on yet (just extracted, perhaps while this page was
-  // away) opens on its first page to review; one opened before keeps the panels as they start.
-  // Adjusted while rendering: a new result resets panels the user has since changed, which no
-  // value worked out from the props could do.
+  // A result not yet opened opens on its first page. Adjusted while rendering: a new result must
+  // reset panels the user changed, which no value derived from props could do.
   const [openedFor, setOpenedFor] = useState(() => store.openedRun());
   if (result && result.run_id !== openedFor) {
     setOpenedFor(result.run_id);
@@ -55,19 +52,15 @@ export function Playground({ meta }: { meta: Meta }) {
     [result],
   );
   const ctx = useMemo(() => contextOf(result), [result]);
-  // From the summary: bring the page image and the field list into view. Instant, as everywhere
-  // else: smooth scrolling is skipped in some embedded and background tabs.
+  // Instant: smooth scrolling is skipped in some embedded and background tabs.
   const reveal = () => split.current?.scrollIntoView({ behavior: "auto", block: "start" });
 
-  /** Select a field everywhere: page, box, list row (scrolled to and briefly highlighted). */
   const select = (path: string | null, opts: { keepTab?: boolean; reveal?: boolean } = {}) => {
     setView((v) => locate(v, fieldsWithGaps, path, opts.keepTab));
     if (path && opts.reveal) reveal();
   };
   const setPage = (page: number) => setView((v) => ({ ...v, page, openNote: null }));
   const { page } = view;
-  // What a profile runs, as the server plans it: the one the result came from, else the one about
-  // to run.
   const planOf = (file: string | null | undefined) => profileOf(meta, file)?.plan;
 
   // Left and right arrows turn pages anywhere in the result (tabs and radios keep their own).
@@ -108,8 +101,7 @@ export function Playground({ meta }: { meta: Meta }) {
         <Empty title="No extraction yet">Choose a document and a pipeline, then press Extract.</Empty>
       )}
 
-      {/* While a new extraction runs, the last result stays for reference, dimmed and said to be
-          the previous one, so it is never read as the new result. */}
+      {/* The last result stays, dimmed and labelled, while a new one runs, so it is not read as new. */}
       {result && extraction.task.running && (
         <p className={cx(styles["previous-note"], "small")} role="status">
           Below is the previous result, for <span className="mono">{result.filename}</span>, until this extraction

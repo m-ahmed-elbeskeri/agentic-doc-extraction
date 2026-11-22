@@ -1,17 +1,12 @@
-/** Tooltips for labels and table headers, and the header that sorts a table. */
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { cx } from "../lib/format";
+import { cx } from "@/lib/format";
+
 import styles from "./Tip.module.css";
 
-/**
- * A tooltip for a header or label: shows on hover and on keyboard focus, closes on Escape. Its
- * text is always on the page, visually hidden beside the trigger, which it describes
- * (aria-describedby), so a screen reader has the description whether or not it is shown. The
- * popup people see is drawn on the page body with fixed coordinates, so a scrolling table cannot
- * clip it, and only while shown; it is aria-hidden, the description being the hidden text.
- */
+/** Hover/focus tooltip, closed by Escape. Its text is visually hidden beside the trigger (aria-describedby);
+ *  the visible popup is aria-hidden and fixed on the body, so a scrolling table cannot clip it. */
 function useTip(text?: string) {
   const id = useId();
   const [pos, setPos] = useState<CSSProperties | null>(null);
@@ -19,7 +14,6 @@ function useTip(text?: string) {
     const r = e.currentTarget.getBoundingClientRect();
     const maxWidth = Math.min(320, window.innerWidth - 16);
     const left = Math.max(8, Math.min(r.left, window.innerWidth - maxWidth - 8));
-    // Below the label unless that runs off the screen.
     setPos(
       r.bottom + 160 < window.innerHeight
         ? { left, top: r.bottom + 6, maxWidth }
@@ -27,8 +21,7 @@ function useTip(text?: string) {
     );
   };
   const hide = () => setPos(null);
-  // Fixed coordinates stay put while the page or a table scrolls: hide rather than float away
-  // from the label. Captured, so a scroll inside any element counts too.
+  // A fixed popup would float away on scroll: hide it. Captured, so inner scrolls count too.
   const shown = pos !== null;
   useEffect(() => {
     if (!shown) return;
@@ -64,7 +57,6 @@ function useTip(text?: string) {
   };
 }
 
-/** Inline text with a tooltip; dotted underline says there is more to read. */
 export function Tip({ text, children }: { text?: string; children: ReactNode }) {
   const tip = useTip(text);
   if (!text) return <>{children}</>;
@@ -85,7 +77,6 @@ export function Tip({ text, children }: { text?: string; children: ReactNode }) 
   );
 }
 
-/** A table header with an optional explanation and optional sorting. */
 export function Th({
   children,
   tip,

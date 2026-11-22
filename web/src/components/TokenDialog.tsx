@@ -1,11 +1,11 @@
-/** Asks for the server's API token when a request was refused for want of it (api/auth): a
- *  native modal dialog, so the page behind it is inert, focus stays inside and Escape declines.
- *  Every request refused while it is open waits on the one answer. */
+/** Asks for the API token after a refusal (api/auth). A native modal: the page is inert, focus stays
+ *  inside and Escape declines. Every request refused meanwhile waits on the one answer. */
 import type { FormEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { resumeSession, setTokenPrompt } from "../api/auth";
-import { cx } from "../lib/format";
+import { resumeSession, setTokenPrompt } from "@/api/auth";
+import { cx } from "@/lib/format";
+
 import styles from "./TokenDialog.module.css";
 
 interface Ask {
@@ -22,8 +22,19 @@ export function TokenDialog() {
   useEffect(() => {
     // A token kept from earlier in this tab: start the session again, so page images load.
     void resumeSession();
-    setTokenPrompt((reason) => new Promise((resolve) => setAsk({ reason, answer: resolve })));
-    return () => setTokenPrompt(null);
+    let pending: ((token: string | null) => void) | null = null;
+    setTokenPrompt(
+      (reason) =>
+        new Promise((resolve) => {
+          pending = resolve;
+          setAsk({ reason, answer: resolve });
+        }),
+    );
+    return () => {
+      setTokenPrompt(null);
+      // Unmounted with the question open: declined, so the requests waiting on it settle (as 401s).
+      pending?.(null);
+    };
   }, []);
   useEffect(() => {
     const el = dialog.current;

@@ -146,6 +146,7 @@ class DocumentState:
         raw: str | None = None,
         notes: Sequence[str] = (),
         repairs: int = 0,
+        penalised_invalid: str | None = None,
     ) -> None:
         """The one way an agent changes a candidate in place: what it sets (value, source,
         confidence, raw reading), with the notes that say why joining the field's history and
@@ -161,6 +162,8 @@ class DocumentState:
             cand.raw = raw
         cand.notes.extend(notes)
         cand.repairs += repairs
+        if penalised_invalid is not None:  # the invalid value its confidence was lowered for
+            cand.penalised_invalid = penalised_invalid
 
     def value(self, path: str) -> Any:
         cand = self.candidates.get(path)

@@ -1,9 +1,8 @@
-/** Add `item` to `list`, or take it out if it is there (a ticked checkbox). A new array either way. */
+/** Add or remove `item`; always a new array. */
 export const toggle = <T>(list: readonly T[], item: T): T[] =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 
-/** Items with React keys made from their content (`keyOf`), a repeat numbered ("#1"), so each
- *  row keeps its key when the list grows or reorders, which an index key would not. */
+/** Content-based React keys (repeats numbered "#1"), so rows keep their keys when the list grows or reorders. */
 export function keyed<T>(items: readonly T[], keyOf: (item: T) => string): [string, T][] {
   const seen = new Map<string, number>();
   return items.map((item) => {

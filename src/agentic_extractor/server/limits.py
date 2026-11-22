@@ -28,7 +28,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from agentic_extractor.loading import ConfigError
 
@@ -81,28 +81,67 @@ def image_mb(page_sizes: list[tuple[float, float]], dpi: int) -> float:
     return sum(w * scale * h * scale * 3 for w, h in page_sizes) / 2**20
 
 
+class _TooLarge(Exception):
+    """A body that grew past the limit while it was read."""
+
+
 class BodyLimit:
-    """413 for a ``Content-Length`` over the upload limit, before the body is read."""
+    """413 for a body over the upload limit: from its ``Content-Length`` before it is read, or,
+    for a body sent without one (chunked), as soon as the bytes read pass the limit."""
 
     def __init__(self, app: ASGIApp, max_bytes: int) -> None:
         self.app = app
         self.max_bytes = max_bytes + BODY_MARGIN
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http":
-            length = dict(scope["headers"]).get(b"content-length")
-            if length is not None and length.isdigit() and int(length) > self.max_bytes:
-                body = b'{"detail": "the request is over the upload limit (AGX_MAX_UPLOAD_MB)"}'
-                await send(
-                    {
-                        "type": "http.response.start",
-                        "status": 413,
-                        "headers": [
-                            (b"content-type", b"application/json"),
-                            (b"content-length", str(len(body)).encode()),
-                        ],
-                    }
-                )
-                await send({"type": "http.response.body", "body": body})
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        length = dict(scope["headers"]).get(b"content-length")
+        if length is not None and length.isdigit() and int(length) > self.max_bytes:
+            await self._refuse(send)
+            return
+        read = 0
+        too_large = refused = False
+
+        async def counted() -> Message:
+            nonlocal read, too_large
+            message = await receive()
+            if message["type"] == "http.request":
+                read += len(message.get("body", b""))
+                if read > self.max_bytes:
+                    too_large = True
+                    raise _TooLarge
+            return message
+
+        async def watched(message: Message) -> None:
+            # Whatever the app makes of the body it could not finish reading (FastAPI answers
+            # 400), the client is told why: 413, in place of the app's own answer.
+            nonlocal refused
+            if too_large:
+                if not refused:
+                    refused = True
+                    await self._refuse(send)
                 return
-        await self.app(scope, receive, send)
+            await send(message)
+
+        try:
+            await self.app(scope, counted, watched)
+        except _TooLarge:
+            if not refused:
+                await self._refuse(send)
+
+    @staticmethod
+    async def _refuse(send: Send) -> None:
+        body = b'{"detail": "the request is over the upload limit (AGX_MAX_UPLOAD_MB)"}'
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})

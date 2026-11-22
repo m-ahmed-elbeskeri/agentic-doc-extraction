@@ -2,8 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { focusAndClick, nextIndex, rovingKeys } from "../lib/a11y";
-import { nth } from "../test/nth";
+import { focusAndClick, nextIndex, rovingKeys } from "@/lib/a11y";
+import { nth } from "@/test/nth";
+
 import { useGlobalKeys, useKeysWithin, usePageKeys } from "./useKeys";
 
 describe("nextIndex", () => {

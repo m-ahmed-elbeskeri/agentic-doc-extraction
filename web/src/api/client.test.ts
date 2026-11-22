@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { makeJob, makeJobAccepted, makeJobCancelled } from "../test/fixtures";
-import { api, ApiError, CASE_REPORTS_NOT_KEPT, predatesCaseReports } from "./client";
+import { makeJob, makeJobAccepted, makeJobCancelled } from "@/test/fixtures";
+
+import { api, ApiError, CASE_REPORTS_NOT_KEPT, predatesCaseReports, urls } from "./client";
 import { JOB_CANCELLED, wasCancelled } from "./pollJob";
 import type { JobStatus } from "./types";
 
@@ -150,8 +151,8 @@ describe("api.cancelJob", () => {
 
 describe("page image addresses", () => {
   it("encodes the run id like every other address part", () => {
-    expect(api.runPage("a/b c", 2)).toBe("/api/runs/a%2Fb%20c/pages/2");
-    expect(api.documentPage("x y.pdf", 1)).toBe("/api/documents/x%20y.pdf/pages/1");
+    expect(urls.runPage("a/b c", 2)).toBe("/api/runs/a%2Fb%20c/pages/2");
+    expect(urls.documentPage("x y.pdf", 1)).toBe("/api/documents/x%20y.pdf/pages/1");
   });
 });
 
@@ -174,13 +175,16 @@ describe("ApiError", () => {
 
   it("reads the code and message of a detail that is an object, and words any other object as JSON", async () => {
     failWith(404, { detail: { code: CASE_REPORTS_NOT_KEPT, message: "this run did not keep per-case reports" } });
-    await expect(api.runCase("r", "a")).rejects.toMatchObject({
+    await expect(api.runCase({ run: "r", caseId: "a" })).rejects.toMatchObject({
       status: 404,
       code: CASE_REPORTS_NOT_KEPT,
       message: "this run did not keep per-case reports",
     });
     failWith(422, { detail: { valid: false } });
-    await expect(api.runCase("r", "a")).rejects.toMatchObject({ status: 422, message: '{"valid":false}' });
+    await expect(api.runCase({ run: "r", caseId: "a" })).rejects.toMatchObject({
+      status: 422,
+      message: '{"valid":false}',
+    });
   });
 
   it("falls back to the status line when the answer is not JSON", async () => {
@@ -281,7 +285,7 @@ describe("runs, jobs and datasets", () => {
     vi.stubGlobal("fetch", fetchMock);
     await api.dataset("a b.yaml");
     await api.dataset(null);
-    await api.datasetCase("c/1", "a.yaml");
+    await api.datasetCase({ datasetFile: "a.yaml", caseId: "c/1" });
     expect(fetchMock.mock.calls.map((c) => (c as unknown[])[0])).toEqual([
       "/api/dataset?dataset_file=a%20b.yaml",
       "/api/dataset",

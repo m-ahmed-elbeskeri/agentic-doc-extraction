@@ -158,8 +158,8 @@ web/src/
                    dialog; holds the jobs and the Playground's store for every page
   pages.tsx        what each page of lib/routes' ROUTES draws
   lib/             pure helpers, no React code (React's types only, which ESLint enforces):
-                   routes (ROUTES), address (reading and writing the URL), format, labels,
-                   fields, folders, a11y (row picks, roving focus), metrics/ (run and case
+                   routes (ROUTES), address (reading and writing the URL), format, labels
+                   (display names, runTitle), errors (messageOf), confidence, fields, folders, a11y (row picks, roving focus), metrics/ (run and case
                    figures, the run list's columns), pickerRules, queueLabel, lookups
                    (defaultDataset, profileOf), storageKeys (every key the app keeps in the
                    browser's storage) ...
@@ -213,8 +213,9 @@ per page in `views/`. `lib` uses only itself (and the API's types), and `api` us
 `hooks` and `session` each use `lib` and `api`, not each other. `components` use all four. A
 page uses everything shared, never another page's folder.
 
-The app's own code is imported as `@/<path under src>` (`@/lib/format`), or relatively within
-a folder and its parent (`./Setup`, `../runs.module.css`). The alias is set in
+The app's own code is imported as `@/<path under src>` (`@/lib/format`), but for a file in the
+same folder (`./Setup`), and, inside a page, its own folders (`../runs.module.css`: a page never
+names `views/`). The alias is set in
 `tsconfig.json` and `vite.config.ts`, which `vitest.config.ts` reuses. `eslint/layers.js`
 resolves both spellings and checks the layer each lands in, and it refuses a bare path that is
 not a package (`lib/format`), which only a misconfigured resolver would find.
@@ -306,12 +307,16 @@ key the types do not know, or never sends one they call optional.
 * **A page or view.** Add `{ id, label }` to `ROUTES` in `lib/routes.ts` (the sidebar and
   `readRoute` follow from it) and what it draws to `PAGES` in `pages.tsx` (a `Record` over the
   views, so a page without one fails to compile). Make a folder `views/<name>/` with an
-  `index.tsx` that opens with a `PageHead`, and its styles in `<name>.module.css` beside it.
+  `index.tsx` exporting `<Name>Page` (as every page does), which opens with a `PageHead`, and
+  its styles in `<name>.module.css` beside it.
   What two pages share goes in `components/`, `hooks/` or `lib/`.
 * **An API call.** Add the request to `api/client.ts` (`get` or `send` from `http.ts`; a
   queued job goes through `pollJob`), its types to `api/types.ts` in the server's own names
   (a key optional only if older saved runs lack it), and, for something views read, a builder
-  in `api/queries.ts` whose key covers every argument. Test the request and its error in
+  in `api/queries.ts` whose key covers every argument. A call with two or more strings takes them
+  as one named object (`api.runCase({ run, caseId }, { signal })`), so none can be swapped for
+  another; a URL the app links to rather than fetches (a page image) goes in `urls`. Test the
+  request and its error in
   `client.test.ts`. Once `tests/integration/test_api_contract.py` has recorded its answer
   into `contract/`: assign it its type in `contract/contract.test.ts` (tsc checks every
   required key) and list it in `contract/keys.test.ts` (every key sent must be known, every
@@ -333,12 +338,14 @@ key the types do not know, or never sends one they call optional.
   (`dataset_name`, the runs' filter), as the server names them, never a bare `dataset`. A form
   with unsaved changes asks before the app leaves it (`guardLeaving` in `lib/address.ts`). Links
   and `go()` ask before they go. Back and Forward ask once they have moved, and put the form's
-  URL back on a "stay". Closing the tab gets the browser's own question.
+  URL back on a "stay". Each guard is asked once per navigation (a yes to `go()` covers the
+  history move it makes). A form leaving on purpose (saved, or its own Cancel asked) calls
+  `allowLeaving()` first. Closing the tab gets the browser's own question.
 * **A style.** Five rules; the CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
   say which one a class breaks and where to move it.
   1. A class one component uses goes in its own `Name.module.css` beside it, taken as
      `styles["x"]`.
-  2. A page's folder module (`<page>.module.css`, taken as `shared["x"]`) holds its entry's
+  2. A page's folder module (`<page>.module.css`, taken as `pageStyles["x"]`) holds its entry's
      (index.tsx) classes, those several of its components use, and what a rule ties to them (a
      module cannot name another's class). A folder inside a page has one of its own the same
      way (`views/runs/case/case.module.css`); what its siblings share too stays in the page's.
@@ -357,12 +364,16 @@ key the types do not know, or never sends one they call optional.
 
 * `npm test` runs Vitest once; `npx vitest` watches and runs again on each change, and `npx
   vitest run src/views/runs` (or a file, or `-t "part of a test's name"`) runs only those.
-  After each test, the shared setup (`src/testSetup.ts`) clears the API cache, the API token's
-  state and sessionStorage, unmounts what the test drew, and restores mocks. Keyboard and focus
+  After each test, the shared setup (`src/testSetup.ts`) clears the API cache (and its pending
+  timers), the API token's state, sessionStorage and localStorage, unmounts what the test drew,
+  and restores mocks. A test that needs storage sets it itself. Keyboard and focus
   tests use `@testing-library/user-event`; `src/App.axe.test.tsx` runs axe on each page.
 * `npm run coverage` runs the tests and writes a coverage report (`coverage/index.html`). It
   fails below the floor in `vitest.config.ts` (`coverage.thresholds`), set just under the
   current figures: raise it when coverage rises, and test new code rather than lower it.
+  `npm run check`, `make test` and CI's web job all run it, so the floor holds everywhere.
+  On a 16-core laptop the suite takes about 30 s, about 60 s with coverage; the first test
+  of each file pays for importing the app (vmThreads, the fastest pool here).
 * `npm run e2e` runs the Playwright smoke test in `e2e/`: offline, it extracts the bundled
   small sample in the Playground, evaluates the smoke dataset, opens the run and the new-dataset
   form (as the browser lays it out, where a CSS Module's classes are renamed), checking each

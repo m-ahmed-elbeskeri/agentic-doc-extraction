@@ -5,7 +5,7 @@ import { api } from "@/api/client";
 import type { EnvState, ProfileInfo, Strategy } from "@/api/types";
 import { makeMeta, makeProfile } from "@/test/fixtures";
 
-import { Settings } from ".";
+import { SettingsPage } from ".";
 
 const profile = (file: string, name: string, strategy: Strategy, tracing = false): ProfileInfo =>
   makeProfile({
@@ -57,7 +57,7 @@ const env: EnvState = {
 describe("Settings", () => {
   it("lists the keys by group, the folders, the profiles in picker order and the tracing destinations", async () => {
     vi.spyOn(api, "env").mockResolvedValue(env);
-    render(<Settings meta={meta} />);
+    render(<SettingsPage meta={meta} />);
     expect(await screen.findByRole("heading", { name: "Model providers" })).toBeTruthy();
     expect(screen.getByText(/Read only/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Folders" })).toBeTruthy();
@@ -79,7 +79,7 @@ describe("Settings", () => {
       help: "Read by tracing-langsmith.yaml.",
     };
     vi.spyOn(api, "env").mockResolvedValue({ ...env, vars: [...env.vars, langsmith] });
-    render(<Settings meta={meta} />);
+    render(<SettingsPage meta={meta} />);
     const tracing = (await screen.findByRole("heading", { name: "Tracing", level: 2 })).closest("section")!;
     expect(within(tracing).getByRole("listitem").textContent).toBe(
       "LANGSMITH_API_KEY: Read by tracing-langsmith.yaml.",
@@ -88,7 +88,7 @@ describe("Settings", () => {
 
   it("says why the environment could not be read", async () => {
     vi.spyOn(api, "env").mockRejectedValue(new Error("403 Forbidden"));
-    render(<Settings meta={meta} />);
+    render(<SettingsPage meta={meta} />);
     expect((await screen.findByText("403 Forbidden")).className).toBe("alert");
   });
 
@@ -96,7 +96,7 @@ describe("Settings", () => {
     const key = (preview: string | null) => ({ ...env.vars[0]!, set: preview !== null, preview });
     const before: EnvState = { ...env, editable: true, vars: [key(null)] };
     const getEnv = vi.spyOn(api, "env").mockResolvedValue(before);
-    render(<Settings meta={meta} />);
+    render(<SettingsPage meta={meta} />);
     fireEvent.change(await screen.findByLabelText("ANTHROPIC_API_KEY value"), { target: { value: "sk-new" } });
     // The PUT answers first; the reload that follows says what the server holds by then.
     let reread!: (state: EnvState) => void;

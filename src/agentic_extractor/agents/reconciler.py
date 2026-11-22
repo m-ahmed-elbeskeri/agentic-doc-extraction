@@ -20,6 +20,22 @@ from agentic_extractor.core.state import DocumentState
 
 TOKEN = re.compile(r"[a-z]{3,}")  # a word long enough to compare
 RECONCILED_CONFIDENCE = 0.85
+# Letters a hand or OCR confuses, for the short tokens where any one-letter difference could
+# just as well be another name (Dane, Jane): s/o in "Dse", t/j in "Tane".
+LOOK_ALIKE: frozenset[frozenset[str]] = frozenset(
+    frozenset(pair)
+    for pair in ("so", "tj", "ao", "au", "ec", "il", "ij", "nh", "nm", "uv", "rn", "lt", "ce")
+)
+
+
+def plausible_misread(token: str, other: str) -> bool:
+    """Whether ``token`` could be ``other`` misread: one letter read as another, never one
+    added or dropped (Ann, Anna and Jon, John are different names); for a word of four letters
+    or fewer, only a look-alike pair."""
+    if len(token) != len(other):
+        return False
+    differ = [frozenset((a, b)) for a, b in zip(token, other, strict=True) if a != b]
+    return len(differ) == 1 and (len(token) > 4 or differ[0] in LOOK_ALIKE)
 
 
 def edit_distance(a: str, b: str) -> int:
@@ -112,10 +128,7 @@ class ReconciliationAgent(Agent):
         options = [
             (len(paths - {path}), other)
             for other, paths in support.items()
-            if other != tok
-            and len(paths - {path}) >= 2
-            and abs(len(other) - len(tok)) <= 1
-            and edit_distance(tok, other) == 1
+            if other != tok and len(paths - {path}) >= 2 and plausible_misread(tok, other)
         ]
         return max(options)[1] if options else None
 

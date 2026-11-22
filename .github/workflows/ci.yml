@@ -87,7 +87,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
-      - run: npm test
+      - run: npm run coverage # the tests, failing under the coverage floor (vitest.config.ts)
       - run: npm run build -- --outDir dist
 
   e2e:

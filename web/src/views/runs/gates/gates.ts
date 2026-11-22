@@ -1,7 +1,5 @@
-/** A case's gate as its run recorded it: the limits it was judged by (`EvalCase.thresholds`) and
- *  the case's figures against them. Nothing here is worked out from the dataset: its file may have
- *  changed since the run, and only the server knows which gate applied. Older runs, which did not
- *  record their limits, have only the server's verdict (`passed`) and reasons (`failures`). Pure. */
+/** A case's gate as its run recorded it (`EvalCase.thresholds`), never from the dataset: its file may
+ *  have changed, and only the server knows which gate applied. Older runs have only `passed`/`failures`. */
 import type { CaseThresholds, EvalCase } from "@/api/types";
 import { pct } from "@/lib/format";
 
@@ -17,8 +15,7 @@ export interface GateCheck {
 /** The limits the case was judged by; null when it was not gated, or its run did not record them. */
 export const thresholdsOf = (c: EvalCase): CaseThresholds | null => (c.gate === null ? null : (c.thresholds ?? null));
 
-/** The case's figures against its recorded limits: F1 and critical-field accuracy, and silent
- *  errors when the gate limits them (and the run counted them). None without recorded limits. */
+/** F1, critical-field accuracy and (when limited and counted) silent errors against the recorded limits. */
 export function gateChecks(c: EvalCase): GateCheck[] {
   const t = thresholdsOf(c);
   if (!t) return [];
@@ -35,7 +32,6 @@ export function gateChecks(c: EvalCase): GateCheck[] {
   }));
 }
 
-/** A figure as the gate words it: a rate as a percentage, a count as a number. */
 export const figure = (check: Pick<GateCheck, "most">, x: number, digits?: number) =>
   check.most ? String(x) : pct(x, digits);
 

@@ -35,11 +35,9 @@ function extractForm(opts: ExtractOptions): FormData {
   return form;
 }
 
-/** The code of the server's 404 for a run made before runs kept per-case reports
- *  (routes/evals.py). Unknown cases are 404 too, so the code is what tells them apart. */
+/** 404 code (routes/evals.py) for a run older than per-case reports; unknown cases 404 too. */
 export const CASE_REPORTS_NOT_KEPT = "case_reports_not_kept";
 
-/** Whether a failed run-case request means the run predates per-case reports. */
 export const predatesCaseReports = (failure: unknown): boolean =>
   failure instanceof ApiError && failure.status === 404 && failure.code === CASE_REPORTS_NOT_KEPT;
 
@@ -51,7 +49,6 @@ export interface ExtractOptions {
   overrides?: TunableValues;
 }
 
-/** An evaluation to run (POST /api/eval). */
 export interface EvalRequest {
   dataset_file?: string | null; // none: the server's default dataset
   cases?: string[]; // none: every case of the dataset
@@ -60,57 +57,61 @@ export interface EvalRequest {
   label?: string;
 }
 
-/** A dataset file as the query parameter the dataset routes take. */
 const datasetQ = (file?: string | null) => (file ? `?dataset_file=${encodeURIComponent(file)}` : "");
 
+interface ReadOptions {
+  signal?: AbortSignal;
+}
+
+/** Calls taking two or more strings take one named object, so none can be swapped. */
 export const api = {
-  meta: (signal?: AbortSignal) => get<Meta>("/api/meta", signal),
-  /** Queue an extraction (POST /api/jobs) and follow the job until it finishes (pollJob), so a
-   *  long scan never rides on one request. */
+  meta: ({ signal }: ReadOptions = {}) => get<Meta>("/api/meta", signal),
+  /** Queues the extraction and polls the job, so a long scan never rides on one request. */
   extractJob: (opts: ExtractOptions, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
     pollJob<ExtractResponse>(
       (signal) => apiFetch("/api/jobs", { method: "POST", body: extractForm(opts), signal }),
       onUpdate,
       { timeoutMs: EXTRACT_TIMEOUT_MS, ...poll },
     ),
-  /** Queue an evaluation (POST /api/eval: 400 for an unknown case, 429 when the queue is full)
-   *  and follow it to its run. */
+  /** 400 for an unknown case, 429 when the queue is full. */
   evaluateJob: (body: EvalRequest, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
     pollJob<EvalResult>((signal) => sendRaw("POST", "/api/eval", body, signal), onUpdate, {
       timeoutMs: EVAL_TIMEOUT_MS,
       ...poll,
     }),
-  /** Ask a job to stop (DELETE /api/jobs/{id}): a queued one is cancelled at once, a running one
-   *  stops before its next agent or case. 409 when it had already finished. */
+  /** A queued job stops at once, a running one before its next agent or case; 409 if already finished. */
   cancelJob,
-  datasets: (signal?: AbortSignal) => get<DatasetInfo[]>("/api/datasets", signal),
-  datasetCases: (signal?: AbortSignal) => get<PoolCase[]>("/api/datasets/cases", signal),
+  datasets: ({ signal }: ReadOptions = {}) => get<DatasetInfo[]>("/api/datasets", signal),
+  datasetCases: ({ signal }: ReadOptions = {}) => get<PoolCase[]>("/api/datasets/cases", signal),
   createDataset: (body: DatasetEdit) => send<DatasetInfo>("POST", "/api/datasets", body),
   editDataset: (file: string, body: DatasetEdit) =>
     send<DatasetInfo>("PUT", `/api/datasets/${encodeURIComponent(file)}`, body),
   deleteDataset: (file: string) =>
     send<DatasetDeleted>("DELETE", `/api/datasets/${encodeURIComponent(file)}`, undefined),
-  dataset: (file?: string | null, signal?: AbortSignal) => get<Dataset>(`/api/dataset${datasetQ(file)}`, signal),
-  datasetCase: (id: string, file?: string | null, signal?: AbortSignal) =>
-    get<DatasetDetail>(`/api/dataset/${encodeURIComponent(id)}${datasetQ(file)}`, signal),
-  /** Save a Playground run as a new labelled case: its document becomes the golden label as it
-   *  stands, and the run's PDF is copied into the data folder. The server refuses a bad case id
-   *  (400), a document the form's schema rejects (422, with the validation report as detail), an
-   *  expired run (404) and a case id already taken (409). */
+  dataset: (datasetFile: string | null, { signal }: ReadOptions = {}) =>
+    get<Dataset>(`/api/dataset${datasetQ(datasetFile)}`, signal),
+  datasetCase: ({ datasetFile, caseId }: { datasetFile: string; caseId: string }, { signal }: ReadOptions = {}) =>
+    get<DatasetDetail>(`/api/dataset/${encodeURIComponent(caseId)}${datasetQ(datasetFile)}`, signal),
+  /** Saves a Playground run as a case (its document as the golden label, its PDF copied in).
+   *  400 bad id, 422 schema rejects it (report in detail), 404 expired run, 409 id taken. */
   addCase: (body: NewCase) => send<NewCaseResult>("POST", "/api/dataset", body),
-  /** Follow an extraction or an evaluation queued before (a reload interrupted it) to its result,
-   *  as the calls above do, in the app's words. */
+  /** Resume following a job a reload interrupted. */
   followExtractJob: (id: string, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
     followJob<ExtractResponse>(id, onUpdate, { timeoutMs: EXTRACT_TIMEOUT_MS, ...poll }),
   followEvalJob: (id: string, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
     followJob<EvalResult>(id, onUpdate, { timeoutMs: EVAL_TIMEOUT_MS, ...poll }),
-  env: (signal?: AbortSignal) => get<EnvState>("/api/env", signal),
-  setEnv: (name: string, value: string | null, persist: boolean) =>
+  env: ({ signal }: ReadOptions = {}) => get<EnvState>("/api/env", signal),
+  setEnv: ({ name, value, persist }: { name: string; value: string | null; persist: boolean }) =>
     send<EnvState>("PUT", `/api/env/${encodeURIComponent(name)}`, { value, persist } satisfies EnvEdit),
-  runs: (signal?: AbortSignal) => get<RunSummary[]>("/api/eval/runs", signal),
-  run: (name: string, signal?: AbortSignal) => get<EvalResult>(`/api/eval/runs/${encodeURIComponent(name)}`, signal),
-  runCase: (name: string, caseId: string, signal?: AbortSignal) =>
-    get<RunCase>(`/api/eval/runs/${encodeURIComponent(name)}/cases/${encodeURIComponent(caseId)}`, signal),
+  runs: ({ signal }: ReadOptions = {}) => get<RunSummary[]>("/api/eval/runs", signal),
+  run: (name: string, { signal }: ReadOptions = {}) =>
+    get<EvalResult>(`/api/eval/runs/${encodeURIComponent(name)}`, signal),
+  runCase: ({ run, caseId }: { run: string; caseId: string }, { signal }: ReadOptions = {}) =>
+    get<RunCase>(`/api/eval/runs/${encodeURIComponent(run)}/cases/${encodeURIComponent(caseId)}`, signal),
+};
+
+/** Page image URLs for <img src>, not fetched. */
+export const urls = {
   runPage: (runId: string, page: number) => `/api/runs/${encodeURIComponent(runId)}/pages/${page}`,
   documentPage: (name: string, page: number) => `/api/documents/${encodeURIComponent(name)}/pages/${page}`,
 };

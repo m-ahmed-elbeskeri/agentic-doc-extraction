@@ -1,4 +1,4 @@
-/** Keyboard and pointer helpers with no React in them: activating, row picks, roving focus. */
+/** React-free keyboard and pointer helpers: activation, row picks, roving focus. */
 import type { KeyboardEvent, MouseEvent } from "react";
 
 /** Enter and Space activate an element that is not a native button. */
@@ -9,19 +9,15 @@ export const activate = (fn: () => void) => (e: KeyboardEvent) => {
   }
 };
 
-/** What a click on a row leaves to itself: a control of its own (which does its own thing, or is
- *  the row's `.row-pick` button or link, which picks it already), or a cell marked
- *  `data-own-click` (a checkbox's cell, so a near miss does not open the row). */
+/** Ignored by row clicks: own controls (incl. `.row-pick`) and `data-own-click` cells, so near misses don't open it. */
 const OWN_CLICK = "a, button, input, select, textarea, label, [data-own-click]";
 
-/** A row's click handler: a click anywhere on the row picks it, except on a control of its own
- *  (OWN_CLICK). Keyboards use the row's button or link, so the row itself is not a control. */
+/** Picks the row on a click outside OWN_CLICK. Keyboards use the row's button or link; the row is not a control. */
 export const rowPick = (fn: () => void) => (e: MouseEvent) => {
   if (!(e.target as Element).closest(OWN_CLICK)) fn();
 };
 
-/** Where an arrow key moves in a list of `count` items from item `i`: `step` (+1 or -1) along,
- *  stopping at the ends, or going round with `wrap`. From no item (-1) it goes to the first. */
+/** Arrow-key target from `i`: `step` along, clamped at the ends or wrapping with `wrap`. From -1 it goes to 0. */
 export function nextIndex(i: number, count: number, step: number, wrap = false): number {
   if (count === 0) return -1;
   if (i < 0) return 0;
@@ -31,9 +27,7 @@ export function nextIndex(i: number, count: number, step: number, wrap = false):
 type Item = HTMLElement | SVGElement;
 
 export interface RovingOptions {
-  /** The group, as a selector the handler's element sits in (the handler is on each item); by
-   *  default the element the handler is on is the group. Found from the event, not a ref, so the
-   *  handler can be made while rendering. */
+  /** Selector of the group around the item (default: the handler's element); found from the event, not a ref. */
   group?: string;
   wrap?: boolean; // past the last item comes the first (tabs, radios)
   vertical?: boolean; // only up and down move: left and right are left to the page (turning pages)
@@ -48,13 +42,8 @@ export const focusAndClick = (item: Item): void => {
   if (item instanceof HTMLElement) item.click();
 };
 
-/**
- * Arrow keys for a group with one Tab stop (a roving tabindex): the `selector` items in the group
- * (`opts.group`), in document order. Returns the keydown handler, for the items or the group.
- * Right and down go forward, left and up back; in a grid (`rows`) left and right run on through
- * every item while up and down change row. Home and End go to the first and last item (of the
- * row, in a grid).
- */
+/** Roving-tabindex keydown handler over the group's `selector` items. Right/down forward, left/up back; with `rows`,
+ *  left/right run through every item and up/down change row. Home/End go to the ends (of the row, in a grid). */
 export function rovingKeys(selector: string, opts: RovingOptions) {
   return (e: KeyboardEvent): void => {
     const upDown = e.key === "ArrowDown" || e.key === "ArrowUp";
@@ -68,7 +57,6 @@ export function rovingKeys(selector: string, opts: RovingOptions) {
     const items = (within: Element) => [...within.querySelectorAll<Item>(selector)];
     let target: Item | undefined;
     if (ends) {
-      // In a grid, the ends of the row; otherwise of the whole set.
       const row = opts.rows ? [...root.querySelectorAll(opts.rows)].find((r) => from && r.contains(from)) : null;
       const all = items(row ?? root);
       target = e.key === "Home" ? all[0] : all[all.length - 1];
@@ -100,9 +88,7 @@ export function rowFor<T extends HTMLElement | SVGElement = HTMLElement>(
   return [...container.querySelectorAll<T>(selector)].find((el) => el.dataset.path === path) ?? null;
 }
 
-/** Flash a row so the eye finds what a click jumped to, scrolling it into view first unless
- *  `scroll` is false. Instant, not smooth: smooth scrolling is skipped in some embedded and
- *  background tabs, which made a jump look as if nothing happened. */
+/** Flash a row, scrolling it into view unless `scroll` is false; instantly, as some background tabs skip smooth. */
 export function flashRow(row: HTMLElement | null, scroll: ScrollLogicalPosition | false = "center"): void {
   if (!row) return;
   if (scroll) row.scrollIntoView({ block: scroll, behavior: "auto" });

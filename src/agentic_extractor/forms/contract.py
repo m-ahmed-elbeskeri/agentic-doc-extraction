@@ -26,7 +26,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
-from functools import cached_property
+from functools import cached_property, lru_cache
 from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any, Self
@@ -215,21 +215,16 @@ def load_template(name_or_path: str) -> FormTemplate:
     if path.suffix in {".yaml", ".yml"}:  # a file the user named: say if it is not there
         if not path.is_file():
             raise MissingFile(f"template file {name_or_path} does not exist")
-        template = _parsed(path.read_text(encoding="utf-8"), name_or_path)
-    else:
-        try:
-            bundled = form_contract(name_or_path).template_resource
-        except UnknownForm:
-            bundled = None
-        if bundled is None or not bundled.is_file():
-            raise MissingFile(f"no bundled template {name_or_path!r} (or give a .yaml path)")
-        template = _parsed(bundled.read_text(encoding="utf-8"), name_or_path)
-    for spec in template.fields:
-        if spec.rule and derived_rule(spec.rule) is None:
-            raise ConfigError(
-                f"{spec.path[0]}: unknown derived rule {spec.rule!r}; registered: {derived_rules()}"
-            )
-    return template
+        stat = path.stat()
+        return _template_file(str(path.resolve()), stat.st_mtime_ns, stat.st_size, name_or_path)
+    try:
+        bundled = form_contract(name_or_path).template_resource
+    except UnknownForm:
+        bundled = None
+    if bundled is None or not bundled.is_file():
+        raise MissingFile(f"no bundled template {name_or_path!r} (or give a .yaml path)")
+    # Parsed once per text (parse_template is cached); its rules checked each time, cheaply.
+    return _checked(_parsed(bundled.read_text(encoding="utf-8"), name_or_path))
 
 
 def _parsed(text: str, name: str) -> FormTemplate:
@@ -241,3 +236,19 @@ def _parsed(text: str, name: str) -> FormTemplate:
         raise ConfigError(f"template {name} is not valid YAML: {str(exc).splitlines()[0]}") from exc
     except ValidationError as exc:
         raise ConfigError(f"template {name}: {validation_summary(exc, 'the template')}") from exc
+
+
+@lru_cache(maxsize=32)
+def _template_file(path: str, mtime_ns: int, size: int, name: str) -> FormTemplate:
+    """A template file, read, parsed and checked once per version of the file."""
+    return _checked(_parsed(Path(path).read_text(encoding="utf-8"), name))
+
+
+def _checked(template: FormTemplate) -> FormTemplate:
+    """``template``, with every ``rule:`` it names checked against the derived-rule registry."""
+    for spec in template.fields:
+        if spec.rule and derived_rule(spec.rule) is None:
+            raise ConfigError(
+                f"{spec.path[0]}: unknown derived rule {spec.rule!r}; registered: {derived_rules()}"
+            )
+    return template

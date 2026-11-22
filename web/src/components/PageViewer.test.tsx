@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Field, PageInfo } from "../api/types";
-import { nth } from "../test/nth";
+import type { Field, PageInfo } from "@/api/types";
+import { nth } from "@/test/nth";
+
 import { PageViewer } from "./PageViewer";
 
 // jsdom does not scroll: record who asked to be scrolled to.

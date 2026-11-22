@@ -1,5 +1,3 @@
-/** The Playground panels' state and what they look up: the tabs, each field's checks and ground
- *  truth (`contextOf`), and which page, field and tab are shown (`PanelView`). Pure. */
 import type { ExtractResponse, Field, FieldResult, Issue } from "@/api/types";
 import { bySeverity, flaggedPaths, quarantinedPaths } from "@/lib/fields";
 
@@ -20,7 +18,6 @@ export interface Context {
   flagged: Set<string>; // fields a check sent for review
 }
 
-/** What the panels look up per field: its checks, whether it was kept out, its ground truth. */
 export function contextOf(result: ExtractResponse | null): Context {
   const checks = new Map<string, Issue[]>();
   for (const i of result?.report.issues ?? []) {
@@ -34,7 +31,6 @@ export function contextOf(result: ExtractResponse | null): Context {
   };
 }
 
-/** What the result panels show: the page, the field picked, which tab and which fields. */
 export interface PanelView {
   page: number;
   selected: string | null;
@@ -53,8 +49,7 @@ export const INITIAL_VIEW: PanelView = {
   openNote: null,
 };
 
-/** A new result opens on the page of the first field that needs review, else the first page
- *  with values, on the Fields tab. */
+/** A new result opens on the first page with a field needing review, else with values, on Fields. */
 export function openOn(view: PanelView, result: ExtractResponse): PanelView {
   const { fields, metrics } = result.report;
   const first = metrics.review.flagged_paths
@@ -68,8 +63,7 @@ export function openOn(view: PanelView, result: ExtractResponse): PanelView {
   };
 }
 
-/** Select a field everywhere: its page (or every page, for a field on none), the Fields tab
- *  unless `keepTab`, and a flash of its row. Null clears the selection. */
+/** Selects a field everywhere (all pages for one on none; Fields tab unless `keepTab`); null clears. */
 export function locate(view: PanelView, fields: Field[], path: string | null, keepTab = false): PanelView {
   if (!path) return { ...view, selected: null, openNote: null };
   const page = fields.find((f) => f.path === path)?.page;

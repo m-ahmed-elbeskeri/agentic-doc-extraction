@@ -1,10 +1,7 @@
-/**
- * The server's optional API token (server/auth.py), sent as a bearer header. `POST /api/session`
- * also sets a cookie, for <img> requests, which cannot send headers. Concurrent 401s share one
- * prompt, and a token is stored only once the server accepts it.
- */
+/** Optional API token (server/auth.py), sent as a bearer header; `POST /api/session` also sets a cookie
+ *  for <img>, which cannot send headers. Concurrent 401s share one prompt; only accepted tokens are stored. */
 
-import { STORAGE_KEYS } from "../lib/storageKeys";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 const KEY = STORAGE_KEYS.token;
 
@@ -25,23 +22,21 @@ export function setApiToken(next: string | null): void {
     if (next) sessionStorage.setItem(KEY, next);
     else sessionStorage.removeItem(KEY);
   } catch {
-    /* blocked: kept in memory for this page */
+    /* storage blocked */
   }
 }
 
-/** Asks for the token, saying why (the server's words); null when the user declines. */
+/** Asks for the token, given the server's reason; null when declined. */
 type Prompt = (reason: string) => Promise<string | null>;
 let prompt: Prompt | null = null;
-/** The open prompt, shared by every request refused while it is open. */
+/** Shared by every request refused while a prompt is open. */
 let asking: Promise<string | null> | null = null;
 
-/** App's dialog, while it is rendered. */
 export function setTokenPrompt(next: Prompt | null): void {
   prompt = next;
   asking = null;
 }
 
-/** For tests: the module's state as a fresh page has it (no token, no prompt, nothing asked). */
 export function resetAuthForTests(): void {
   token = null;
   prompt = null;
@@ -55,8 +50,7 @@ const bearer = (init: RequestInit | undefined, value: string): RequestInit => {
 };
 const withToken = (init: RequestInit | undefined): RequestInit => (token ? bearer(init, token) : (init ?? {}));
 
-/** Sets the image cookie for `value`. False only on a 401: a network failure is not a refusal
- *  (the bearer header still works, and the next 401 asks again). */
+/** Sets the image cookie. False only on a 401: a network failure is not a refusal. */
 export async function startSession(value: string | null = token): Promise<boolean> {
   if (!value) return false;
   try {
@@ -66,7 +60,6 @@ export async function startSession(value: string | null = token): Promise<boolea
   }
 }
 
-/** Re-sets the cookie for a stored token, dropping the token if the server now refuses it. */
 export async function resumeSession(): Promise<void> {
   const kept = token;
   if (kept && !(await startSession(kept)) && token === kept) setApiToken(null);
@@ -74,7 +67,6 @@ export async function resumeSession(): Promise<void> {
 
 export const REFUSED = "that token was refused";
 
-/** The server's reason for a 401, for the prompt. */
 async function reasonOf(res: Response): Promise<string> {
   try {
     const detail = ((await res.clone().json()) as { detail?: unknown }).detail;
@@ -106,12 +98,12 @@ function askOnce(reason: string): Promise<string | null> {
   return asking;
 }
 
-/** fetch with the token. A 401 prompts (see askOnce) and the request is retried once. */
+/** fetch with the token; a 401 prompts and retries once. */
 export async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
   const sent = token;
   const res = await fetch(url, withToken(init));
   if (res.status !== 401) return res;
-  // Another request set a new token meanwhile: retry with it, no prompt.
+  // Another request already got a new token: retry with it, no prompt.
   if (token && token !== sent) return fetch(url, bearer(init, token));
   const given = await askOnce(await reasonOf(res));
   if (!given) return res; // declined: the 401 stands, and says why

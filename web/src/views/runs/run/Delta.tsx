@@ -1,5 +1,4 @@
-/** Delta widgets: how a figure changed against the compared run (B), as a signed difference, a
- *  cost ratio or a time ratio. (ChangedTable is the case report's list of fields that changed.) */
+/** How a figure changed against B: a signed difference, a cost ratio or a time ratio. */
 import { createContext, useContext } from "react";
 
 import { cx, secs, usd } from "@/lib/format";
@@ -9,16 +8,13 @@ import type { Metric } from "@/lib/metrics/metric";
 import type { CaseMetric } from "./caseColumns";
 import styles from "./Delta.module.css";
 
-/** Which way is better, as the metric columns define it. */
 type Dir = Metric<unknown>["better"];
 
-/** What the compared run is called next to its values. */
 const B = "B";
 
-/** Settings for a change in a rate, shown in percentage points ("+1.5 pts"). */
 export const POINTS = { unit: " pts", better: "up" as Dir, scale: 100 };
 
-// In the case-by-case table each cell shows only the change; B's figure is in its tooltip.
+// Case-by-case table: cells show only the change, with B's figure in the tooltip.
 export const DeltaOnly = createContext(false);
 
 /** Change against the compared run: green when better, red when worse, muted when equal. */
@@ -137,7 +133,6 @@ export function TimeChange({ now, before }: { now: number; before?: number }) {
   );
 }
 
-/** A metric's change against B, the way its column shows changes (points, a count or a ratio). */
 export function MetricChange({ m, now, before }: { m: CaseMetric; now: Totals; before?: Totals }) {
   if (!m.change) return null;
   const was = before ? m.value(before) : null;

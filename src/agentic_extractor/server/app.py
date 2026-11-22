@@ -21,6 +21,7 @@ server/
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -32,6 +33,7 @@ from agentic_extractor import __version__
 from agentic_extractor.environment import load_dotenv, project_root
 from agentic_extractor.server import auth
 from agentic_extractor.server.context import AppContext, RunStore
+from agentic_extractor.server.env import EnvStore
 from agentic_extractor.server.guards import CrossSiteGuard, allowed_hosts
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import BodyLimit, Limits
@@ -45,7 +47,8 @@ def create_app(
 ) -> FastAPI:
     project = (root or project_root()).resolve()
     load_dotenv(project / ".env")  # first: its values count for the limits below
-    limits = Limits.from_env()  # a bad value stops the server here, naming the variable
+    env = EnvStore(dict(os.environ))  # what the server reads from now on (server/env.py)
+    limits = Limits.from_env(env.snapshot())  # a bad value stops the server, naming it
     context = AppContext(
         root=project,
         jobs=JobQueue(
@@ -55,6 +58,7 @@ def create_app(
         ),
         runs=RunStore(limits.jobs_keep),
         limits=limits,
+        env=env,
         pages=PageCache(limits.page_cache_mb * 2**20),
     )
 

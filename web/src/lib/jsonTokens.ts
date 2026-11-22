@@ -1,4 +1,3 @@
-/** JSON text cut into pieces for highlighting, each with its class (none for punctuation and space). */
 export interface JsonToken {
   t: string;
   c?: "j-key" | "j-str" | "j-bool" | "j-null" | "j-num";

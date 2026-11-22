@@ -11,11 +11,9 @@ import { cx, fmtValue } from "@/lib/format";
 import styles from "./case.module.css";
 import type { CaseLens } from "./CaseReport";
 
-/** Fields against ground truth; a row focuses the field (clicked anywhere, or with the button
- *  that is its name), and its Locate button shows it on the page. */
+/** Fields against ground truth; clicking a row (or its name button) focuses it, Locate shows it on the page. */
 export function FieldTable({ rows, lens, grouped }: { rows: FieldResult[]; lens: CaseLens; grouped?: boolean }) {
   const { groupOf, labelOf, fieldTitle } = useLabels();
-  // B's result by path (`inB`) adds a column for it when comparing.
   const { silent, flagged, focus, inB, bTitle, onSelect, onPage } = lens;
   const review = (f: FieldResult) =>
     silent.has(f.path) ? (
@@ -27,7 +25,6 @@ export function FieldTable({ rows, lens, grouped }: { rows: FieldResult[]; lens:
     ) : f.status === "correct" ? (
       ""
     ) : (
-      // Runs recorded before review metrics existed say nothing about what was flagged.
       <span className="null" title="Not recorded: this run predates review metrics">
         —
       </span>

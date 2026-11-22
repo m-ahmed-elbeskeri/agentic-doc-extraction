@@ -1,11 +1,10 @@
-/** The app's sidebar (its pages, the server's form and version), or, closed,
- *  a slim rail with the button that opens it. A laptop tool, so there is no narrow-screen drawer. */
+/** The sidebar, or when closed a slim rail with its open button. A laptop tool: no narrow-screen drawer. */
 import { useEffect, useRef } from "react";
 
-import type { Meta } from "../api/types";
-import { cx } from "../lib/format";
-import type { View } from "../lib/routes";
-import { href, pageHref, ROUTES } from "../lib/routes";
+import type { Meta } from "@/api/types";
+import { cx } from "@/lib/format";
+import type { View } from "@/lib/routes";
+import { href, pageHref, ROUTES } from "@/lib/routes";
 
 export function Sidebar({
   open,

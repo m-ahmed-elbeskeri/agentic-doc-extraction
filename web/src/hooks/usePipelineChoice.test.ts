@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { makeMeta, makeProfile } from "../test/fixtures";
+import { makeMeta, makeProfile } from "@/test/fixtures";
+
 import { usePipelineChoice } from "./usePipelineChoice";
 
 const offline = makeProfile({ file: "offline.yaml", name: "Offline", strategy: "rules", ready: true });

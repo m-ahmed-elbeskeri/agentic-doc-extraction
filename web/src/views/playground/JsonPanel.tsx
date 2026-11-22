@@ -1,12 +1,12 @@
-/** The output document and run report as JSON, to read, copy or download. */
 import { useEffect, useState } from "react";
 
 import type { ExtractResponse } from "@/api/types";
 import { JsonView } from "@/components/JsonView";
-import { cx, messageOf } from "@/lib/format";
+import { messageOf } from "@/lib/errors";
+import { cx } from "@/lib/format";
 
 export function JsonPanel({ result }: { result: ExtractResponse }) {
-  // The last copy: "Copied" for a moment, or why it failed (until the next try).
+  // "Copied" for a moment, or why the copy failed (until the next try).
   const [copy, setCopy] = useState<{ ok: boolean; note: string } | null>(null);
   useEffect(() => {
     if (!copy?.ok) return;
@@ -19,8 +19,8 @@ export function JsonPanel({ result }: { result: ExtractResponse }) {
     const a = document.createElement("a");
     a.href = url;
     a.download = name;
-    // On the page while clicked (some browsers ignore a detached link), and the URL revoked
-    // only after this task: revoked at once, the download can find it gone before it starts.
+    // Attached while clicked (some browsers ignore a detached link); revoked after this task, since
+    // revoking at once can remove the URL before the download starts.
     a.hidden = true;
     document.body.append(a);
     a.click();

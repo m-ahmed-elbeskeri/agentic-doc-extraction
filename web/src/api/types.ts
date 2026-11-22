@@ -1,8 +1,5 @@
-/** The API's JSON, typed by hand, in the server's own words (snake_case, as it sends them). They
- *  mirror the server's response models (src/agentic_extractor/server/models.py, which
- *  /api/openapi.json describes) and the routes that fill them (server/routes/, with jobs.py for
- *  JobStatus); change both sides together. contract/ checks them against the server's recorded
- *  responses (tests/integration/test_api_contract.py). */
+/** Hand-typed API JSON (snake_case) mirroring server/models.py and server/routes/; change both sides
+ *  together. contract/ checks them against recorded responses (tests/integration/test_api_contract.py). */
 export type Strategy = "auto" | "rules" | "vlm" | "hybrid";
 export type Severity = "error" | "warning" | "info";
 export type FieldStatus = "correct" | "wrong" | "missing" | "unexpected";
@@ -22,14 +19,12 @@ export interface Tunable {
 
 export type TunableValues = Record<string, string | number | boolean | null>;
 
-/** One agent in a profile's plan: its name as the run's messages give it, and what it does. */
 export interface PlanStep {
   name: string;
   role: string;
 }
 
-/** What a profile runs (GET /api/meta): the agents in order, the review that runs only when a
- *  field needs it, what runs again after a review, and the last step. */
+/** Agents in order; `review` runs only when a field needs it, `recheck` after a review. */
 export interface ProfilePlan {
   steps: PlanStep[];
   review: PlanStep[];
@@ -50,8 +45,7 @@ export interface ProfileInfo {
   plan: ProfilePlan;
 }
 
-/** Where the server finds things now (the Settings page can move them): relative to the project
- *  root when that is the server's working directory, else absolute. */
+/** Relative to the project root when that is the server's cwd, else absolute. */
 export interface Folders {
   configs_dir: string; // the config profiles; AGX_CONFIG names a file in it
   suite_dir: string; // the datasets (suite files), beside the default one
@@ -126,8 +120,7 @@ export interface Report {
     fields_extracted: number;
     issues: Record<Severity, number>;
     needs_human_review: boolean; // a blocking issue is left (advisory ones do not count)
-    // Issues a person should see, split by whether they stop the document (runs saved before
-    // the split lack both).
+    // Runs saved before the blocking/advisory split lack both.
     blocking_issues?: number;
     advisory_issues?: number;
     elapsed_s: number;
@@ -143,8 +136,7 @@ export interface Report {
   metrics: RunMetrics;
   trace: TraceLink;
   unread: Unread[];
-  /** The settings the run used, resolved (profile, pipeline, OCR, vision, model): kept with the
-   *  report for whoever reads it; the app shows the run's config from RunConfig instead. */
+  /** Resolved settings, kept for report readers; the app shows RunConfig instead. */
   config: Record<string, unknown>;
 }
 
@@ -192,7 +184,6 @@ export interface ReviewQuality {
   auto_accept_accuracy: number;
 }
 
-/** A run's settings: its profile, pipeline and model, and the dataset it was scored on. */
 export interface RunConfig {
   file?: string | null;
   name?: string;
@@ -260,8 +251,7 @@ export interface ExtractResponse {
   config: RunConfig; // an extraction's (it names no dataset)
 }
 
-/** A gate's limits for a case: the minimum F1 and critical-field accuracy, whether the output
- *  must be schema-valid, and the most silent errors allowed (null: no limit). */
+/** `max_silent_errors` null: no limit. */
 export interface CaseThresholds {
   min_f1: number;
   min_critical_accuracy: number;
@@ -275,8 +265,7 @@ export interface EvalCase {
   strategy: Strategy;
   passed: boolean; // held to a gate and met it: false too when it had no gate (gate: null)
   gate?: string | null; // the gate the case was held to; null: it had none for this run (no gate)
-  /** The limits the case was judged by, as the run recorded them; null when it was not gated.
-   *  Older runs lack them: their `passed` and `failures` are all there is. */
+  /** null when not gated; older runs lack it, leaving only `passed` and `failures`. */
   thresholds?: CaseThresholds | null;
   failures: string[]; // why it failed its gate, in the server's words
   regressions: string[];
@@ -292,7 +281,7 @@ export interface EvalCase {
   trace?: TraceLink;
 }
 
-/** A saved run (GET /api/eval/runs/{name}, and an evaluation job's result). */
+/** GET /api/eval/runs/{name}, and an evaluation job's result. */
 export interface EvalResult {
   name: string;
   dataset_name: string;
@@ -303,7 +292,6 @@ export interface EvalResult {
   cases: EvalCase[];
 }
 
-/** A run in the list (GET /api/eval/runs). */
 export interface RunSummary {
   name: string;
   baseline: boolean; // a CI baseline (evals/baselines/), not a run made by the app or the CLI
@@ -364,11 +352,10 @@ export interface DatasetCase {
   pages: number;
   fields: number;
   sections: string[];
-  /** Each gate's limits for the case, by its name (a strategy, or a profile's `gate`). */
+  /** By gate name (a strategy, or a profile's `gate`). */
   thresholds: Record<string, Omit<CaseThresholds, "max_silent_errors"> & { max_silent_errors?: number | null }>;
 }
 
-/** One eval suite file the app can evaluate against (GET /api/datasets). */
 export interface DatasetInfo {
   file: string;
   name: string;
@@ -381,7 +368,6 @@ export interface DatasetInfo {
   modified: string;
 }
 
-/** A labelled case from any dataset, to build datasets from (GET /api/datasets/cases). */
 export interface PoolCase {
   id: string;
   description: string;
@@ -392,8 +378,7 @@ export interface PoolCase {
   datasets: string[];
 }
 
-/** A setting to set (a value) or clear (null), for this server session or also in its env file
- *  (PUT /api/env/{name}). */
+/** `value` null clears; `persist` also writes the env file. */
 export interface EnvEdit {
   value: string | null;
   persist: boolean;
@@ -423,13 +408,11 @@ export interface DatasetDetail {
   annotations: Record<string, { page?: number | string; value?: unknown; evidence?: string }>;
 }
 
-/** What DELETE /api/datasets/{file} answers: the suite file removed. */
 export interface DatasetDeleted {
   deleted: string;
 }
 
-/** A Playground run to keep as a new labelled case (POST /api/dataset, DatasetBody in
- *  server/schemas.py): the run's document is saved as the case's golden label. */
+/** DatasetBody in server/schemas.py; `document` becomes the case's golden label. */
 export interface NewCase {
   document: Record<string, unknown>;
   dataset_file?: string | null; // the dataset file to add it to; none: the default
@@ -438,28 +421,25 @@ export interface NewCase {
   run_id: string;
 }
 
-/** What POST /api/dataset wrote: the case, its golden file (relative to the dataset's folder),
- *  the PDF's name in the data folder, and the dataset file it was added to. */
+/** `golden` is relative to the dataset's folder; `input` is the PDF's name in the data folder. */
 export interface NewCaseResult {
   case_id: string;
   golden: string;
   input: string;
-  dataset_file: string; // the dataset file it was added to
+  dataset_file: string;
 }
 
-/** A run's kept extraction report for one case, with page sizes for the viewer. */
 export interface RunCase {
   input: string;
   report: Report;
   pages: PageInfo[];
 }
 
-/** Where a job is on the server's queue; the last three are how it ended. */
+/** The last three are final. */
 export type JobState = "queued" | "running" | "done" | "failed" | "cancelled";
 
-/** A job on the server's queue (server/jobs.py), an extraction or an evaluation: what POST
- *  /api/jobs and POST /api/eval answer (202, with `status_url`), GET /api/jobs/{id} polls (with
- *  `result` once done: an ExtractResponse or an EvalResult) and DELETE /api/jobs/{id} cancels. */
+/** A queued extraction or evaluation (server/jobs.py): POST /api/jobs and /api/eval answer it (202);
+ *  GET /api/jobs/{id} polls it, with `result` once done. */
 export interface JobStatus<R = unknown> {
   id: string;
   status: JobState;

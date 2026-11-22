@@ -6,6 +6,7 @@ import io
 import re
 import threading
 from collections.abc import Sequence
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +80,20 @@ class Suite(BaseModel):
             case.input = (base / case.input).resolve()
             case.golden = (base / case.golden).resolve()
         return suite
+
+    @classmethod
+    def cached(cls, path: str | Path) -> Suite:
+        """:meth:`load`, parsed once per version of the file (its modification time and size):
+        the server lists every dataset on many requests. The suite is shared: read it, do not
+        change it."""
+        path = Path(path)
+        stat = path.stat()
+        return _cached_suite(str(path.resolve()), stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=64)
+def _cached_suite(path: str, mtime_ns: int, size: int) -> Suite:
+    return Suite.load(path)
 
 
 # ---------------------------------------------------------------------------------------------

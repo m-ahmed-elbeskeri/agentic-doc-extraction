@@ -1,10 +1,9 @@
-/** The top of a run page, the same on every tab: the way back, the run's title and whether it
- *  passes its gates. Why, and how it was run, open the Summary tab (RunVerdict). */
+/** The top of a run page on every tab: back link, title and gate verdict (RunVerdict explains it). */
 import type { EvalResult } from "@/api/types";
 import { PageTitle } from "@/components/PageTitle";
 import { Tag } from "@/components/Tag";
-import { plural, runTitle } from "@/lib/format";
-import { strategyLabel } from "@/lib/labels";
+import { plural } from "@/lib/format";
+import { runTitle, strategyLabel } from "@/lib/labels";
 import { href } from "@/lib/routes";
 import { verdictOf, verdictTone } from "@/lib/verdict";
 

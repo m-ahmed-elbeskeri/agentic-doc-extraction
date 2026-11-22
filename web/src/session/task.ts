@@ -1,11 +1,10 @@
 import { useSyncExternalStore } from "react";
 
-import { ApiError } from "../api/http";
-import { lostJob, wasCancelled } from "../api/pollJob";
-import { messageOf } from "../lib/format";
+import { ApiError } from "@/api/http";
+import { lostJob, wasCancelled } from "@/api/pollJob";
+import { messageOf } from "@/lib/errors";
 
-/** A task's state. `result` and `resultId` survive later runs; the rest describes the current
- *  or last run. */
+/** `result` and `resultId` survive later runs; the rest describes the current or last run. */
 export interface TaskState<A, P, R = unknown> {
   running: boolean;
   since: number | null; // Date.now() when it started, while it runs
@@ -19,19 +18,15 @@ export interface TaskState<A, P, R = unknown> {
   resultId: string | null; // the id the work gave the run that made it (its job)
 }
 
-/** The hooks a task gives its work function. */
 export interface TaskIO<P> {
   signal: AbortSignal;
   progress: (p: P) => void;
-  /** Registers the server-side cancel (DELETE the job). A Cancel pressed earlier fires it as soon
-   *  as it is registered. */
+  /** Registers the server-side cancel; a Cancel pressed earlier fires it at once. */
   cancelWith: (request: () => Promise<unknown>) => void;
   /** A job id to follow instead of starting a new job (resume after a reload). */
   resume: string | null;
-  /** The run's job id, stored as `resultId` with its result. */
   identify: (id: string) => void;
-  /** The run's real start (epoch ms) as the server reports it, so a resumed job's elapsed time
-   *  counts from its queueing, not from the resume. */
+  /** Server-reported start (epoch ms), so a resumed job's elapsed time counts from queueing. */
   startedAt: (when: number) => void;
 }
 
@@ -42,18 +37,14 @@ export interface Task<A, P, R> {
   onDone: (listener: (result: R, args: A) => void) => () => void;
   /** No-op while a run is current (running or stopping): at most one job per task on the server. */
   start: (args: A) => void;
-  /** Like start, following existing job `id`. */
   resume: (args: A, id: string) => void;
-  /** Asks the server to stop the job. The task stays running (`stopping`) until the job ends,
-   *  cancelled or, if it won the race, with its result. */
+  /** Stays running (`stopping`) until the job ends: cancelled or, if it won the race, with its result. */
   cancel: () => void;
   /** Stops following without cancelling on the server (app teardown). Late answers are dropped. */
   abandon: () => void;
-  /** Cancel the job the last run lost track of. */
   cancelLost: () => void;
 }
 
-/** A task with nothing running (its last result is kept apart). */
 const IDLE = {
   running: false,
   since: null,
@@ -68,7 +59,6 @@ const IDLE = {
 /** 409 on cancel: the job already ended, and its own outcome is about to arrive. */
 const alreadyFinished = (e: unknown) => e instanceof ApiError && e.status === 409;
 
-/** An external store for one long-running task (App holds it, pages read it with `useTask`). */
 export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>): Task<A, P, R> {
   let state: TaskState<A, P, R> = { ...IDLE, result: null, resultId: null };
   let current: Run | null = null;
@@ -119,8 +109,7 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
       });
       if (current !== thisRun) return; // abandoned meanwhile
       set({ result, resultId: thisRun.id });
-      // Result before listeners, so none sees an idle task without it. A throwing listener
-      // becomes the task's error without stopping the others.
+      // Result first, so no listener sees an idle task without it; a throwing listener becomes the error.
       for (const finish of finishers) {
         try {
           finish(result, args);
@@ -194,7 +183,6 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
   };
 }
 
-/** A task's state, re-rendering the caller as it changes. */
 export function useTask<A, P, R>(task: Task<A, P, R>): TaskState<A, P, R> {
   return useSyncExternalStore(task.subscribe, task.getState);
 }

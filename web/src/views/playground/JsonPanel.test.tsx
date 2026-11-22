@@ -9,9 +9,12 @@ const result = makeExtract({ filename: "a.pdf", document: { name: "Ann" } });
 const withClipboard = (clipboard: unknown) =>
   Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
 
+// jsdom has no object URLs: the download test sets them, and they are put back after each test.
+const objectUrls = { createObjectURL: URL.createObjectURL.bind(URL), revokeObjectURL: URL.revokeObjectURL.bind(URL) };
 afterEach(() => {
   withClipboard(undefined);
   vi.useRealTimers();
+  Object.assign(URL, objectUrls);
 });
 
 describe("JsonPanel", () => {

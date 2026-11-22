@@ -125,7 +125,9 @@ def eval_run_case(name: str, case_id: str, ctx: Ctx) -> dict[str, Any]:
         )
     report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     # The case's PDF through the run's own dataset (where the case says it is), else by name.
-    results = json.loads((run_dir / "eval_results.json").read_text(encoding="utf-8"))
+    # A run still going has case reports but no results file yet.
+    results_file = run_dir / "eval_results.json"
+    results = json.loads(results_file.read_text(encoding="utf-8")) if results_file.exists() else {}
     dataset_file = (results.get("config") or {}).get("dataset_file")
     pdf = (ctx.case_pdf(dataset_file, case_id) if dataset_file else None) or ctx.data_file(
         report["source"]

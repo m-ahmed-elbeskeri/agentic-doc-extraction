@@ -1,12 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { api, ApiError } from "../api/client";
-import { JOB_LOST } from "../api/pollJob";
-import type { JobStatus } from "../api/types";
-import { makeExtract, makeJob } from "../test/fixtures";
+import { api, ApiError } from "@/api/client";
+import { JOB_LOST } from "@/api/pollJob";
+import type { JobStatus } from "@/api/types";
+import { makeExtract, makeJob } from "@/test/fixtures";
+
 import { createJobs } from "./jobs";
 
-beforeEach(() => sessionStorage.clear());
 const kept = () =>
   (JSON.parse(sessionStorage.getItem("agx.jobs") ?? "{}") as { value?: Record<string, { id: string }> }).value ?? {};
 /** What an earlier page kept for a reload, as it keeps it. */

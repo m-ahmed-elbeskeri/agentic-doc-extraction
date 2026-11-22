@@ -1,7 +1,7 @@
-/** What a view shows while it waits or has nothing: spinner, empty state, skeletons. */
 import type { ReactNode } from "react";
 
-import { cx } from "../lib/format";
+import { cx } from "@/lib/format";
+
 import { Alert } from "./Alert";
 import styles from "./feedback.module.css";
 import { PageTitle } from "./PageTitle";
@@ -21,7 +21,6 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   );
 }
 
-/** Loading placeholder: `rows` grey bars, the last one short. */
 export function Skeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div aria-busy="true">
@@ -32,8 +31,7 @@ export function Skeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-/** A page whose data is not in yet: the way back (`crumb`), then why it could not be loaded, or
- *  a skeleton under the page's `title` while it loads. */
+/** A page whose data is not in: `crumb`, then the error, or a skeleton under `title` while loading. */
 export function PageLoading({
   crumb,
   title,

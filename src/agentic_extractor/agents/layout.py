@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from agentic_extractor.agents.base import Agent
-from agentic_extractor.core.records import IssueCode, Severity
+from agentic_extractor.core.records import IssueCode, Page, Severity
 from agentic_extractor.core.state import DocumentState
 
 
@@ -37,7 +37,7 @@ class LayoutAgent(Agent):
                     break
 
             spans: list[tuple[str, float, float]] = []
-            prev_key = self._carried_over(page.number, state)
+            prev_key = self._carried_over(page, state)
             prev_y = 0.0
             for y, key in cuts:
                 if prev_key is not None and y > prev_y:
@@ -67,9 +67,18 @@ class LayoutAgent(Agent):
         )
 
     @staticmethod
-    def _carried_over(page_number: int, state: DocumentState) -> str | None:
-        """Section continuing from the previous page (until this page starts a new one)."""
-        if page_number == 1:
+    def _carried_over(page: Page, state: DocumentState) -> str | None:
+        """The section continuing onto ``page`` from the last page that had one, until the
+        page starts a new one; None for a page that is not the form's (an attachment: a TRS
+        letter, a passport copy), whose text belongs to no section."""
+        template = state.template
+        if page.number not in state.form_pages:
             return None
-        prev = state.pages[page_number - 2].section_spans
-        return prev[-1][0] if prev else None
+        if template.footer is None:  # every page counts as the form's: ask for its labels
+            labels = template.label_vocabulary()
+            if not any(m.matches(ln.squashed) for ln in page.lines for m in labels):
+                return None
+        for prev in reversed(state.pages[: page.number - 1]):
+            if prev.section_spans:
+                return prev.section_spans[-1][0]
+        return None

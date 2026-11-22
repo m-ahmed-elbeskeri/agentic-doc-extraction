@@ -34,8 +34,7 @@ interface Props {
   selected?: AgentId | null;
 }
 
-/** The agent pipeline drawn for a strategy: its plan, a run in progress, or what a run did (the
- *  agents it visited and their timings). Selecting an agent shows its role and messages. */
+/** The pipeline for a strategy: its plan, a run in progress, or a finished run's path and timings. */
 export function PipelineDiagram({ strategy, plan, trace, timings, running, runKey, onSelect, selected }: Props) {
   const [hover, setHover] = useState<AgentId | null>(null);
   // The arrowhead's id, unique to this diagram: a fixed one would clash with another SVG's.
@@ -49,11 +48,9 @@ export function PipelineDiagram({ strategy, plan, trace, timings, running, runKe
   const info = hover ?? selected ?? null;
   const maxTime = Math.max(0.001, ...Object.values(timings ?? {}));
   const messages = info ? (trace ?? []).filter((m) => m.sender === info) : [];
-  // Cropped single-path views leave out what they skip.
   const single = strategy === "rules" || strategy === "vlm";
   const drawn = (Object.keys(AGENTS) as AgentId[]).filter((id) => !(single && nodeState(id, shape) === "skipped"));
-  // The agents are one Tab stop, on the one last focused, else the selected one, else the first:
-  // the arrow keys move along, left to right as AGENTS lists them.
+  // One Tab stop (last focused, else selected, else first agent); arrow keys move in AGENTS order.
   const [cursor, setCursor] = useState<AgentId | null>(null);
   const tabStop = [cursor, selected].find((id) => id && drawn.includes(id)) ?? drawn[0];
   const nodeKeys = rovingKeys("[data-agent]", { group: "svg", onMove: (node) => node.focus() });
@@ -132,8 +129,7 @@ export function PipelineDiagram({ strategy, plan, trace, timings, running, runKe
               role="button"
               tabIndex={id === tabStop ? 0 : -1}
               aria-pressed={selected === id}
-              // Its name is the text it shows (title, what it does in short, its time); what it
-              // does in full is its description, so the two never disagree (WCAG 2.5.3).
+              // Name is the visible text, the full role the description, so they never disagree (WCAG 2.5.3).
               aria-describedby={`${arrow}-about-${id}`}
             >
               <desc id={`${arrow}-about-${id}`}>{n.about ?? drawnPlan.roles.get(id) ?? n.sub}</desc>
@@ -146,7 +142,7 @@ export function PipelineDiagram({ strategy, plan, trace, timings, running, runKe
               </text>
               {t !== undefined && state === "done" && (
                 <>
-                  {/* Share of the slowest agent's time: the expensive stage stands out at a glance. */}
+                  {/* Share of the slowest agent's time, so the expensive stage stands out. */}
                   <rect
                     className={styles["node-timebar"]}
                     x={1}

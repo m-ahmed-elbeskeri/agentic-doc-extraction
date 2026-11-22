@@ -1,6 +1,6 @@
-/** The pipeline picker's rules, pure so they are tested without rendering: how profiles are
- *  grouped and ordered, which settings show, and when a setting counts as changed. */
-import type { Meta, ProfileInfo, Strategy, Tunable, TunableValues } from "../api/types";
+/** The pipeline picker's rules, pure so they are tested without rendering. */
+import type { Meta, ProfileInfo, Strategy, Tunable, TunableValues } from "@/api/types";
+
 import { STRATEGY_ORDER, strategyGroup } from "./labels";
 
 /** Recommended profiles first (in the server's order), then by name. */
@@ -11,9 +11,7 @@ export const profileOrder =
     return rank(a) - rank(b) || a.name.localeCompare(b.name);
   };
 
-/** The picker's option groups: one per strategy for the profiles that can run now, then those
- *  that need an API key. Tracing profiles are left out: any pipeline can send traces (its "Send
- *  traces to" setting). Empty groups are dropped. */
+/** A group per strategy, then "Needs an API key"; no empty groups. Tracing profiles omitted: any pipeline can trace. */
 export function profileGroups(meta: Meta): { label: string; profiles: ProfileInfo[] }[] {
   const usable = meta.profiles.filter((p) => !p.tracing);
   const sort = profileOrder(meta.profile_order);
@@ -28,13 +26,11 @@ export function profileGroups(meta: Meta): { label: string; profiles: ProfileInf
     .filter((g) => g.profiles.length > 0);
 }
 
-/** The settings offered for a profile: an offline one makes no model calls, so it hides the
- *  settings the server marks as model-only. */
+/** Offline profiles make no model calls, so they hide model-only settings. */
 export const shownTunables = (tunables: Tunable[], strategy?: Strategy): Tunable[] =>
   tunables.filter((t) => strategy !== "rules" || !t.model_only);
 
-/** The overrides after setting `key` to `value`. A value equal to the profile's, or an empty one,
- *  removes the override: the profile's value applies again. */
+/** A value equal to the profile's, or empty, removes the override. */
 export function withOverride(
   overrides: TunableValues,
   base: TunableValues,
@@ -47,6 +43,6 @@ export function withOverride(
   return next;
 }
 
-/** The models the profiles use: suggestions for the model setting. */
+/** Models the profiles use, as suggestions for the model setting. */
 export const knownModels = (profiles: ProfileInfo[]): string[] =>
   [...new Set(profiles.map((p) => p.model).filter(Boolean))] as string[];

@@ -1,5 +1,4 @@
-/** Where `value` differs from `expected`: the common prefix and suffix (ignoring case) are kept
- *  plain and the middle is the change. Null when there is nothing to highlight. */
+/** Common prefix and suffix (case-insensitive) stay plain and the middle is the change; null if nothing to mark. */
 export function diffParts(value: string, expected: string): { before: string; changed: string; after: string } | null {
   if (!value || !expected || value === expected) return null;
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

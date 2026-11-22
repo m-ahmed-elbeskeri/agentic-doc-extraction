@@ -14,8 +14,6 @@ afterEach(() => {
 
 beforeEach(() => {
   history.replaceState(null, "", "/#/runs");
-  localStorage.clear();
-  sessionStorage.clear();
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.spyOn(api, "runs").mockResolvedValue([makeRunSummary({ name: "r1", config: { label: "First run" } })]);
   vi.spyOn(api, "datasets").mockResolvedValue([]);

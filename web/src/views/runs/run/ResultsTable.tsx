@@ -1,5 +1,4 @@
-/** Every metric, case by case, with a totals row and changes against B. The columns are
- *  CASE_METRICS (./caseColumns.ts); this file only lays them out. */
+/** Every metric, case by case, with totals and changes against B; columns come from CASE_METRICS. */
 import type { CaseThresholds, EvalResult } from "@/api/types";
 import { NA, TraceLinkView } from "@/components/RunMarks";
 import { PassTag, Tag, VerdictTag } from "@/components/Tag";
@@ -16,7 +15,6 @@ import { CASE_METRICS } from "./caseColumns";
 import { DeltaOnly, MetricChange } from "./Delta";
 import styles from "./ResultsTable.module.css";
 
-/** One row's metric cells; `before` is B's figures for the same row, when comparing. */
 function MetricCells({ now, before, gate }: { now: Totals; before?: Totals; gate?: CaseThresholds | null }) {
   return CASE_METRICS.map((m) => {
     const value = m.value(now);
@@ -37,8 +35,7 @@ export function ResultsTable({
 }: {
   run: EvalResult;
   compare: EvalResult | null;
-  /** Where a case's document is shown with the run's boxes on it: its name links there, and a
-   *  double click anywhere on its row goes there too. */
+  /** Where a case's document is shown with the run's boxes: its name links there, as does a row double-click. */
   caseLink?: (caseId: string) => string;
 }) {
   const traces = run.cases.some((c) => c.trace?.url);
@@ -77,7 +74,6 @@ export function ResultsTable({
             )}
             {run.cases.map((c) => {
               const p = compare?.cases.find((x) => x.id === c.id);
-              // The limits the run recorded for the case (none: not gated, or an older run).
               const gate = thresholdsOf(c);
               const words = gate && gateWords(gate);
               return (

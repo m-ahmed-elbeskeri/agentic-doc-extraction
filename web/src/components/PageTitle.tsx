@@ -1,22 +1,16 @@
-/** A page's h1, which takes keyboard and screen-reader focus when its page has just opened, as a
- *  page load would put it: the first title rendered for a new page takes it. A title that goes while
- *  it has focus (a loading page's, replaced by the loaded page's) hands it to the next one, so it
- *  never falls back to the document body. It also names the browser tab after the page. */
+/** A page's h1: takes focus when its page opens, as a page load would, and if it unmounts while
+ *  focused hands focus to the next title, never to the body. Also names the browser tab. */
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
-import { cx } from "../lib/format";
+import { cx } from "@/lib/format";
 
-/** The app's name, after the page's in the browser tab (index.html has it alone). */
 export const APP_NAME = "Agentic Extractor";
 
-/** App's side: `claim` says whether this title is the first rendered for a newly opened page (and
- *  takes the focus for it); `pass` hands it to the next title. */
+/** `claim`: is this the first title of a newly opened page (it takes focus); `pass`: hand it on. */
 export const TitleFocus = createContext<{ claim: () => boolean; pass: () => void } | null>(null);
 
-/** App's side of TitleFocus, for the page shown (`page`: its view and argument, not its params):
- *  the first title rendered for a new page takes focus; the page first loaded keeps focus where
- *  the browser put it. */
+/** App's side of TitleFocus; `page` is the view and argument. The first page keeps the browser's focus. */
 export function useTitleFocus(page: string) {
   const focusedFor = useRef<string | null>(page);
   return useMemo(
@@ -42,11 +36,10 @@ export function PageTitle({ children, className }: { children: ReactNode; classN
     if (!focus || !el) return;
     if (focus.claim()) el.focus({ preventScroll: true });
     return () => {
-      // Gone while focused (the loading title, as the page arrives): the next title takes it.
+      // Unmounted while focused (the loading title): the next title takes focus.
       if (document.activeElement === el) focus.pass();
     };
   }, [focus]);
-  // The tab says which page (and which run or dataset) it shows, for tabs, history and bookmarks.
   useEffect(() => {
     const text = self.current?.textContent?.trim();
     document.title = text ? `${text} · ${APP_NAME}` : APP_NAME;

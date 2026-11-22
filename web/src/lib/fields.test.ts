@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { Field, Issue } from "../api/types";
-import { makeField, makeFieldResult, makeReport } from "../test/fixtures";
+import type { Field, Issue } from "@/api/types";
+import { makeField, makeFieldResult, makeReport } from "@/test/fixtures";
+
 import { bySection, bySeverity, flaggedPaths, quarantinedPaths, withGaps } from "./fields";
 import { makeLabels } from "./labels";
 

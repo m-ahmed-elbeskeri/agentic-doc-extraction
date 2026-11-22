@@ -28,7 +28,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import os
 import time
 from typing import Any
 
@@ -43,9 +42,9 @@ SECURE_VAR = "AGX_COOKIE_SECURE"
 router = APIRouter(prefix="/api/session")
 
 
-def expected_token() -> str:
+def expected_token(request: Request) -> str:
     """The configured token; "" when none is (then nothing is checked)."""
-    return os.environ.get(TOKEN_VAR, "")
+    return request.app.state.context.env.get(TOKEN_VAR) or ""
 
 
 def session_value(token: str, issued: int) -> str:
@@ -69,7 +68,7 @@ def _max_age_s(request: Request) -> float:
 
 def require_token(request: Request) -> None:
     """Refuse an API request without the token (bearer or session cookie), when one is set."""
-    expected = expected_token()
+    expected = expected_token(request)
     if not expected:
         return
     cookie = request.cookies.get(COOKIE)
@@ -79,7 +78,7 @@ def require_token(request: Request) -> None:
 
 
 def _secure(request: Request) -> bool:
-    forced = os.environ.get(SECURE_VAR)
+    forced = request.app.state.context.env.get(SECURE_VAR)
     return forced == "1" if forced in {"0", "1"} else request.url.scheme == "https"
 
 
@@ -102,7 +101,7 @@ REQUIRE_TOKEN = [Depends(require_token)]
 @router.post("", response_model=Session)
 def start_session(request: Request, response: Response) -> dict[str, Any]:
     """Set the session cookie, given the bearer token (nothing to do when none is set)."""
-    expected = expected_token()
+    expected = expected_token(request)
     if not expected:
         return {"token_required": False}
     check_bearer(request, expected)
@@ -119,7 +118,7 @@ def start_session(request: Request, response: Response) -> dict[str, Any]:
 
 
 @router.delete("", response_model=Session)
-def end_session(response: Response) -> dict[str, Any]:
+def end_session(request: Request, response: Response) -> dict[str, Any]:
     """Clear the session cookie (open: ending a session needs no token)."""
     response.delete_cookie(COOKIE, path="/api", httponly=True, samesite="strict")
-    return {"token_required": bool(expected_token())}
+    return {"token_required": bool(expected_token(request))}

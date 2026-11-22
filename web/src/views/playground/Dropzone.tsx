@@ -1,4 +1,3 @@
-/** The Playground's drop target for a PDF. */
 import { useId, useRef, useState } from "react";
 
 import { activate } from "@/lib/a11y";
@@ -6,7 +5,6 @@ import { cx } from "@/lib/format";
 
 import styles from "./Dropzone.module.css";
 
-/** Whether a file is a PDF, by its type or, when the system gives none, its name. */
 export const isPdf = (f: File): boolean => f.type === "application/pdf" || (!f.type && /\.pdf$/i.test(f.name));
 
 export function Dropzone({ onFile, file }: { onFile: (f: File) => void; file: File | null }) {
@@ -22,8 +20,7 @@ export function Dropzone({ onFile, file }: { onFile: (f: File) => void; file: Fi
     setRejected(null);
     onFile(f);
   };
-  // The refusal is announced beside the zone, not inside it: a role=button's content is its
-  // name, and an alert there would be read as part of the button.
+  // The refusal sits beside the zone: inside a role=button it would be read as part of its name.
   return (
     <>
       <div
@@ -54,7 +51,10 @@ export function Dropzone({ onFile, file }: { onFile: (f: File) => void; file: Fi
           hidden
           // open() clicks this input, and that click would bubble back to the zone and open it again.
           onClick={(e) => e.stopPropagation()}
-          onChange={(e) => take(e.target.files?.[0])}
+          onChange={(e) => {
+            take(e.target.files?.[0]);
+            e.target.value = ""; // so picking the same file again is a change too
+          }}
         />
         {file ? (
           <>

@@ -1,4 +1,4 @@
-import type { JobStatus } from "../api/types";
+import type { JobStatus } from "@/api/types";
 
 /** A whole number of seconds as a run counts them: "40s", "2m 05s", "1h 02m". */
 export function duration(seconds: number): string {
@@ -9,9 +9,8 @@ export function duration(seconds: number): string {
   return `${Math.floor(s / 3600)}h ${pad(Math.floor(s / 60) % 60)}m`;
 }
 
-/** A run button's words while its job runs: its place in the queue while it waits ("Queued, 2
- *  ahead, 5s"), else `doing` ("Extracting, 2m 05s"), timed from the start. */
-export function queueLabel(job: JobStatus | null, elapsed: number, doing: string): string {
-  if (job?.status === "queued") return `Queued${job.position ? `, ${job.position} ahead` : ""}, ${duration(elapsed)}`;
-  return `${doing}, ${duration(elapsed)}`;
+/** "Queued, 2 ahead" while waiting, else `doing`. The time goes beside the button so its label stays stable. */
+export function queueLabel(job: JobStatus | null, doing: string): string {
+  if (job?.status === "queued") return `Queued${job.position ? `, ${job.position} ahead` : ""}`;
+  return doing;
 }

@@ -1,8 +1,6 @@
-/** Comparing two runs: what differs between their setups, for the compare bar. */
 import type { EvalResult } from "@/api/types";
 
-/** Settings that differ between two runs, for the comparison line. An override is named by its
- *  last part ("escalate below"), or by its full key when two overrides share that last part. */
+/** Settings that differ between two runs; an override is named by its last key part, or in full if two share it. */
 export function configDiff(a: EvalResult, b: EvalResult): [string, string, string][] {
   const overrideKeys = [...new Set([a, b].flatMap((r) => Object.keys(r.config?.overrides ?? {})))];
   const lastPart = (key: string) => key.split(".").pop() ?? key;

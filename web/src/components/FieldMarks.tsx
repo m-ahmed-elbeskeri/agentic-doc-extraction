@@ -1,7 +1,7 @@
-/** How a field's result reads: its confidence, its status against ground truth, what differs. */
-import type { FieldStatus } from "../api/types";
-import { diffParts } from "../lib/diff";
-import { confidenceBand, cx } from "../lib/format";
+import type { FieldStatus } from "@/api/types";
+import { confidenceBand } from "@/lib/confidence";
+import { diffParts } from "@/lib/diff";
+import { cx } from "@/lib/format";
 
 export function ConfidenceBar({ value }: { value: number }) {
   const band = confidenceBand(value);
@@ -25,8 +25,7 @@ export function DiffValue({ value, expected }: { value: string; expected: string
   );
 }
 
-/** A field's result against ground truth. "correct" is quiet text unless `always` asks for the
- *  pill too (in lists where every row shows one). */
+/** A result against ground truth; "correct" is quiet text unless `always` asks for the pill too. */
 export function StatusPill({ status, always = false }: { status: FieldStatus; always?: boolean }) {
   if (status === "correct" && !always) return <span className="muted small">correct</span>;
   return <span className={cx("status", `status-${status}`)}>{status}</span>;

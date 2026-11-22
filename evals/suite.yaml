@@ -11,7 +11,7 @@
 #   * critical_accuracy = accuracy over the paths matched by `critical_fields`.
 
 name: aj-bell-bare-trust
-description: Hand-labelled golden set for the AJ Bell bare trust application form.
+description: Golden set for the AJ Bell bare trust application form, transcribed by Claude from the pages.
 
 # Fields whose errors are business-critical (identity, money movement, consent).
 # Glob-style patterns over flattened paths; `*` matches within one path segment.

@@ -8,8 +8,9 @@ here is still sent, never silently dropped. Numbers that may be whole or not are
 ``int | float``, so a whole number is never rewritten as ``1.0``.
 
 What is read back from a saved file (a run's results, a case's kept report) is served as it
-was saved, so old runs still load: those parts are ``dict[str, Any]``. A live run's report is
-the typed :class:`~agentic_extractor.core.shapes.RunReport`.
+was saved, so old runs still load: those parts are ``dict[str, Any]``, as are a form's own
+documents (each form has its own schema) and the settings dump. A live run's report is the
+typed :class:`~agentic_extractor.core.shapes.RunReport`.
 """
 
 from __future__ import annotations
@@ -120,18 +121,63 @@ class Profile(TypedDict):
 
 
 @_open
+class ProfileSummary(TypedDict):
+    file: str
+    name: str
+    description: str
+    # The rest only for a profile that loads (one that does not says why in its description).
+    strategy: NotRequired[str]
+    provider: NotRequired[str]
+    model: NotRequired[str | None]
+    tracing: NotRequired[bool]
+    plan: NotRequired[dict[str, list[dict[str, str]]]]
+    ready: NotRequired[bool]
+    values: NotRequired[dict[str, Any]]
+
+
+@_open
+class MetaTracing(TypedDict):
+    enabled: bool
+    endpoint: str | None
+
+
+@_open
+class MetaVlm(TypedDict):
+    provider: str
+    model: str | None
+    credentials: bool
+
+
+@_open
+class TemplateSection(TypedDict):
+    key: str
+    title: str
+
+
+@_open
+class MetaTemplate(TypedDict):
+    id: str
+    name: str
+    sections: list[TemplateSection]
+    groups: dict[str, str]
+    labels: dict[str, str]
+    acronyms: list[str]
+    fields: int
+
+
+@_open
 class Meta(TypedDict):
     version: str
     strategies: list[str]
-    profiles: list[dict[str, Any]]  # a summary of each, or of why it does not load
+    profiles: list[ProfileSummary]  # a summary of each, or of why it does not load
     profile_order: list[str]
     default_profile: str | None  # AGX_CONFIG's file in the configs folder
-    tunables: list[dict[str, Any]]
-    tracing: dict[str, Any]
+    tunables: list[dict[str, Any]]  # each control's own keys (a slider, a menu, a switch)
+    tracing: MetaTracing
     samples: list[str]
     default_sample: str | None
-    vlm: dict[str, Any]
-    template: dict[str, Any]
+    vlm: MetaVlm
+    template: MetaTemplate
     folders: dict[str, str]
 
 

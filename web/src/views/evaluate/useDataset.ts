@@ -21,18 +21,14 @@ export interface DatasetChoice {
   choose: (file: string) => void;
 }
 
-/**
- * The dataset the Evaluate page runs on: `?dataset_file=` in the URL (so Back, Forward and a pasted
- * link change it while the page is shown), else the last one chosen in this browser, else the
- * server's default.
- */
+/** Evaluate's dataset: `?dataset_file=` (so Back, Forward and pasted links change it), else the last
+ *  one chosen in this browser, else the server's default. */
 export function useDataset(): DatasetChoice {
   const loaded = useApi(queries.datasets());
   const list = listOf(loaded);
   const error = loaded.error;
   const [chosen, setChosen] = useState<string | null>(remembered);
   const wanted = useHashParams().get(DATASET_FILE) ?? chosen;
-  // An unknown or removed file falls back to the default.
   const file = list && wanted && list.some((d) => d.file === wanted) ? wanted : defaultDataset(list);
 
   const choose = (next: string) => {

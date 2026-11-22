@@ -189,3 +189,33 @@ def test_a_name_keeps_its_letters_and_repairs_out_loud(
     result = normalize("name", raw, CFG)
     assert result.value == expected and result.ok
     assert bool(result.repairs) is repaired
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown"),
+    [
+        ("McDonald", "McDonald"),
+        ("MacLeod", "MacLeod"),
+        ("mack", "Mack"),
+        ("O'Brien", "O'Brien"),
+        ("van der Berg", "Van der Berg"),
+        ("Pieter van der Berg", "Pieter van der Berg"),
+        ("DA SILVA", "Da Silva"),
+        ("smith-jones", "Smith-Jones"),
+    ],
+)
+def test_names_keep_their_prefixes_and_particles(raw: str, shown: str) -> None:
+    from agentic_extractor.config import NormalizationConfig
+
+    assert normalize("name", raw, NormalizationConfig()).value == shown
+
+
+def test_a_name_whose_case_alone_changed_gets_a_note_not_a_repair() -> None:
+    from agentic_extractor.agents.normalizer import NormalizationAgent
+    from tests.conftest import make_state
+
+    state = make_state({"donor_details.surname": ("DOE", "name")})
+    NormalizationAgent()(state)
+    cand = state.candidates["donor_details.surname"]
+    assert cand.value == "Doe" and cand.repairs == 0
+    assert any("case 'DOE' written as 'Doe'" in n for n in cand.notes)

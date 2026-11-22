@@ -1,11 +1,6 @@
-/**
- * `npm run dev:mock`: the API answered from the server's own recorded responses (src/contract/,
- * which tests/integration/test_api_contract.py writes), so the UI runs without Python. Every run,
- * dataset and case is the recorded one, whatever its name; a job finishes at once with the
- * recorded result; changes (a saved setting, a new dataset) answer as recorded and change
- * nothing, but for an evaluation, whose run is listed under its label. Page images are
- * placeholders. Not for unit tests: those use test/fixtures.ts.
- */
+/** `npm run dev:mock`: the API answered from src/contract/ (recorded by tests/integration/test_api_contract.py),
+ *  so the UI runs without Python. Any name gets the recorded run, dataset or case; jobs finish at once; writes change
+ *  nothing, except that an evaluation's run is listed under its label. Placeholder page images. Not for unit tests. */
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -13,7 +8,6 @@ import type { Plugin } from "vite";
 
 type Json = Record<string, unknown>;
 
-/** A recording, read when the dev server starts. */
 const recorded = <T = Json>(name: string): T =>
   JSON.parse(readFileSync(new URL(`../src/contract/${name}.json`, import.meta.url), "utf8")) as T;
 const caseAdded = recorded("case-added");
@@ -35,8 +29,7 @@ const meta = recorded("meta");
 type Answer = { status?: number; body: unknown; type?: string; cookie?: string };
 type Route = [method: string, path: RegExp, answer: (m: RegExpMatchArray, body: Json) => Answer];
 
-/** The runs evaluated here, by name, with the label each was asked for: listed first, and opened
- *  as the recorded run under that name and label. */
+/** Runs evaluated here (name -> requested label): listed first, opened as the recorded run under that name. */
 const made = new Map<string, string | null>();
 const runNamed = (name: string): Json => {
   const config = evalRun.config as Json;
@@ -64,14 +57,12 @@ const queued = (kind: "eval" | "extract", label?: unknown): Answer => {
   return { status: 202, body: { ...(doneJob(id).body as Json), status: "queued", status_url: `/api/jobs/${id}` } };
 };
 
-/** A page image: a grey sheet with its number, where the server would send the scan. */
 const page = (n: string): Answer => ({
   type: "image/svg+xml",
   body: `<svg xmlns="http://www.w3.org/2000/svg" width="850" height="1100" viewBox="0 0 850 1100"><rect width="850" height="1100" fill="#f4f2ec"/><text x="425" y="550" font-size="48" text-anchor="middle" fill="#9a958a">page ${n} (mock)</text></svg>`,
 });
 
-/** For the browser tests (e2e/*.mock.spec.ts): the token the API wants, as AGX_API_TOKEN would
- *  set it; none by default. `POST /api/__mock/token` sets it ({ token: null } to clear it). */
+/** The API token for e2e/*.mock.spec.ts, as AGX_API_TOKEN sets it (default none); POST /api/__mock/token sets it. */
 let token: string | null = null;
 const authorised = (req: IncomingMessage) =>
   !token ||
@@ -154,7 +145,6 @@ function send(res: ServerResponse, answer: Answer): void {
   res.end(typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body));
 }
 
-/** The Vite plugin: the API's routes, answered in the dev server itself. */
 export function mockApi(): Plugin {
   return {
     name: "agx-mock-api",

@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-import shutil
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from agentic_extractor.server import create_app
 from agentic_extractor.server.auth import COOKIE, session_valid, session_value
+from agentic_extractor.server.env import EnvStore
 
 ROOT = Path(__file__).resolve().parents[2]
 SMALL = "DataExtractionSmallForTest.pdf"
@@ -33,23 +34,22 @@ READS = [
 ]
 
 
-@pytest.fixture
-def project(tmp_path: Path) -> Path:
-    for name in ("configs", "evals"):
-        shutil.copytree(ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("reports"))
-    (tmp_path / "data").mkdir()
-    shutil.copy(ROOT / "data" / SMALL, tmp_path / "data")
-    return tmp_path
+def server_env(client: TestClient) -> EnvStore:
+    """The variables the server reads (taken when it started): what tests change, as the
+    Settings page would, instead of the process environment."""
+    store: EnvStore = client.app.state.context.env  # type: ignore[attr-defined]
+    return store
 
 
 @pytest.fixture
-def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv("AGX__OCR__CACHE_DIR", str(project / ".cache" / "ocr"))
     monkeypatch.setenv("AGX__VLM__CACHE_DIR", "")
     monkeypatch.setenv("AGX_API_TOKEN", TOKEN)
     for name in ("AGX_DATA_DIR", "AGX_SUITE", "AGX_CONFIGS_DIR", "AGX_REPORTS_DIR"):
         monkeypatch.delenv(name, raising=False)
-    return TestClient(create_app(project, job_workers=1))
+    with TestClient(create_app(project, job_workers=1)) as running:
+        yield running
 
 
 def bearer(token: str) -> dict[str, str]:
@@ -124,7 +124,7 @@ def test_a_session_ends_when_the_token_changes(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client.post("/api/session", headers=bearer(TOKEN))
-    monkeypatch.setenv("AGX_API_TOKEN", "a-new-token")
+    server_env(client).set("AGX_API_TOKEN", "a-new-token")
     assert client.get(PAGE).status_code == 401
 
 
@@ -153,10 +153,10 @@ def test_the_cookie_can_be_marked_secure_behind_a_tls_proxy(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The server sees http behind a proxy that ends TLS: AGX_COOKIE_SECURE=1 says it is not."""
-    monkeypatch.setenv("AGX_COOKIE_SECURE", "1")
+    server_env(client).set("AGX_COOKIE_SECURE", "1")
     cookie = client.post("/api/session", headers=bearer(TOKEN)).headers["set-cookie"]
     assert "Secure" in cookie
-    monkeypatch.setenv("AGX_COOKIE_SECURE", "0")
+    server_env(client).set("AGX_COOKIE_SECURE", "0")
     https = TestClient(client.app, base_url="https://testserver")
     cookie = https.post("/api/session", headers=bearer(TOKEN)).headers["set-cookie"]
     assert "Secure" not in cookie
@@ -171,7 +171,7 @@ def test_the_settings_listing_shows_none_of_the_token(client: TestClient) -> Non
 def test_the_token_cannot_be_changed_from_the_app(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("AGX_ENV_EDIT", "1")
+    server_env(client).set("AGX_ENV_EDIT", "1")
     resp = client.put("/api/env/AGX_API_TOKEN", json={"value": "mine"}, headers=bearer(TOKEN))
     assert resp.status_code == 400
 
@@ -181,9 +181,9 @@ def test_everything_is_open_without_a_token(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, unset: str | None
 ) -> None:
     if unset is None:
-        monkeypatch.delenv("AGX_API_TOKEN")
+        server_env(client).set("AGX_API_TOKEN", None)
     else:
-        monkeypatch.setenv("AGX_API_TOKEN", unset)  # as docker compose passes an unset one
+        server_env(client).set("AGX_API_TOKEN", unset)  # as docker compose passes an unset one
     assert client.get(PAGE).status_code == 200
     assert client.get("/api/datasets").status_code == 200
     made = client.post("/api/datasets", json=NEW_DATASET)

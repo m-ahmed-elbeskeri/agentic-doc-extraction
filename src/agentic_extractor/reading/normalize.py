@@ -79,14 +79,32 @@ def strip_edge_punct(text: str) -> str:
     return text.strip(" ,.;:-_/\\|'\"`~")
 
 
-def smart_title(text: str) -> str:
-    """Title-case that respects O'Brien, Smith-Jones and St. prefixes."""
+# Surname particles written in lower case after the first word (Van der Berg, Da Silva).
+PARTICLES = frozenset({"van", "der", "den", "de", "del", "della", "di", "da", "du", "la", "le",
+                       "von", "zu", "ten", "ter", "dos", "das", "y"})  # fmt: skip
+_MC = re.compile(r"^(Mc|Mac)([A-Z])")  # McDonald, MacLeod, as written: Mack stays Mack
+
+
+def smart_title(text: str, *, name: bool = False) -> str:
+    """Title-case that respects O'Brien, Smith-Jones and St. prefixes. For a ``name``, a
+    Mc/Mac prefix written with its capital stays (McDonald), and a particle after the first
+    word is lower case (van der Berg)."""
 
     def cap(word: str) -> str:
         parts = re.split(r"([\-'’])", word)
         return "".join(p[:1].upper() + p[1:].lower() if p and p[0].isalpha() else p for p in parts)
 
-    return " ".join(cap(w) for w in text.split(" "))
+    def name_word(index: int, word: str) -> str:
+        if index and word.lower() in PARTICLES:
+            return word.lower()
+        if m := _MC.match(word):
+            return m.group(1) + cap(word[len(m.group(1)) :])
+        return cap(word)
+
+    words = text.split(" ")
+    if not name:
+        return " ".join(cap(w) for w in words)
+    return " ".join(name_word(i, w) for i, w in enumerate(words))
 
 
 # --------------------------------------------------------------------------- normalisers
@@ -120,7 +138,7 @@ def norm_name(raw: str, cfg: NormalizationConfig) -> Normalized:
         else:
             repairs.append(f"name: '{ch}' dropped")
     value = collapse("".join(kept))
-    shown = smart_title(value) if cfg.title_case_names else value
+    shown = smart_title(value, name=True) if cfg.title_case_names else value
     return Normalized(shown, ok=bool(value), repairs=repairs)
 
 

@@ -1,9 +1,8 @@
-/** The result's panels: the page viewer beside the tabs (fields, checks, JSON, ground truth),
- *  every one following the same view (page, field picked, tab). */
+/** The page viewer beside the result tabs, all following one PanelView. */
 import type { Dispatch, Ref, SetStateAction } from "react";
 import { useId } from "react";
 
-import { api } from "@/api/client";
+import { urls } from "@/api/client";
 import type { ExtractResponse, Field } from "@/api/types";
 import { PageViewer } from "@/components/PageViewer";
 import { Tabs } from "@/components/Tabs";
@@ -15,7 +14,7 @@ import { IssueList } from "./IssueList";
 import { JsonPanel } from "./JsonPanel";
 import type { Context, PanelView } from "./panelState";
 import { TAB_LABEL, TABS } from "./panelState";
-import shared from "./playground.module.css";
+import pageStyles from "./playground.module.css";
 import styles from "./ResultPanels.module.css";
 import { SaveCase } from "./SaveCase";
 
@@ -42,14 +41,18 @@ export function ResultPanels({
   const { page, tab } = view;
   const setPage = (n: number) => setView((v) => ({ ...v, page: n, openNote: null }));
   return (
-    <section className={cx(shared["split"], previous && shared["is-previous"])} ref={sectionRef} aria-label="Result">
+    <section
+      className={cx(pageStyles["split"], previous && pageStyles["is-previous"])}
+      ref={sectionRef}
+      aria-label="Result"
+    >
       <div className={cx(styles["viewer-card"], "card")}>
         <PageViewer
           pages={result.pages}
           page={page}
           onPage={setPage}
           note={view.openNote}
-          src={(n) => api.runPage(result.run_id, n)}
+          src={(n) => urls.runPage(result.run_id, n)}
           fields={fieldsWithGaps}
           selected={view.selected}
           onSelect={select}

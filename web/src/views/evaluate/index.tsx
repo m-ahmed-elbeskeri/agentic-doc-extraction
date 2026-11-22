@@ -1,4 +1,3 @@
-/** The Evaluate page: a dataset, a pipeline and its settings, and the run over every case. */
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { queries } from "@/api/queries";
@@ -25,18 +24,16 @@ import { lastRunLike, scaledTo } from "./estimate";
 import { runningText } from "./runningText";
 import { useDataset } from "./useDataset";
 
-export function Evaluate({ meta, onOpenRun }: { meta: Meta; onOpenRun: (name: string) => void }) {
-  const ds = useDataset();
-  // Loaded again on each visit, as the Runs page does: runs made from the command line count for
-  // the estimate and the recent runs below.
+export function EvaluatePage({ meta, onOpenRun }: { meta: Meta; onOpenRun: (name: string) => void }) {
+  const datasetChoice = useDataset();
+  // Refetched on each visit so runs made from the command line count too.
   const runs = useApi(queries.runs(), { refetchOnMount: true }).data;
   const {
     data: dataset,
     error: datasetError,
     reload: reloadDataset,
-  } = useApi(ds.file ? queries.dataset(ds.file) : null);
-  // An evaluation runs every case of the dataset: the request names none, which the server reads
-  // as all of them, so a case added since the page loaded is scored too.
+  } = useApi(datasetChoice.file ? queries.dataset(datasetChoice.file) : null);
+  // The request names no cases (meaning all), so cases added since load are scored too.
   const caseCount = dataset?.cases.length ?? 0;
   const pipeline = usePipelineChoice(meta);
   const { profile, overrides, blocked } = pipeline;
@@ -44,20 +41,19 @@ export function Evaluate({ meta, onOpenRun }: { meta: Meta; onOpenRun: (name: st
   const task = useJobs().evaluation;
   const { running, since, error, progress: job, stopping, cancelled, lost, args: request } = useTask(task);
   const elapsed = useElapsed(since);
-  const like = lastRunLike(runs, profile, ds.file, defaultDataset(ds.list));
-  const estimate = like && dataset ? scaledTo(like, caseCount) : null;
+  const similarRun = lastRunLike(runs, profile, datasetChoice.file, defaultDataset(datasetChoice.list));
+  const estimate = similarRun && dataset ? scaledTo(similarRun, caseCount) : null;
 
-  // An evaluation can take minutes: it opens its run only if this page is still shown when it
-  // finishes, so a user who has moved on is not pulled back.
+  // Opens the run only if this page is still shown, so a user who moved on is not pulled back.
   const opened = useEffectEvent((name: string) => onOpenRun(name));
   useEffect(() => task.onDone((res) => opened(res.name)), [task]);
 
   const run = () => {
-    task.start({ dataset_file: ds.file, profile, overrides, label: label.trim() || undefined });
+    task.start({ dataset_file: datasetChoice.file, profile, overrides, label: label.trim() || undefined });
     setLabel(""); // the label was this run's; the next starts unlabelled
   };
-  // What the running evaluation was asked to do, whatever the pickers show now.
-  const runningLine = running && request ? runningText(request, meta, ds.list) : null;
+  // From the request, not the pickers, which may have changed since.
+  const runningLine = running && request ? runningText(request, meta, datasetChoice.list) : null;
 
   return (
     <div className="view">
@@ -65,11 +61,13 @@ export function Evaluate({ meta, onOpenRun }: { meta: Meta; onOpenRun: (name: st
 
       <section className="card setup setup-2">
         <div className="setup-col">
-          <DatasetPicker list={ds.list} file={ds.file} onChoose={ds.choose} />
+          <DatasetPicker list={datasetChoice.list} file={datasetChoice.file} onChoose={datasetChoice.choose} />
           {/* A skeleton only while something is still loading: a failure says so below. */}
-          {!dataset && !datasetError && !ds.error && Boolean(ds.file) && <Skeleton rows={1} />}
-          {ds.list?.length === 0 && !ds.error && <span className="muted small">No datasets yet.</span>}
-          <a className="small" href={ds.file ? href.dataset(ds.file) : href.datasets()}>
+          {!dataset && !datasetError && !datasetChoice.error && Boolean(datasetChoice.file) && <Skeleton rows={1} />}
+          {datasetChoice.list?.length === 0 && !datasetChoice.error && (
+            <span className="muted small">No datasets yet.</span>
+          )}
+          <a className="small" href={datasetChoice.file ? href.dataset(datasetChoice.file) : href.datasets()}>
             View this dataset
           </a>
           <label className="stack-field">
@@ -95,7 +93,8 @@ export function Evaluate({ meta, onOpenRun }: { meta: Meta; onOpenRun: (name: st
         <SetupFoot
           label="Run evaluation"
           running={running}
-          progress={queueLabel(job, elapsed, "Running")}
+          progress={queueLabel(job, "Running")}
+          elapsed={elapsed}
           stopping={stopping}
           disabled={!caseCount || blocked}
           onRun={run}
@@ -118,14 +117,13 @@ export function Evaluate({ meta, onOpenRun }: { meta: Meta; onOpenRun: (name: st
                   : `· last run of this pipeline took ${secs(estimate.elapsed_s)} and cost ${usd(estimate.usd)}`}
               </>
             ) : (
-              // Said only once the runs and the dataset are known: while loading, nothing.
-              runs && ds.file && <> · no earlier run of this pipeline to estimate time and cost from</>
+              runs && datasetChoice.file && <> · no earlier run of this pipeline to estimate time and cost from</>
             )}
           </span>
           {blocked && <NoKeyHint className="small hint-text" />}
         </SetupFoot>
       </section>
-      {ds.error && <Alert>Could not load the datasets: {ds.error}</Alert>}
+      {datasetChoice.error && <Alert>Could not load the datasets: {datasetChoice.error}</Alert>}
       {datasetError && <Alert onRetry={reloadDataset}>Could not load the dataset: {datasetError}</Alert>}
       <JobProblem error={error} lost={lost} onCancelLost={task.cancelLost} />
       {cancelled && (

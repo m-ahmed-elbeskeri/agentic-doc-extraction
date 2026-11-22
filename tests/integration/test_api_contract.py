@@ -17,9 +17,9 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -66,24 +66,14 @@ ISO_TIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}
 
 
 @pytest.fixture
-def project(tmp_path: Path) -> Path:
-    """A throwaway copy of the project data, as in test_server.py."""
-    for name in ("configs", "evals"):
-        shutil.copytree(ROOT / name, tmp_path / name, ignore=shutil.ignore_patterns("reports"))
-    shutil.copytree(ROOT / "data" / "heldout", tmp_path / "data" / "heldout")
-    shutil.copy(ROOT / "data" / SMALL, tmp_path / "data")
-    shutil.copy(ROOT / "data" / "DataExtraction.pdf", tmp_path / "data")
-    return tmp_path
-
-
-@pytest.fixture
-def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv("AGX__OCR__CACHE_DIR", str(project / ".cache" / "ocr"))
     monkeypatch.setenv("AGX__VLM__CACHE_DIR", "")
     # The Settings listing shows which variables are set: none, on every machine.
     for name in {*ALLOWED, "AGX__VLM__HANDOFF_DIR", "AGX_ENV_EDIT"}:
         monkeypatch.delenv(name, raising=False)
-    return TestClient(create_app(project, job_workers=1))
+    with TestClient(create_app(project, job_workers=1)) as running:
+        yield running
 
 
 def _ok(resp: Any) -> Any:

@@ -1,9 +1,7 @@
-/** A long cell in a list table, kept to one line (cut with an ellipsis) until it is clicked:
- *  then the whole text shows in place. A button, so the row's own click (rowPick) leaves it
- *  alone, and keyboards can open it too. Text short enough to fit is plain text. */
+/** A table cell cut to one line until clicked; a button, so rowPick ignores it and keyboards can open it. */
 import { useState } from "react";
 
-import { cx } from "../lib/format";
+import { cx } from "@/lib/format";
 
 export function ExpandText({ text, min = 48, className }: { text: string; min?: number; className?: string }) {
   const [open, setOpen] = useState(false);

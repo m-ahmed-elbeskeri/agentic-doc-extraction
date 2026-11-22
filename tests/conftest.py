@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
@@ -62,8 +63,9 @@ def _logging_restored() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def _environ_restored() -> Iterator[None]:
-    """Each test leaves os.environ as it found it (the CLI loads the project's .env; the
-    Settings API sets variables), so no test sees another's."""
+    """Each test leaves os.environ as it found it, so no test sees another's: the CLI loads a
+    .env into it, and a provider key set on the Settings page is passed on to it (the SDKs read
+    it there). The server's own variables live in its EnvStore, not here."""
     saved = dict(os.environ)
     yield
     os.environ.clear()
@@ -168,3 +170,32 @@ class FakeVlm(VlmClient):
 @pytest.fixture
 def fake_vlm_factory() -> Callable[[Callable[[VlmRequest], dict[str, Any]]], FakeVlm]:
     return FakeVlm
+
+
+# What a server test may change is copied into its project; what none writes (the PDFs, the
+# kept OCR results and hand-off answers, the live record) is hard-linked, so a test's project
+# costs a few dozen small files, not ~20 MB.
+_LINKED = ("evals/ocr", "evals/handoff", "evals/live", "data/heldout")
+
+
+def _link_or_copy(source: Path, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(source, target)
+    except OSError:  # another drive, or a file system without hard links
+        shutil.copy2(source, target)
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    """A throwaway project (configs, datasets, PDFs) so a test's writes never touch the repo."""
+    shutil.copytree(ROOT / "configs", tmp_path / "configs")
+    skip = shutil.ignore_patterns("reports", "ocr", "handoff", "live")
+    shutil.copytree(ROOT / "evals", tmp_path / "evals", ignore=skip)
+    for folder in _LINKED:
+        for source in (ROOT / folder).rglob("*"):
+            if source.is_file():
+                _link_or_copy(source, tmp_path / source.relative_to(ROOT))
+    _link_or_copy(ROOT / "data" / "DataExtraction.pdf", tmp_path / "data" / "DataExtraction.pdf")
+    shutil.copy(DATA / "DataExtractionSmallForTest.pdf", tmp_path / "data")
+    return tmp_path

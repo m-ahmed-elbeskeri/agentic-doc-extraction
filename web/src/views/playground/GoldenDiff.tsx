@@ -1,4 +1,3 @@
-/** The extraction against ground truth, when the file is in a dataset. */
 import type { ExtractResponse, FieldStatus } from "@/api/types";
 import { Empty } from "@/components/feedback";
 import { StatusPill } from "@/components/FieldMarks";
@@ -10,7 +9,6 @@ import { cx, fmtValue, pct } from "@/lib/format";
 
 import styles from "./GoldenDiff.module.css";
 
-// The mistakes first, in the usual order of results, then the correct fields.
 const rank = (s: FieldStatus) => (s === "correct" ? STATUSES.length : STATUSES.indexOf(s));
 
 export function GoldenDiff({ result, onSelect }: { result: ExtractResponse; onSelect: (p: string) => void }) {

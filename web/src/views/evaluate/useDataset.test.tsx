@@ -36,7 +36,6 @@ describe("useDataset", () => {
     localStorage.setItem("agx.dataset", "b.yaml");
     const { result } = renderHook(() => useDataset());
     await waitFor(() => expect(result.current.file).toBe("b.yaml"));
-    localStorage.removeItem("agx.dataset");
   });
 
   it("reports a failed list instead of loading forever", async () => {

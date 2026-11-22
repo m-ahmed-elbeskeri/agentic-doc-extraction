@@ -7,11 +7,8 @@ export interface ImageStatus {
   onError: () => void;
 }
 
-/**
- * Whether the image at `url` has loaded or failed, for an `<img key={url} src={url}>`. Kept by
- * URL, so a new URL (another page, or the same page of a new run) starts as loading, and
- * whatever is drawn over the image waits for it rather than drawing over the old one.
- */
+/** For `<img key={url} src={url}>`. Kept by URL, so a new URL starts as loading and overlays wait for
+ *  it rather than draw over the old image. */
 export function useImageStatus(url: string): ImageStatus {
   const [shown, setShown] = useState<{ url: string; ok: boolean } | null>(null);
   const settled = shown?.url === url;

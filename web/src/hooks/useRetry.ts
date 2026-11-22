@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 
-/** Call `retry` while `error` stands: after 1, 2, 4 ... seconds, at most 30, the wait growing until
- *  a success. Not while a retry is on its way (`refreshing`), nor when `auto` is off (a refused
- *  token: each try would ask for it again). */
+/** Retries after 1, 2, 4 ... 30 s while `error` stands. Not while `refreshing`, nor when `auto` is off
+ *  (a refused token: each try would prompt again). */
 export function useRetry(error: string | null, refreshing: boolean, retry: () => void, auto: boolean): void {
   const [attempt, setAttempt] = useState(0);
   const [failedBefore, setFailedBefore] = useState(error !== null);

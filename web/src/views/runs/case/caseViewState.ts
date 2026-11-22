@@ -1,7 +1,3 @@
-/** What a case report shows (view, filters, focused field, the page view's page and list) and
- *  the rules for changing it. The view, field and review filter live in the URL; the reducer
- *  gives the next state, and `toAddress` the part of it to write there. Pure, so the rules are
- *  tested without rendering. */
 import type { EvalCase, FieldResult, FieldStatus } from "@/api/types";
 import { STATUSES } from "@/lib/fields";
 import { toggle } from "@/lib/lists";
@@ -10,8 +6,7 @@ import type { PageScope } from "./casePage";
 import type { CaseView } from "./caseViews";
 import { isCaseView } from "./caseViews";
 
-/** The page view's own choices: the page turned to (null: the focused field's) and which fields
- *  are listed, made while `focus` was the field picked. */
+/** The page view's choices (page: null follows the focused field), valid while `focus` holds. */
 export interface PageChoice {
   focus: string | null;
   page: number | null;
@@ -19,8 +14,7 @@ export interface PageChoice {
 }
 
 export interface CaseViewState {
-  /** The view asked for (by a link or a click). Kept even while the case cannot show it: a link
-   *  to Changed arrives before the compared run has loaded. */
+  /** The view asked for, kept even when not offered yet (Changed before the compared run loads). */
   view: CaseView;
   filter: FieldStatus[]; // the results listed in All fields
   flaggedOnly: boolean; // All fields: only those sent for review
@@ -29,7 +23,7 @@ export interface CaseViewState {
   pageChoice: PageChoice | null; // none yet, since the page view was last opened
 }
 
-/** What the URL says about this case. Null for a link to another case. */
+/** The URL's part for this case; null when it names another case. */
 export interface Address {
   view: CaseView | null;
   focus: string | null;
@@ -46,7 +40,6 @@ export type CaseViewAction =
   | { type: "sections" } // All fields, unfiltered: to jump to a section
   | { type: "pageView"; page: number | null; scope: PageScope }; // the page view's page or list, as shown
 
-/** The views a case offers: Changed only when comparing with another run. */
 export const viewsFor = (comparing: boolean): CaseView[] => [
   "mistakes",
   ...(comparing ? (["changed"] as const) : []),
@@ -54,7 +47,6 @@ export const viewsFor = (comparing: boolean): CaseView[] => [
   "all",
 ];
 
-/** The view shown: the one asked for if the case offers it, else the fallback. */
 export const shownView = (asked: CaseView, offered: CaseView[], fallback: CaseView): CaseView =>
   offered.includes(asked) ? asked : fallback;
 
@@ -70,8 +62,7 @@ export function readAddress(params: URLSearchParams, evalCase: EvalCase): Addres
   };
 }
 
-/** The params this state puts in the URL (null removes one). The review filter is kept while
- *  another view is shown, so coming back to All fields finds it as it was left. */
+/** The URL params for a state (null removes one). The review filter survives other views. */
 export const toAddress = (s: Pick<CaseViewState, "view" | "focus" | "flaggedOnly">, caseId: string) => ({
   case: caseId,
   view: s.view,
@@ -79,16 +70,11 @@ export const toAddress = (s: Pick<CaseViewState, "view" | "focus" | "flaggedOnly
   review: s.flaggedOnly ? "1" : null,
 });
 
-/** The state that is not in the URL: the result filter, the flash counter and the page
- *  view's choices. */
 export type LocalState = Pick<CaseViewState, "filter" | "pulse" | "pageChoice">;
 
 export const INITIAL_LOCAL: LocalState = { filter: STATUSES, pulse: 0, pageChoice: null };
 
-/** What the page view shows of its choices, given the field focused and its result. Its choices
- *  hold while that field stays focused; once another is (a click, a link, Back), the page follows
- *  it (null), and a field the "Not correct" list leaves out (a correct one, or one with no ground
- *  truth) has every field listed, so its row is there to see. */
+/** Choices hold while their field stays focused; a new focus follows it, listing all if "Not correct" would hide it. */
 export function pageViewOf(
   choice: PageChoice | null,
   focus: string | null,
@@ -99,8 +85,6 @@ export function pageViewOf(
   return { page: null, scope: listAll ? "all" : (choice?.scope ?? "issues") };
 }
 
-/** The state shown, from the URL and the local part: a link may name this case's view and
- *  field; otherwise it opens on `fallback`. */
 export const stateFrom = (params: URLSearchParams, evalCase: EvalCase, fallback: CaseView, local: LocalState) => {
   const address = readAddress(params, evalCase);
   return {
@@ -111,9 +95,7 @@ export const stateFrom = (params: URLSearchParams, evalCase: EvalCase, fallback:
   } satisfies CaseViewState;
 };
 
-/** The next state, then the page view's rules: another view starts the page view afresh (as
- *  opening it always has), and another field focused drops the page turned to, so the page view
- *  follows the field (pageViewOf). */
+/** Applies an action; a view change resets the page view, a focus change drops the chosen page. */
 export function caseViewReducer(s: CaseViewState, action: CaseViewAction): CaseViewState {
   const next = step(s, action);
   if (next.view !== s.view) return { ...next, pageChoice: null };
@@ -130,7 +112,6 @@ function step(s: CaseViewState, action: CaseViewAction): CaseViewState {
     case "locate":
       return { ...s, view: "page", focus: action.path };
     case "pick": {
-      // Show the field in the view shown if it is there, else in one that has it.
       const { status, path } = action.field;
       let view = action.shown;
       if (view === "mistakes" && status === "correct") view = "all";

@@ -1,5 +1,4 @@
-/** The opening of a run's Summary tab: each case against its gate (a failing case is a link to
- *  it), then one line on how the run was made. The Configuration tab has the rest. */
+/** Summary tab opening: each case against its gate (failing ones link to it), then how the run was made. */
 import type { EvalResult } from "@/api/types";
 import { plural } from "@/lib/format";
 import { caseName, strategyLabel } from "@/lib/labels";

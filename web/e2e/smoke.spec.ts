@@ -1,23 +1,12 @@
-// One pass through the app against a real server, offline: extract the bundled small sample in
-// the Playground, evaluate the smoke dataset, open the run that makes, and open the dataset form. Each page is checked
-// with axe (serious and critical violations fail), and one path is walked by keyboard alone.
-// It adds a run labelled "e2e smoke" to the server's reports folder.
-import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+// One offline pass against a real server: extract a sample, evaluate the smoke dataset, open its run and the dataset
+// form. Every page gets axe (serious/critical fail); one path is keyboard-only. Adds an "e2e smoke" run to reports.
 import { expect, test } from "@playwright/test";
+
+import { expectAccessible } from "./axe";
 
 const SAMPLE = "DataExtractionSmallForTest.pdf";
 const PROFILE = "offline.yaml";
 const LABEL = "e2e smoke";
-
-/** axe on the page as it is now; only the violations that matter most fail the test. */
-async function expectAccessible(page: Page, where: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  const bad = violations
-    .filter((v) => v.impact === "serious" || v.impact === "critical")
-    .map((v) => `${v.id} (${v.nodes.length}): ${v.help}`);
-  expect(bad, `axe on ${where}`).toEqual([]);
-}
 
 test("extract a sample, evaluate the smoke dataset, open the run", async ({ page }) => {
   await test.step("the Playground: extract a sample", async () => {
@@ -28,7 +17,6 @@ test("extract a sample, evaluate the smoke dataset, open the run", async ({ page
     await page.getByRole("combobox", { name: "or use a sample" }).selectOption(SAMPLE);
     await page.getByRole("combobox", { name: "Pipeline profile" }).selectOption(PROFILE);
     await page.getByRole("button", { name: "Extract", exact: true }).click();
-    // The result: its field list and the page it was read from.
     await expect(page.getByRole("tab", { name: /Fields/ })).toBeVisible({ timeout: 3 * 60_000 });
     await expect(page.getByRole("img", { name: /page 1/ })).toBeVisible();
     await expect(page).toHaveURL(/#\/playground\?job=/);
@@ -36,9 +24,7 @@ test("extract a sample, evaluate the smoke dataset, open the run", async ({ page
   });
 
   await test.step("by keyboard: the skip link, then the result's tabs", async () => {
-    // By keyboard alone: the skip link, past the sidebar to the page's title; then on to the
-    // result's tabs, which the arrow keys move along.
-    // After a reload, which also shows the address brings the result back, focus starts at the top.
+    // After a reload (which also shows the URL restores the result), focus starts at the top.
     await page.reload();
     await expect(page.getByRole("tab", { name: /^Fields/ })).toBeVisible();
     await page.keyboard.press("Tab");
@@ -63,7 +49,6 @@ test("extract a sample, evaluate the smoke dataset, open the run", async ({ page
     await page.getByRole("textbox", { name: "Run label" }).fill(LABEL);
     await page.getByRole("button", { name: "Run evaluation", exact: true }).click();
 
-    // When the evaluation is done the app opens its run.
     await expect(page).toHaveURL(/#\/runs\/[^?]+/, { timeout: 4 * 60_000 });
     await expect(page.getByRole("heading", { level: 1, name: LABEL })).toBeVisible();
     await expect(page.getByText(/(Passes|Fails) its .* gates/)).toBeVisible();
@@ -71,8 +56,7 @@ test("extract a sample, evaluate the smoke dataset, open the run", async ({ page
   });
 
   await test.step("the run: a case on its pages", async () => {
-    // The smoke dataset has one case: its table is "Every metric". Its name opens its pages, with
-    // the run's boxes on them, and the case's views in the sidebar on the right.
+    // With one case the table is "Every metric"; the case's name opens its pages.
     await page.getByRole("tab", { name: /Every metric|Case by case/ }).click();
     await page.getByRole("link", { name: "Small digital form" }).click();
     await expect(page).toHaveURL(/tab=fields.*view=page|view=page.*tab=fields/);
@@ -92,8 +76,7 @@ test("extract a sample, evaluate the smoke dataset, open the run", async ({ page
     await expect(page.getByRole("heading", { level: 1, name: "Datasets" })).toBeVisible();
     await expectAccessible(page, "Datasets");
 
-    // The dataset form, as the browser lays it out: each case a checkbox beside its text (the
-    // form's own styles apply), and nothing saved. Leaving it unchanged asks nothing.
+    // Layout: each case a narrow checkbox beside its text (form styles apply). Leaving it unchanged asks nothing.
     await page.getByRole("link", { name: "New dataset" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "New dataset" })).toBeVisible();
     const pick = page.getByRole("checkbox", { name: "Include small-digital-form" });

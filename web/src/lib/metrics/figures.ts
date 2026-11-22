@@ -1,13 +1,10 @@
-/** A run's figures, from either shape the API gives a run in: the full cases of one run
- *  (EvalCase) or the summary of every run (RunSummary). Both map onto one per-case record, and
- *  one `aggregate` adds records up, so a figure has one rule for what is not recorded: if any case
- *  lacks it, the total lacks it too (null), rather than counting it as zero. */
+/** A run's figures from either API shape (EvalCase or RunSummary), mapped onto one per-case record. `aggregate`
+ *  has one rule for unrecorded figures: if any case lacks one, the total is null, not zero. */
 import type { EvalCase, RunSummary } from "@/api/types";
 
 type SummaryCase = RunSummary["cases"][number];
 
-/** One case's figures; null where the case did not record one (older runs predate the review
- *  and cost figures; a run summary carries only some of them). */
+/** Null where unrecorded: older runs lack review and cost figures, and summaries carry only some. */
 export interface CaseRecord {
   f1: number;
   critical: number;
@@ -27,7 +24,7 @@ export interface CaseRecord {
   ops: boolean; // review and cost figures were recorded
 }
 
-/** A yes or no as a count of one document, so the totals count the documents. */
+/** A yes/no as a count of one document, so totals count documents. */
 const count = (yes: boolean | null | undefined): number | null =>
   yes === undefined || yes === null ? null : Number(yes);
 
@@ -69,8 +66,7 @@ export const fromSummaryCase = (c: SummaryCase): CaseRecord => ({
   ops: c.silent_errors !== null && c.silent_errors !== undefined,
 });
 
-/** Figures over several cases (or one): means of the rates, sums of the counts, time and cost,
- *  and the worst F1 and critical accuracy, which are what the gates judge (per case). */
+/** Means of rates; sums of counts, time and cost; the worst per-case F1 and critical accuracy, which gates judge. */
 export interface Totals {
   f1: number | null;
   worstF1: number | null;
@@ -126,15 +122,12 @@ export function aggregate(cases: CaseRecord[]): Totals {
   };
 }
 
-/** One case's figures, in the shape of the totals so one table of columns draws both. */
+/** One case's figures as Totals, so one column table draws both. */
 export const caseFigures = (c: EvalCase): Totals => aggregate([fromEvalCase(c)]);
 
-/** All of a run's cases together. */
 export const totals = (cases: EvalCase[]): Totals => aggregate(cases.map(fromEvalCase));
 
-/** The cases where each gate figure is lowest, since the gates judge each case: the first case
- *  with the worst F1, and the first with the worst critical accuracy (as `totals` define the
- *  worst). Null for a run with no cases. */
+/** The first case with the worst F1 and the first with the worst critical accuracy; null with no cases. */
 export function worstCases(cases: EvalCase[], t: Totals = totals(cases)): { f1: EvalCase; critical: EvalCase } | null {
   const [first] = cases;
   if (!first) return null;
@@ -144,11 +137,9 @@ export function worstCases(cases: EvalCase[], t: Totals = totals(cases)): { f1: 
   };
 }
 
-// A run's summary is never changed once loaded, so its figures are worked out once per object:
-// the runs table reads several per row, and again on every comparison while sorting.
+// Summaries never change once loaded; memoized as the runs table reads several per row and per sort comparison.
 const byRun = new WeakMap<RunSummary, Totals>();
 
-/** A listed run's figures, from its summary. */
 export function runFigures(r: RunSummary): Totals {
   let t = byRun.get(r);
   if (!t) {
@@ -158,18 +149,15 @@ export function runFigures(r: RunSummary): Totals {
   return t;
 }
 
-/** The worst case's F1 (what the gates judge); null for a run with no cases. */
 export const worstF1 = (r: RunSummary) => runFigures(r).worstF1;
 
 export const meanF1 = (r: RunSummary) => runFigures(r).f1;
 
-/** The mean share of fields not flagged, when every case recorded it. */
+/** Mean share of unflagged fields. */
 export const meanReview = (r: RunSummary) => runFigures(r).review;
 
-/** Silent errors across the cases, when every case recorded them. */
 export const silentOf = (r: RunSummary) => runFigures(r).silent;
 
-/** Mistakes the review queue flagged, out of all mistakes, across a run's cases. */
 export const mistakesFlagged = (r: RunSummary): { flagged: number; errors: number } | null => {
   const t = runFigures(r);
   return t.flagged === null || t.errors === null ? null : { flagged: t.flagged, errors: t.errors };

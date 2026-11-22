@@ -1,7 +1,5 @@
-/** The words for the run figures, written once: both run tables (runColumns, caseColumns), the
- *  Summary tiles and the Case by case tab read them from here, so their help never drifts apart. */
+/** Run-figure wording in one place, so the run tables, Summary tiles and Case by case help never drift apart. */
 
-/** What F1 means, wherever a page explains it. */
 export const F1_MEANS =
   "F1 balances precision (share of extracted values that are right) and recall (share of the form's values extracted correctly).";
 
@@ -9,7 +7,6 @@ export const F1_MEANS =
 export const SCALE_NOTE =
   "Dot: one quality scale for every mode (98% and above green, 95-98% grey, 90-95% amber, below 90% red), so runs from different modes compare. Pass or fail is the gate column.";
 
-/** What each figure means, wherever it is shown. */
 export const TIPS = {
   critical:
     "Share of the fields matching the dataset's critical-field patterns that are exactly right: the fields where a mistake costs most.",

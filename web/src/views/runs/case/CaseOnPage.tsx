@@ -1,7 +1,6 @@
-/** One case of a run drawn on its pages, beside the results for the page shown. */
 import { useEffect, useMemo, useRef } from "react";
 
-import { api, predatesCaseReports } from "@/api/client";
+import { predatesCaseReports, urls } from "@/api/client";
 import { queries } from "@/api/queries";
 import type { EvalCase } from "@/api/types";
 import { useApi } from "@/api/useApi";
@@ -24,8 +23,7 @@ import type { CaseLens } from "./CaseReport";
 import type { PageChoice } from "./caseViewState";
 import { pageViewOf } from "./caseViewState";
 
-/** One case of a run drawn on its pages: the boxes the run read, coloured against ground truth,
- *  beside the results for the page being looked at. */
+/** A case drawn on its pages: the run's boxes coloured against ground truth, beside the page's results. */
 export function CaseOnPage({
   run,
   evalCase,
@@ -43,23 +41,18 @@ export function CaseOnPage({
 }) {
   const { fieldTitle } = useLabels();
   const { silent, flagged, focus, inB, onSelect: onFocus } = lens;
-  // Cached by run and case: coming back to this view shows the report at once.
-  const { data, error, failure } = useApi(queries.caseReport(run, evalCase.id));
+  // Cached by run and case, so returning to this view is instant.
+  const { data, error, failure } = useApi(queries.caseReport({ run, caseId: evalCase.id }));
   const list = useRef<HTMLDivElement>(null);
 
   const truth = useMemo(() => new Map(evalCase.fields.map((f) => [f.path, f])), [evalCase.fields]);
   const fields = useMemo(() => (data ? withGaps(data.report, evalCase.fields) : []), [data, evalCase.fields]);
   const quarantined = useMemo(() => quarantinedPaths(data?.report.issues), [data]);
-  // Each placed field's page, by path.
   const where = useMemo(() => new Map(fields.flatMap((f) => (f.page ? [[f.path, f.page] as const] : []))), [fields]);
 
-  // Mistakes that sit on a page, in the Mistakes tab's order: what previous / next step through.
   const located = useMemo(() => locatedMistakes(fields, order), [fields, order]);
-  // The page and list chosen, unless another field has been picked since (caseViewState's rule).
   const shown = pageViewOf(choice, focus, focus ? truth.get(focus)?.status : undefined);
   const { scope } = shown;
-  // The page shown: the one chosen, else the picked field's (once its positions have loaded),
-  // else the first with a mistake.
   const page = shown.page ?? (focus ? where.get(focus) : undefined) ?? located[0]?.page ?? 1;
   const setPage = (n: number) => onChoose(n, scope);
   const setScope = (next: PageScope) => onChoose(shown.page, next);
@@ -68,15 +61,13 @@ export function CaseOnPage({
     const next = stepFrom(located, focus, d);
     if (next) onFocus(next);
   };
-  // J and K step through mistakes from anywhere on the page while this view is open.
   useGlobalKeys((e) => {
     if (e.key !== "j" && e.key !== "k") return;
     e.preventDefault();
     step(e.key === "j" ? 1 : -1);
   });
-  // A field picked in the grid or on the page: flash its row in the list beside the page. Only
-  // the side panel scrolls, never the window: when the list is stacked under the scan, moving the
-  // window would hide the box.
+  // Flash the picked field's row in the side list. Scroll only the panel, never the window: with the
+  // list stacked under the scan, that would hide the box.
   useEffect(() => {
     const panel = list.current;
     const row = rowFor(panel, focus);
@@ -143,7 +134,7 @@ export function CaseOnPage({
         pages={data.pages}
         page={page}
         onPage={setPage}
-        src={(n) => api.documentPage(data.input, n)}
+        src={(n) => urls.documentPage(data.input, n)}
         fields={fields}
         selected={focus}
         onSelect={onFocus}

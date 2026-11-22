@@ -1,10 +1,7 @@
-/** The time and cost a new evaluation may take, from an earlier run like it. */
 import type { RunSummary } from "@/api/types";
 
-/** The latest run (`runs` come newest first) of `profile` on the dataset file `dataset`, with no
- *  setting changed and a time recorded. A run that records no dataset was scored on the default
- *  one (`defaultFile`), as its gates are. None while the runs or the dataset are unknown: an
- *  estimate from another dataset's run would mislead. */
+/** Newest run (`runs` is newest first) of `profile` on `dataset`, settings unchanged, time recorded; a
+ *  run naming no dataset used `defaultFile`. None while either is unknown: another dataset would mislead. */
 export function lastRunLike(
   runs: RunSummary[] | null,
   profile: string,
@@ -29,9 +26,7 @@ export interface Estimate {
   scaled: boolean; // worked out from the run's time per case, not as recorded
 }
 
-/** An earlier run's time and cost for `cases` cases: as recorded when it ran that many (or
- *  records none), else scaled by its time and cost per case (it ran a subset, or the dataset has
- *  changed since). */
+/** An earlier run's time and cost for `cases` cases: as recorded if it ran that many, else scaled per case. */
 export function scaledTo(run: RunSummary, cases: number): Estimate {
   const ran = run.cases.length;
   if (!ran || ran === cases) return { elapsed_s: run.elapsed_s, usd: run.usd, scaled: false };

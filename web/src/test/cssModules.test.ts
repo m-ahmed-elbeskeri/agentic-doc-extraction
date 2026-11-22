@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** Every class a component takes from a CSS Module (`styles["x"]`, `shared["x"]`) is one the
+/** Every class a component takes from a CSS Module (`styles["x"]`, `pageStyles["x"]`) is one the
  *  module defines, so a typo or a rule moved away fails the check rather than leaving an element
  *  quietly unstyled; no module keeps a class nothing takes; and a page folder's module holds only
  *  what the page's entry or several of its components use (one component's are in its own).
@@ -28,7 +28,7 @@ const selectorsOf = (css: string): string[] =>
     .map((m) => m[1]!.trim())
     .filter((s) => !s.startsWith("@"));
 
-/** Each module a file imports (its own as `styles`, its page's as `shared`), and the classes it
+/** Each module a file imports (its own as `styles`, its page's as `pageStyles`), and the classes it
  *  takes from it. */
 const uses = all
   .filter((f) => /\.tsx?$/.test(f))

@@ -1,35 +1,36 @@
 /** Create a dataset (no `initial`) or edit one: name, description, cases and critical fields. */
 import type { FormEvent } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { api } from "@/api/client";
 import { invalidateDatasets, queries } from "@/api/queries";
 import type { Dataset as DatasetT } from "@/api/types";
-import { useApi } from "@/api/useApi";
+import { listOf, useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { Skeleton } from "@/components/feedback";
 import { PageHead } from "@/components/PageHead";
 import { SafeButton } from "@/components/SafeButton";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
-import { guardLeaving } from "@/lib/address";
+import { allowLeaving, guardLeaving } from "@/lib/address";
+import { messageOf } from "@/lib/errors";
 import { inFolder } from "@/lib/folders";
-import { cx, messageOf, plural } from "@/lib/format";
+import { cx, plural } from "@/lib/format";
 import { toggle } from "@/lib/lists";
+import { defaultDataset } from "@/lib/lookups";
 import { go, href } from "@/lib/routes";
 import { slugify } from "@/lib/slugify";
 
 import styles from "./DatasetForm.module.css";
 
-/** A file name's stem from a dataset's name: the server takes a file name as given only if it is
- *  at most 48 letters, digits and inner "-" (routes/datasets.py). */
+/** File-name stem: the server keeps a name only if ≤48 letters, digits and inner "-" (routes/datasets.py). */
 export const slug = (name: string) => slugify(name, 48);
 
 export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: (saved: boolean) => void }) {
   const folders = useFolders();
   const { data: pool, error: poolError } = useApi(queries.casePool());
-  // A new dataset starts from the default dataset's critical-field patterns.
-  const defaults = useApi(initial ? null : queries.dataset()).data;
+  const defaultFile = defaultDataset(listOf(useApi(initial ? null : queries.datasets())));
+  const defaults = useApi(defaultFile ? queries.dataset(defaultFile) : null).data;
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [typed, setTyped] = useState<string | null>(initial ? initial.critical_fields.join("\n") : null);
@@ -37,38 +38,28 @@ export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: 
   const [cases, setCases] = useState<string[]>(initial?.cases.map((c) => c.id) ?? []);
 
   const chosen = useMemo(() => (pool ?? []).filter((c) => cases.includes(c.id)), [pool, cases]);
-  // A new dataset's file is the one previewed under the name: it is sent with the name, so the
-  // server writes exactly that file rather than deriving its own.
+  // Sent with the name, so the server writes exactly the file previewed rather than deriving its own.
   const file = initial ? initial.file : `${slug(name) || "new-dataset"}.yaml`;
-  // Unsaved changes are not dropped without asking: not by Cancel, a link or go() elsewhere in the
-  // app, Back or Forward, nor by closing the tab (lib/address guardLeaving).
+  // Unsaved changes need confirming on Cancel, in-app navigation, Back/Forward or tab close (guardLeaving).
   const dirty =
     name !== (initial?.name ?? "") ||
     description !== (initial?.description ?? "") ||
     (typed !== null && typed !== (initial ?? defaults)?.critical_fields.join("\n")) ||
     cases.join() !== (initial?.cases.map((c) => c.id).join() ?? "");
-  // Set once the form is being left on purpose (saved, or changes discarded): no more asking.
-  const leaving = useRef(false);
   useEffect(() => {
     if (!dirty) return;
-    return guardLeaving(() => {
-      if (leaving.current) return false;
-      if (!window.confirm("Discard your changes to this dataset?")) return true;
-      leaving.current = true;
-      return false;
-    });
+    return guardLeaving(() => !window.confirm("Discard your changes to this dataset?"));
   }, [dirty]);
   const cancel = () => {
     if (dirty && !window.confirm("Discard your changes to this dataset?")) return;
-    leaving.current = true;
+    allowLeaving();
     if (onDone) onDone(false);
     else go(href.datasets());
   };
 
   const saving = useAction(async () => {
     if (!name.trim()) throw new Error("Give the dataset a name.");
-    // No patterns until the default dataset's have loaded, or when they failed to: left out,
-    // the server uses the default dataset's, where an empty list would mean none at all.
+    // Left out until the default's patterns load (or if they fail), so the server uses its own; [] means none.
     const patterns = critical
       ?.split("\n")
       .map((s) => s.trim())
@@ -81,11 +72,11 @@ export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: 
     };
     const saved = initial ? await api.editDataset(initial.file, body) : await api.createDataset({ ...body, file });
     invalidateDatasets(); // every list and page showing datasets loads them again
-    leaving.current = true;
+    allowLeaving();
     if (onDone) onDone(true);
     else go(href.dataset(saved.file));
   });
-  // Enter in a box while it saves runs nothing more: the action is under way.
+  // Enter while saving does nothing more: the save is under way.
   const save = (e: FormEvent) => {
     e.preventDefault();
     void saving.run();

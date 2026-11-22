@@ -1,5 +1,3 @@
-/** The run page's tabs, and which one a URL names. */
-
 export const RUN_TABS = ["summary", "metrics", "fields", "config"] as const;
 
 export type RunTab = (typeof RUN_TABS)[number];

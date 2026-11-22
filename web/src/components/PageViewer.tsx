@@ -1,18 +1,19 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import type { Field, FieldResult, PageInfo } from "../api/types";
-import { useImageStatus } from "../hooks/useImageStatus";
-import { usePageKeys } from "../hooks/useKeys";
-import { useLabels } from "../hooks/useLabels";
-import { activate, rovingKeys, rowFor } from "../lib/a11y";
-import { isMistake } from "../lib/fields";
-import { confidenceBand, cx, fmtValue, plural } from "../lib/format";
+import type { Field, FieldResult, PageInfo } from "@/api/types";
+import { useImageStatus } from "@/hooks/useImageStatus";
+import { usePageKeys } from "@/hooks/useKeys";
+import { useLabels } from "@/hooks/useLabels";
+import { activate, rovingKeys, rowFor } from "@/lib/a11y";
+import { confidenceBand } from "@/lib/confidence";
+import { isMistake } from "@/lib/fields";
+import { cx, fmtValue, plural } from "@/lib/format";
+
 import { Pager } from "./Pager";
 import styles from "./PageViewer.module.css";
 import { Segmented } from "./Segmented";
 import { ViewerLegend } from "./ViewerLegend";
 
-/** A field with a box on the page. */
 type Placed = Field & { bbox: NonNullable<Field["bbox"]> };
 
 interface Props {
@@ -31,13 +32,11 @@ interface Props {
 export function PageViewer({ pages, page, onPage, src, fields, selected, onSelect, quarantined, truth, note }: Props) {
   const { groupOf, labelOf, fieldTitle } = useLabels();
   const [hover, setHover] = useState<Field | null>(null);
-  // A box clicked on the page is already in view: scrolling then would move it from under the
-  // pointer. Honoured once, so picking the same field from a list later still scrolls to it.
+  // A clicked box is already under the pointer: skip that one scroll, not later ones.
   const clicked = useRef<string | null>(null);
   const [fit, setFit] = useState<"page" | "width">("width");
   const overlay = useRef<SVGSVGElement>(null);
   const info = pages.find((p) => p.number === page);
-  // Reading order: top to bottom, then left to right.
   const boxes = fields
     .filter((f): f is Placed => f.page === page && Boolean(f.bbox))
     .sort((a, b) => a.bbox[1] - b.bbox[1] || a.bbox[0] - b.bbox[0]);
@@ -46,24 +45,20 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
   const tipTruth = hover ? truth?.get(hover.path) : undefined;
   const aspect = info ? info.height / info.width : 1.414;
   const url = src(page);
-  // A new run of the same page number is a new image: its boxes wait for it (useImageStatus).
+  // A new run of the same page number is a new image: its boxes wait for it.
   const image = useImageStatus(url);
   const { ready, failed } = image;
 
-  // A new page drops the tooltip (while rendering, so it never shows over the new page); its
-  // boxes stay hidden until its image has loaded (`ready`). Reset, not worked out from the page:
-  // the old boxes unmount without a mouseleave, so a kept tooltip would come back with its page.
+  // Reset the tooltip while rendering: old boxes unmount without a mouseleave. New boxes wait for `ready`.
   const [hoverOn, setHoverOn] = useState(page);
   if (hoverOn !== page) {
     setHoverOn(page);
     setHover(null);
   }
-  // Preload the neighbouring pages so paging feels instant.
   const imageFor = useEffectEvent(src);
   useEffect(() => {
     for (const n of [page - 1, page + 1]) if (n >= 1 && n <= pages.length) new Image().src = imageFor(n);
   }, [page, pages.length]);
-  // Keep the selected box in view (it matters when zoomed to page width).
   useEffect(() => {
     if (!selected || !ready) return;
     const fromClick = clicked.current === selected;
@@ -76,8 +71,7 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
     rect?.scrollIntoView({ block: "center", behavior: "auto" });
   }, [selected, ready, url]);
 
-  // The overlay is one Tab stop; Up and Down move through its boxes in reading order (the order
-  // they are drawn in), from the selected one. Left and right turn pages (below).
+  // One Tab stop: Up/Down move through the boxes in reading order, Left/Right turn pages.
   const boxKeys = rovingKeys("rect[data-path]", {
     vertical: true,
     current: (group) => rowFor<SVGRectElement>(group, selected, "rect[data-path]"),
@@ -140,12 +134,11 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
           >
             {boxes.map((f) => {
               const [x0, y0, x1, y1] = f.bbox;
-              const pad = 0.006; // a little larger than the ink: easier to hit
+              const pad = 0.006; // easier to hit than the ink alone
               const out = quarantined?.has(f.path);
               const result = truth?.get(f.path);
               const wrong = isMistake(result);
-              // Against ground truth the boxes show the result, as the field grid does; confidence
-              // is in the tooltip. Without ground truth they show confidence.
+              // With ground truth boxes show the result (confidence is in the tooltip), else confidence.
               const look = f.missing
                 ? "box-missing"
                 : result
@@ -185,7 +178,7 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
           <div
             className={styles["box-tip"]}
             style={
-              // Beside the box, on the side with more room, so it does not cover the boxes below.
+              // On the roomier side, so it does not cover the boxes below.
               (hover.bbox[0] + hover.bbox[2]) / 2 < 0.5
                 ? { left: `${Math.min(hover.bbox[2] * 100 + 1, 70)}%`, top: `${hover.bbox[1] * 100}%` }
                 : { right: `${Math.min((1 - hover.bbox[0]) * 100 + 1, 70)}%`, top: `${hover.bbox[1] * 100}%` }
@@ -208,7 +201,7 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
   );
 }
 
-/** The selection: a ring around the box, so the box keeps its result colour. */
+/** A ring, so the selected box keeps its result colour. */
 function SelectionRing({ bbox: [x0, y0, x1, y1] }: { bbox: Placed["bbox"] }) {
   const pad = 0.012;
   return (

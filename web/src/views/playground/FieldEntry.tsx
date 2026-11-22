@@ -1,5 +1,3 @@
-/** One field in the Playground's list: its row (name, value, confidence) and, while selected, its
- *  detail (ground truth, checks, where it was read). */
 import type { KeyboardEvent } from "react";
 
 import type { Field, FieldResult, Issue } from "@/api/types";
@@ -7,13 +5,14 @@ import { ConfidenceBar, DiffValue } from "@/components/FieldMarks";
 import { Tag } from "@/components/Tag";
 import { useLabels } from "@/hooks/useLabels";
 import { activate } from "@/lib/a11y";
-import { CONFIDENCE, cx, fmtValue, plural } from "@/lib/format";
+import { CONFIDENCE } from "@/lib/confidence";
+import { cx, fmtValue, plural } from "@/lib/format";
 import { agentName, severityLabel } from "@/lib/labels";
 import { keyed } from "@/lib/lists";
 
 import styles from "./FieldEntry.module.css";
 import type { Context } from "./panelState";
-import shared from "./playground.module.css";
+import pageStyles from "./playground.module.css";
 
 const checkKey = (issue: Issue) => `${issue.code}:${issue.message}`;
 
@@ -43,8 +42,7 @@ export function FieldEntry({
   const truth = ctx.truth.get(field.path);
   const wrong = truth && truth.status !== "correct" ? truth : undefined;
   return (
-    // The row is the control; its detail sits beside it, not inside, since the detail holds
-    // buttons of its own (interactive content must not nest).
+    // The detail sits beside the row control, not inside: it has buttons, and controls must not nest.
     <div className={cx(styles["field-entry"], selected && "is-selected")}>
       <div
         data-path={field.path}
@@ -58,9 +56,9 @@ export function FieldEntry({
           activate(() => onSelect(field.path))(e);
         }}
       >
-        <div className={shared["field-name"]}>
+        <div className={pageStyles["field-name"]}>
           {labelOf(field.path)}
-          {flag && <span className={cx(shared["sev"], `sev-${flag.severity}`)}> {severityLabel(flag)}</span>}
+          {flag && <span className={cx(pageStyles["sev"], `sev-${flag.severity}`)}> {severityLabel(flag)}</span>}
         </div>
         <div className={cx(styles["field-value"], "mono")}>
           <span className={styles["value-text"]}>
@@ -102,8 +100,6 @@ export function FieldEntry({
   );
 }
 
-/** A selected field's detail: what ground truth expected (when it differs), its checks, who read
- *  it and where, and its notes. */
 function FieldDetail({
   field,
   wrong,
@@ -124,14 +120,14 @@ function FieldDetail({
     <div className={cx(styles["field-detail"], "small")}>
       {wrong && (
         <div className={styles["field-check"]}>
-          <span className={cx(shared["sev"], "sev-error")}>ground truth</span> expected{" "}
+          <span className={cx(pageStyles["sev"], "sev-error")}>ground truth</span> expected{" "}
           <span className="mono">{fmtValue(wrong.expected)}</span>
           {!flagged && <span className="tone-bad">, and no check flagged it</span>}
         </div>
       )}
       {keyed(shown, checkKey).map(([key, issue]) => (
         <div key={key} className={styles["field-check"]}>
-          <span className={cx(shared["sev"], `sev-${issue.severity}`)}>{issue.severity}</span> {issue.message}
+          <span className={cx(pageStyles["sev"], `sev-${issue.severity}`)}>{issue.severity}</span> {issue.message}
         </div>
       ))}
       {issues.length > 1 && !allChecks && (

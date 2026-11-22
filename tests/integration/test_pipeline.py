@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Iterable
 from pathlib import Path
@@ -111,9 +112,33 @@ def test_missing_file_raises(settings: Settings, tmp_path: Any) -> None:
 
 
 @pytest.mark.slow
-def test_scanned_pdf_meets_rules_quality_gate(full_pdf: Any, full_golden: Any) -> None:
-    settings = load_settings(overrides={"pipeline": {"strategy": "rules"}}, environ={})
+def test_scanned_pdf_meets_rules_quality_gate(
+    full_pdf: Any, full_golden: Any, tmp_path: Path
+) -> None:
+    """Real OCR (RapidOCR, every page, no kept results, an empty cache), and a check that this
+    platform reads the scan as evals/ocr says: the gates and the replay keys use those."""
+    cache = tmp_path / "ocr"
+    settings = load_settings(
+        overrides={
+            "pipeline": {"strategy": "rules"},
+            "ocr": {"cache_dir": str(cache), "kept_results": []},
+        },
+        environ={},
+    )
     result = ExtractionPipeline(settings).run(full_pdf)
+    kept = Path(__file__).resolve().parents[2] / "evals" / "ocr"
+    fresh = sorted(cache.glob("*.json"))
+    assert len(fresh) == 8, [p.name for p in fresh]  # every page OCR'd here, none read
+    for entry in fresh:
+        mine = [line["text"] for line in json.loads(entry.read_text(encoding="utf-8"))]
+        assert (kept / entry.name).exists(), f"evals/ocr has no {entry.name}: run make keep-ocr"
+        theirs = [line["text"] for line in json.loads((kept / entry.name).read_text("utf-8"))]
+        drift = [(a, b) for a, b in zip(theirs, mine, strict=False) if a != b]
+        assert mine == theirs, (
+            f"OCR on this platform reads {entry.name} differently from evals/ocr (first: "
+            f"{drift[:3] or (len(theirs), len(mine))}). The gates, output/ and the hand-off "
+            "replay keys use the kept results, so they still hold; this run's own figures differ."
+        )
     score = compare_documents(
         full_golden, result.document, kinds=field_kinds(result.state.template)
     )

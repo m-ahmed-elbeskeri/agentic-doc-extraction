@@ -2,12 +2,12 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setApiToken, setTokenPrompt } from "../api/auth";
-import { api } from "../api/client";
+import { setApiToken, setTokenPrompt } from "@/api/auth";
+import { api } from "@/api/client";
+
 import { TokenDialog } from "./TokenDialog";
 
 beforeEach(() => {
-  sessionStorage.clear();
   setApiToken(null);
 });
 afterEach(() => {
@@ -77,5 +77,17 @@ describe("TokenDialog", () => {
     const results = await both;
     expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"]);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("declines the requests waiting on it when it goes while asking", async () => {
+    server();
+    const view = render(<TokenDialog />);
+    let waiting!: Promise<PromiseSettledResult<unknown>>;
+    act(() => {
+      waiting = Promise.allSettled([api.deleteDataset("x.yaml")]).then(([r]) => r);
+    });
+    await screen.findByRole("dialog");
+    view.unmount();
+    expect((await waiting).status).toBe("rejected"); // settled: the 401 stands
   });
 });

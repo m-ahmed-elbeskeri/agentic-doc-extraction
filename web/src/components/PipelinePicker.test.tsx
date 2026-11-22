@@ -2,8 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
-import type { ProfileInfo, TunableValues } from "../api/types";
-import { makeMeta, makeProfile } from "../test/fixtures";
+import type { ProfileInfo, TunableValues } from "@/api/types";
+import { makeMeta, makeProfile } from "@/test/fixtures";
+
 import { PipelinePicker } from "./PipelinePicker";
 
 const profile = (file: string, strategy: ProfileInfo["strategy"], extra: Partial<ProfileInfo> = {}): ProfileInfo =>

@@ -1,16 +1,15 @@
-/** The table of evaluation runs: sortable, two can be ticked to compare. The Runs page lists
- *  them all; Evaluate shows the latest few (`compact`). Its columns are RUN_METRICS. */
 import { useMemo, useState } from "react";
 
-import type { RunSummary } from "../api/types";
-import { useFolders } from "../hooks/useFolders";
-import { rowPick } from "../lib/a11y";
-import { cx, fmtDate, runTitle } from "../lib/format";
-import { strategyLabel } from "../lib/labels";
-import { toggle } from "../lib/lists";
-import type { RunSortKey } from "../lib/metrics/runColumns";
-import { RUN_METRICS, sortRuns } from "../lib/metrics/runColumns";
-import { go, href } from "../lib/routes";
+import type { RunSummary } from "@/api/types";
+import { useFolders } from "@/hooks/useFolders";
+import { rowPick } from "@/lib/a11y";
+import { cx, fmtDate } from "@/lib/format";
+import { runTitle, strategyLabel } from "@/lib/labels";
+import { toggle } from "@/lib/lists";
+import type { RunSortKey } from "@/lib/metrics/runColumns";
+import { RUN_METRICS, sortRuns } from "@/lib/metrics/runColumns";
+import { go, href } from "@/lib/routes";
+
 import { Empty, Skeleton } from "./feedback";
 import { NA } from "./RunMarks";
 import styles from "./RunsTable.module.css";
@@ -22,8 +21,7 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
   const folders = useFolders();
   const anyModel = (runs ?? []).some((r) => r.config?.model);
   const [picked, setPicked] = useState<string[]>([]);
-  // A tick only ever stays on a run the table shows: one the dataset filter hides (or that is gone
-  // from the list) is cleared, never compared unseen. Adjusted while rendering, so no frame shows it.
+  // Ticks on runs the table hides are cleared while rendering, so none is ever compared unseen.
   const visible = runs ? picked.filter((n) => runs.some((r) => r.name === n)) : picked;
   if (visible.length !== picked.length) setPicked(visible);
   const [sort, setSort] = useState<{ key: RunSortKey; desc: boolean }>({ key: "created", desc: true });
@@ -40,7 +38,6 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
       {label}
     </Th>
   );
-  // Show which dataset each run was scored on once runs come from more than one.
   const anyDataset = new Set((runs ?? []).map((r) => r.dataset_name ?? "")).size > 1;
   const sortName = sort.key === "created" ? "date" : RUN_METRICS.find((m) => m.key === sort.key)?.sortName;
   // At most two: ticking a third drops the first.

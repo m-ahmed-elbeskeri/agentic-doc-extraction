@@ -1,11 +1,8 @@
 import type { InputHTMLAttributes } from "react";
 import { useState } from "react";
 
-/**
- * A text or number input that edits a draft and commits it on blur or Enter. Committing on every
- * keystroke would not work for a setting whose empty value means "use the profile's": clearing
- * the box to type a new value would put the profile's value straight back.
- */
+/** Commits its draft on blur or Enter: an empty setting means "use the profile's", so committing per
+ *  keystroke would put the profile's value straight back when the box is cleared. */
 export function DraftInput({
   value,
   onCommit,

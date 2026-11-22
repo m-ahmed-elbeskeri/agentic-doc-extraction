@@ -77,6 +77,26 @@ def test_reconciler_leaves_genuinely_different_names_alone() -> None:
     assert state.candidates["beneficiary_details.surname"].value == "Janice"
 
 
+def test_reconciler_merges_only_a_plausible_misread() -> None:
+    """One letter added or dropped is another name (Ann, Anna); in a short name only a
+    look-alike letter is a misread (Tane is Jane; Dane is someone else)."""
+    from agentic_extractor.agents.reconciler import plausible_misread
+
+    assert plausible_misread("tane", "jane") and plausible_misread("dse", "doe")
+    assert plausible_misread("marphy", "murphy")
+    assert not plausible_misread("ann", "anna") and not plausible_misread("jon", "john")
+    assert not plausible_misread("dane", "jane") and not plausible_misread("mark", "mary")
+    state = make_state(
+        {
+            "trustee_details[0].forenames": ("Ann", "name"),
+            "nominated_bank_account.account_holder_name": ("Anna Doe", "name"),
+            "data_privacy_statement.trustee_signatures[0].name": ("Anna Doe", "name"),
+        }
+    )
+    ReconciliationAgent()(state)
+    assert state.candidates["trustee_details[0].forenames"].value == "Ann"
+
+
 # ------------------------------------------------------------------ validator
 def test_validator_business_rules() -> None:
     state = make_state(
@@ -214,3 +234,29 @@ def test_every_agent_says_what_it_does_for_the_pipeline_diagram() -> None:
         if isinstance(cls, type) and issubclass(cls, Agent) and cls not in (Agent, ReviewAgent)
     ]
     assert len(concrete) >= 11 and all(cls.role for cls in concrete)
+
+
+def test_an_attachment_page_belongs_to_no_section_and_the_form_carries_on_after_it() -> None:
+    """A page without the form's footer (a letter attached to the form) is routed to no
+    section; the form page after it continues the section the last form page was in."""
+    from agentic_extractor.agents.layout import LayoutAgent
+    from agentic_extractor.core.records import BBox, TextLine, TextSource
+
+    state = make_state(pages=3)
+    footer = state.template.footer
+    assert footer is not None
+
+    def line(text: str, y: float, page: int) -> TextLine:
+        return TextLine(text, BBox(0.1, y, 0.6, y + 0.02), 0.99, page, TextSource.OCR)
+
+    footer_text = "AJ Bell Bare trust Dealing account application form"
+    state.pages[0].lines = [
+        line("Section B - Details of donor", 0.1, 1),
+        line(footer_text, 0.95, 1),
+    ]
+    state.pages[1].lines = [line("Dear trustee, your trust is registered", 0.1, 2)]
+    state.pages[2].lines = [line("Postcode", 0.2, 3), line(footer_text, 0.95, 3)]
+    LayoutAgent()(state)
+    assert [s for s, _, _ in state.pages[0].section_spans] == ["donor"]
+    assert state.pages[1].section_spans == [] and 2 not in state.form_pages
+    assert [s for s, _, _ in state.pages[2].section_spans] == ["donor"]

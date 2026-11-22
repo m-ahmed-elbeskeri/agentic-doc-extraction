@@ -208,14 +208,15 @@ describe("apiCache aborting", () => {
 
 describe("queries", () => {
   it("encodes each segment, so no name can pose as another key", () => {
-    expect(queries.run("x:case:y").key).not.toBe(queries.caseReport("x", "y").key);
-    expect(queries.caseReport("x", "y").key).toBe("run:x:case:y");
+    expect(queries.run("x:case:y").key).not.toBe(queries.caseReport({ run: "x", caseId: "y" }).key);
+    expect(queries.caseReport({ run: "x", caseId: "y" }).key).toBe("run:x:case:y");
     expect(keyOf("dataset", "a/b.yaml")).toBe("dataset:a%2Fb.yaml");
   });
 
   it("keeps invalidating by prefix: a run's key covers its cases, not another run's", async () => {
     const load = vi.fn(() => Promise.resolve("x"));
-    for (const key of [queries.caseReport("r", "a").key, queries.run("r:2").key]) subscribeKey(key, () => {}, load);
+    for (const key of [queries.caseReport({ run: "r", caseId: "a" }).key, queries.run("r:2").key])
+      subscribeKey(key, () => {}, load);
     await settle();
     invalidate(queries.run("r").key);
     expect(load).toHaveBeenCalledTimes(3); // the case report of r, not the run named "r:2"

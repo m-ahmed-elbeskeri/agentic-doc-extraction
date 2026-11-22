@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { Dropzone } from "./Dropzone";
@@ -34,6 +35,18 @@ describe("Dropzone", () => {
     expect(chooser).toHaveBeenCalledTimes(1);
     fireEvent.click(input); // as the browser's own click on the input
     expect(chooser).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the same file chosen twice: the input is emptied after each choice", async () => {
+    const user = userEvent.setup();
+    const onFile = vi.fn();
+    render(<Dropzone onFile={onFile} file={null} />);
+    const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
+    const pdf = new File(["%PDF"], "form.pdf", { type: "application/pdf" });
+    await user.upload(input, pdf);
+    expect(input.value).toBe("");
+    await user.upload(input, pdf);
+    expect(onFile).toHaveBeenCalledTimes(2);
   });
 
   it("stays marked while a file is dragged over its own text, until it leaves the zone", () => {

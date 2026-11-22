@@ -32,6 +32,25 @@ from agentic_extractor.core.state import RunStopped
 
 log = logging.getLogger(__name__)
 
+# What a client is told about a job that failed for a reason that is not theirs: the details
+# (a traceback, a path on the server) go to the log only.
+BUG_MESSAGE = "the job failed on the server (see the server log)"
+
+
+def failure_message(exc: Exception) -> str:
+    """A failed job's error for the client: an HTTP error's detail, a user mistake in one line
+    (a bad profile, a refused key), else :data:`BUG_MESSAGE`."""
+    from fastapi import HTTPException
+
+    from agentic_extractor.mistakes import USER_MISTAKES, one_line
+
+    if isinstance(exc, HTTPException):
+        return str(exc.detail)
+    if isinstance(exc, USER_MISTAKES):
+        return one_line(exc)
+    return BUG_MESSAGE
+
+
 Status = Literal["queued", "running", "done", "failed", "cancelled"]
 FINISHED: frozenset[Status] = frozenset({"done", "failed", "cancelled"})
 
@@ -192,8 +211,7 @@ class JobQueue:
         except Exception as exc:  # reported to the client, not raised in a worker thread
             log.exception("job %s failed", job.id)
             with self._lock:
-                error = getattr(exc, "detail", None) or str(exc) or type(exc).__name__
-                self._finish(job, "failed", error=str(error), exception=exc)
+                self._finish(job, "failed", error=failure_message(exc), exception=exc)
         else:
             with self._lock:
                 job.result = result

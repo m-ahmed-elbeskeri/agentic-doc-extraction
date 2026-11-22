@@ -7,13 +7,12 @@ PUT /api/env/{name}   set or unset one (for this process, or also in the project
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
 from agentic_extractor.environment import is_loopback
-from agentic_extractor.server.context import Ctx
+from agentic_extractor.server.context import Ctx, get_context
 from agentic_extractor.server.env import check_path, describe, write
 from agentic_extractor.server.models import EnvListing
 from agentic_extractor.server.schemas import EnvBody
@@ -31,7 +30,7 @@ def env_editable(request: Request) -> bool:
     ``AGX_ENV_EDIT=0``. Forwarded headers are deliberately not trusted, since any client can
     send them.
     """
-    forced = os.environ.get("AGX_ENV_EDIT")
+    forced = get_context(request).env.get("AGX_ENV_EDIT")
     if forced in {"0", "1"}:
         return forced == "1"
     host = request.client.host if request.client else ""
@@ -45,7 +44,7 @@ def env_list(request: Request, ctx: Ctx) -> dict[str, Any]:
         "editable": editable,
         "dotenv": ctx.dotenv.name,
         "root": str(ctx.root),
-        "vars": describe(ctx.dotenv, ctx.root, editable=editable),
+        "vars": describe(ctx.dotenv, ctx.env, ctx.root, editable=editable),
     }
 
 
@@ -53,10 +52,10 @@ def env_list(request: Request, ctx: Ctx) -> dict[str, Any]:
 def env_set(name: str, body: EnvBody, request: Request, ctx: Ctx) -> dict[str, Any]:
     if not env_editable(request):
         raise HTTPException(403, "the environment can only be changed from this machine")
-    if body.value and (problem := check_path(ctx.root, name, body.value)):
+    if body.value and (problem := check_path(ctx.root, name, body.value, ctx.env)):
         raise HTTPException(400, problem)
     try:
-        write(ctx.dotenv, name, body.value or None, persist=body.persist)
+        write(ctx.env, ctx.dotenv, name, body.value or None, persist=body.persist)
     except KeyError as exc:
         raise HTTPException(400, f"{name} cannot be set from the app") from exc
     return env_list(request, ctx)

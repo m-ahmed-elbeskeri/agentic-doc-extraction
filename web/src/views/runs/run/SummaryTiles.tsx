@@ -1,5 +1,4 @@
-/** The Summary tab: six tiles (the gate figures, silent errors, review load, time, cost), each
- *  with its change against B when comparing. Silent errors and review load open the Fields tab. */
+/** The Summary tab's six tiles, each with its change against B; silent errors and review load open Fields. */
 import type { EvalCase, EvalResult } from "@/api/types";
 import { MetricStrip } from "@/components/MetricStrip";
 import { cx, pct, plural, secs, usd } from "@/lib/format";
@@ -13,12 +12,10 @@ import { costPer1000 } from "./caseColumns";
 import { Change, CostChange, POINTS, TimeChange } from "./Delta";
 import styles from "./SummaryTiles.module.css";
 
-/** Whether the case misses its recorded limit for this figure (not gated, or none recorded: no). */
 const fails = (evalCase: EvalCase, figure: GateCheck["name"]) =>
   gateChecks(evalCase).some((check) => check.name === figure && !check.ok);
 
-/** The limit under a tile: the case's recorded one, or that it was not gated; nothing for an older
- *  run that did not record its limits. */
+/** A tile's limit: the recorded one, or "not gated"; nothing for older runs that recorded none. */
 const limitOf = (evalCase: EvalCase, pick: (t: NonNullable<ReturnType<typeof thresholdsOf>>) => number) => {
   if (evalCase.gate === null) return "not gated";
   const t = thresholdsOf(evalCase);

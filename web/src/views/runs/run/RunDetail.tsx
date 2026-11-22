@@ -1,6 +1,4 @@
-/** One evaluation run, as tabs: Summary, Case by case, Fields and Configuration. The URL holds
- *  the tab, case, view and field, so links, reloads, Back and Forward all land where they say;
- *  this page reads the tab and case from it (useHashParams) and changes them by writing it. */
+/** One run as tabs; the URL holds tab, case, view and field, so links, reloads and Back land where they say. */
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
 
@@ -13,7 +11,8 @@ import { PageTitle } from "@/components/PageTitle";
 import { Tabs } from "@/components/Tabs";
 import { useHashParams } from "@/hooks/useAddress";
 import { writeParams } from "@/lib/address";
-import { cx, fmtDate, runTitle } from "@/lib/format";
+import { cx, fmtDate } from "@/lib/format";
+import { runTitle } from "@/lib/labels";
 import { F1_MEANS } from "@/lib/metrics/copy";
 import { totals } from "@/lib/metrics/figures";
 import { href } from "@/lib/routes";
@@ -45,11 +44,10 @@ export function RunDetail({
   const tab = tabFrom(params);
   const caseId = params.get("case");
   const { data: run, error, reload } = useApi(queries.run(name));
-  // The run compared with (B): a bad ?vs= says so in the compare bar rather than vanishing.
+  // B: a bad ?vs= is reported in the compare bar rather than vanishing.
   const { data: compare, error: compareError } = useApi(vs ? queries.run(vs) : null);
   const ids = useId(); // the run's tabs and their panels
-  // On the Fields tab a sidebar on the right holds the case list, and the case report draws its
-  // views and sections into `navSlot` below it.
+  // Fields tab: the case report draws its view tabs and outline into this right-sidebar slot.
   const [navSlot, setNavSlot] = useState<HTMLDivElement | null>(null);
 
   const setTab = (next: RunTab) => {
@@ -57,12 +55,10 @@ export function RunDetail({
     // Written even for Summary: a view or field left in the URL would otherwise read as Fields.
     writeParams({ tab: next }, true); // Back returns to the previous tab
   };
-  // One write: a new history entry only when it also changes the tab (from the header, say).
+  // One write; a new history entry only when the tab changes too.
   const setCaseId = (id: string) => writeParams({ case: id, view: null, field: null, tab: "fields" }, tab !== "fields");
-  /** A case's document, with the run's boxes on its pages (from the case-by-case table). */
   const caseOnPage = (id: string) => href.run(name, vs, { tab: "fields", case: id, view: "page" });
-  /** From a summary tile to the Fields tab, on the view asked for: the case report opens on what
-   *  the URL says. Back returns to the Summary. */
+  /** From a summary tile to the Fields tab on the view asked for; Back returns to the Summary. */
   const drill = (what: "flagged" | "mistakes") =>
     writeParams(
       {
@@ -93,7 +89,6 @@ export function RunDetail({
 
   const createdAt = runs.find((r) => r.name === name)?.created;
   const created = createdAt && fmtDate(createdAt);
-  // The case shown: the one picked, else the first that failed its gate, else the first.
   const active = run.cases.find((one) => one.id === caseId) ?? run.cases.find((one) => !one.passed) ?? first;
   const silent = totals(run.cases).silent;
   const mistakes = run.cases.reduce((n, { metrics: m }) => n + m.wrong + m.missing + m.unexpected, 0);
@@ -186,7 +181,7 @@ export function RunDetail({
         )}
         {panel(
           "fields",
-          // Drawn once the sidebar slot it draws its view tabs and outline into is there.
+          // Waits for the sidebar slot it draws into.
           navSlot && (
             <CaseReport
               key={`${name}:${active.id}`}

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { makeExtract, makeJob, makeJobAccepted } from "../test/fixtures";
+import { makeExtract, makeJob, makeJobAccepted } from "@/test/fixtures";
+
 import { api } from "./client";
 import { JOB_LOST, lostJob } from "./pollJob";
 

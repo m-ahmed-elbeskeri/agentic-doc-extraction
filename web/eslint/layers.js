@@ -1,16 +1,12 @@
-// The app's layers, as an ESLint rule: each import of the app's own code is resolved to the
-// folder it lands in, however it is spelled ("../x", "@/views/x", "../a/../../x"), and checked
-// against what the importing folder may use. "@/x" is src/x (the alias in vite.config.ts). A
-// bare path that is neither a package nor a Node module ("lib/format", "src/x") is refused:
-// it would resolve only by accident, and the rule could not check it. From the bottom up:
-//   lib        pure helpers: only lib (and types from api, and React's types: no React code)
+// The app's layers: each app import, however spelled ("../x", "@/x" = src/x), is resolved to its folder and checked
+// against what the importer may use. A bare non-package path ("lib/format") is refused as uncheckable. Bottom up:
+//   lib        pure helpers: lib only (plus api and React types; no React code)
 //   api        the server's API: lib
 //   hooks      React hooks and contexts: lib, api
-//   session    what App holds for the whole visit, across pages: the long-running jobs and the
-//              Playground's kept state: lib, api
+//   session    App's whole-visit state (long-running jobs, kept Playground state): lib, api
 //   components shared UI: lib, api, hooks, session
-//   views/X    one page: its own folder, and everything shared (never another page's folder)
-// The app's root files (App, pages, main) may use anything; tests may also use test/ and contract/.
+//   views/X    one page: its own folder and everything shared, never another page's folder
+// Root files (App, pages, main) may use anything; tests may also use test/ and contract/.
 import { existsSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
@@ -41,12 +37,11 @@ function allowed(from, to, isTest, typeOnly) {
   if (isTest && (to === "test" || to === "contract")) return true;
   if (from.startsWith("views/")) return !to.startsWith("views") && to !== "root";
   if (to.startsWith("views") || to === "root") return false;
-  // A type is no dependency at run time: lib may describe the API's shapes.
+  // Types are no runtime dependency, so lib may describe the API's shapes.
   if (typeOnly && to === "api") return true;
   return (ALLOWED[from] ?? [...ORDER]).includes(to);
 }
 
-/** A Node module, or a package installed in node_modules (its name: "x" or "@scope/x"). */
 function isPackage(spec, cwd) {
   if (spec.startsWith("node:") || builtinModules.includes(spec.split("/")[0])) return true;
   const parts = spec.split("/");

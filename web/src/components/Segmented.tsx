@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
-import { focusAndClick, rovingKeys } from "../lib/a11y";
-import { cx } from "../lib/format";
+import { focusAndClick, rovingKeys } from "@/lib/a11y";
+import { cx } from "@/lib/format";
+
 import styles from "./Segmented.module.css";
 
 export function Segmented<T extends string>({

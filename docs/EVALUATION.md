@@ -16,8 +16,9 @@ original's with the new values, so it is exact by construction. No threshold, ru
 was tuned on them. They test whether the layout rules, normalisers and checks carry over to
 unseen values; a font is not a hand, so they do not test handwriting OCR.
 
-Labels were made by hand from 220-dpi crops of each page. Fields where a reasonable labeller
-could disagree have their evidence recorded in
+The labels were transcribed by Claude, not by a person, from 220-dpi crops of each page: the
+reader the models are and the labeller are the same family (see the caveats under the model
+results). Fields where a reasonable labeller could disagree have their evidence recorded in
 [`DataExtraction.annotations.yaml`](../evals/golden/DataExtraction.annotations.yaml), for
 example which title options are struck through, why `N1324567A` is `NI324567A`, and why the
 consents are `true`. The labels follow the conventions in [DESIGN.md](DESIGN.md#output-conventions-assumptions);

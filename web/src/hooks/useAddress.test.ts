@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { hashParams, writeParams } from "../lib/address";
+import { hashParams, writeParams } from "@/lib/address";
+
 import { useHashParams, useRoute } from "./useAddress";
 
 describe("hash state", () => {

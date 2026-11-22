@@ -7,7 +7,6 @@ GET /api/profiles/{name}   one profile's effective settings and its YAML
 from __future__ import annotations
 
 import copy
-import os
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -59,7 +58,9 @@ def meta(ctx: Ctx) -> dict[str, Any]:
     return {
         "version": __version__,
         "strategies": list(STRATEGIES),
-        "profiles": [profile_summary(p) for p in sorted(ctx.configs_dir().glob("*.yaml"))],
+        "profiles": [
+            profile_summary(p, ctx.env.snapshot()) for p in sorted(ctx.configs_dir().glob("*.yaml"))
+        ],
         "profile_order": [f for f in RECOMMENDED_PROFILES if (ctx.configs_dir() / f).exists()],
         "default_profile": default_profile(ctx),
         "tunables": [
@@ -120,9 +121,9 @@ def profile(name: str, ctx: Ctx) -> dict[str, Any]:
     }
 
 
-def profile_summary(path: Path) -> dict[str, Any]:
+def profile_summary(path: Path, environ: dict[str, str]) -> dict[str, Any]:
     try:
-        s = check_settings(load_settings(path))
+        s = check_settings(load_settings(path, environ=environ))
     except ConfigError as exc:  # one line, without the values in the file
         return {"file": path.name, "name": path.stem, "description": f"invalid: {one_line(exc)}"}
     return {
@@ -142,7 +143,7 @@ def profile_summary(path: Path) -> dict[str, Any]:
         or all(map(credentials_available, _models(s))),
         "values": {
             **{t["key"]: setting_value(s, t["key"]) for t in TUNABLES if t["key"] != TRACING},
-            TRACING: tracing_choice(path, s),
+            TRACING: tracing_choice(path, s, environ),
         },
     }
 
@@ -185,7 +186,7 @@ def group_titles(template: FormTemplate) -> dict[str, str]:
 def default_profile(ctx: AppContext) -> str | None:
     """The profile a run uses when none is chosen (``AGX_CONFIG``), by its file name in the
     configs folder; None when it is unset or names a file outside that folder."""
-    if not (default := os.environ.get(ENV_CONFIG_FILE)):
+    if not (default := ctx.env.get(ENV_CONFIG_FILE)):
         return None
     path = resolve(ctx.root, default)
     return path.name if ctx.config_file(path.name) == path else None
@@ -207,7 +208,7 @@ def shown_path(path: Path, root: Path) -> str:
     return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 
 
-def tracing_choice(path: Path, settings: Settings) -> str:
+def tracing_choice(path: Path, settings: Settings, environ: dict[str, str]) -> str:
     """The tracing control's value for a profile: itself when it is a destination
     (``tracing-*.yaml``), the destination it sends to when it traces on its own, else "off"
     ("off" adds no destination; the profile's own tracing section still applies)."""
@@ -217,7 +218,8 @@ def tracing_choice(path: Path, settings: Settings) -> str:
         return path.name
     for destination in sorted(path.parent.glob("tracing-*.yaml")):
         try:
-            if load_settings(destination).tracing.endpoint == settings.tracing.endpoint:
+            found = load_settings(destination, environ=environ)
+            if found.tracing.endpoint == settings.tracing.endpoint:
                 return destination.name
         except ConfigError:
             continue
@@ -228,7 +230,7 @@ def tracing_destinations(ctx: AppContext) -> list[dict[str, str]]:
     out = [{"value": "off", "label": "Nowhere"}]
     for path in sorted(ctx.configs_dir().glob("tracing-*.yaml")):
         try:
-            name = load_settings(path).profile.name
+            name = load_settings(path, environ=ctx.env.snapshot()).profile.name
         except ConfigError:
             continue
         out.append({"value": path.name, "label": name.replace("Tracing to ", "")})

@@ -1,11 +1,7 @@
-/** The app's HTTP: JSON requests, their failures as ApiErrors, and an abortable wait. client.ts
- *  builds every call on these; pollJob.ts follows a queued job with them. */
-
 import { apiFetch } from "./auth";
 
-/** A failed request, or a job that failed: the HTTP `status`, FastAPI's `detail` as sent (a string
- *  or an object), and its machine-readable `code` when the detail carries one. Code tells failures
- *  apart by `status` and `code`, never by the wording of the message. */
+/** A failed request or job: HTTP `status`, FastAPI's `detail` as sent, and its `code` if any.
+ *  Tell failures apart by `status` and `code`, never by the message text. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -18,7 +14,6 @@ export class ApiError extends Error {
   }
 }
 
-/** A detail in words: the string itself, an object's `message`, or the object as JSON. */
 function detailText(detail: unknown): string | null {
   if (detail === null || detail === undefined) return null;
   if (typeof detail === "string") return detail;
@@ -26,8 +21,7 @@ function detailText(detail: unknown): string | null {
   return typeof message === "string" ? message : JSON.stringify(detail);
 }
 
-/** The API could not be reached: no answer at all, or a proxy's 502-504 for a server that is
- *  down, restarting or overloaded. Anything else (404, 500) is the server's real answer. */
+/** No answer, or a proxy's 502-504 for a down server; any other status is the server's real answer. */
 export const isUnreachable = (e: unknown): boolean =>
   e instanceof TypeError || (e instanceof ApiError && [502, 503, 504].includes(e.status));
 
@@ -48,8 +42,7 @@ export async function parse<T>(res: Response): Promise<T> {
 }
 
 export const get = <T>(url: string, signal?: AbortSignal) => apiFetch(url, { signal }).then((r) => parse<T>(r));
-/** A JSON request (none for an undefined body), its response as it came (for a caller that reads
- *  the status itself). */
+/** A JSON request (no body when undefined), returning the raw Response. */
 export const sendRaw = (method: string, url: string, body: unknown, signal?: AbortSignal) =>
   apiFetch(
     url,
@@ -60,8 +53,7 @@ export const sendRaw = (method: string, url: string, body: unknown, signal?: Abo
 export const send = <T>(method: string, url: string, body: unknown, signal?: AbortSignal) =>
   sendRaw(method, url, body, signal).then((r) => parse<T>(r));
 
-/** Wait `ms`, or reject at once when `signal` aborts. The abort listener goes when the wait
- *  ends, so a long poll does not pile up one per round on the job's signal. */
+/** Rejects when `signal` aborts; removes its abort listener after, so long polls don't pile them up. */
 export const pause = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     signal?.throwIfAborted();

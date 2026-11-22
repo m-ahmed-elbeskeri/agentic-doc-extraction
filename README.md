@@ -10,6 +10,24 @@ agent team the scan reaches 1.000 with no silent errors, in one live run and wit
 stand-in answers. One scan, thresholds picked on it: see [Results](#results) for what that
 can and cannot tell you.
 
+## How a run works
+
+1. **Read the pages.** A digital page gives its text layer; a scanned one is rendered and read
+   by OCR (RapidOCR, cached by file, page and engine).
+2. **Find the sections.** The form's template names each section's printed heading; the layout
+   agent finds them, page by page.
+3. **Read each answer.** For every field the template says where its answer sits relative to a
+   printed label (below it, beside it, in tick boxes); the rules extractor reads it from there.
+4. **Clean and check.** The normaliser puts each value in its format (dates, NI numbers,
+   postcodes), logging every repair; the reconciler mends a name one misread letter from
+   agreeing fields; the validator checks the schema and the form's own rules.
+5. **Doubt out loud.** Every doubtful field gets an issue: low confidence, a repair, a failed
+   check, or (with the cross-check) a second OCR read that disagrees.
+6. **Optionally, ask a model.** In `hybrid`, only the flagged fields go to a vision model as
+   image crops; its unsure answers can go to a stronger one.
+7. **Write the output.** Schema-valid JSON, and a run report with each value's page, box,
+   history and issues: what a person must check is listed there.
+
 ## Quick start
 
 ```sh
@@ -20,7 +38,9 @@ uv sync --extra server && make web && uv run agx serve        # web app on http:
 docker compose up --build                                     # or all of it in Docker, on :8000
 ```
 
-Offline by default; the first scan takes about 90 s (OCR), later runs about a second. Every
+Offline by default. A new scan takes about 90 s of OCR the first time and about a second
+after (cached); the bundled scans take a few seconds, as their OCR results are kept in
+`evals/ocr/`. Every
 run stays on the machine unless you choose a model: put `ANTHROPIC_API_KEY=...` in `.env`
 (copy `.env.example`; git ignores it) or the environment, and pick a model profile
 ([How to use it](#how-to-use-it)). `uv sync --all-extras` installs every optional extra.
@@ -73,10 +93,10 @@ uv run agx extract scan.pdf --set ocr.cross_check=true                   # one s
 ```
 
 `-o` is the schema-valid JSON. `-r` is the run report: each field's value, confidence, box and
-history, the issues and the agent trace. What a person should check is the report's `issues`
-(`needs_human_review` while a blocking issue remains; advisory ones, such as names that look
-swapped as written, are only noted. A field is flagged by any warning or error,
-`Issue.needs_person`, the rule the eval counts too).
+history, the issues and the agent trace. What a person should check is the report's `issues`.
+A field is flagged by any warning or error on it (`Issue.needs_person`, as the eval counts it).
+The document needs a person (`needs_human_review`) while a blocking issue is left; advisory
+ones, such as names that look swapped as written, are only noted.
 Exit codes: 0 done, 2 a usage or settings mistake, 3 with `--fail-on-error` when an error
 remains. `agx validate file.json` checks a JSON file against the schema; `agx config`
 prints the effective settings, and names the profile when `AGX_CONFIG` chose it.
@@ -164,10 +184,8 @@ package, an **issue code or business rule**, a **prompt**, or a page of the web 
   machine other people use, set it, since "this machine" means every user on it. The Settings
   page keeps the folders it sets inside the project unless the server starts with
   `AGX_ALLOW_EXTERNAL_PATHS=1`.
-* **What the numbers can tell you.** Two labelled forms (labels transcribed by Claude) and
-  three synthetic re-fills of one of them; thresholds tuned on the scan; model results from
-  stand-in answers and one live run. They show the pipelines work and how the trade-offs
-  fall, not production accuracy.
+* **What the numbers can tell you**: see [How far to trust these figures](#results). They
+  show the pipelines work and how the trade-offs fall, not production accuracy.
 * **Identity data is never rewritten silently**: a repaired value loses confidence and, for
   names, is flagged for confirmation.
 * **Speed**: about 90 s of OCR per cold scan on an 8-core laptop (45 more with the
@@ -201,7 +219,9 @@ subagent running that model, through the `handoff` provider, not by the API.
 
 How far to trust these figures:
 
-* **One scan.** Every row is one labelled form, whose labels Claude transcribed. The review
+* **One scan, labelled by Claude.** Every row is one form. Its golden labels were transcribed
+  by Claude from the scan (with written evidence for the non-obvious ones), not by a person,
+  so a model's agreement with them is partly Claude agreeing with itself. The review
   thresholds (review below 0.9, escalate below 0.9) were picked on it.
 * **Stand-in rows are not model scores.** They show the pipeline turning answers into output.
   The `cascade` gate replays the kept stand-in answers: it is a regression snapshot (the same
@@ -242,8 +262,8 @@ settles a field are in [docs/DESIGN.md](docs/DESIGN.md#agents-and-the-blackboard
 
 ## Evaluation
 
-The golden dataset ([`evals/golden/`](evals/golden/)) has 66 hand-labelled fields across two
-cases, with written evidence for non-obvious labels, and three held-out re-fills of the scan
+The golden dataset ([`evals/golden/`](evals/golden/)) has 66 labelled fields across two
+cases, transcribed by Claude with written evidence for the non-obvious ones, and three held-out re-fills of the scan
 whose golden files are exact by construction (`scripts/make_heldout.py`). Each field is scored
 by its kind
 (canonical NINO, postcode and sort code, dates, countries, case-insensitive text), and every

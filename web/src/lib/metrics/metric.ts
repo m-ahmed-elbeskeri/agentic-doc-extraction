@@ -1,11 +1,8 @@
-/** One column of a run table, the shape both tables share: the run list's (runColumns) is per
- *  run, the case-by-case table's (caseColumns) per case. */
+/** The column shape both run tables share: per run (runColumns) or per case (caseColumns). */
 
-/** `f(x)`, or null for a figure not recorded. */
 export const orNull = <T>(x: number | null, f: (x: number) => T): T | null => (x === null ? null : f(x));
 
-/** A column: heading, tooltip, the value (for sorting and for the change against B), the cell
- *  text, and which way is better. */
+/** `value` is for sorting and the change against B; `format` is the cell text. */
 export interface Metric<R> {
   key: string;
   label: string;

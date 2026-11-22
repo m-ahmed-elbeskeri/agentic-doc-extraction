@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 
 from agentic_extractor.core.state import RunStopped
 from agentic_extractor.server.jobs import (
@@ -77,7 +78,7 @@ def test_a_failing_job_reports_its_error() -> None:
     queue = JobQueue(workers=1)
 
     def boom(_: object) -> dict[str, Any]:
-        raise ValueError("bad page")
+        raise HTTPException(400, "bad page")  # a user's mistake: said as it is
 
     job = queue.submit(boom, {})
     assert wait_for(queue, job.id) == "failed"
@@ -271,3 +272,21 @@ def test_a_waited_on_job_that_is_cancelled_or_stopped_answers_409_or_503() -> No
     assert cancelled.status_code == 409 and b"cancelled" in cancelled.body
     stopped = asyncio.run(scenario("shutdown"))
     assert stopped.status_code == 503 and b"stopped" in stopped.body
+
+
+def test_a_failed_job_tells_the_client_a_users_mistake_but_not_a_bugs_details() -> None:
+    from fastapi import HTTPException
+
+    from agentic_extractor.loading import ConfigError
+    from agentic_extractor.server.jobs import BUG_MESSAGE, failure_message
+
+    assert failure_message(HTTPException(400, "unknown profile 'x'")) == "unknown profile 'x'"
+    assert failure_message(ConfigError("dataset evals/x.yaml: bad")) == "dataset evals/x.yaml: bad"
+    leaky = OSError(2, "No such file", "C:/Users/someone/secret/path.pdf")
+    assert failure_message(leaky) == BUG_MESSAGE
+    queue = JobQueue(workers=1)
+    try:
+        job = queue.submit(lambda _: (_ for _ in ()).throw(leaky), {})
+        assert finished(job, 5) and job.status == "failed" and job.error == BUG_MESSAGE
+    finally:
+        queue.shutdown()

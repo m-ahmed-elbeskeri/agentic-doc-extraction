@@ -1,15 +1,6 @@
-/**
- * The job behind the Playground's result, kept in the URL (`#/playground?job=<id>`).
- *
- *   1. A run in progress never touches the URL (it keeps naming the previous result).
- *   2. A new result is written to the URL, unless a link put another job there meanwhile.
- *   3. A URL job whose result is not held is fetched: a link, Back, or a reload. It is asked
- *      for once per (job, result held) on each mount, so a job the server no longer has fails
- *      once with its message instead of being asked for in a loop.
- *
- * "A link" is a URL job other than the one this tab last wrote (`writtenJob`, kept in the
- * session store so a remount or a reload still knows it).
- */
+/** Keeps the result's job in the URL (`#/playground?job=<id>`): a running job leaves it alone; a new result
+ *  is written unless a link named another job meanwhile; a URL job whose result is not held is fetched once
+ *  per (job, result held) per mount. "A link": a URL job other than `writtenJob` (session store). */
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { useHashParams } from "@/hooks/useAddress";

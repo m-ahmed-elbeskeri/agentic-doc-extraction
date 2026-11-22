@@ -1,26 +1,22 @@
-import type { Field, FieldResult, FieldStatus, Issue, Report, Severity } from "../api/types";
+import type { Field, FieldResult, FieldStatus, Issue, Report, Severity } from "@/api/types";
 
-/** Every result a field can have against ground truth, in the order the pages list them. */
 export const STATUSES: FieldStatus[] = ["correct", "wrong", "missing", "unexpected"];
 
-/** Whether ground truth says a field is not right (a mistake of any kind); false for no label. */
+/** True for any ground-truth mistake; false when unlabelled. */
 export const isMistake = (truth: { status: FieldStatus } | undefined): boolean =>
   truth !== undefined && truth.status !== "correct";
 
 const SEVERITY_RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 };
 
-/** Most severe first, for `sort`: checks, or anything ranked by a check's severity. */
+/** Most severe first, for `sort`. */
 export const bySeverity = (a: { severity: Severity }, b: { severity: Severity }): number =>
   SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
 
-/** The paths whose values a check kept out of the output (the Playground's and a run's pages). */
+/** Paths whose values a check kept out of the output. */
 export const quarantinedPaths = (issues: Issue[] | undefined): Set<string> =>
   new Set((issues ?? []).flatMap((i) => (i.code === "QUARANTINED" && i.path ? [i.path] : [])));
 
-/** The fields a check sent for review, right or wrong: a report's or a run case's
- *  `review.flagged_paths`. Given `scored` (ground truth's results), only the paths it scores: a
- *  flagged path with no ground-truth entry has no row to show. One definition of "flagged" for
- *  the Playground and the run pages. */
+/** The one definition of "flagged": `review.flagged_paths`, limited to the paths `scored` has rows for when given. */
 export function flaggedPaths(
   review: { flagged_paths?: string[] } | null | undefined,
   scored?: readonly { path: string }[],
@@ -31,8 +27,7 @@ export function flaggedPaths(
   return new Set(paths.filter((p) => known.has(p)));
 }
 
-/** Read fields plus the unread answer areas worth showing (ground truth expects them, or a check
- *  flagged them), in reading order: page, then top to bottom, then left to right. */
+/** Read fields plus unread areas that truth expects or a check flagged, sorted by page, then top, then left. */
 export function withGaps(report: Report, truth?: FieldResult[]): Field[] {
   const truthMissing = new Set((truth ?? []).filter((f) => f.status === "missing").map((f) => f.path));
   const withIssue = new Set(report.issues.map((i) => i.path));
@@ -59,9 +54,7 @@ export function withGaps(report: Report, truth?: FieldResult[]): Field[] {
   });
 }
 
-/** Fields by the section or record they belong to (`groupOf`'s name for them), in form order:
- *  one `[name, fields]` per name. Grouped by name, not by output section, so two trustee records
- *  are two groups, as their headings in the tables are. */
+/** `[name, fields]` per `groupOf` name, in form order. By name, not section, so two trustee records are two groups. */
 export function bySection<T extends { path: string }>(fields: T[], groupOf: (path: string) => string): [string, T[]][] {
   const out = new Map<string, T[]>();
   for (const f of fields) {
@@ -70,3 +63,11 @@ export function bySection<T extends { path: string }>(fields: T[], groupOf: (pat
   }
   return [...out.entries()];
 }
+
+/** Leaf paths of a JSON document, in the same format as the eval ("a.b[0].c"). */
+export const flatten = (value: unknown, prefix = ""): [string, unknown][] => {
+  if (Array.isArray(value)) return value.flatMap((v, i) => flatten(v, `${prefix}[${i}]`));
+  if (value && typeof value === "object")
+    return Object.entries(value).flatMap(([k, v]) => flatten(v, prefix ? `${prefix}.${k}` : k));
+  return [[prefix, value]];
+};

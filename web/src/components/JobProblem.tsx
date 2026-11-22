@@ -1,5 +1,4 @@
-/** Why a run (an extraction or an evaluation) failed. A job the app lost track of may still be
- *  running on the server, so it can still be cancelled from here. */
+/** Why a run failed. A job the app lost track of may still run on the server, so it can be cancelled. */
 import { Alert } from "./Alert";
 
 export function JobProblem({

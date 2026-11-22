@@ -3,8 +3,8 @@ import { Fragment } from "react";
 
 import type { EvalResult, RunSummary } from "@/api/types";
 import { useHashParams } from "@/hooks/useAddress";
-import { cx, fmtDate, runTitle } from "@/lib/format";
-import { strategyLabel } from "@/lib/labels";
+import { cx, fmtDate } from "@/lib/format";
+import { runTitle, strategyLabel } from "@/lib/labels";
 import { go, href } from "@/lib/routes";
 import { verdictOf } from "@/lib/verdict";
 
@@ -30,8 +30,7 @@ export function CompareBar({
   error?: string | null; // why the run named by `vs` could not be loaded
   shownCase?: string; // the case report's case, when one is shown: kept across a swap of A and B
 }) {
-  // Every change of comparison keeps the tab, case and view (everything in the URL but `vs`),
-  // read from the URL store, so the links follow the case report's changes as they happen.
+  // A comparison change keeps everything in the URL but `vs`, read live so links follow the case report.
   const params = useHashParams();
   const to = (a: string, b: string | null) =>
     href.run(a, b, {

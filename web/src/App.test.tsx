@@ -20,7 +20,6 @@ const meta = makeMeta({
 
 beforeEach(() => {
   history.replaceState(null, "", "/#/runs");
-  localStorage.clear();
   vi.spyOn(api, "meta").mockResolvedValue(meta);
   vi.spyOn(api, "runs").mockResolvedValue([]);
   vi.spyOn(api, "datasets").mockResolvedValue([]);

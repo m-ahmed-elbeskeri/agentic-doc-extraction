@@ -1,12 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { subscribeQuery } from "../api/cache";
-import { api, ApiError } from "../api/client";
-import { JOB_CANCELLED } from "../api/pollJob";
-import { queries } from "../api/queries";
-import type { JobStatus, RunSummary } from "../api/types";
-import { makeEvalResult, makeExtract, makeJob } from "../test/fixtures";
+import { subscribeQuery } from "@/api/cache";
+import { api, ApiError } from "@/api/client";
+import { JOB_CANCELLED } from "@/api/pollJob";
+import { queries } from "@/api/queries";
+import type { JobStatus, RunSummary } from "@/api/types";
+import { makeEvalResult, makeExtract, makeJob } from "@/test/fixtures";
+
 import { createJobs } from "./jobs";
 
 /** An evaluation job the test drives: it reports `job`, then ends when told, as the server says. */

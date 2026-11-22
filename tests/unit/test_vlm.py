@@ -440,3 +440,22 @@ def test_litellm_is_imported_without_loading_a_dotenv(monkeypatch: pytest.Monkey
     monkeypatch.setenv("LITELLM_MODE", "DEV")  # a choice made outside is kept
     import_litellm()
     assert os.environ["LITELLM_MODE"] == "DEV"
+
+
+def test_litellm_readiness_is_known_without_importing_litellm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The web app asks on every /api/meta; importing LiteLLM takes seconds."""
+    import sys
+
+    from agentic_extractor import vlm
+
+    monkeypatch.setitem(sys.modules, "litellm", None)  # importing it now would fail
+    for var in ("OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+    openai = VlmConfig(provider="litellm", model="gpt-4.1")
+    gemini = VlmConfig(provider="litellm", model="gemini/gemini-2.5-pro")
+    assert not vlm.credentials_available(openai) and not vlm.credentials_available(gemini)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("GOOGLE_API_KEY", "g-test")
+    assert vlm.credentials_available(openai) and vlm.credentials_available(gemini)

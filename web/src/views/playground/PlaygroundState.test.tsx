@@ -13,7 +13,6 @@ import { finishWith, playgroundPage } from "./playground.test-utils";
 
 beforeEach(() => {
   history.replaceState(null, "", "/#/playground");
-  sessionStorage.clear();
   vi.spyOn(api, "datasets").mockResolvedValue([]);
 });
 

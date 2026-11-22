@@ -1,16 +1,14 @@
-/** The run list's columns (components/RunsTable), one definition per column, and how runs sort
- *  by them. The case-by-case table's columns are caseColumns; the words, copy. */
+/** The run list's columns (components/RunsTable) and how runs sort by them; per-case columns are caseColumns. */
 import type { RunSummary } from "@/api/types";
+import { pct, per1000, perDoc, secs, usd } from "@/lib/format";
+import { caseName } from "@/lib/labels";
 
-import { pct, per1000, perDoc, secs, usd } from "../format";
-import { caseName } from "../labels";
 import { F1_MEANS, SCALE_NOTE, TIPS } from "./copy";
 import { meanF1, meanReview, mistakesFlagged, silentOf, worstF1 } from "./figures";
 import type { Metric } from "./metric";
 import { orNull } from "./metric";
 
-/** One scale for every mode and run, unlike the gates, which differ by mode and case:
- *  98% and above green, 95-98% plain, 90-95% amber, below 90% red. */
+/** One scale for every mode, unlike the gates: 98%+ green, 95-98% plain, 90-95% amber, below 90% red. */
 export type Band = "good" | "warn" | "bad" | undefined;
 
 export const band = (x: number): Band => (x >= 0.98 ? "good" : x >= 0.95 ? undefined : x >= 0.9 ? "warn" : "bad");
@@ -108,7 +106,7 @@ export const RUN_METRICS: RunMetric[] = [
   },
 ];
 
-/** Runs ordered by a column; runs without the figure go last whichever way it is sorted. */
+/** Runs without the figure go last in either direction. */
 export function sortRuns(runs: RunSummary[], key: RunSortKey, desc: boolean): RunSummary[] {
   const metric = RUN_METRICS.find((m) => m.key === key);
   const value = (r: RunSummary): number | string | null =>

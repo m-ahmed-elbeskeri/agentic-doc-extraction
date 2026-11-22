@@ -18,11 +18,9 @@ export function CasePicker({
   onPick: (id: string) => void;
 }) {
   const heading = useId();
-  // What a screen reader hears beyond what is shown: the figure's name, and a failed gate.
-  // A case with no gate (gate: null) does not pass, but it does not fail one either.
+  // Screen-reader extras: the figure's name and a failed gate (gate: null neither passes nor fails).
   const fails = (c: EvalCase) =>
     !c.passed && <span className="sr-only">{c.gate === null ? ", no gate" : ", fails its gate"}</span>;
-  // The selected tab controls the case report shown (its section is `case-<id>`).
   const controls = (c: EvalCase) => (c.id === active.id ? `case-${c.id}` : undefined);
   return (
     <div className={styles["side-group"]}>

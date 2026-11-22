@@ -1,4 +1,3 @@
-/** The Settings page: API keys and environment, folders, pipeline profiles and tracing. */
 import { invalidateAll, writeQuery } from "@/api/cache";
 import { api } from "@/api/client";
 import { queries } from "@/api/queries";
@@ -15,26 +14,22 @@ import { EnvRow } from "./EnvRow";
 import { DestinationsTable, ProfilesTable } from "./ProfileTables";
 import styles from "./settings.module.css";
 
-export function Settings({ meta }: { meta: Meta }) {
+export function SettingsPage({ meta }: { meta: Meta }) {
   const loaded = useApi(queries.env());
   const env = loaded.data;
   const error = loaded.error;
 
   // A refusal throws: the row shows the server's objection beside the field.
   const save = async (name: string, value: string | null, persist: boolean): Promise<void> => {
-    // The answer is the new environment: shown at once, until the reload below replaces it.
-    writeQuery(queries.env(), await api.setEnv(name, value, persist));
-    // A variable can change anything the server answers: the API key in meta, the folders that
-    // hold runs and datasets. Every answer held loads again (those on screen at once).
+    writeQuery(queries.env(), await api.setEnv({ name, value, persist }));
+    // A variable can change any server answer (API key, runs and datasets folders): reload them all.
     invalidateAll();
   };
 
   const groups = env ? [...new Set(env.vars.filter((v) => !v.kind).map((v) => v.group))] : [];
   const paths = env ? env.vars.filter((v) => v.kind) : [];
-  // What the tracing destinations read, as the server lists and explains them (server/env.py).
   const tracingKeys = env ? env.vars.filter((v) => v.group === "Tracing") : [];
-  // Same order as the pipeline picker: offline, hybrid, vision model, automatic. Profiles that
-  // switch tracing on are destinations, listed under Tracing.
+  // Pipeline picker order. Profiles that switch tracing on are listed under Tracing instead.
   const profiles = meta.profiles
     .filter((p) => !p.tracing)
     .sort((a, b) => strategyRank(a.strategy) - strategyRank(b.strategy) || a.name.localeCompare(b.name));

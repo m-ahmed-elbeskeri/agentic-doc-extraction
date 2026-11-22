@@ -18,11 +18,10 @@ import {
   makeRunSummary,
 } from "@/test/fixtures";
 
-import { Evaluate } from ".";
+import { EvaluatePage } from ".";
 
 beforeEach(() => {
   history.replaceState(null, "", "/#/evaluate");
-  localStorage.clear();
 });
 
 const meta = makeMeta({ profiles: [makeProfile({ file: "offline.yaml", name: "Offline", values: {} })], tunables: [] });
@@ -55,7 +54,7 @@ function renderEvaluate(runs: RunSummary[] = []) {
   const onOpenRun = vi.fn();
   const page = (
     <JobsContext.Provider value={createJobs()}>
-      <Evaluate meta={meta} onOpenRun={onOpenRun} />
+      <EvaluatePage meta={meta} onOpenRun={onOpenRun} />
     </JobsContext.Provider>
   );
   render(page);

@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { ProfileInfo, TunableValues } from "../api/types";
-import { makeMeta, makeProfile } from "../test/fixtures";
+import type { ProfileInfo, TunableValues } from "@/api/types";
+import { makeMeta, makeProfile } from "@/test/fixtures";
+
 import { profileGroups, profileOrder, shownTunables, withOverride } from "./pickerRules";
 
 const profile = (file: string, strategy: ProfileInfo["strategy"], extra: Partial<ProfileInfo> = {}): ProfileInfo =>

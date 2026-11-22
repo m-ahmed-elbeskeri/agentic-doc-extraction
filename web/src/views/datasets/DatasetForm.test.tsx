@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
 import type { DatasetInfo, PoolCase } from "@/api/types";
 import { go } from "@/lib/routes";
-import { makeDataset } from "@/test/fixtures";
+import { makeDataset, makeDatasetInfo } from "@/test/fixtures";
 
 import { DatasetForm, slug } from "./DatasetForm";
 
@@ -14,7 +14,7 @@ beforeEach(() => history.replaceState(null, "", "/#/datasets/new"));
 describe("slug", () => {
   it("makes a file name from a dataset's name", () => {
     expect(slug("Scanned forms only")).toBe("scanned-forms-only");
-    expect(slug("  --Ünïcode & symbols!! ")).toBe("n-code-symbols");
+    expect(slug("  --Ünïcode & symbols!! ")).toBe("unicode-symbols");
     expect(slug("x".repeat(60))).toHaveLength(48);
     expect(slug("!!!")).toBe("");
     // Cut at 48 characters, never leaving a "-" at the end, which the server would not keep.
@@ -34,8 +34,15 @@ const poolCase = (id: string): PoolCase => ({
 
 describe("DatasetForm", () => {
   beforeEach(() => {
-    // A new dataset starts from the default dataset's critical fields.
+    // A new dataset starts from the default dataset's critical fields, asked for by its file.
+    vi.spyOn(api, "datasets").mockResolvedValue([makeDatasetInfo({ file: "suite.yaml", default: true })]);
     vi.spyOn(api, "dataset").mockResolvedValue(makeDataset({ critical_fields: ["*.surname"] }));
+  });
+
+  it("asks for the default dataset by its file, so it is cached once, as any dataset is", async () => {
+    vi.spyOn(api, "datasetCases").mockResolvedValue([]);
+    render(<DatasetForm />);
+    await waitFor(() => expect(api.dataset).toHaveBeenCalledWith("suite.yaml", expect.anything()));
   });
 
   it("leaves a new dataset without asking when nothing was changed, the default patterns included", async () => {

@@ -1,8 +1,7 @@
-/** A message about something that went wrong: announced at once (role="alert"), or, for a soft
- *  one the user need not stop for, politely (role="status"). With `onRetry`, a way to try again. */
+/** An error message: role="alert", or role="status" for a soft one the user need not stop for. */
 import type { ReactNode } from "react";
 
-import { cx } from "../lib/format";
+import { cx } from "@/lib/format";
 
 export function Alert({
   children,

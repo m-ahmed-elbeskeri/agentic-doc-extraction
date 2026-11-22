@@ -1,6 +1,4 @@
-/** Choices remembered in this browser (localStorage). Storage can be blocked (a private window,
- *  site data turned off): a read then finds nothing and a write is dropped, so a choice lasts for
- *  the visit instead of the app failing. */
+/** localStorage choices. If storage is blocked (private window, site data off), reads find nothing and writes drop. */
 
 export function readStored(key: string): string | null {
   try {
@@ -18,10 +16,8 @@ export function writeStored(key: string, value: string): void {
   }
 }
 
-/** State for this tab only (sessionStorage): kept across a reload, gone with the tab; nothing is
- *  kept when storage is blocked. Each value is kept with its shape's `version`, and read back only
- *  if that version matches and `isShape` accepts it: one written by an older app, or edited by
- *  hand, is dropped rather than trusted. */
+/** Per-tab state (sessionStorage, survives reload). Read back only if `version` matches and `isShape` accepts it,
+ *  so a value from an older app or edited by hand is dropped, not trusted. */
 export function readSession<T>(key: string, version: number, isShape: (value: unknown) => value is T): T | null {
   let raw: string | null;
   try {
@@ -49,6 +45,6 @@ export function writeSession(key: string, version: number, value: unknown): void
   }
 }
 
-/** A plain object (not null, not an array), for the shape checks of what is read back. */
+/** A plain object: not null, not an array. */
 export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
