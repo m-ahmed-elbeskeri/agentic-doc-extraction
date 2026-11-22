@@ -52,10 +52,16 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
   const opened = useEffectEvent((name: string) => go(href.run(name)));
   useEffect(() => task.onDone((res) => opened(res.name)), [task]);
 
-  const run = () => {
+  const run = () =>
     task.start({ dataset_file: datasetChoice.file, profile, overrides, label: label.trim() || undefined });
-    setLabel(""); // the label was this run's; the next starts unlabelled
-  };
+  // The label was this run's: once the server has accepted the run (its first status), the box is
+  // cleared for the next one. A refused run (429, a bad case) keeps it. Done during render, as React's
+  // "adjusting state when a prop changes", so no frame shows the old label beside the accepted run.
+  const [acceptedSince, setAcceptedSince] = useState<number | null>(null);
+  if (running && job && since !== acceptedSince) {
+    setAcceptedSince(since);
+    if (request?.label && label.trim() === request.label) setLabel("");
+  }
   // From the request, not the pickers, which may have changed since.
   const runningLine = running && request ? runningText(request, meta, datasetChoice.list) : null;
 
@@ -111,8 +117,12 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
           )}
           {runningLine && <span className="muted small">{runningLine}</span>}
           <span className="muted small" hidden={running}>
-            {dataset ? `${dataset.name}: ` : ""}
-            {plural(caseCount, "case")} · {pipeline.name}
+            {dataset
+              ? `${dataset.name}: ${plural(caseCount, "case")}`
+              : datasetError
+                ? "dataset not loaded"
+                : "loading the dataset"}{" "}
+            · {pipeline.name}
             {estimate ? (
               <>
                 {" "}

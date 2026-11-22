@@ -91,7 +91,7 @@ Under Docker, `docker compose run --rm extract` and `docker compose run --rm eva
 
 ```sh
 uv run agx extract scan.pdf -o scan.json -r scan.report.json             # offline, free
-uv run agx extract scan.pdf -c configs/hybrid-cascade.yaml -o scan.json  # best accuracy, needs a key
+uv run agx extract scan.pdf -c configs/hybrid-cascade-opus.yaml -o scan.json  # best accuracy, needs a key
 uv run agx extract scan.pdf --set ocr.cross_check=true                   # one setting, any profile
 ```
 
@@ -113,7 +113,7 @@ setting ([CONFIGURATION](docs/CONFIGURATION.md)).
 |---|---|---|
 | No API key, nothing leaves the machine | `offline.yaml` | F1 0.870, 3 silent errors, $0 |
 | No API key, and every misread answer flagged | `offline-crosscheck.yaml` | F1 0.870, all 7 mistakes flagged, $0 |
-| Every critical field right without a person | `hybrid-cascade.yaml --set vlm.escalate_model=claude-opus-5-5` | F1 1.000 and no silent errors in 3 of 3 live runs, $53 per 1,000 forms |
+| Every critical field right without a person | `hybrid-cascade-opus.yaml` (Haiku then Opus) | F1 1.000 and no silent errors in 3 of 3 live runs, $53 per 1,000 forms |
 | Cheaper, when a person checks flagged fields anyway | `hybrid-cascade.yaml` (Haiku then Sonnet) | F1 0.979-1.000, no silent errors in 3 live runs, $26 per 1,000 forms |
 | One model checking the flagged fields | `hybrid-claude.yaml` (Opus) | F1 1.000 in 3 of 3 live runs, $94 per 1,000 forms |
 | A model reads every page | `vlm-claude.yaml` (Opus; `--set vlm.model=...` for others) | F1 0.989-1.000, $7 (Haiku) to $251 (Opus) per 1,000 forms |
@@ -165,8 +165,12 @@ then keep the answers with `agx handoff -c configs/handoff-cascade.yaml --keep`.
 `make web && uv run agx serve` (or `docker compose up`) serves both on port 8000: a
 **Playground** (one PDF through any profile, every value as a box on the page, save it as a
 case), **Evaluate** (a profile over a dataset, as a cancellable job), **Runs** (every run, by
-case and by field, any two compared), **Datasets** (cases, gates and labels, editable) and
-**Settings** (keys, folders, profiles; editable only from the server's machine).
+case and by field, any two compared), **Datasets** (cases and their hand-made labels: a
+label can be corrected in the app, checked against the form's schema before it is saved;
+gates, descriptions and tags are edited in the dataset's YAML file) and
+**Settings** (keys, folders, profiles; editable only from the server's machine, and under
+`docker compose up` from the host, which sets `AGX_ENV_EDIT=1` because requests reach the
+container through Docker's bridge).
 
 The API is documented at `/api/docs`. Slow work goes through a bounded job queue (`POST
 /api/jobs`, `POST /api/eval`, then `GET /api/jobs/{id}`). With `AGX_API_TOKEN` set, every `/api`
@@ -201,6 +205,10 @@ package, an **issue code or business rule**, a **prompt**, or a page of the web 
   from a PDF's text layer is never repaired.
 * **Speed**: about 90 s of OCR per cold scan on an 8-core laptop (45 more with the
   cross-check); OCR throughput sets capacity ([DEPLOYMENT](docs/DEPLOYMENT.md)).
+* **Tuned on the test form.** The default list of known email domains includes the test
+  form's own, `example.com`, so the bundled scan's misread domain is repaired to it; remove it
+  (`normalization.known_email_domains` in a profile) for real forms. The fixed confidences
+  (`core/confidence.py`) and thresholds were also picked on this one scan.
 * **Determinism**: the offline agents always agree with themselves; the response cache pins
   model answers. Review thresholds (`pipeline.review_confidence_threshold`,
   `vlm.escalate_below`) are a policy choice between model cost and risk.
@@ -244,7 +252,7 @@ are listed run by run.
 
 | Route | Models | F1 | Critical fields | All critical fields right? | Silent errors | Fields not flagged | Cost per 1,000 forms | Seconds per form |
 |---|---|---|---|---|---|---|---|---|
-| Offline + cross-check, then a **cascade**: Haiku checks the flagged fields, its unsure answers go to Opus | Haiku 5.5 → Opus 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 79% | **$53** | 43 |
+| Offline + cross-check, then a **cascade**: Haiku checks the flagged fields, its unsure answers go to Opus (`hybrid-cascade-opus.yaml`) | Haiku 5.5 → Opus 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 79% | **$53** | 43 |
 | Offline + cross-check, then one model checks the flagged fields | Opus 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 80% | $94 | 35 |
 | A model reads every page | Sonnet 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 92%* | $121 | 30 |
 | A model reads every page | Haiku 5.5 | 0.996 | 1.000 | 3 of 3 runs | 0, 0, 1 | 91%* | $7 | 35 |
@@ -255,10 +263,11 @@ are listed run by run.
 | Offline + cross-check (`offline-crosscheck.yaml`) | none | 0.870 | 0.889 | no | 0 | 48% | $0 | 1 (135 on a new scan) |
 | Offline (`offline.yaml`) | none | 0.870 | 0.889 | no | 3 | 67% | $0 | 1 (90 on a new scan) |
 
-\* When a model reads whole pages, every value it gives gets the same fixed confidence (0.9),
-so whether a field is flagged depends on that constant, not on the model, and there is no
-second reading to catch its mistakes: that is where the page-reading routes' silent errors
-come from.
+\* In these runs, every value a model read from whole pages got the same fixed confidence
+(0.9), so whether a field was flagged depended on that constant, not on the model, and there
+is no second reading to catch its mistakes: that is where the page-reading routes' silent
+errors come from. Each section request now also asks the model how sure it is (one confidence
+per section, at most 0.95; 0.9 where none is given): not yet measured live.
 
 Seconds are per scanned form. The bundled scans' OCR is read from `evals/ocr/`, so for the
 model routes the time is almost all model calls; a new scan adds about 90 seconds of OCR
@@ -276,7 +285,7 @@ What the comparison shows:
   mistake through unflagged, but in one of its three runs got a critical field wrong (flagged
   for a person). At $26 per 1,000 it suits a team that checks flagged fields anyway; where
   critical fields must be right without a person, Haiku to Opus is the one to use
-  (`--set vlm.escalate_model=claude-opus-5-5`).
+  (`hybrid-cascade-opus.yaml`).
 * **Haiku reading every page** got every critical field right in all three runs for $7 per
   1,000 forms, but one run let a mistake through unflagged, and nothing in that route checks a
   model's reading. Cheap, but not safe on its own.

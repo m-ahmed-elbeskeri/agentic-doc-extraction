@@ -10,9 +10,10 @@ from agentic_extractor.config import Settings
 
 
 def resolve_paths(given: Settings, root: Path) -> Settings:
-    """A copy of ``given`` with its relative folders (the OCR and response caches, the hand-off
-    folders) made absolute under the project ``root``: they belong to the project, whatever
-    folder the CLI or the server was started from. Used by both."""
+    """A copy of ``given`` with its relative paths (the OCR and response caches, the hand-off
+    folders, a template given as a YAML file) made absolute under the project ``root``: they
+    belong to the project, whatever folder the CLI or the server was started from. Used by
+    both."""
     settings = given.model_copy(deep=True)
 
     def under_root(value: str) -> str:
@@ -25,7 +26,21 @@ def resolve_paths(given: Settings, root: Path) -> Settings:
     settings.ocr.kept_results = [under_root(p) for p in settings.ocr.kept_results]
     settings.vlm.handoff_dir = under_root(settings.vlm.handoff_dir)
     settings.vlm.handoff_answers = [under_root(p) for p in settings.vlm.handoff_answers]
+    if is_template_file(settings.pipeline.template):  # a form id is left as it is
+        settings.pipeline.template = under_root(settings.pipeline.template)
     return settings
+
+
+def is_template_file(template: str) -> bool:
+    """Whether ``pipeline.template`` names a YAML file rather than a registered form's id."""
+    return Path(template).suffix in {".yaml", ".yml"}
+
+
+def shown_path(path: Path, root: Path) -> str:
+    """``path`` relative to the project root when inside it (as the app writes it back); one
+    outside it, which someone set, as it is."""
+    path, root = path.resolve(), root.resolve()
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 
 
 def shown_paths(dump: dict[str, Any], root: Path) -> dict[str, Any]:
@@ -42,7 +57,12 @@ def shown_paths(dump: dict[str, Any], root: Path) -> dict[str, Any]:
         return value
 
     out = {k: dict(v) if isinstance(v, dict) else v for k, v in dump.items()}
-    for section, key in (("ocr", "cache_dir"), ("vlm", "cache_dir"), ("vlm", "handoff_dir")):
+    for section, key in (
+        ("ocr", "cache_dir"),
+        ("vlm", "cache_dir"),
+        ("vlm", "handoff_dir"),
+        ("pipeline", "template"),
+    ):
         if isinstance(out.get(section), dict) and key in out[section]:
             out[section][key] = shown(out[section][key])
     for section, key in (("vlm", "handoff_answers"), ("ocr", "kept_results")):

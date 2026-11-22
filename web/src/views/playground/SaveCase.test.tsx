@@ -8,7 +8,7 @@ import type { NewCaseResult } from "@/api/types";
 import { createPlaygroundStore, PlaygroundStoreContext } from "@/session/playgroundStore";
 import { makeDatasetInfo, makeExtract } from "@/test/fixtures";
 
-import { suggestCaseId } from "./caseId";
+import { suggestCaseId } from "./helpers";
 import { SaveCase } from "./SaveCase";
 
 const DATASETS = [
@@ -45,6 +45,11 @@ describe("SaveCase", () => {
     // It starts on the app's own dataset, named explicitly and said to be ungated, never a gated one.
     expect(dataset.value).toBe("app-cases.yaml");
     expect(screen.getByRole("combobox", { name: "Dataset", description: /Not gated/ })).toBe(dataset);
+    // Gates are set in the dataset's file on disk, per case, not in the app.
+    expect(
+      screen.getByRole("combobox", { description: /thresholds entry to this case in evals\/app-cases\.yaml/ }),
+    ).toBe(dataset);
+    expect(screen.getByText(/correct it in Datasets \(Edit label\)/)).toBeTruthy();
     expect(screen.getByRole("option", { name: /app-cases.yaml, made on the first save/ })).toBeTruthy();
     fireEvent.change(dataset, { target: { value: "scans.yaml" } });
     expect(field("Case id").value).toBe("donor-form-2");
@@ -70,6 +75,7 @@ describe("SaveCase", () => {
     });
     expect(invalidate).toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toMatch(/golden\/donor-2\.golden\.json/);
+    expect(screen.getByRole("status").textContent).toMatch(/correct it with Edit label in Datasets/);
   });
 
   it("keeps a save that finishes after the page was left, so coming back shows it (no second save)", async () => {

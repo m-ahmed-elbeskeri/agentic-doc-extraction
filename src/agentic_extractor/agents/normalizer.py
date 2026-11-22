@@ -48,7 +48,8 @@ class NormalizationAgent(Agent):
             if cand.value is None:
                 continue
             before = cand.value
-            result = normalize(cand.kind, before, cfg, ocr=not _from_text_layer(state, cand))
+            ocr = not _from_text_layer(state, cand)
+            result = normalize(cand.kind, before, cfg, ocr=ocr, today=state.today)
             if result.value != cand.value:  # the reading as written stays in raw
                 raw = str(cand.value) if cand.raw is None else None
                 state.amend(cand.path, value=result.value, raw=raw)

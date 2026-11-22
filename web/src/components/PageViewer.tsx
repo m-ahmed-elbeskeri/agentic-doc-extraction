@@ -5,8 +5,7 @@ import { useImageStatus } from "@/hooks/useImageStatus";
 import { usePageKeys } from "@/hooks/useKeys";
 import { useLabels } from "@/hooks/useLabels";
 import { activate, rovingKeys, rowFor } from "@/lib/a11y";
-import { confidenceBand } from "@/lib/confidence";
-import { isMistake } from "@/lib/fields";
+import { confidenceBand, isMistake } from "@/lib/fields";
 import { cx, fmtValue, plural } from "@/lib/format";
 
 import { Pager } from "./Pager";
@@ -113,7 +112,14 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
         </span>
       </Pager>
       <div className={cx(styles["viewer-canvas"], !ready && "is-loading")} style={{ aspectRatio: `1 / ${aspect}` }}>
-        <img key={url} src={url} alt={`page ${page}`} draggable={false} onLoad={image.onLoad} onError={image.onError} />
+        <img
+          key={url}
+          src={image.src}
+          alt={`page ${page}`}
+          draggable={false}
+          onLoad={image.onLoad}
+          onError={image.onError}
+        />
         {!ready && (
           <div className={styles["canvas-loading"]} role={failed ? "alert" : undefined}>
             {failed ? `Page ${page} could not be loaded.` : `Loading page ${page}`}

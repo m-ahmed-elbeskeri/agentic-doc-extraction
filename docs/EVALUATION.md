@@ -292,12 +292,13 @@ Scanned form (47 fields; every run also scored 1.000 on the small digital form):
 | Haiku stand-in | `hybrid`, threshold 0.75 | 0.894 | 0.889 | 3 | 1 | < $0.001 | ≈ $0.50 |
 | none | `rules` (offline) | 0.870 | 0.889 | 3 | 0 | $0 | $0 |
 
-**The `vlm` rows' review load is not measured.** A value a model reads from whole pages gets
-a fixed confidence of 0.9 (`VLM_DEFAULT_CONFIDENCE` in `core/confidence.py`) and no box
-(the extraction schema asks for values, not for how sure the model is), so whether it is
-flagged, and so the "fields not flagged" figure, depends on that constant, not on the model.
-Asking the model for a confidence per value would change the question it is asked, and with it
-every kept answer, so it is left for a run against the live API.
+**The `vlm` rows' review load is not measured.** In these runs a value a model read from
+whole pages got a fixed confidence of 0.9 (`VLM_DEFAULT_CONFIDENCE` in `core/confidence.py`)
+and no box, so whether it was flagged, and so the "fields not flagged" figure, depended on
+that constant, not on the model. Each section request's schema now also asks for one
+confidence for the section (`agents/vlm_extractor.py`, at most 0.95). The schema is not part
+of a recorded answer's key, so the kept stand-in answers, which give none, still replay with
+the fixed 0.9; what a live model's confidence does to the review load is not yet measured.
 
 **Costs are estimates.** The hand-off provider counts what each request would send and receive:
 about one token per 750 image pixels plus about four characters per token of prompt, schema

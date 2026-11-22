@@ -10,7 +10,7 @@ import type { GateCheck } from "../gates/gates";
 import { gateChecks, thresholdsOf } from "../gates/gates";
 import { costPer1000 } from "./caseColumns";
 import { Change, CostChange, TimeChange } from "./Delta";
-import { POINTS } from "./deltaOptions";
+import { POINTS } from "./helpers";
 import styles from "./SummaryTiles.module.css";
 
 const fails = (evalCase: EvalCase, figure: GateCheck["name"]) =>

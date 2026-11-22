@@ -3,7 +3,7 @@
 
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
-import { fetchWithin } from "./timeout";
+import { fetchWithin, netFetch } from "./timeout";
 
 const KEY = STORAGE_KEYS.token;
 
@@ -15,6 +15,9 @@ const stored = (): string | null => {
   }
 };
 let token: string | null = stored();
+
+/** Whether a token is known (so a session cookie can be renewed). */
+export const hasApiToken = (): boolean => token !== null;
 
 export function setApiToken(next: string | null): void {
   token = next;
@@ -101,7 +104,7 @@ function askOnce(reason: string): Promise<string | null> {
 /** fetch with the token; a 401 prompts and retries once. */
 export async function apiFetch(url: string, init?: RequestInit, { timeoutMs }: { timeoutMs?: number } = {}) {
   // Each attempt is timed on its own, so the time spent answering the token prompt never counts.
-  const attempt = (i: RequestInit) => (timeoutMs ? fetchWithin(url, i, timeoutMs) : fetch(url, i));
+  const attempt = (i: RequestInit) => (timeoutMs ? fetchWithin(url, i, timeoutMs) : netFetch(url, i));
   const sent = token;
   const res = await attempt(withToken(init));
   if (res.status !== 401) return res;

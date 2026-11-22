@@ -1,4 +1,7 @@
+/** Pure helpers for the Playground's components (kept out of .tsx files for fast refresh). */
 import { slugify } from "@/lib/slugify";
+
+export const isPdf = (f: File): boolean => f.type === "application/pdf" || (!f.type && /\.pdf$/i.test(f.name));
 
 /** A case id suggested from a file name: "Donor Form 2.pdf" -> "donor-form-2". */
 export const suggestCaseId = (filename: string): string => slugify(filename.replace(/\.pdf$/i, ""), 64);

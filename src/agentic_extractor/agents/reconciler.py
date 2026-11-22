@@ -18,6 +18,7 @@ from agentic_extractor.agents.base import Agent
 from agentic_extractor.core.confidence import RECONCILED_CONFIDENCE
 from agentic_extractor.core.records import FieldCandidate, IssueCode, Severity
 from agentic_extractor.core.state import DocumentState
+from agentic_extractor.reading.normalize import smart_title
 
 TOKEN = re.compile(r"[a-z]{3,}")  # a word long enough to compare
 # Letters a hand or OCR confuses, for the short tokens where any one-letter difference could
@@ -82,7 +83,8 @@ class ReconciliationAgent(Agent):
                 best = self._best_alternative(tok, support, cand.path)
                 if best is None:
                     continue
-                repaired = self._replace_token(cand, tok, best)
+                written = self._written(best, state, support[best] - {cand.path})
+                repaired = self._replace_token(cand, tok, best, written)
                 if repaired == cand.value:  # the token sits where it cannot be replaced
                     continue  # (a word boundary does not fall between letters and digits)
                 evidence = sorted(support[best] - {cand.path})
@@ -123,10 +125,22 @@ class ReconciliationAgent(Agent):
         return max(options)[1] if options else None
 
     @staticmethod
-    def _replace_token(cand: FieldCandidate, old: str, new: str) -> str:
+    def _replace_token(cand: FieldCandidate, old: str, new: str, written: str) -> str:
         value = str(cand.value)
         if cand.kind == "email":
             local, _, domain = value.partition("@")
             local = re.sub(rf"(?i)\b{re.escape(old)}\b", new, local)
             return f"{local}@{domain}" if domain else local
-        return re.sub(rf"(?i)\b{re.escape(old)}\b", new.title(), value)
+        return re.sub(rf"(?i)\b{re.escape(old)}\b", written, value)
+
+    @staticmethod
+    def _written(new: str, state: DocumentState, paths: set[str]) -> str:
+        """``new`` cased as a supporting name field has it, normalised already (``McDonald``);
+        failing one, as the name normaliser cases a word."""
+        for path in sorted(paths):
+            cand = state.candidates.get(path)
+            if cand is None or cand.kind != "name" or not isinstance(cand.value, str):
+                continue
+            if found := re.search(rf"(?i)\b{re.escape(new)}\b", cand.value):
+                return found.group(0)
+        return smart_title(new, name=True)

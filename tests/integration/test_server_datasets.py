@@ -1,0 +1,344 @@
+"""The dataset routes: listing, editing and deleting datasets, and saving a run as a case."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.integration.server_support import (
+    add,
+    evaluate,
+    extract_small,
+    server_env,
+    upload_run,
+)
+from tests.integration.test_another_form import club_form  # noqa: F401  (a fixture)
+
+
+def test_dataset_listing_detail_and_add(client: TestClient, project: Path) -> None:
+    listing = client.get("/api/dataset").json()
+    ids = {c["id"] for c in listing["cases"]}
+    assert {"full-scanned-form", "small-digital-form"} <= ids
+    full = next(c for c in listing["cases"] if c["id"] == "full-scanned-form")
+    assert full["pages"] == 8 and full["fields"] == 47
+
+    detail = client.get("/api/dataset/full-scanned-form").json()
+    assert "trustee_details[0].title" in detail["annotations"]
+    assert client.get("/api/documents/DataExtraction.pdf/pages/2").content.startswith(b"\x89PNG")
+
+    run = extract_small(client)
+    created = client.post(
+        "/api/dataset",
+        json={
+            "case_id": "copy-of-small",
+            "run_id": run["run_id"],
+            "document": run["document"],
+            "dataset_file": "suite.yaml",
+        },
+    )
+    assert created.status_code == 200, created.text
+    assert (project / "evals" / "golden" / "copy-of-small.golden.json").exists()
+    assert "id: copy-of-small" in (project / "evals" / "suite.yaml").read_text("utf-8")
+    dup = client.post(
+        "/api/dataset",
+        json={
+            "case_id": "copy-of-small",
+            "run_id": run["run_id"],
+            "document": run["document"],
+            "dataset_file": "suite.yaml",
+        },
+    )
+    assert dup.status_code == 409
+
+    invalid = client.put(
+        "/api/dataset/copy-of-small", json={"document": {"donor_details": {"deceased": "no"}}}
+    )
+    assert invalid.status_code == 422
+
+
+def test_several_datasets_can_be_listed_shown_and_evaluated(
+    client: TestClient, project: Path
+) -> None:
+    (project / "evals" / "notes.yaml").write_text("just: a config, not a suite\n", encoding="utf-8")
+    listing = client.get("/api/datasets").json()
+    files = [d["file"] for d in listing]
+    assert files[0] == "suite.yaml" and listing[0]["default"]  # the default comes first
+    assert "smoke.yaml" in files and "notes.yaml" not in files  # non-suites are skipped
+    smoke = client.get("/api/dataset", params={"dataset_file": "smoke.yaml"}).json()
+    assert smoke["file"] == "smoke.yaml" and [c["id"] for c in smoke["cases"]] == [
+        "small-digital-form"
+    ]
+    assert client.get("/api/dataset/small-digital-form?dataset_file=smoke.yaml").status_code == 200
+    assert client.get("/api/dataset/full-scanned-form?dataset_file=smoke.yaml").status_code == 404
+    for bad in ("../configs/offline.yaml", "missing.yaml"):
+        assert client.get("/api/dataset", params={"dataset_file": bad}).status_code == 404
+
+    body = evaluate(client, {"dataset_file": "smoke.yaml", "strategy": "rules"})
+    assert body["dataset_name"] == "smoke" and body["config"]["dataset_file"] == "smoke.yaml"
+    assert [c["id"] for c in body["cases"]] == ["small-digital-form"]
+    assert client.get("/api/eval/runs").json()[0]["dataset_name"] == "smoke"
+    assert client.post("/api/eval", json={"dataset_file": "nope.yaml"}).status_code == 404
+
+
+def test_datasets_can_be_created_edited_and_deleted(client: TestClient, project: Path) -> None:
+    listing = {d["file"]: d for d in client.get("/api/datasets").json()}
+    default = listing["suite.yaml"]
+    assert default["cases"] == 2 and default["pages"] == 9 and default["fields"] > 47
+
+    pool = {c["id"]: c for c in client.get("/api/datasets/cases").json()}
+    assert set(pool["small-digital-form"]["datasets"]) == {"suite.yaml", "smoke.yaml"}
+    assert "entry" not in pool["small-digital-form"]
+
+    made = client.post(
+        "/api/datasets",
+        json={"name": "Scans only", "description": "OCR cases", "cases": ["full-scanned-form"]},
+    )
+    assert made.status_code == 201, made.text
+    assert made.json()["file"] == "scans-only.yaml" and made.json()["pages"] == 8
+    # It took the default dataset's critical fields and loads as a suite the eval can run.
+    detail = client.get("/api/dataset", params={"dataset_file": "scans-only.yaml"}).json()
+    assert detail["critical_fields"] and [c["id"] for c in detail["cases"]] == ["full-scanned-form"]
+    assert client.post("/api/datasets", json={"name": "Scans only"}).status_code == 409
+    assert client.post("/api/datasets", json={"name": "x", "cases": ["nope"]}).status_code == 400
+
+    edited = client.put(
+        "/api/datasets/scans-only.yaml",
+        json={
+            "name": "Both",
+            "description": "",
+            "critical_fields": ["*.surname"],
+            "cases": ["small-digital-form"],
+        },
+    )
+    assert edited.status_code == 200, edited.text
+    after = client.get("/api/dataset", params={"dataset_file": "scans-only.yaml"}).json()
+    assert after["name"] == "Both" and after["critical_fields"] == ["*.surname"]
+    assert [c["id"] for c in after["cases"]] == ["small-digital-form"]
+
+    # Editing the default dataset keeps the comments that explain it.
+    suite_file = project / "evals" / "suite.yaml"
+    comments = suite_file.read_text(encoding="utf-8").count("#")
+    renamed = client.put(
+        "/api/datasets/suite.yaml",
+        json={
+            "name": "renamed",
+            "description": default["description"],
+            "cases": ["full-scanned-form", "small-digital-form"],
+        },
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert suite_file.read_text(encoding="utf-8").count("#") == comments
+
+    assert client.delete("/api/datasets/suite.yaml").status_code == 400
+    assert client.delete("/api/datasets/scans-only.yaml").json() == {"deleted": "scans-only.yaml"}
+    assert not (project / "evals" / "scans-only.yaml").exists()
+    assert (project / "evals" / "golden" / "DataExtraction.golden.json").exists()
+    assert client.delete("/api/datasets/scans-only.yaml").status_code == 404
+
+
+def test_adding_a_case_checks_everything_before_writing(client: TestClient, project: Path) -> None:
+    run = upload_run(client, project, "fresh.pdf")
+    suite_before = (project / "evals" / "suite.yaml").read_text(encoding="utf-8")
+    assert add(client, run, "small-digital-form").status_code == 409  # id already in the suite
+    assert add(client, run, "../escape").status_code == 400
+    assert not (project / "data" / "fresh.pdf").exists()  # nothing copied for a refused case
+    assert (project / "evals" / "suite.yaml").read_text(encoding="utf-8") == suite_before
+
+
+def test_a_different_pdf_with_a_taken_name_is_kept_under_its_own_name(
+    client: TestClient, project: Path
+) -> None:
+    # Another file (same form, one more byte) uploaded under the bundled form's file name.
+    tweak = b"\n% another copy\n"
+    run = upload_run(client, project, "DataExtractionSmallForTest.pdf", tweak=tweak)
+    resp = add(client, run, "scan-renamed")
+    assert resp.status_code == 200, resp.text
+    kept = resp.json()["input"]
+    assert kept.startswith("DataExtractionSmallForTest-") and kept.endswith(".pdf")
+    original = (project / "data" / "DataExtractionSmallForTest.pdf").read_bytes()
+    assert (project / "data" / kept).read_bytes() == original + tweak  # the bundled one untouched
+    case = next(c for c in client.get("/api/dataset").json()["cases"] if c["id"] == "scan-renamed")
+    assert case["input"] == kept
+    # The same file again is recognised, not copied a third time.
+    again = upload_run(client, project, "DataExtractionSmallForTest.pdf", tweak=tweak)
+    assert add(client, again, "scan-renamed-2").json()["input"] == kept
+    assert len(list((project / "data").glob("DataExtractionSmallForTest*.pdf"))) == 2
+
+
+def test_added_case_paths_follow_moved_folders(
+    client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Data in another folder, and a dataset in a folder with no golden/ subfolder yet.
+    (project / "pdfs").mkdir()
+    (project / "sets").mkdir()
+    (project / "sets" / "mine.yaml").write_text("name: mine\ncases: []\n", encoding="utf-8")
+    server_env(client).set("AGX_DATA_DIR", "pdfs")
+    server_env(client).set("AGX_SUITE", "sets/mine.yaml")
+    run = upload_run(client, project, "small.pdf")
+    resp = add(client, run, "moved", dataset_file="mine.yaml")
+    assert resp.status_code == 200, resp.text
+    assert (project / "sets" / "golden" / "moved.golden.json").exists()
+    assert "input: ../pdfs/small.pdf" in (project / "sets" / "mine.yaml").read_text("utf-8")
+    listing = client.get("/api/dataset").json()
+    assert [(c["id"], c["input"], c["pages"]) for c in listing["cases"]] == [
+        ("moved", "small.pdf", 1)
+    ]
+
+
+def test_two_saves_of_one_new_case_at_once_leave_one_whole_case(
+    client: TestClient, project: Path
+) -> None:
+    """Both race for the same id: one wins, the other is refused, and its rollback must not
+    delete the winner's golden file."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    body = extract_small(client)
+    case = {
+        "case_id": "raced",
+        "run_id": body["run_id"],
+        "document": body["document"],
+        "dataset_file": "suite.yaml",
+    }
+    barrier = threading.Barrier(2)
+
+    def save() -> int:
+        barrier.wait()
+        return client.post("/api/dataset", json=case).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        codes = sorted(pool.map(lambda _: save(), range(2)))
+    assert codes == [200, 409]
+    golden = project / "evals" / "golden" / "raced.golden.json"
+    assert json.loads(golden.read_text(encoding="utf-8")) == body["document"]
+    suite = (project / "evals" / "suite.yaml").read_text(encoding="utf-8")
+    assert suite.count("id: raced") == 1
+    assert (project / "data" / "DataExtractionSmallForTest.pdf").exists()
+
+
+def test_a_case_whose_pdf_is_in_a_subfolder_shows_its_pages(
+    client: TestClient, project: Path
+) -> None:
+    """As the held-out set keeps its PDFs in data/heldout/: the Dataset pages and a run's case
+    find them through the dataset, not only in the data folder itself."""
+    scans = project / "data" / "scans"
+    scans.mkdir()
+    shutil.copy(project / "data" / "DataExtractionSmallForTest.pdf", scans / "nested.pdf")
+    case = {
+        "id": "nested-case",
+        "input": "../data/scans/nested.pdf",
+        "golden": "golden/DataExtractionSmallForTest.golden.json",
+        "thresholds": {"rules": {"min_f1": 1.0}},
+    }
+    (project / "evals" / "nested.yaml").write_text(
+        json.dumps({"name": "nested", "cases": [case]}), encoding="utf-8"
+    )
+    assert client.get("/api/documents/nested.pdf/pages/1").status_code == 200
+    assert client.get("/api/documents/nowhere.pdf/pages/1").status_code == 404
+    run = evaluate(client, {"dataset_file": "nested.yaml", "strategy": "rules"})
+    report = client.get(f"/api/eval/runs/{run['name']}/cases/nested-case")
+    assert report.status_code == 200, report.text
+    assert report.json()["pages"]
+
+
+def test_a_dataset_of_another_form_is_checked_against_its_own_form(
+    client: TestClient,
+    project: Path,
+    club_form: Path,  # noqa: F811  (the fixture)
+) -> None:
+    """A suite names its form (`template:`); its labels, and documents checked for it, are
+    validated against that form, not the default profile's."""
+    from tests.integration.test_another_form import EXPECTED
+
+    shutil.copy(club_form.parent / "membership.pdf", project / "data" / "membership.pdf")
+    golden = project / "evals" / "golden" / "membership.golden.json"
+    shutil.copy(club_form.parent / "membership.golden.json", golden)
+    suite = {
+        "name": "club",
+        "template": str(club_form),
+        "cases": [
+            {
+                "id": "junior",
+                "input": "../data/membership.pdf",
+                "golden": "golden/membership.golden.json",
+            }
+        ],
+    }
+    (project / "evals" / "club.yaml").write_text(json.dumps(suite), encoding="utf-8")
+
+    def valid(body: dict[str, Any]) -> bool:
+        resp = client.post("/api/validate", json=body)
+        assert resp.status_code == 200, resp.text
+        return bool(resp.json()["valid"])
+
+    assert not valid({"document": EXPECTED})  # the default form (AJ Bell) has no `member`
+    assert valid({"document": EXPECTED, "dataset_file": "club.yaml"})
+    saved = client.put(
+        "/api/dataset/junior", json={"document": EXPECTED, "dataset_file": "club.yaml"}
+    )
+    assert saved.status_code == 200, saved.text
+    wrong = {"member": {"full_name": 3}}
+    refused = client.put(
+        "/api/dataset/junior", json={"document": wrong, "dataset_file": "club.yaml"}
+    )
+    assert refused.status_code == 422
+    # A run of the AJ Bell form is not saved into the club's dataset.
+    run_id = extract_small(client)["run_id"]
+    body = {
+        "document": EXPECTED,
+        "dataset_file": "club.yaml",
+        "case_id": "club-x",
+        "run_id": run_id,
+    }
+    mixed = client.post("/api/dataset", json=body)
+    assert mixed.status_code == 400 and "aj_bell_bare_trust" in mixed.json()["detail"]
+
+
+def test_saving_a_run_whose_upload_is_gone_says_so(client: TestClient, project: Path) -> None:
+    """As its page images do (410): the upload was pruned, so the run cannot become a case."""
+    run = upload_run(client, project, "gone.pdf")
+    for upload in (project / ".cache" / "uploads").glob("*.pdf"):
+        upload.unlink()
+    resp = add(client, run, "gone-case")
+    assert resp.status_code == 410 and "no longer kept" in resp.json()["detail"]
+
+
+def test_a_case_saved_without_a_dataset_goes_to_the_apps_own(
+    client: TestClient, project: Path
+) -> None:
+    """Not into the gated default dataset, which a case without gates would fail."""
+    run = upload_run(client, project, "mine.pdf")
+    body = {"case_id": "my-case", "run_id": run["run_id"], "document": run["document"]}
+    saved = client.post("/api/dataset", json=body)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["dataset_file"] == "app-cases.yaml"
+    assert "my-case" not in (project / "evals" / "suite.yaml").read_text(encoding="utf-8")
+    listed = {d["file"] for d in client.get("/api/datasets").json()}
+    assert "app-cases.yaml" in listed
+
+
+def test_a_held_out_pdf_saved_as_a_case_stays_in_its_subfolder(
+    client: TestClient, project: Path
+) -> None:
+    """A PDF already in the data folder is not copied (as heldout-murphy.pdf once became a
+    copy named murphy.pdf): only an upload's hash prefix is dropped."""
+    heldout = project / "data" / "heldout"
+    heldout.mkdir(exist_ok=True)
+    shutil.copy(project / "data" / "DataExtractionSmallForTest.pdf", heldout / "heldout-x.pdf")
+    case = {"id": "x", "input": "../data/heldout/heldout-x.pdf", "golden": "golden/x.json"}
+    (project / "evals" / "held.yaml").write_text(
+        json.dumps({"name": "held", "cases": [case]}), encoding="utf-8"
+    )
+    resp = client.post("/api/extract", data={"sample": "heldout-x.pdf", "profile": "offline.yaml"})
+    assert resp.status_code == 200, resp.text
+    saved = add(client, resp.json(), "held-copy")
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["input"] == "heldout-x.pdf"
+    assert not (project / "data" / "x.pdf").exists()
+    suite = (project / "evals" / "suite.yaml").read_text(encoding="utf-8")
+    assert "../data/heldout/heldout-x.pdf" in suite

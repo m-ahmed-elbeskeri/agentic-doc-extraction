@@ -7,9 +7,8 @@ import { cx, plural } from "@/lib/format";
 
 import pageStyles from "../runs.module.css";
 import caseStyles from "./case.module.css";
-import type { CaseViewIds } from "./caseViewIds";
-import type { CaseView } from "./caseViews";
 import styles from "./CaseViewTabs.module.css";
+import type { CaseView, CaseViewIds } from "./helpers";
 
 export interface ViewTab {
   id: CaseView;

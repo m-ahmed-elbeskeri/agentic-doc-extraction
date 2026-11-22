@@ -28,7 +28,7 @@ class ValidationAgent(Agent):
 
     def __init__(self, today: date | None = None) -> None:
         super().__init__()
-        self.today = today or date.today()
+        self.today = today  # None: the run's (DocumentState.today)
 
     def run(self, state: DocumentState) -> None:
         doc = build_document(state.candidates, state.form.schema)
@@ -94,7 +94,7 @@ class ValidationAgent(Agent):
                     parsed = date.fromisoformat(value)
                 except ValueError:
                     continue
-                if parsed > self.today:
+                if parsed > (self.today or state.today):
                     self.issue(
                         state,
                         Severity.ERROR,
@@ -118,7 +118,7 @@ class ValidationAgent(Agent):
         inputs = RuleInputs(
             doc,
             state.settings.validation,
-            self.today,
+            self.today or state.today,
             located=frozenset(state.regions),
             sections_found=frozenset(state.sections_found),
         )

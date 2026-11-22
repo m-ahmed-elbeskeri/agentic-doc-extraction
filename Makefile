@@ -56,11 +56,15 @@ baseline: ## accept the current offline evals (scan, held-out) as the field-leve
 	$(UV) run agx eval --strategy rules --update-baseline evals/baselines/rules.json
 	$(UV) run agx eval --suite evals/heldout.yaml --strategy rules --update-baseline evals/baselines/heldout-rules.json
 
-OCR_KEEP := --set ocr.cache_dir=evals/ocr --set "ocr.kept_results=[]" --out-dir $(CHECK_DIR)/keep-ocr
+# Into a new folder, swapped in only once both runs finish: a failed run leaves evals/ocr as it was.
+OCR_NEW := evals/.ocr-new
+OCR_KEEP := --set ocr.cache_dir=$(OCR_NEW) --set "ocr.kept_results=[]" --out-dir $(CHECK_DIR)/keep-ocr
 keep-ocr: ## OCR the bundled scans again into evals/ocr, the results every platform reads
-	rm -rf evals/ocr
+	rm -rf $(OCR_NEW)
 	$(UV) run agx eval -c configs/offline-crosscheck.yaml $(OCR_KEEP)
 	$(UV) run agx eval --suite evals/heldout.yaml -c configs/offline-crosscheck.yaml $(OCR_KEEP)
+	rm -rf evals/ocr
+	mv $(OCR_NEW) evals/ocr
 
 extract: ## the deliverables: offline (the default) and the cascade, from the kept answers
 	$(UV) run agx extract data/DataExtraction.pdf -o output/DataExtraction.json -r output/DataExtraction.report.json
@@ -93,5 +97,5 @@ check-py: ## the Python side only (no Node): ruff, format check, mypy, fast test
 	$(UV) run pytest -m "not slow" $(PARALLEL)
 	$(MAKE) eval-gates
 
-clean: ## remove caches and build output
-	rm -rf .cache evals/reports .mypy_cache .ruff_cache .pytest_cache htmlcov coverage.xml web/dist src/agentic_extractor/server/static
+clean: ## remove caches and build output (not the reference runs committed in evals/reports)
+	rm -rf .cache evals/reports/latest evals/reports/check evals/reports/app-* .mypy_cache .ruff_cache .pytest_cache htmlcov coverage.xml web/dist src/agentic_extractor/server/static

@@ -297,3 +297,31 @@ def test_dates_by_month_name_and_two_digit_years(raw: str, iso: str) -> None:
 @pytest.mark.parametrize("raw", ["1/1/198", "1/1/19800", "12 Mar 198", "12 Foo 1985"])
 def test_a_year_that_is_not_two_or_four_digits_is_no_date(raw: str) -> None:
     assert not normalize("date", raw, CFG).ok
+
+
+def test_two_digit_years_are_read_against_the_runs_date_not_the_clock() -> None:
+    """The same reading on any day: ``today`` is the run's (DocumentState.today)."""
+    from datetime import date
+
+    assert normalize("date", "1/1/30", CFG, today=date(2031, 1, 1)).value == "2030-01-01"
+    assert normalize("date", "1/1/30", CFG, today=date(2026, 1, 1)).value == "1930-01-01"
+    assert normalize("date", "12 Mar 30", CFG, today=date(2026, 1, 1)).value == "1930-03-12"
+
+
+@pytest.mark.parametrize(
+    ("raw", "day_first", "expected"),
+    [
+        ("31411980", True, "1980-04-03"),  # 3/4/1980 with both "/" read as "1": 3 April
+        ("31411980", False, "1980-03-04"),  # the same, month first: 4 March
+        ("314/1980", True, "1980-04-03"),  # one "/" survived
+        ("314/1980", False, "1980-03-04"),
+        ("13022025", True, "2025-02-13"),  # separators dropped
+        ("02132025", False, "2025-02-13"),  # the same, month first
+    ],
+)
+def test_ocr_read_slashes_follow_the_day_first_setting(
+    raw: str, day_first: bool, expected: str
+) -> None:
+    cfg = NormalizationConfig(day_first_dates=day_first)
+    result = normalize("date", raw, cfg)
+    assert result.ok and result.value == expected

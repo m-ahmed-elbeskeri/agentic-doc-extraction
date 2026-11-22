@@ -6,8 +6,8 @@ import { Tag } from "@/components/Tag";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
 import { messageOf } from "@/lib/errors";
-import { inFolder } from "@/lib/folders";
 import { cx } from "@/lib/format";
+import { inFolder } from "@/lib/lookups";
 
 import styles from "./EnvRow.module.css";
 

@@ -5,6 +5,10 @@
 }
 :global(.row).between h3 {
   margin-top: 0;
+}
+/* Golden values under the notes: an h3's own gap above, which the row takes from it. */
+.golden-head:not(:first-child) {
+  margin-top: 20px;
 } /* The Datasets pages (views/datasets): list, detail, create and edit, scoped to them as a CSS
    Module. */ /* ---- dataset detail headings and a loading page ---- */
 .dataset-detail h3:first-child {

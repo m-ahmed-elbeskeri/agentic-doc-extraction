@@ -32,7 +32,11 @@ export function readSession<T>(key: string, version: number, isShape: (value: un
   } catch {
     /* not JSON */
   }
-  sessionStorage.removeItem(key);
+  try {
+    sessionStorage.removeItem(key); // the bad value, so it is not read again
+  } catch {
+    /* storage refused the removal: the value is dropped on the next read too */
+  }
   return null;
 }
 

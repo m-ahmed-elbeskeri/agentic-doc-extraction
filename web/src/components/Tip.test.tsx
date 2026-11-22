@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { ColumnGuide, Th } from "./Tip";
+import { ColumnGuide, Th, Tip } from "./Tip";
 
 /** The visible popup, drawn on the body while shown. */
 const pop = () => document.querySelector("[data-tip-pop]");
@@ -10,13 +10,9 @@ const pop = () => document.querySelector("[data-tip-pop]");
 describe("Tip", () => {
   it("puts its tooltip on the page only while shown", () => {
     render(
-      <table>
-        <thead>
-          <tr>
-            <Th tip="What this column is">Column</Th>
-          </tr>
-        </thead>
-      </table>,
+      <p>
+        <Tip text="What this column is">Column</Tip>
+      </p>,
     );
     const trigger = screen.getByRole("button", { name: "Column" }); // the name is the label alone
     // The description is always on the page, so a screen reader has it whether or not it shows.
@@ -33,13 +29,9 @@ describe("Tip", () => {
 
   it("hides its tooltip when anything scrolls, since it is drawn at fixed coordinates", () => {
     render(
-      <table>
-        <thead>
-          <tr>
-            <Th tip="What this column is">Column</Th>
-          </tr>
-        </thead>
-      </table>,
+      <p>
+        <Tip text="What this column is">Column</Tip>
+      </p>,
     );
     fireEvent.mouseEnter(screen.getByRole("button", { name: "Column" }));
     expect(pop()).toBeTruthy();

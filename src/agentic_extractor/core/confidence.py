@@ -2,8 +2,8 @@
 
 A reading's confidence decides whether its field goes to review (below
 ``pipeline.review_confidence_threshold``, 0.75 by default, 0.9 in the review profiles) and
-whether a review answer settles it. These values are part of the kept hand-off answers'
-questions (which fields are asked about), so changing one means asking the models again.
+whether a review answer settles it, so changing one can change which fields a model is asked
+about.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ INVALID_CONFIDENCE_FACTOR = 0.5  # a value still invalid after normalisation (on
 # Confidences given outright.
 RECONCILED_CONFIDENCE = 0.85  # at most: a name mended to agree with other fields
 MAX_REVIEW_CONFIDENCE = 0.95  # a model's answer never counts as certain
-VLM_DEFAULT_CONFIDENCE = 0.9  # a value a model read from whole pages (it gives no confidence)
+VLM_DEFAULT_CONFIDENCE = 0.9  # a value read from whole pages by a model that gave no confidence
 BLANK_BOX_CONFIDENCE = 0.9  # an empty answer box: a clear reading of "nothing written"
 BOTH_TICKED_CONFIDENCE = 0.4  # both Yes and No look ticked: the inkier one, doubtfully
 SIGNATURE_CONFIDENCE = 0.9  # signature ink clearly past the bar (or clearly not)

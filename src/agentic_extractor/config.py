@@ -233,9 +233,10 @@ class NormalizationConfig(_Section):
             "sky.com",
             "aol.com",
             "protonmail.com",
-            # Not a real provider: the bundled forms' addresses use it. Their scan's misread
-            # "examle.(om" is repaired to it, and that value is shown to the review model, so
-            # removing it would change the kept hand-off answers' questions.
+            # Not a real provider: the test form's own domain. The bundled scan's misread
+            # "examle.(om" is repaired to it, so the offline output's email is right only with
+            # it here, and the kept hand-off answers' questions show that repaired value.
+            # Remove it (in a profile) for real forms.
             "example.com",
         ]
     )

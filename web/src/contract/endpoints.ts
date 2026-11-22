@@ -11,6 +11,7 @@
  * attribute, as Node wants) and types only.
  */
 import type {
+  CaseSaved,
   Dataset,
   DatasetDeleted,
   DatasetDetail,
@@ -27,6 +28,7 @@ import type {
 } from "@/api/types";
 
 import caseAdded from "./case-added.json" with { type: "json" };
+import caseSaved from "./case-saved.json" with { type: "json" };
 import dataset from "./dataset.json" with { type: "json" };
 import datasetCase from "./dataset-case.json" with { type: "json" };
 import datasetCases from "./dataset-cases.json" with { type: "json" };
@@ -100,6 +102,7 @@ export const ENDPOINTS = {
   dataset: endpoint<Dataset>(dataset, ["GET", "/api/dataset"]),
   "dataset-case": endpoint<DatasetDetail>(datasetCase, ["GET", "/api/dataset/:case"]),
   "case-added": endpoint<NewCaseResult>(caseAdded, ["POST", "/api/dataset"]),
+  "case-saved": endpoint<CaseSaved>(caseSaved, ["PUT", "/api/dataset/:case"]),
 };
 
 /** A recording's name: its file in contract/, without `.json`. */

@@ -1,4 +1,4 @@
-import { CONFIDENCE } from "@/lib/confidence";
+import { CONFIDENCE } from "@/lib/fields";
 import { cx } from "@/lib/format";
 
 import styles from "./ViewerLegend.module.css";

@@ -145,6 +145,25 @@ describe("App shell", () => {
   });
 });
 
+describe("App after a reload mid-run, with meta already loaded", () => {
+  it("follows the run a reload interrupted, not the previous result the URL names", async () => {
+    // Meta in the cache, so the page renders in App's first render (its effects then run
+    // alongside the providers').
+    const first = render(<App />);
+    await runsPage();
+    first.unmount();
+    history.replaceState(null, "", "/#/playground?job=job-x");
+    sessionStorage.setItem(
+      "agx.jobs",
+      JSON.stringify({ version: 1, value: { extraction: { id: "job-y", args: { opts: {}, strategy: "rules" } } } }),
+    );
+    const follow = vi.spyOn(api, "followExtractJob").mockImplementation(() => new Promise(() => {}));
+    render(<App />);
+    await waitFor(() => expect(follow).toHaveBeenCalled());
+    expect(follow.mock.calls.map((c) => c[0])).toEqual(["job-y"]); // not job-x first
+  });
+});
+
 describe("App on a server that wants its API token", () => {
   it("asks for the token when meta is refused, and loads meta once the server accepts it", async () => {
     setApiToken(null);

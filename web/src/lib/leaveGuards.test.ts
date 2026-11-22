@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { leaveGuards, writeParams } from "./address";
+import { writeParams } from "./address";
+import { leaveGuards } from "./leaveGuards";
+import { go } from "./routes";
 
 const { add: guardLeaving, mayLeave, allowNext: allowLeaving } = leaveGuards;
-import { go } from "./routes";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -11,7 +12,7 @@ afterEach(() => {
 });
 const guard = (stay: () => boolean) => cleanups.push(guardLeaving(stay));
 
-describe("guardLeaving", () => {
+describe("leaveGuards", () => {
   it("lets the app leave with no guard set", () => {
     expect(mayLeave()).toBe(true);
   });

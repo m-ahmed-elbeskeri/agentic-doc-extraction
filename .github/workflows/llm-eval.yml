@@ -8,7 +8,7 @@ on:
       profile:
         description: Profile to evaluate (the recommended cascade, or a model reading every page)
         type: choice
-        options: [hybrid-cascade, vlm-claude]
+        options: [hybrid-cascade, hybrid-cascade-opus, vlm-claude]
         default: hybrid-cascade
   schedule:
     - cron: "0 6 * * 1"

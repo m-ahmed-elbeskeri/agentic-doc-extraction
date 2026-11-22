@@ -43,7 +43,7 @@ def env_list(request: Request, ctx: Ctx) -> dict[str, Any]:
     return {
         "editable": editable,
         "dotenv": ctx.dotenv.name,
-        "root": str(ctx.root),
+        "root": str(ctx.root),  # what the page's relative folders are relative to
         "vars": describe(ctx.dotenv, ctx.env, ctx.root, editable=editable),
     }
 

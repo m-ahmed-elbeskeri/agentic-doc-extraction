@@ -22,7 +22,7 @@ from agentic_extractor.evaluation.compare import (
 )
 from agentic_extractor.evaluation.suite import Case, Suite, Thresholds
 from agentic_extractor.files import write_json_atomic
-from agentic_extractor.forms import load_template
+from agentic_extractor.forms import form_contract, load_template
 from agentic_extractor.loading import ConfigError, MissingFile
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
 from agentic_extractor.tracing import span, tracing
@@ -183,7 +183,7 @@ def run_suite(
             raise
         except Exception as exc:  # one broken case must not hide the others' results
             log.exception("eval case %s failed", case.id)
-            result = _failed_case(suite, case, strategy, exc)
+            result = _failed_case(suite, settings, case, strategy, exc)
         if baseline and case.id in baseline:
             result.regressions = _regressions(result.score, baseline[case.id])
         results.append(result)
@@ -248,16 +248,23 @@ def _run_case(
     return result
 
 
-def _failed_case(suite: Suite, case: Case, strategy: str, exc: Exception) -> CaseResult:
-    """A case whose extraction raised: scored as an empty document, and failed."""
+def _failed_case(
+    suite: Suite, settings: Settings, case: Case, strategy: str, exc: Exception
+) -> CaseResult:
+    """A case whose extraction raised: scored as an empty document, and failed. Its critical
+    fields are the ones a run would have scored (none extracted, so none right)."""
     try:
         golden = json.loads(case.golden.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         golden = {}
+    try:
+        critical = suite.critical_for(form_contract(load_template(settings.pipeline.template).id))
+    except Exception:  # the form itself is what failed: then every field counts as critical
+        critical = suite.critical_fields or ["*"]
     return CaseResult(
         case=case,
         strategy=strategy,
-        score=compare_documents(golden, {}, suite.critical_fields or [], kinds={}),  # nothing
+        score=compare_documents(golden, {}, critical, kinds={}),  # nothing
         schema_errors=[],
         elapsed_s=0.0,
         issue_counts={},

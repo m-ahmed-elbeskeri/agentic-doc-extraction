@@ -3,8 +3,8 @@ import { STATUSES } from "@/lib/fields";
 import { toggle } from "@/lib/lists";
 
 import type { PageScope } from "./casePage";
-import type { CaseView } from "./caseViews";
-import { isCaseView } from "./caseViews";
+import type { CaseView } from "./helpers";
+import { isCaseView } from "./helpers";
 
 /** The page view's choices (page: null follows the focused field), valid while `focus` holds. */
 export interface PageChoice {

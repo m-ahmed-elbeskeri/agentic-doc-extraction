@@ -3,8 +3,9 @@
 # whose answers stand. Needs ANTHROPIC_API_KEY (or `ant auth login`).
 # Run live three times (2026-11-22, evals/reports/live-cascade-haiku-sonnet-*): F1 0.979-1.000,
 # no silent errors, about $26 per 1,000 forms; one run got a critical field wrong (flagged).
-# With --set vlm.escalate_model=claude-opus-5-5: F1 1.000 in all three, about $53 per 1,000.
-# The hand-off figures (configs/handoff-cascade.yaml) are stand-ins.
+# Use it when a person checks flagged fields anyway; where critical fields must be right
+# without one, configs/hybrid-cascade-opus.yaml (Haiku then Opus: F1 1.000 in all three live
+# runs, about $53 per 1,000). The hand-off figures (configs/handoff-cascade.yaml) are stand-ins.
 profile:
   name: Hybrid cascade, Claude
   description: >-

@@ -12,16 +12,15 @@ import { PageHead } from "@/components/PageHead";
 import { SafeButton } from "@/components/SafeButton";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
-import { leaveGuards } from "@/lib/address";
 import { messageOf } from "@/lib/errors";
-import { inFolder } from "@/lib/folders";
 import { cx, plural } from "@/lib/format";
+import { leaveGuards } from "@/lib/leaveGuards";
 import { toggle } from "@/lib/lists";
-import { defaultDataset } from "@/lib/lookups";
+import { defaultDataset, inFolder } from "@/lib/lookups";
 import { go, href } from "@/lib/routes";
 
 import styles from "./DatasetForm.module.css";
-import { slug } from "./datasetSlug";
+import { slug } from "./helpers";
 
 // window.confirm, not a dialog: a guard must answer synchronously, before the navigation goes on.
 const DISCARD = "Discard your changes to this dataset?";

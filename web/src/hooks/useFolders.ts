@@ -2,7 +2,7 @@
 import { createContext, useContext } from "react";
 
 import type { Folders } from "@/api/types";
-import { DEFAULT_FOLDERS } from "@/lib/folders";
+import { DEFAULT_FOLDERS } from "@/lib/lookups";
 
 const FoldersContext = createContext<Folders>(DEFAULT_FOLDERS);
 

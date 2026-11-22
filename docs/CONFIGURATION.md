@@ -62,7 +62,7 @@ description, and optionally the eval `gate` it is held to), which the web app li
 | Group | Profiles |
 |---|---|
 | Offline | `offline`, `offline-crosscheck` (second OCR read; no silent errors), `offline-300dpi` |
-| With a vision model | `hybrid-claude`, `hybrid-cascade` (cross-check, Haiku reviews, Sonnet re-reads its unsure answers), `vlm-claude`, `baml-claude`, `litellm-openai`, `litellm-gemini`, `litellm-ollama`, `baml-ollama` |
+| With a vision model | `hybrid-claude`, `hybrid-cascade-opus` (cross-check, Haiku reviews, Opus re-reads its unsure answers: the most accurate measured), `hybrid-cascade` (the same with Sonnet: half the cost), `vlm-claude`, `baml-claude`, `litellm-openai`, `litellm-gemini`, `litellm-ollama`, `baml-ollama` |
 | With tracing | `tracing-phoenix`, `tracing-langfuse`, `tracing-langsmith` |
 | Hand-off (no API) | `handoff-vlm`, `handoff-hybrid`, `handoff-cascade`: answers are read from `vlm.handoff_answers` (`evals/handoff/`, the published ones, never written) and then `vlm.handoff_dir`; new requests go to `vlm.handoff_dir` (`.agx_handoff/`, git-ignored), and `agx handoff --keep` moves answered ones into the kept answers |
 

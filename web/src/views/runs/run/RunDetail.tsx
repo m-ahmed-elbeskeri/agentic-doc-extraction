@@ -22,13 +22,13 @@ import { BackToRuns } from "./BackToRuns";
 import { CasePicker } from "./CasePicker";
 import { CompareBar } from "./CompareBar";
 import { ConfigPanel } from "./ConfigPanel";
+import type { RunTab } from "./helpers";
+import { tabFrom } from "./helpers";
 import { ResultsTable } from "./ResultsTable";
 import styles from "./RunDetail.module.css";
 import { RunHeader } from "./RunHeader";
 import { RunVerdict } from "./RunVerdict";
 import { SummaryTiles } from "./SummaryTiles";
-import type { RunTab } from "./tabs";
-import { tabFrom } from "./tabs";
 
 export function RunDetail({
   name,

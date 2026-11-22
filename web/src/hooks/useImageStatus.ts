@@ -1,21 +1,51 @@
 import { useState } from "react";
 
+import { hasApiToken, startSession } from "@/api/auth";
+
 export interface ImageStatus {
+  src: string; // for the <img>: the URL, or once retried a cache-busted copy of it
   ready: boolean; // the image at this URL has loaded
   failed: boolean; // it could not be loaded
   onLoad: () => void; // for the <img>
   onError: () => void;
 }
 
-/** For `<img key={url} src={url}>`. Kept by URL, so a new URL starts as loading and overlays wait for
- *  it rather than draw over the old image. */
+/** The same image, past any cached failure. */
+const retried = (url: string) => `${url}${url.includes("?") ? "&" : "?"}retry=1`;
+
+/** One renewal shared by every image that fails meanwhile. */
+let renewing: Promise<boolean> | null = null;
+const renewSession = (): Promise<boolean> =>
+  (renewing ??= startSession().finally(() => {
+    renewing = null;
+  }));
+
+interface Shown {
+  url: string;
+  ok: boolean | null; // null: loading (again)
+  retry: boolean; // the image is asked for again, after the session was renewed
+}
+
+/** For `<img key={url} src={status.src}>`. Kept by URL, so a new URL starts as loading and overlays wait
+ *  for it rather than draw over the old image. Images are authorised by the session cookie, which
+ *  expires: a failed image renews the session once (when a token is known) and is asked for again,
+ *  and only a second failure is reported. */
 export function useImageStatus(url: string): ImageStatus {
-  const [shown, setShown] = useState<{ url: string; ok: boolean } | null>(null);
-  const settled = shown?.url === url;
+  const [shown, setShown] = useState<Shown | null>(null);
+  const mine = shown?.url === url ? shown : null;
+  const settle = (ok: boolean) => setShown({ url, ok, retry: mine?.retry ?? false });
   return {
-    ready: settled && shown.ok,
-    failed: settled && !shown.ok,
-    onLoad: () => setShown({ url, ok: true }),
-    onError: () => setShown({ url, ok: false }),
+    src: mine?.retry ? retried(url) : url,
+    ready: mine?.ok === true,
+    failed: mine?.ok === false,
+    onLoad: () => settle(true),
+    onError: () => {
+      if (mine?.retry || !hasApiToken()) return settle(false);
+      // Loading until the renewal answers; a URL changed meanwhile is left alone.
+      setShown({ url, ok: null, retry: false });
+      void renewSession().then((renewed) =>
+        setShown((now) => (now?.url === url && !now.retry ? { url, ok: renewed ? null : false, retry: renewed } : now)),
+      );
+    },
   };
 }

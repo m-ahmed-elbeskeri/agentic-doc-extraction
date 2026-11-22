@@ -55,7 +55,7 @@ class OcrCrossCheckAgent(Agent):
         disagree = 0
         for answer, lines in zip(answers, readings, strict=True):
             second = " ".join(ln["text"] for ln in lines)
-            again = normalize(answer.kind, second, cfg)
+            again = normalize(answer.kind, second, cfg, today=state.today)
             canon = again.value if again.ok and again.value is not None else second
             if squash(str(canon)) == squash(str(answer.value)):
                 continue

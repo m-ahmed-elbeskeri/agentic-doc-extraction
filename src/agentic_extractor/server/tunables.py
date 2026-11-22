@@ -15,7 +15,7 @@ TUNABLES: list[dict[str, Any]] = [
         "key": "vlm.provider",
         "label": "Provider",
         "type": "select",
-        "options": providers(),
+        "options": [],  # the providers registered when asked (tunables())
         "group": "Model",
     },
     {
@@ -73,14 +73,19 @@ TUNABLES: list[dict[str, Any]] = [
 ]
 TRACING = "tracing"  # not a setting: names the tracing-*.yaml profile whose section to use
 SETTING_KEYS = {t["key"] for t in TUNABLES} - {TRACING}
-BY_KEY = {t["key"]: t for t in TUNABLES}
+
+
+def tunables() -> list[dict[str, Any]]:
+    """The controls, with the model providers registered now: a plug-in registers its
+    provider after this module is imported, and asking for the list loads none at import."""
+    return [{**t, "options": providers()} if t["key"] == "vlm.provider" else t for t in TUNABLES]
 
 
 def check_tunable(key: str, value: Any) -> None:
     """400 unless ``value`` is one the control for ``key`` offers: a number within its
     min/max, an option it lists, a boolean. The limits are the server's, not only the UI's
     (a 600-dpi request would hold every page at 600 dpi)."""
-    spec = BY_KEY[key]
+    spec = next(t for t in tunables() if t["key"] == key)
     kind = spec["type"]
     if kind == "number":
         if isinstance(value, bool) or not isinstance(value, int | float):

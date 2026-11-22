@@ -139,12 +139,13 @@ def entries_for(ctx: AppContext, ids: list[str]) -> list[dict[str, Any]]:
 def keep_in_data_dir(ctx: AppContext, pdf: Path) -> tuple[Path, bool]:
     """The run's PDF as a file in the data folder, and whether it was copied there now.
 
-    Uploads are kept as ``<hash>-<name>``; in the data folder they get their own name back,
-    unless a *different* PDF already has it: then the name gets the content hash, so a case
-    never points at the wrong document.
+    A PDF already in the data folder (any subfolder) stays where it is. Uploads are kept as
+    ``<hash>-<name>`` and get their own name back; any other PDF keeps its name. Where a
+    *different* PDF already has that name, the name gets the content hash, so a case never
+    points at the wrong document.
     """
     data_dir = ctx.data_dir()
-    if pdf.parent == data_dir:
+    if pdf.resolve().is_relative_to(data_dir.resolve()):
         return pdf, False
     try:
         data = pdf.read_bytes()
@@ -153,7 +154,8 @@ def keep_in_data_dir(ctx: AppContext, pdf: Path) -> tuple[Path, bool]:
             410, f"{pdf.name} is no longer kept on the server: run the extraction again"
         ) from exc
     digest = hashlib.sha256(data).hexdigest()
-    name = Path(pdf.name.split("-", 1)[-1])
+    uploaded = pdf.resolve().is_relative_to(ctx.uploads_dir.resolve())
+    name = Path(pdf.name.split("-", 1)[-1] if uploaded else pdf.name)
     for candidate in (data_dir / name.name, data_dir / f"{name.stem}-{digest[:8]}{name.suffix}"):
         try:
             with candidate.open("xb") as out:  # exclusive: only one save copies it

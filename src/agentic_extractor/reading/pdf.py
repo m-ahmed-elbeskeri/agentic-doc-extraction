@@ -19,7 +19,8 @@ from typing import Any
 import numpy as np
 import pymupdf
 
-from agentic_extractor.core.records import RGBImage
+from agentic_extractor.config import OcrConfig
+from agentic_extractor.core.records import BBox, RGBImage, TextLine, TextSource
 
 # Re-entrant, so a helper may call another while holding it.
 _LOCK = threading.RLock()
@@ -104,3 +105,27 @@ def page_count(source: Path | str | bytes) -> int:
     """How many pages the PDF at ``source`` has."""
     with PdfDocument(source) as doc:
         return doc.page_count
+
+
+def text_layer_lines(doc: PdfDocument, number: int) -> list[TextLine]:
+    width, height = doc.page_size(number)
+    lines: list[TextLine] = []
+    for block in doc.text_dict(number)["blocks"]:
+        for line in block.get("lines", []):
+            text = "".join(span["text"] for span in line["spans"]).strip()
+            if not text:
+                continue
+            x0, y0, x1, y1 = line["bbox"]
+            bbox = BBox(x0 / width, y0 / height, x1 / width, y1 / height)
+            lines.append(TextLine(text, bbox, 1.0, number, TextSource.TEXT_LAYER))
+    return lines
+
+
+def usable_text_layer(doc: PdfDocument, number: int, config: OcrConfig) -> list[TextLine]:
+    """Page ``number``'s text-layer lines when the page counts as digital (at least
+    ``ocr.min_text_layer_chars`` of text, and ``ocr.use_text_layer`` on); else none, and the
+    page is OCR'd. The one rule for "has a text layer", wherever it is asked."""
+    if not config.use_text_layer:
+        return []
+    lines = text_layer_lines(doc, number)
+    return lines if sum(len(ln.text) for ln in lines) >= config.min_text_layer_chars else []

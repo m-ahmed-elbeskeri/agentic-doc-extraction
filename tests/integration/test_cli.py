@@ -90,7 +90,8 @@ def test_user_mistakes_get_one_line_and_exit_2(
     assert main(["extract", str(small_pdf), "--set", missing, *offline(tmp_path)]) == 2
     err = capsys.readouterr().err
     assert "file not found" in err and "ocr.dpi" in err and "Traceback" not in err
-    assert "template file configs/missing.yaml does not exist" in err
+    # Named as the project's file it looked for, whatever folder agx was run in.
+    assert f"template file {ROOT / 'configs' / 'missing.yaml'} does not exist" in err
 
 
 def test_validating_a_file_that_is_not_json_is_a_one_line_mistake(
@@ -153,16 +154,32 @@ def test_validate_checks_the_forms_schema_and_typed_model(
     assert "nominated_bank_account.sort_code" in out and "(pydantic)" in out
 
 
-def test_handoff_check_fails_while_a_request_waits(tmp_path: Path) -> None:
+def test_handoff_check_fails_while_a_request_waits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     assert main(["handoff", "--dir", str(tmp_path), "--check"]) == 0
     waiting = tmp_path / "abc"
     waiting.mkdir()
     body = {"model": "claude-haiku-5-5", "schema_name": "review", "images": []}
     (waiting / "request.json").write_text(json.dumps(body), encoding="utf-8")
+    capsys.readouterr()
     assert main(["handoff", "--dir", str(tmp_path), "--check"]) == 1
+    # Says why a kept snapshot fails and what to do, not only that a request waits.
+    assert "no longer match the questions" in capsys.readouterr().err
     assert main(["handoff", "--dir", str(tmp_path)]) == 0  # listing only
     (waiting / "answer.json").write_text("{}", encoding="utf-8")
     assert main(["handoff", "--dir", str(tmp_path), "--check"]) == 0
+
+
+def test_a_handoff_eval_whose_questions_changed_says_why(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No kept answers stand in for a changed question: the gate fails and the eval says why
+    (with no shell needed to run `agx handoff --check` after it, as Windows make has none)."""
+    args = ["eval", "-c", "configs/handoff-cascade.yaml", "--case", "full-scanned-form"]
+    args += ["--set", "vlm.handoff_answers=[]", "--set", f"vlm.handoff_dir={tmp_path / 'ask'}"]
+    assert main([*args, "--out-dir", str(tmp_path / "out")]) == 1
+    assert "no longer match the questions" in capsys.readouterr().err
 
 
 def test_eval_keeps_agent_logs_out_of_the_scorecard_unless_asked(
@@ -316,3 +333,17 @@ def test_a_missing_input_is_one_line_not_a_traceback(
     assert main(["extract", str(tmp_path / "nope.pdf"), *offline(tmp_path)]) == 2
     assert capsys.readouterr().err.strip().startswith("error: file not found:")
     assert main(["extract", str(tmp_path / "nope.pdf"), "-o", str(tmp_path / "no" / "x.json")]) == 2
+
+
+def test_a_template_file_is_found_under_the_project_from_any_folder(
+    tmp_path: Path, small_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``pipeline.template`` given as a relative YAML path is the project's, like its folders."""
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    template = "src/agentic_extractor/forms/aj_bell_bare_trust/template.yaml"
+    out = tmp_path / "out.json"
+    args = ["extract", str(small_pdf), *offline(tmp_path), "--set", f"pipeline.template={template}"]
+    assert main([*args, "-o", str(out)]) == 0
+    assert out.is_file()

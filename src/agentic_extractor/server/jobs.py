@@ -38,17 +38,17 @@ BUG_MESSAGE = "the job failed on the server (see the server log)"
 
 
 def failure_message(exc: Exception) -> str:
-    """A failed job's error for the client: an HTTP error's detail, a user mistake in one line
-    (a bad profile, a refused key), else :data:`BUG_MESSAGE`."""
-    from fastapi import HTTPException
+    """A failed job's error for the client: a user mistake in one line (a bad profile, a
+    refused key), else :data:`BUG_MESSAGE`. The routes add their HTTP errors' details
+    (``queued.failure_message``, which the app gives its queue)."""
+    from agentic_extractor.mistakes import USER_MISTAKES, one_line  # it loads the forms
 
-    from agentic_extractor.mistakes import USER_MISTAKES, one_line
-
-    if isinstance(exc, HTTPException):
-        return str(exc.detail)
     if isinstance(exc, USER_MISTAKES):
         return one_line(exc)
     return BUG_MESSAGE
+
+
+Describe = Callable[[Exception], str]
 
 
 Status = Literal["queued", "running", "done", "failed", "cancelled"]
@@ -113,9 +113,16 @@ class Job:
 
 
 class JobQueue:
-    def __init__(self, workers: int = 2, max_queued: int = 50, keep: int = 200) -> None:
+    def __init__(
+        self,
+        workers: int = 2,
+        max_queued: int = 50,
+        keep: int = 200,
+        describe_failure: Describe = failure_message,
+    ) -> None:
         self.max_queued = max_queued
         self.keep = keep
+        self.describe_failure = describe_failure  # what a failed job's client is told
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="job")
         self._jobs: OrderedDict[str, Job] = OrderedDict()
         self._lock = threading.Lock()
@@ -211,7 +218,7 @@ class JobQueue:
         except Exception as exc:  # reported to the client, not raised in a worker thread
             log.exception("job %s failed", job.id)
             with self._lock:
-                self._finish(job, "failed", error=failure_message(exc), exception=exc)
+                self._finish(job, "failed", error=self.describe_failure(exc), exception=exc)
         else:
             with self._lock:
                 job.result = result

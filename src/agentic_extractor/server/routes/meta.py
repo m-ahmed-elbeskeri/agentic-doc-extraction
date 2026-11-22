@@ -17,6 +17,7 @@ from fastapi import APIRouter
 from agentic_extractor import __version__
 from agentic_extractor.config import STRATEGIES, RunStrategy, Settings, VlmConfig
 from agentic_extractor.core.template import FormTemplate
+from agentic_extractor.folders import shown_path
 from agentic_extractor.forms import form_contract, load_template
 from agentic_extractor.loading import ENV_CONFIG_FILE, ConfigError, load_settings
 from agentic_extractor.mistakes import one_line
@@ -25,13 +26,20 @@ from agentic_extractor.registries import check_settings
 from agentic_extractor.server.context import AppContext, Ctx
 from agentic_extractor.server.env import resolve
 from agentic_extractor.server.models import Meta, Profile
-from agentic_extractor.server.tunables import TRACING, TUNABLES, setting_value
+from agentic_extractor.server.tunables import TRACING, TUNABLES, setting_value, tunables
 from agentic_extractor.vlm import credentials_available
 
 router = APIRouter(prefix="/api")
 
-# The recommended profile of each strategy: the pipeline picker lists these first in their group.
-RECOMMENDED_PROFILES = ("offline.yaml", "hybrid-cascade.yaml", "vlm-claude.yaml", "default.yaml")
+# The recommended profiles: the pipeline picker lists these first in their strategy's group,
+# in this order (the most accurate cascade before the cheaper one).
+RECOMMENDED_PROFILES = (
+    "offline.yaml",
+    "hybrid-cascade-opus.yaml",
+    "hybrid-cascade.yaml",
+    "vlm-claude.yaml",
+    "default.yaml",
+)
 
 # Settings that only matter when a model is called: the picker hides them for offline profiles.
 MODEL_ONLY = frozenset(
@@ -69,7 +77,7 @@ def meta(ctx: Ctx) -> dict[str, Any]:
                 **({"options": tracing_destinations(ctx)} if t["key"] == TRACING else {}),
                 "model_only": t["key"] in MODEL_ONLY,
             }
-            for t in TUNABLES
+            for t in tunables()
         ],
         "tracing": {
             "enabled": defaults.tracing.enabled,
@@ -200,12 +208,6 @@ def folders(ctx: AppContext) -> dict[str, str]:
         "suite_dir": shown_path(ctx.suite_path().parent, ctx.root),
         "reports_dir": shown_path(ctx.reports_dir(), ctx.root),
     }
-
-
-def shown_path(path: Path, root: Path) -> str:
-    """``path`` relative to the project root when inside it (as the app writes it back)."""
-    path, root = path.resolve(), root.resolve()
-    return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 
 
 def tracing_choice(path: Path, settings: Settings, environ: dict[str, str]) -> str:

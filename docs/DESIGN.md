@@ -78,16 +78,17 @@ validator and the synthesiser (no reconciler or cross-check: there is no OCR rea
 | 6 | **Cross-check** | A second, independent reader | Re-reads each handwritten answer from its own crop; a disagreement queues the field for review. It never changes a value, only doubts it | Neural OCR model |
 | 7 | **Validator** | The critic | JSON Schema, Pydantic model and the form's business rules; queues every doubtful field for review | Rules and JSON Schema |
 | 8 | **VLM reviewer** | Fix only what is doubtful | Batched crops of just the queued fields; then normalise and validate again, up to `pipeline.max_review_rounds` rounds | **LLM: Claude Haiku** |
-| 9 | **Escalation** | Second opinion on unsure answers | Re-reads the reviewer's answers below `vlm.escalate_below` with a stronger model, shown the original reading, not the reviewer's answer | **LLM: Claude Sonnet** |
+| 9 | **Escalation** | Second opinion on unsure answers | Re-reads the reviewer's answers below `vlm.escalate_below` with a stronger model, shown the original reading, not the reviewer's answer | **LLM: Claude Opus** (Sonnet in the cheaper cascade) |
 | 10 | **Synthesiser** | Final document | Schema-ordered output; values that still break the schema are left out and reported, never emitted | Rules |
 
 ### Why only two of the eleven agents call a language model
 
-In the best setup two agents call a language model (Haiku and Sonnet), two use a neural OCR
-model, and six are deterministic. That split is deliberate:
+In the best setup (`configs/hybrid-cascade-opus.yaml`) two agents call a language model
+(Haiku, then Opus for Haiku's unsure answers; the cheaper `hybrid-cascade.yaml` uses Sonnet
+there), two use a neural OCR model, and six are deterministic. That split is deliberate:
 
 * **Cost.** The models only see what the cheaper agents cannot vouch for: about 30 small crops
-  to Haiku and 10 to Sonnet per form, instead of every page. Measured live, three runs each,
+  to Haiku and 10 to the second model per form, instead of every page. Measured live, three runs each,
   the Haiku to Opus cascade costs about $53 per 1,000 forms against about $251 for Opus
   reading every page, for the same 100% on the scan (README, Models and routes compared).
 * **Each agent does what it is best at.** OCR and template rules are fast, free and exact on

@@ -8,7 +8,7 @@ import { go } from "@/lib/routes";
 import { makeDataset, makeDatasetInfo } from "@/test/fixtures";
 
 import { DatasetForm } from "./DatasetForm";
-import { slug } from "./datasetSlug";
+import { slug } from "./helpers";
 
 beforeEach(() => history.replaceState(null, "", "/#/datasets/new"));
 

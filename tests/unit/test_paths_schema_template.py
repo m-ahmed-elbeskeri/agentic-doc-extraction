@@ -92,6 +92,24 @@ def test_every_section_schema_stays_within_the_api_limits() -> None:
         assert unions(to_llm_schema(section_schema(key, schema))) <= 16, key
 
 
+def test_a_page_reading_request_stays_within_the_api_limits_with_its_confidence() -> None:
+    """The whole request schema the VLM extractor sends: the section plus one confidence."""
+    from agentic_extractor.agents.vlm_extractor import CONFIDENCE_KEY, CONFIDENCE_SCHEMA
+
+    schema = load_schema()
+    for key in schema["properties"]:
+        request = {
+            "type": "object",
+            "properties": {
+                key: to_llm_schema(section_schema(key, schema)),
+                CONFIDENCE_KEY: CONFIDENCE_SCHEMA,
+            },
+            "required": [key, CONFIDENCE_KEY],
+        }
+        assert set(request["required"]) == set(request["properties"])  # nothing optional
+        assert CONFIDENCE_SCHEMA["type"] == "number"  # not nullable: no union added
+
+
 def test_blank_text_from_a_model_is_read_as_blank() -> None:
     from agentic_extractor.core.schema import blank_to_none
 

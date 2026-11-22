@@ -26,6 +26,9 @@ const isKeptSetup = (v: unknown): v is KeptSetup =>
 
 const WRITTEN = STORAGE_KEYS.resultJob;
 const WRITTEN_VERSION = 1;
+const GONE = STORAGE_KEYS.goneJobs;
+const GONE_VERSION = 1;
+const isJobList = (v: unknown): v is string[] => Array.isArray(v) && v.every((j) => typeof j === "string");
 const isJob = (v: unknown): v is string => typeof v === "string";
 
 export interface CaseForm {
@@ -48,12 +51,16 @@ export interface PlaygroundStore {
   /** With nothing kept (a new tab), the URL's own. */
   writtenJob: () => string | null;
   markWritten: (job: string) => void;
+  /** Jobs the server no longer has (it restarted): a URL naming one is not asked for again. */
+  isGone: (job: string) => boolean;
+  markGone: (job: string) => void;
 }
 
 export function createPlaygroundStore(): PlaygroundStore {
   let setup: PlaygroundSetup | null = null;
   const keptSetup = sessionValue(SETUP, SETUP_VERSION, isKeptSetup);
   const keptJob = sessionValue(WRITTEN, WRITTEN_VERSION, isJob);
+  const keptGone = sessionValue(GONE, GONE_VERSION, isJobList);
   let opened: string | null = null;
   let form: { runId: string; form: CaseForm } | null = null;
   let written = keptJob.read() ?? hashParams().get("job");
@@ -86,6 +93,11 @@ export function createPlaygroundStore(): PlaygroundStore {
     markWritten: (job) => {
       written = job;
       keptJob.write(job);
+    },
+    isGone: (job) => (keptGone.read() ?? []).includes(job),
+    markGone: (job) => {
+      const gone = keptGone.read() ?? [];
+      if (!gone.includes(job)) keptGone.write([...gone, job].slice(-20)); // ids are not reused
     },
   };
 }

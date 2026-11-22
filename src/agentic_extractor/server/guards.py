@@ -18,7 +18,7 @@ them, the host check through Starlette's ``TrustedHostMiddleware``.
 from __future__ import annotations
 
 import json
-import os
+from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -29,9 +29,10 @@ HOSTS_VAR = "AGX_ALLOWED_HOSTS"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
-def allowed_hosts() -> list[str]:
-    """The host names the server answers: this machine's, plus ``AGX_ALLOWED_HOSTS``."""
-    extra = [h.strip().lower() for h in os.environ.get(HOSTS_VAR, "").split(",") if h.strip()]
+def allowed_hosts(env: Mapping[str, str]) -> list[str]:
+    """The host names the server answers: this machine's, plus ``AGX_ALLOWED_HOSTS`` in ``env``
+    (the server's variables, ``EnvStore.snapshot``)."""
+    extra = [h.strip().lower() for h in env.get(HOSTS_VAR, "").split(",") if h.strip()]
     return [*LOOPBACK_HOSTS, *extra]
 
 

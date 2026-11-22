@@ -24,6 +24,10 @@ services:
       # No token needed: the port above is published on this machine's loopback only. Remove
       # this (and set AGX_API_TOKEN) before publishing it anywhere else.
       AGX_INSECURE: "1"
+      # The Settings page is editable from this machine only, and inside the container every
+      # request comes from Docker's bridge, not this machine: this local dev compose allows
+      # it outright. Remove it with AGX_INSECURE.
+      AGX_ENV_EDIT: "1"
       # Spans go to the phoenix service; trace links in the app still open localhost:6006.
       AGX__TRACING__ENDPOINT: http://phoenix:6006/v1/traces
     volumes:

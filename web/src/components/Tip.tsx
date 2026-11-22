@@ -159,39 +159,31 @@ export function ColumnGuide({ notes, children }: { notes: ColumnNote[]; children
 }
 
 /** A table header. Inside a ColumnGuide, `note` names its explanation there: the header is described by
- *  it, and shows it on hover as an extra. `tip` is the older form, a focusable tooltip per header. */
+ *  it, and shows it on hover as an extra. Sortable headers are one sort button each. */
 export function Th({
   children,
   note,
-  tip,
   className,
   sort,
   onSort,
 }: {
   children: ReactNode;
   note?: string;
-  tip?: string;
   className?: string;
   sort?: "ascending" | "descending";
   onSort?: () => void;
 }) {
   const guide = useContext(Guide);
-  if (note && guide)
-    return (
-      <NotedTh id={guide.idOf(note)} text={guide.textOf(note)} className={className} sort={sort} onSort={onSort}>
-        {children}
-      </NotedTh>
-    );
-  if (onSort)
-    return (
-      <SortTh tip={tip} className={className} sort={sort} onSort={onSort}>
-        {children}
-      </SortTh>
-    );
   return (
-    <th className={className}>
-      <Tip text={tip}>{children}</Tip>
-    </th>
+    <NotedTh
+      id={note && guide ? guide.idOf(note) : undefined}
+      text={note && guide ? guide.textOf(note) : undefined}
+      className={className}
+      sort={sort}
+      onSort={onSort}
+    >
+      {children}
+    </NotedTh>
   );
 }
 
@@ -207,7 +199,7 @@ function NotedTh({
   onSort,
 }: {
   children: ReactNode;
-  id: string;
+  id?: string;
   text?: string;
   className?: string;
   sort?: "ascending" | "descending";
@@ -235,39 +227,6 @@ function NotedTh({
       <span className={cx(text && styles["has-tip"])} {...t.hover}>
         {children}
       </span>
-      {t.pop}
-    </th>
-  );
-}
-
-/** A sortable header: the sort button itself carries the tooltip. */
-function SortTh({
-  children,
-  tip,
-  className,
-  sort,
-  onSort,
-}: {
-  children: ReactNode;
-  tip?: string;
-  className?: string;
-  sort?: "ascending" | "descending";
-  onSort: () => void;
-}) {
-  const t = useTip(tip);
-  return (
-    <th className={className} aria-sort={sort}>
-      <button
-        type="button"
-        className={cx("sort", tip && styles["has-tip"])}
-        onClick={onSort}
-        aria-describedby={t.id}
-        {...t.on}
-      >
-        {children}
-        {arrow(sort)}
-      </button>
-      {t.description}
       {t.pop}
     </th>
   );

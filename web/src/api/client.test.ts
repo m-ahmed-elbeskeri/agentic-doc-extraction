@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeJob, makeJobAccepted, makeJobCancelled } from "@/test/fixtures";
 
 import { api, ApiError, CASE_REPORTS_NOT_KEPT, predatesCaseReports, urls } from "./client";
-import { JOB_CANCELLED, wasCancelled } from "./pollJob";
+import { JOB_CANCELLED, JOB_LOST, lostJob, wasCancelled } from "./pollJob";
 import type { JobStatus } from "./types";
 
 /** Stub fetch with a sequence of JSON answers, one per call. */
@@ -46,9 +46,9 @@ describe("api.extractJob", () => {
     await expect(api.extractJob(opts)).rejects.toThrow("without a result");
   });
 
-  it("gives up instead of polling forever", async () => {
-    answers({ id: "j", status: "queued" });
-    await expect(api.extractJob(opts, undefined, { timeoutMs: -1 })).rejects.toThrow("gave up");
+  it("stops following a running job instead of polling forever", async () => {
+    answers({ id: "j", status: "running", elapsed_s: 1 });
+    await expect(api.extractJob(opts, undefined, { timeoutMs: -1 })).rejects.toMatchObject({ code: JOB_LOST });
   });
 
   it("stops polling once aborted", async () => {
@@ -126,14 +126,14 @@ describe("pollJob", () => {
     await expect(api.evaluateJob({})).rejects.toMatchObject({ status: 429, message: "queue full" });
   });
 
-  it("asks a job it gives up on to stop, so it does not run on unseen", async () => {
+  it("never cancels a job it stops following: the work paid for may still finish", async () => {
     const fetchMock = answers(makeJobAccepted({ id: "slow", status: "running" }));
-    await expect(api.extractJob({ sample: "a.pdf" }, undefined, { timeoutMs: -1 })).rejects.toThrow("gave up");
-    await vi.waitFor(() =>
-      expect(
-        fetchMock.mock.calls.map((call: unknown[]) => [call[0], (call[1] as RequestInit | undefined)?.method]),
-      ).toContainEqual(["/api/jobs/slow", "DELETE"]),
-    );
+    const failure: unknown = await api
+      .extractJob({ sample: "a.pdf" }, undefined, { timeoutMs: -1 })
+      .catch((e: unknown) => e);
+    expect(lostJob(failure)).toBe("slow");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fetchMock).toHaveBeenCalledTimes(1); // the submit only, no DELETE
   });
 });
 
@@ -231,6 +231,33 @@ describe("api.addCase", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status: 409 })));
     const failure: unknown = await api.addCase(body).catch((e: unknown) => e);
     expect(failure).toMatchObject({ status: 409, detail, message: detail });
+  });
+});
+
+describe("api.updateCase", () => {
+  it("puts the new golden document for the case, in its dataset, and returns the file written", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ saved: "a b.golden.json" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const document = { donor_details: { surname: "Doe" } };
+    await expect(api.updateCase({ datasetFile: "scans.yaml", caseId: "a b" }, document)).resolves.toEqual({
+      saved: "a b.golden.json",
+    });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/dataset/a%20b");
+    expect(init.method).toBe("PUT");
+    expect(new Headers(init.headers).get("Content-Type")).toBe("application/json");
+    expect(JSON.parse(init.body as string)).toEqual({ document, dataset_file: "scans.yaml" });
+  });
+
+  it("fails with the schema's report as the detail when the server refuses the document (422)", async () => {
+    const detail = { valid: false, errors: [{ path: "a", message: "bad", source: "pydantic" }] };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status: 422 })));
+    const failure: unknown = await api
+      .updateCase({ datasetFile: "scans.yaml", caseId: "c" }, {})
+      .catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 422, detail });
   });
 });
 

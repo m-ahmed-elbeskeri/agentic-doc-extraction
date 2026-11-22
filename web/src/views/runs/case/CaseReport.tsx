@@ -17,13 +17,13 @@ import pageStyles from "./case.module.css";
 import { changedAgainst, mistakesFirst } from "./caseFields";
 import { CaseOnPage } from "./CaseOnPage";
 import styles from "./CaseReport.module.css";
-import { caseViewIds } from "./caseViewIds";
 import { viewsFor } from "./caseViewState";
 import type { ViewTab } from "./CaseViewTabs";
 import { CaseViewTabs } from "./CaseViewTabs";
 import { ChangedTable } from "./ChangedTable";
 import { FieldMap } from "./FieldMap";
 import { FieldTable } from "./FieldTable";
+import { caseViewIds } from "./helpers";
 import { useCaseViewState } from "./useCaseViewState";
 import { useSectionSpy } from "./useSectionSpy";
 

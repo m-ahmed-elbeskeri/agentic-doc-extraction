@@ -18,6 +18,7 @@ from typing import Any
 
 from agentic_extractor.environment import DOTENV_LINE, read_dotenv
 from agentic_extractor.files import write_text_atomic
+from agentic_extractor.folders import shown_path
 
 ENV_VARS: list[dict[str, Any]] = [
     {
@@ -225,7 +226,7 @@ def describe(
         }
         if "kind" in var and root is not None:
             effective = resolve(root, value or var["default"])
-            item["effective"] = str(effective)
+            item["effective"] = shown_path(effective, root)  # no server folder names
             item["exists"] = effective.exists()
         out.append(item)
     return out

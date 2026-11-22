@@ -125,18 +125,39 @@ describe("Evaluate", () => {
 
   it("says what the running evaluation was asked to do, whatever the pickers show on return", async () => {
     const { evaluate, page } = renderEvaluate();
-    holdJob(evaluate);
+    const held = holdJob(evaluate);
     await summary(/suite: 2 cases/);
     fireEvent.change(screen.getByRole("combobox", { name: "Dataset" }), { target: { value: "other.yaml" } });
     await summary(/other: 3 cases/);
     fireEvent.change(screen.getByRole("textbox", { name: "Run label" }), { target: { value: "night" } });
     fireEvent.click(runButton());
     expect(await screen.findByText(`Running Offline on other, labelled "night"`)).toBeTruthy();
-    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe(""); // this run's, now gone
+    // Kept until the server accepts the run, then cleared: it was this run's.
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe("night");
+    act(() => held.update(makeJob({ id: "e1", kind: "eval", status: "queued", position: 0 })));
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe("");
     cleanup(); // leave the page, the job still running in App's jobs, and come back
     render(page);
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe(""); // the form afresh
     expect(await screen.findByText(`Running Offline on other, labelled "night"`)).toBeTruthy();
+  });
+
+  it("says the dataset is loading rather than counting 0 cases", async () => {
+    renderEvaluate();
+    vi.mocked(api.dataset).mockReturnValue(new Promise(() => {}));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Dataset" }), { target: { value: "other.yaml" } });
+    expect(await screen.findByText(/loading the dataset · Offline/)).toBeTruthy();
+    expect(screen.queryByText(/0 cases/)).toBeNull();
+  });
+
+  it("keeps the label when the server refuses the run (a full queue)", async () => {
+    const { evaluate } = renderEvaluate();
+    evaluate.mockRejectedValue(new ApiError(429, "the queue is full"));
+    await summary(/suite: 2 cases/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Run label" }), { target: { value: "night" } });
+    fireEvent.click(runButton());
+    expect(await screen.findByText(/the queue is full/)).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe("night");
   });
 
   it("cannot run a dataset with no cases", async () => {

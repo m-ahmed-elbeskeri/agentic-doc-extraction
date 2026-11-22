@@ -3,6 +3,7 @@ import { ApiError, get, send, sendRaw } from "./http";
 import type { PollOptions } from "./pollJob";
 import { cancelJob, EVAL_TIMEOUT_MS, EXTRACT_TIMEOUT_MS, followJob, pollJob } from "./pollJob";
 import type {
+  CaseSaved,
   Dataset,
   DatasetDeleted,
   DatasetDetail,
@@ -95,6 +96,13 @@ export const api = {
   /** Saves a Playground run as a case (its document as the golden label, its PDF copied in).
    *  400 bad id, 422 schema rejects it (report in detail), 404 expired run, 409 id taken. */
   addCase: (body: NewCase) => send<NewCaseResult>("POST", "/api/dataset", body),
+  /** Replaces a case's golden label: its document only, never its gates or description.
+   *  422 the schema rejects it (report in detail), 404 unknown case. */
+  updateCase: ({ datasetFile, caseId }: { datasetFile: string; caseId: string }, document: Record<string, unknown>) =>
+    send<CaseSaved>("PUT", `/api/dataset/${encodeURIComponent(caseId)}`, {
+      document,
+      dataset_file: datasetFile,
+    } satisfies Pick<NewCase, "document" | "dataset_file">),
   /** Resume following a job a reload interrupted. */
   followExtractJob: (id: string, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
     followJob<ExtractResponse>(id, onUpdate, { timeoutMs: EXTRACT_TIMEOUT_MS, ...poll }),

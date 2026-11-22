@@ -258,9 +258,8 @@ def test_a_stopped_run_stops_between_pages(tmp_path: Path, full_pdf: Path) -> No
 
 def test_rapidocr_reads_a_printed_label(small_pdf: Path) -> None:
     """The real engine and its session pool, on one line of print: the fast suite runs OCR."""
-    from agentic_extractor.agents.ocr import usable_text_layer
     from agentic_extractor.ocr_engines.rapid import RapidOcrEngine
-    from agentic_extractor.reading.pdf import PdfDocument
+    from agentic_extractor.reading.pdf import PdfDocument, usable_text_layer
 
     config = OcrConfig()
     with PdfDocument(small_pdf) as doc:

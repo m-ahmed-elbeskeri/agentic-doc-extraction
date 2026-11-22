@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeExtract, makeJob, makeJobAccepted } from "@/test/fixtures";
 
 import { api } from "./client";
+import { isUnreachable } from "./http";
 import { JOB_LOST, lostJob } from "./pollJob";
+import { NetworkError } from "./timeout";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -59,17 +61,64 @@ describe("following a job through a bad connection", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/jobs/old");
   });
 
-  it("counts a resumed job's wait from when it was queued, not from the resume", async () => {
-    // Queued 3 s and run 10 s before this page picked it up: past a 5 s limit already.
+  it("counts a resumed job's run so far, and only stops following it at the deadline: no cancel", async () => {
+    // Run 10 s before this page picked it up: past a 5 s limit already.
     const fetchMock = vi
       .fn()
       .mockReturnValueOnce(ok(makeJob({ id: "old", status: "running", waited_s: 3, elapsed_s: 10 })))
       .mockReturnValue(ok(makeJob({ id: "old", status: "cancelled" })));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(api.followExtractJob("old", undefined, { timeoutMs: 5_000 })).rejects.toMatchObject({
-      code: "job_timeout",
+    const failure: unknown = await api
+      .followExtractJob("old", undefined, { timeoutMs: 5_000 })
+      .catch((e: unknown) => e);
+    expect(failure).toMatchObject({
+      code: JOB_LOST,
+      message: "stopped following job old after 5 s of running; it may still be running",
     });
-    await vi.waitFor(() => expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ method: "DELETE" })); // asked to stop
-    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/jobs/old");
+    expect(lostJob(failure)).toBe("old"); // so the task offers to cancel it
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fetchMock).toHaveBeenCalledTimes(1); // no DELETE: the paid work is kept
+  });
+
+  it("does not count the time the job waited in the queue", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const result = makeExtract({ run_id: "r3" });
+    let polls = 0;
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") throw new Error("must not cancel");
+      polls++;
+      // Queued for the first 20 answers (well past the 5 s limit), then run 2 s and done.
+      if (polls === 1) return ok(makeJobAccepted({ id: "q", status: "queued", waited_s: 0, elapsed_s: null }));
+      if (polls < 20) return ok(makeJob({ id: "q", status: "queued", waited_s: polls, elapsed_s: null }));
+      if (polls < 22) return ok(makeJob({ id: "q", status: "running", waited_s: 20, elapsed_s: 2 }));
+      return ok(makeJob({ id: "q", status: "done", waited_s: 20, elapsed_s: 4, result }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const job = api.extractJob({ sample: "a.pdf" }, undefined, { timeoutMs: 5_000 });
+    await vi.runAllTimersAsync();
+    await expect(job).resolves.toEqual(result);
+    expect(polls).toBe(22);
+  });
+
+  it("surfaces a TypeError from its own code, not retried as an unreachable server", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockReturnValueOnce(ok(makeJobAccepted({ id: "j", status: "running" })))
+      .mockReturnValue(ok(makeJob({ id: "j", status: "running" })));
+    vi.stubGlobal("fetch", fetchMock);
+    const bug = new TypeError("cannot read properties of undefined");
+    let parsed = 0;
+    // Our own parse of the poll's answer (the second) throws, as a bug in a .then callback would.
+    const json = vi.spyOn(Response.prototype, "json").mockImplementation(function (this: Response) {
+      return ++parsed === 2 ? Promise.reject(bug) : this.text().then((text) => JSON.parse(text) as unknown);
+    });
+    await expect(api.extractJob({ sample: "a.pdf" })).rejects.toBe(bug);
+    json.mockRestore();
+    expect(fetchMock).toHaveBeenCalledTimes(2); // the poll was not tried again
+  });
+
+  it("counts only fetch's own failures as unreachable", () => {
+    expect(isUnreachable(new TypeError("x is not a function"))).toBe(false);
+    expect(isUnreachable(new NetworkError(new TypeError("Failed to fetch")))).toBe(true);
   });
 });

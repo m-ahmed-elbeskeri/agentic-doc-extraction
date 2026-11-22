@@ -75,7 +75,9 @@ def test_job_runs_and_keeps_its_result() -> None:
 
 
 def test_a_failing_job_reports_its_error() -> None:
-    queue = JobQueue(workers=1)
+    from agentic_extractor.server.queued import failure_message
+
+    queue = JobQueue(workers=1, describe_failure=failure_message)  # as the app makes it
 
     def boom(_: object) -> dict[str, Any]:
         raise HTTPException(400, "bad page")  # a user's mistake: said as it is
@@ -279,11 +281,16 @@ def test_a_failed_job_tells_the_client_a_users_mistake_but_not_a_bugs_details() 
 
     from agentic_extractor.loading import ConfigError
     from agentic_extractor.server.jobs import BUG_MESSAGE, failure_message
+    from agentic_extractor.server.queued import failure_message as route_failure_message
 
-    assert failure_message(HTTPException(400, "unknown profile 'x'")) == "unknown profile 'x'"
-    assert failure_message(ConfigError("dataset evals/x.yaml: bad")) == "dataset evals/x.yaml: bad"
+    # The routes' own refusals are theirs to word; the queue itself knows nothing of HTTP.
+    refused = HTTPException(400, "unknown profile 'x'")
+    assert route_failure_message(refused) == "unknown profile 'x'"
+    assert failure_message(refused) == BUG_MESSAGE
+    for describe in (failure_message, route_failure_message):
+        assert describe(ConfigError("dataset evals/x.yaml: bad")) == "dataset evals/x.yaml: bad"
     leaky = OSError(2, "No such file", "C:/Users/someone/secret/path.pdf")
-    assert failure_message(leaky) == BUG_MESSAGE
+    assert failure_message(leaky) == route_failure_message(leaky) == BUG_MESSAGE
     queue = JobQueue(workers=1)
     try:
         job = queue.submit(lambda _: (_ for _ in ()).throw(leaky), {})

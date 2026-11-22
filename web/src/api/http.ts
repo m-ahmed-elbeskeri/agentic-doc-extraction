@@ -1,5 +1,5 @@
 import { apiFetch } from "./auth";
-import { READ_TIMEOUT_MS, RequestTimeout } from "./timeout";
+import { NetworkError, READ_TIMEOUT_MS, RequestTimeout } from "./timeout";
 
 /** A failed request or job: HTTP `status`, FastAPI's `detail` as sent, and its `code` if any.
  *  Tell failures apart by `status` and `code`, never by the message text. */
@@ -22,10 +22,10 @@ function detailText(detail: unknown): string | null {
   return typeof message === "string" ? message : JSON.stringify(detail);
 }
 
-/** No answer (none at all, or none in time), or a proxy's 502-504 for a down server; any other
- *  status is the server's real answer. */
+/** No answer (fetch itself failed, or no answer in time), or a proxy's 502-504 for a down server; any
+ *  other status is the server's real answer. A TypeError from our own code is not: only fetch's own. */
 export const isUnreachable = (e: unknown): boolean =>
-  e instanceof TypeError ||
+  e instanceof NetworkError ||
   e instanceof RequestTimeout ||
   (e instanceof ApiError && [502, 503, 504].includes(e.status));
 

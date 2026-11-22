@@ -38,6 +38,7 @@ from agentic_extractor.server.guards import CrossSiteGuard, allowed_hosts
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import BodyLimit, Limits
 from agentic_extractor.server.pages import PageCache
+from agentic_extractor.server.queued import failure_message
 from agentic_extractor.server.routes import ROUTERS, health
 from agentic_extractor.server.static import mount_web_app
 
@@ -55,6 +56,7 @@ def create_app(
             workers=job_workers or limits.job_workers,
             max_queued=max_queued or limits.job_queue,
             keep=limits.jobs_keep,
+            describe_failure=failure_message,  # with the routes' HTTP errors
         ),
         runs=RunStore(limits.jobs_keep),
         limits=limits,
@@ -81,7 +83,9 @@ def create_app(
     # Middleware runs last-added first: the host check, then the body size, then cross-site.
     app.add_middleware(CrossSiteGuard)
     app.add_middleware(BodyLimit, max_bytes=limits.max_upload_bytes)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts(), www_redirect=False)
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=allowed_hosts(env.snapshot()), www_redirect=False
+    )
     for router in ROUTERS:
         app.include_router(router, dependencies=auth.REQUIRE_TOKEN)
     app.include_router(auth.router)  # /api/session checks the bearer token itself

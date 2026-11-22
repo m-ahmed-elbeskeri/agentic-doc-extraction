@@ -154,7 +154,7 @@ class CropReader:
         current = state.candidates.get(path)
         old = current.value if current else None
         kind = current.kind if current else kind_for(path, state)
-        normalised = normalize(kind, answer.value, state.settings.normalization)
+        normalised = normalize(kind, answer.value, state.settings.normalization, today=state.today)
         new = normalised.value
         # Only an answered field counts as reviewed; one the model skipped stays in doubt.
         state.review.record(path, answer.confidence, old)

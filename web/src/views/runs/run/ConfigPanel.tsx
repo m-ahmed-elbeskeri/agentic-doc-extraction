@@ -1,8 +1,8 @@
 /** The Configuration tab: how a run was set up, and where its results are kept. */
 import type { EvalResult } from "@/api/types";
 import { useFolders } from "@/hooks/useFolders";
-import { inFolder } from "@/lib/folders";
 import { runStrategyLabel } from "@/lib/labels";
+import { inFolder } from "@/lib/lookups";
 
 import styles from "./ConfigPanel.module.css";
 

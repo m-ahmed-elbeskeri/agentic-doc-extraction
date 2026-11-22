@@ -33,6 +33,19 @@ def test_reconciler_repairs_single_ocr_slip_with_cross_field_evidence() -> None:
     assert cand.source == "reconciler" and cand.repairs == 1  # who changed it, as a repair
 
 
+def test_a_reconciled_name_is_cased_as_the_names_that_agree_with_it() -> None:
+    """Not by str.title(): ``mcdonald`` mended to agree with ``McDonald`` is ``McDonald``."""
+    state = make_state(
+        {
+            "trustee_details[0].surname": ("Mcdomald", "name"),
+            "nominated_bank_account.account_holder_name": ("Jane McDonald", "name"),
+            "data_privacy_statement.trustee_signatures[0].name": ("Jane McDonald", "name"),
+        }
+    )
+    ReconciliationAgent()(state)
+    assert state.candidates["trustee_details[0].surname"].value == "McDonald"
+
+
 def test_reconciler_records_no_repair_that_changes_nothing() -> None:
     """In ``tane123@x.com`` the token ``tane`` is followed by a digit, where no word boundary
     falls: the replacement cannot apply, so nothing is revised or flagged."""

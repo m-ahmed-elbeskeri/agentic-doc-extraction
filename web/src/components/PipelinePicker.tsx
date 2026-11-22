@@ -2,10 +2,9 @@ import { useId } from "react";
 
 import type { Meta, Tunable, TunableValues } from "@/api/types";
 import { useFolders } from "@/hooks/useFolders";
-import { inFolder } from "@/lib/folders";
 import { cx } from "@/lib/format";
 import { strategyLabel } from "@/lib/labels";
-import { profileOf } from "@/lib/lookups";
+import { inFolder, profileOf } from "@/lib/lookups";
 import { knownModels, profileGroups, shownTunables, withOverride } from "@/lib/pickerRules";
 
 import { DraftInput } from "./DraftInput";

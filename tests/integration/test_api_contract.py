@@ -53,7 +53,7 @@ ENDPOINTS: dict[str, tuple[str, ...]] = {
     "/api/datasets/cases": ("dataset-cases",),
     "/api/datasets/{}": ("dataset-saved", "dataset-deleted"),
     "/api/dataset": ("dataset", "case-added"),
-    "/api/dataset/{}": ("dataset-case",),
+    "/api/dataset/{}": ("dataset-case", "case-saved"),
     "/api/env": ("env",),
     "/api/env/{}": ("env",),
 }
@@ -201,6 +201,11 @@ def _responses(client: TestClient, normalise: Normaliser) -> dict[str, Any]:
     # Writes: a case added from the extraction and saved again, a dataset made and deleted.
     new_case = {"case_id": "contract-case", "run_id": extract["run_id"], **_document(extract)}
     responses["case-added"] = _ok(client.post("/api/dataset", json=new_case))
+    label = {
+        "document": extract["document"],
+        "dataset_file": responses["case-added"]["dataset_file"],
+    }
+    responses["case-saved"] = _ok(client.put("/api/dataset/contract-case", json=label))
     made = client.post("/api/datasets", json={"name": "Contract", "cases": [SMALL_CASE]})
     assert made.status_code == 201, made.text
     responses["dataset-saved"] = made.json()

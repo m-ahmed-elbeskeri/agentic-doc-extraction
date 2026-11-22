@@ -109,7 +109,7 @@ lint, types, tests and the gated evals.
 `tests/integration/test_another_form.py` does all of this for a made-up one-page form (its PDF
 drawn by the test), extracted by the unchanged pipeline and scored by a one-case suite. A
 suite of another form says so with `template:` (an id or a YAML path), and the server checks
-its labels against that form (`tests/integration/test_server.py`).
+its labels against that form (`tests/integration/test_server_datasets.py`).
 
 A new **kind of value** needs the core: field kinds are a fixed list (`Kind` in
 `core/records.py`), each with a normaliser in `NORMALIZERS` (`reading/normalize.py`), a
@@ -163,6 +163,7 @@ every kept hand-off answer it is part of must be asked again.
 library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`).
 
 **Start here.**
+- Install once: `cd web && npm ci` (and `npx playwright install chromium` for the browser tests).
 - Run it: `uv run agx serve` in one terminal, `cd web && npm run dev` in another (or
   `npm run dev:mock`, no Python at all).
 - Test it: `npm run check` (types, lint, format, tests with the coverage floor); `npm run
@@ -180,23 +181,28 @@ library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`
 
 ### Layout
 
+Where things live, by layer.
+
 ```
 web/src/
   App.tsx          the shell: sidebar, the page for the address, a skip link, the API token
-                   dialog; holds the jobs and the Playground's store for every page
+                   dialog; components/AppProviders.tsx holds the stores every page shares
   pages.tsx        what each page of lib/routes' ROUTES draws
   lib/             pure helpers, no React code (React's types only, which ESLint enforces):
-                   routes (ROUTES), address (reading and writing the URL), format, labels
-                   (display names, runTitle), errors (messageOf), confidence, fields, folders,
-                   a11y (row picks, roving focus), metrics/ (run and case figures, the run
-                   list's columns), pickerRules, queueLabel, lookups
-                   (defaultDataset, profileOf), storageKeys (every key the app keeps in the
-                   browser's storage) ...
+                   routes (ROUTES), address (reading and writing the URL), leaveGuards (a
+                   page with unsaved changes asks before the app leaves it), format, labels
+                   (display names, runTitle), errors (messageOf), fields (and confidence
+                   bands), a11y (row picks, roving focus), metrics/ (run and case figures, the
+                   run list's columns), pickerRules, queueLabel, lookups (defaultDataset,
+                   profileOf, folders), storageKeys (every key the app keeps in the browser's
+                   storage) ...
   api/             the server's API: client.ts (every call), http.ts (JSON requests,
-                   ApiError), auth.ts (the optional API token: kept once the server accepts it),
-                   pollJob.ts (following a queued job), types.ts (the API's JSON in the
-                   server's own names, typed by hand to mirror server/models.py), cache.ts,
-                   queries.ts, useApi.ts
+                   ApiError), timeout.ts (the read timeout, and NetworkError for a fetch
+                   that got no answer), auth.ts (the optional API token: kept once the server
+                   accepts it), pollJob.ts (following a queued job), metaProblem.ts (what to
+                   say when /api/meta fails), types.ts (the API's JSON in the server's own
+                   names, typed by hand to mirror server/models.py), cache.ts, queries.ts,
+                   useApi.ts
   hooks/           React hooks and contexts several pages share: useAddress (the address as
                    state), useUrlBackedReducer (state partly in the URL), useKeys (shortcuts,
                    as callback refs), useAction (a save or delete: under way, and what it failed
@@ -255,9 +261,12 @@ not a package (`lib/format`), which only a misconfigured resolver would find.
 (`simple-import-sort`, fixed by `npx eslint --fix`), one import per module but for a separate
 `import type` (`no-duplicate-imports`). A `.tsx` file exports components only
 (`react-refresh/only-export-components`, so hot reload can swap it in place); a pure helper it
-needs lives in a sibling `.ts` (`SaveCase.tsx` takes `suggestCaseId` from `caseId.ts`).
+needs lives in one `helpers.ts` per folder (`SaveCase.tsx` takes `suggestCaseId` from
+`views/playground/helpers.ts`), not a file per helper.
 
 ### Data flow
+
+How data is read, changed and followed, and what lives in the URL.
 
 ```mermaid
 flowchart LR
@@ -292,10 +301,17 @@ flowchart LR
   /api/jobs`, `POST /api/eval`). `pollJob` follows each one (its place in the queue, its
   progress, then its result) inside a task in `session/`, made once in App. A page reads a
   task with `useTask` and may leave mid-run.
-  - A poll the server cannot answer (no connection, 502 to 504) is tried again with backoff
-    until the job's deadline. Then the task says it lost track of the job, which may still be
-    running, and still offers to cancel it.
-  - The job being followed is kept in sessionStorage, so a reload picks it up again. What the
+  - A poll the server cannot answer is tried again with backoff. "Cannot answer" means
+    fetch itself failed (a `NetworkError`), the read timed out, or a proxy said 502 to 504;
+    any other error, a bug in the app's own code included, surfaces at once.
+  - Past the client's deadline (counted from when the job started running, not queueing),
+    the app stops following and says it lost track of the job, which may still be running,
+    with an offer to cancel it. It never cancels the job by itself: an evaluation's paid model
+    calls are not thrown away.
+  - Page images are authorised by the session cookie, which expires after 12 h. An image that
+    fails to load starts the session again once and retries (`hooks/useImageStatus`).
+  - The job being followed is kept in sessionStorage, so a reload picks it up again: App
+    resumes it in a layout effect, before any page's own effects run. What the
     app keeps there carries a version and is checked when read back: a value of another shape
     is dropped, not used.
   - Cancel sends `DELETE /api/jobs/{id}`. The task stays running (`stopping`) until the server
@@ -306,13 +322,15 @@ flowchart LR
 * **The address.** State a link should restore lives in the address, read through
   `useHashParams` only (the route itself is just the page and its argument) and changed with
   `writeParams`: a run's tab, case, view, field and the run compared with (`vs=`); the runs'
-  dataset filter; the case open in a dataset and whether it is being edited (`edit=1`); and
-  the job behind the Playground's result (`job=`). The rules for that one are at the top of
+  dataset filter; the case open in a dataset and whether the dataset is being edited
+  (`edit=1`; closing the form replaces that entry rather than stepping Back); and the job
+  behind the Playground's result (`job=`). The rules for that one are at the top of
   `views/playground/useResultAddress.ts`: a run in progress never touches the URL, a new
   result is written there, and a job there whose result is not held (a link, Back, a reload)
-  is fetched while the server holds it. The job last written is kept for the tab, so a link
-  is told from the app's own write after a reload too. The Playground's setup is kept in its
-  store (and, but for an uploaded PDF, across a reload).
+  is fetched while the server holds it; one the server no longer has is remembered for the
+  tab, its link kept in the URL and not asked for again. The job last written is kept for the tab,
+  so a link is told from the app's own write after a reload too. The Playground's setup is
+  kept in its store (and, but for an uploaded PDF, across a reload).
 * **State adjusted while rendering.** Where a prop change must reset state the user changed, the
   component sets it during render, not in an effect, so no frame shows the stale state. React
   calls this "adjusting some state when a prop changes"
@@ -349,6 +367,8 @@ key the types do not know, or never sends one they call optional.
 
 ### How to add ...
 
+The recipes for the common changes, in the order to do them.
+
 * **A page or view.** Add `{ id, label }` to `ROUTES` in `lib/routes.ts` (the sidebar and
   `readRoute` follow from it) and what it draws to `PAGES` in `pages.tsx` (a `Record` over the
   views, so a page without one fails to compile). Make a folder `views/<name>/` with an
@@ -383,7 +403,7 @@ key the types do not know, or never sends one they call optional.
   test the round trip (a link opening on it, Back and Forward) in the view's test. A dataset
   is named by its file (`dataset_file`, as `#/datasets/<file>` does) or by its name
   (`dataset_name`, the runs' filter), as the server names them, never a bare `dataset`. A form
-  with unsaved changes asks before the app leaves it, through `leaveGuards` in `lib/address.ts`
+  with unsaved changes asks before the app leaves it, through `leaveGuards` in `lib/leaveGuards.ts`
   (its table of events is at the top of the module). `leaveGuards.add(stay)` registers the
   question. Links and `go()` ask before they go. Back and Forward ask once they have moved, and
   put the form's URL back on a "stay" as a new history entry (the move's direction is unknown
@@ -410,6 +430,8 @@ key the types do not know, or never sends one they call optional.
   one cascade layer, so merging would change nothing at run time but the file to look in.
 
 ### Testing
+
+How to run the tests, what the shared setup resets, and what the browser tests cover.
 
 * `npm test` runs Vitest once; `npx vitest` watches and runs again on each change, and `npx
   vitest run src/views/runs` (or a file, or `-t "part of a test's name"`) runs only those.

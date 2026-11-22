@@ -420,6 +420,88 @@
       }
     },
     {
+      "file": "hybrid-cascade-opus.yaml",
+      "name": "Hybrid cascade, Claude (Opus)",
+      "description": "Offline first; Haiku rechecks flagged fields as image crops and passes the answers it is unsure of to Opus. Every critical field right in 3 of 3 live runs.",
+      "strategy": "hybrid",
+      "provider": "anthropic",
+      "model": "claude-haiku-5-5",
+      "tracing": false,
+      "plan": {
+        "steps": [
+          {
+            "name": "ocr",
+            "role": "Page images and positioned text: the PDF's text layer, else OCR"
+          },
+          {
+            "name": "layout",
+            "role": "Finds each form section on the pages, and pages that are not the form"
+          },
+          {
+            "name": "rules_extractor",
+            "role": "Reads every field from the template's answer zones, tick boxes and signatures"
+          },
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "ocr_cross_check",
+            "role": "A second, independent OCR read; a disagreement flags the field"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "review": [
+          {
+            "name": "vlm_reviewer",
+            "role": "A model re-reads the crops of the flagged fields"
+          },
+          {
+            "name": "vlm_escalation",
+            "role": "A stronger model re-reads the answers the reviewer was unsure of"
+          }
+        ],
+        "recheck": [
+          {
+            "name": "normalizer",
+            "role": "Canonical formats and OCR repair, each repair logged and doubted"
+          },
+          {
+            "name": "reconciler",
+            "role": "Repairs a name to agree with the same name elsewhere, and flags it"
+          },
+          {
+            "name": "validation",
+            "role": "Schema, domain model and business rules; queues doubtful fields for review"
+          }
+        ],
+        "final": [
+          {
+            "name": "synthesizer",
+            "role": "Assembles the schema-valid document; leaves out what still breaks it"
+          }
+        ]
+      },
+      "ready": false,
+      "values": {
+        "vlm.model": "claude-haiku-5-5",
+        "vlm.provider": "anthropic",
+        "vlm.effort": null,
+        "pipeline.review_confidence_threshold": 0.9,
+        "pipeline.max_review_rounds": 2,
+        "ocr.dpi": 200,
+        "ocr.cross_check": true,
+        "tracing": "off"
+      }
+    },
+    {
       "file": "hybrid-cascade.yaml",
       "name": "Hybrid cascade, Claude",
       "description": "Offline first; Haiku rechecks flagged fields as image crops and passes the answers it is unsure of to Sonnet. About half the cost of Sonnet reviewing everything.",
@@ -1192,6 +1274,7 @@
   ],
   "profile_order": [
     "offline.yaml",
+    "hybrid-cascade-opus.yaml",
     "hybrid-cascade.yaml",
     "vlm-claude.yaml",
     "default.yaml"

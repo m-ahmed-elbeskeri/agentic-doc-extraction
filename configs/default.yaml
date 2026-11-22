@@ -113,7 +113,7 @@ normalization:
   - sky.com
   - aol.com
   - protonmail.com
-  - example.com                     # the bundled forms' addresses (see config.py)
+  - example.com                     # the test form's own domain (see config.py)
   email_domain_min_similarity: 0.8
 
 # The form's own rules' settings (forms/aj_bell_bare_trust/settings.py); none are generic.

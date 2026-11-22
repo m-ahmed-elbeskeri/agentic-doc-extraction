@@ -176,20 +176,27 @@ describe("Playground result URL, with a run going on", () => {
     await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("x"));
   });
 
-  it("says which job is gone when the link's job is no longer on the server, asking once per visit", async () => {
-    const follow = vi.spyOn(api, "followExtractJob").mockRejectedValue(new ApiError(404, "unknown job"));
+  it("says which job is gone, keeps the link's URL, and never asks for it again in this tab", async () => {
     const jobs = createJobs();
     const store = createPlaygroundStore();
     const first = render(page(jobs, store));
+    await finishWith(jobs, makeExtract({ run_id: "r1" }), "job-held"); // a result held
+    await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-held"));
+    const follow = vi.spyOn(api, "followExtractJob").mockRejectedValue(new ApiError(404, "unknown job"));
+    follow.mockClear(); // finishWith's own call
     openLink("job-gone");
     expect(await screen.findByText(/Job job-gone is no longer on the server/)).toBeTruthy();
     await act(async () => {});
-    expect(follow).toHaveBeenCalledTimes(1); // not again and again
-    first.unmount(); // another page, and back: asked once more, with the same answer
-    render(page(jobs, store));
-    expect(await screen.findByText(/Job job-gone is no longer on the server/)).toBeTruthy();
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe("#/playground?job=job-gone"); // not rewritten to the held result
+    first.unmount(); // another page, and back: not asked again, still said
+    const second = render(page(jobs, store));
+    expect(screen.getByText(/Job job-gone is no longer on the server/)).toBeTruthy();
+    second.unmount();
+    render(page(createJobs(), createPlaygroundStore())); // a reload: the store remembers it for the tab
+    expect(await screen.findByText(/is no longer on the server/)).toBeTruthy();
     await act(async () => {});
-    expect(follow).toHaveBeenCalledTimes(2);
+    expect(follow).toHaveBeenCalledTimes(1);
   });
 
   /** A run the page started, still going; `finish` ends it with result `runId`. */

@@ -186,6 +186,7 @@ class ExtractionPipeline:
             form=form_contract(template.id),
             strategy=strategy,
             stop=stop,
+            today=self._today or date.today(),
         )
         start = time.perf_counter()
         with (
@@ -216,7 +217,7 @@ class ExtractionPipeline:
         re-check agents (each review round). New agents are added here, behind a setting."""
         ocr = self.settings.ocr
         normalize, reconcile = NormalizationAgent(), ReconciliationAgent()
-        validate = ValidationAgent(self._today)
+        validate = ValidationAgent()
         read: list[Agent] = [OcrAgent(ocr, self._ocr()), LayoutAgent()]
         if strategy == "vlm":
             if ocr.cross_check:

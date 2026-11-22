@@ -96,6 +96,28 @@ def test_vlm_strategy_fans_out_one_request_per_section(
     assert told.payload["pages"] == {"donor_details": [1], "trustee_details": [1]}
 
 
+def test_a_page_reading_answer_gives_its_sections_values_its_confidence(
+    settings: Settings, small_pdf: Any, small_golden: Any, fake_vlm_factory: Any
+) -> None:
+    """One confidence per section, capped below certain; an answer without one (as the kept
+    stand-in answers are) keeps the fixed default."""
+    settings.pipeline.strategy = "vlm"
+    given = {"donor_details": 0.6, "trustee_details": None}
+
+    def responder(request: VlmRequest) -> dict[str, Any]:
+        key = request.schema["required"][0]
+        assert request.schema["required"] == [key, "confidence"]
+        answer = {key: small_golden.get(key)}
+        return answer if given[key] is None else {**answer, "confidence": given[key]}
+
+    result = ExtractionPipeline(settings, vlm_client=fake_vlm_factory(responder)).run(small_pdf)
+    assert result.state.candidates["donor_details.surname"].confidence == 0.6
+    assert result.state.candidates["trustee_details[0].surname"].confidence == 0.9
+    given["donor_details"] = 1.0
+    result = ExtractionPipeline(settings, vlm_client=fake_vlm_factory(responder)).run(small_pdf)
+    assert result.state.candidates["donor_details.surname"].confidence == 0.95
+
+
 def test_auto_strategy_falls_back_to_rules_without_credentials(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:

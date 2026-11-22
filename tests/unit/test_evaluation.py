@@ -225,6 +225,8 @@ def test_a_case_that_raises_is_recorded_as_a_failure(tmp_path: Path) -> None:
         f"extraction failed: RuntimeError: cannot read {failed.case.input.name}"
     ]
     assert failed.score.recall == 0.0 and failed.output == {}
+    # Scored with the form's critical fields, none of them extracted: never a vacuous 1.000.
+    assert any(f.critical for f in failed.score.fields) and failed.score.critical_accuracy == 0.0
     write_reports(result, tmp_path)  # a failed case still renders in both reports
     assert "gate failed: extraction failed" in (tmp_path / "eval_report.md").read_text("utf-8")
 

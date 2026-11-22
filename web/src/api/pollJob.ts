@@ -7,14 +7,19 @@ import type { JobStatus } from "./types";
 export const jobAgeMs = (job: Pick<JobStatus, "waited_s" | "elapsed_s">): number =>
   ((job.waited_s || 0) + (job.elapsed_s || 0)) * 1000;
 
+/** How long (ms) the job has run on the server; 0 while it waits in the queue. */
+const runMs = (job: Pick<JobStatus, "status" | "elapsed_s">): number =>
+  job.status === "queued" ? 0 : (job.elapsed_s || 0) * 1000;
+
 export interface PollOptions {
-  /** Give up after this long, cancelling the job so it does not run on unseen. */
+  /** Stop following once the job has run this long (its time in the queue does not count): a
+   *  JOB_LOST error. The job is never cancelled for it; the paid work may still finish. */
   timeoutMs?: number;
   /** Stop following (rejects at once). Does not cancel the job on the server. */
   signal?: AbortSignal;
 }
 
-/** Follow deadlines: a cold scan takes ~2 min (plus queueing); an eval case can take minutes. */
+/** Follow deadlines, of run time: a cold scan takes ~2 min; an eval case can take minutes. */
 export const EXTRACT_TIMEOUT_MS = 15 * 60_000;
 export const EVAL_TIMEOUT_MS = 2 * 3_600_000;
 
@@ -22,13 +27,16 @@ export type JobErrorCode =
   | "job_cancelled" // cancelled, before it ran or while it ran
   | "job_lost" // the server could not be asked until the deadline: it may still run
   | "job_failed"
-  | "job_timeout"
   | "job_without_result"
   | "job_gone"; // a job resumed by its id that the server no longer has (it restarted)
 
 export const JOB_CANCELLED = "job_cancelled" satisfies JobErrorCode;
-/** Unreachable until the deadline; the job may still run. detail = the job id. */
+/** Unreachable until the deadline, or still running at it; the job may still run. detail = the job id. */
 export const JOB_LOST = "job_lost" satisfies JobErrorCode;
+
+const span = (ms: number) => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`);
+
+const lost = (status: number, id: string, message: string) => new ApiError(status, id, JOB_LOST, message);
 
 export const wasCancelled = (failure: unknown): boolean =>
   failure instanceof ApiError && failure.code === JOB_CANCELLED;
@@ -52,8 +60,7 @@ async function fetchJobStatus<R>(id: string, deadline: number, signal?: AbortSig
       return await apiFetch(statusUrl(id), { signal }, { timeoutMs: READ_TIMEOUT_MS }).then((r) => readJob<R>(r));
     } catch (e) {
       if (!isUnreachable(e)) throw e;
-      if (Date.now() > deadline)
-        throw new ApiError(0, id, JOB_LOST, `lost track of job ${id}; it may still be running`);
+      if (Date.now() > deadline) throw lost(0, id, `lost track of job ${id}; it may still be running`);
       await pause(Math.min(500 * 2 ** attempt, 8_000), signal);
     }
   }
@@ -65,9 +72,10 @@ async function follow<R>(
   { timeoutMs = EXTRACT_TIMEOUT_MS, signal }: PollOptions,
 ): Promise<R> {
   let { job, status } = first;
-  // From the job's server-side age, not clock comparison, so a resumed job gets no second full wait.
-  const deadline = Date.now() - jobAgeMs(job) + timeoutMs;
   for (let i = 0; ; i++) {
+    // From the job's run time on the server, not clock comparison, so a resumed job gets no second
+    // full wait; a queued job's clock has not started, so its wait bounds only reaching the server.
+    const deadline = Date.now() - runMs(job) + timeoutMs;
     onUpdate?.(job);
     switch (job.status) {
       case "done":
@@ -83,18 +91,13 @@ async function follow<R>(
       case "cancelled":
         throw new ApiError(status, job.error, JOB_CANCELLED, job.error ?? "cancelled");
     }
-    if (Date.now() > deadline) {
-      const id = job.id;
-      void Promise.resolve()
-        .then(() => cancelJob(id))
-        .catch(() => {});
-      throw new ApiError(
+    // Only stop following: cancelling would throw away the model calls paid for so far.
+    if (job.status === "running" && runMs(job) > timeoutMs)
+      throw lost(
         status,
-        null,
-        "job_timeout" satisfies JobErrorCode,
-        `gave up waiting for job ${job.id} (still ${job.status})`,
+        job.id,
+        `stopped following job ${job.id} after ${span(timeoutMs)} of running; it may still be running`,
       );
-    }
     await pause(i < 4 ? 300 : 1000, signal);
     ({ job, status } = await fetchJobStatus<R>(job.id, deadline, signal));
   }

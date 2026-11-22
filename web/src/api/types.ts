@@ -431,6 +431,11 @@ export interface NewCaseResult {
   dataset_file: string;
 }
 
+/** PUT /api/dataset/{case}: the golden file written, by name. */
+export interface CaseSaved {
+  saved: string;
+}
+
 export interface RunCase {
   input: string;
   report: Report;

@@ -1,6 +1,6 @@
 /** The app's URLs, parsed and built in one place: `#/<view>/<arg>?<query>`. */
 
-import { leaveGuards } from "./address";
+import { leaveGuards } from "./leaveGuards";
 
 /** Pages in sidebar order (pages.tsx renders them). */
 export const ROUTES = [

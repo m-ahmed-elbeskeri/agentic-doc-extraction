@@ -1,27 +1,10 @@
-"""The review lifecycle of one document: which fields are in doubt and what the models said.
+"""One document's review state: the fields queued for a model, and what the models said.
 
-Every rule about "is this field still in doubt?" is here or in the
-:attr:`~agentic_extractor.core.records.Issue.needs_person` property, and the ledger's methods
-are the only way to change its state:
-
-1. The validation agent queues the fields whose issues are ``reviewable`` (:meth:`requeue`),
-   each time it runs, leaving out fields a model has already answered.
-2. A review agent records each answer it gets (:meth:`record`), with the answer's confidence.
-   A field the model skipped, or a request that failed, records nothing, so the field stays
-   queued and keeps its flags.
-3. In a cascade the reviewer hands its unsure answers on (:meth:`escalate`); the escalation
-   agent takes them (:meth:`take_escalations`) and gives back those it could not ask about
-   (:meth:`retry_escalations`), for the next round.
-4. After each review round, :meth:`DocumentState.settle_reviewed` withdraws the doubts about how
-   a field was *read* (``SETTLED_BY_REVIEW``) for the fields whose latest answer is confident
-   (:meth:`sure`). An unsure answer settles nothing.
-5. After the last round, every field still queued and unanswered (:meth:`pending`) gets
-   ``NOT_REVIEWED``.
-
-A field needs a person when any issue on it, or on its section or record, does
-(:attr:`agentic_extractor.core.records.Issue.needs_person`,
-:func:`agentic_extractor.metrics.is_flagged`): the rule both the run report and the eval's
-silent-error count use.
+Its methods are the only way to change it. The validator queues reviewable fields
+(:meth:`requeue`), a reviewer records each answer (:meth:`record`; a skipped field stays
+queued), a cascade passes unsure answers on (:meth:`escalate`), and a confident answer settles
+how a field was read (:meth:`sure`, used by ``DocumentState.settle_reviewed``). Whether a field
+needs a person is ``Issue.needs_person``, not the ledger.
 """
 
 from __future__ import annotations

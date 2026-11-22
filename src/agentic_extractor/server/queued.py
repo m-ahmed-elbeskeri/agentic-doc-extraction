@@ -12,8 +12,10 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 
+from agentic_extractor.server import jobs as job_queue
 from agentic_extractor.server.jobs import (
     Job,
     JobCancelled,
@@ -22,6 +24,14 @@ from agentic_extractor.server.jobs import (
     ServerStopping,
     Work,
 )
+
+
+def failure_message(exc: Exception) -> str:
+    """A failed job's error for the client: an HTTP error's detail (a route's own refusal,
+    raised inside the job), else what the queue says (``jobs.failure_message``)."""
+    if isinstance(exc, HTTPException):
+        return str(exc.detail)
+    return job_queue.failure_message(exc)
 
 
 def busy(exc: QueueFull) -> JSONResponse:

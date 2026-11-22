@@ -3,7 +3,7 @@ import { afterEach } from "vitest";
 
 import { resetAuthForTests } from "./api/auth";
 import { clearApiCache } from "./api/cache";
-import { resetGuardsForTests } from "./lib/address";
+import { resetGuardsForTests } from "./lib/leaveGuards";
 
 // Clear module state and storage after each test, so nothing reaches the next.
 afterEach(() => {

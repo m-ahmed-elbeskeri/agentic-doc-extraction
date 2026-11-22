@@ -1,0 +1,102 @@
+"""The eval routes: a profile over a dataset as a job, and the runs it keeps."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.integration.server_support import (
+    evaluate,
+    server_env,
+)
+
+
+def test_eval_run_and_history(client: TestClient) -> None:
+    body = evaluate(client, {"strategy": "rules", "cases": ["small-digital-form"]})
+    assert body["passed"] and body["cases"][0]["metrics"]["f1"] == 1.0
+    runs = client.get("/api/eval/runs").json()
+    assert runs[0]["name"] == body["name"]
+    assert (
+        client.get(f"/api/eval/runs/{body['name']}").json()["cases"][0]["id"]
+        == "small-digital-form"
+    )
+    assert client.get("/api/eval/runs/..%2F..%2Fsecret").status_code == 404
+    json.dumps(runs)
+
+    # The run kept each case's extraction report, so the Runs page can draw it on the page.
+    case = client.get(f"/api/eval/runs/{body['name']}/cases/small-digital-form")
+    assert case.status_code == 200, case.text
+    kept = case.json()
+    assert kept["input"] == body["cases"][0]["input"]
+    assert kept["pages"] and kept["pages"][0]["width"] > 0
+    assert any(f["bbox"] for f in kept["report"]["fields"])
+    missing = client.get(f"/api/eval/runs/{body['name']}/cases/..%2F..%2Fsecret")
+    assert missing.status_code == 404
+
+
+def test_eval_with_profile_and_tunables_records_config(client: TestClient) -> None:
+    body = evaluate(
+        client,
+        {
+            "profile": "offline.yaml",
+            "cases": ["small-digital-form"],
+            "overrides": {"ocr.dpi": 150, "pipeline.max_review_rounds": None},
+            "label": "low dpi",
+        },
+    )
+    assert body["config"]["name"] == "Offline"
+    assert body["config"]["overrides"] == {"ocr.dpi": 150}
+    assert body["config"]["label"] == "low dpi"
+    case = body["cases"][0]
+    assert case["ops"]["cost"]["usd"] == 0.0
+    assert case["review_quality"]["silent_errors"] == 0
+    run = client.get("/api/eval/runs").json()[0]
+    assert run["config"]["label"] == "low dpi" and run["usd"] == 0.0
+    bad = client.post("/api/eval", json={"overrides": {"vlm.api_key_env": "PATH"}})
+    assert bad.status_code == 400
+    sneaky = client.post("/api/eval", json={"overrides": {"tracing": "../evals/suite.yaml"}})
+    assert sneaky.status_code == 400
+    typo = client.post("/api/eval", json={"cases": ["small-digtal-form"]})
+    assert typo.status_code == 400 and "small-digtal-form" in typo.text
+
+
+def test_evaluations_run_on_the_job_queue_with_unique_names(client: TestClient) -> None:
+    body = {"profile": "offline.yaml", "cases": ["small-digital-form"]}
+    first, second = evaluate(client, body), evaluate(client, body)
+    assert first["name"] != second["name"]
+    evals = [job for job in client.get("/api/jobs").json()["jobs"] if job["kind"] == "eval"]
+    assert {job["name"] for job in evals} == {first["name"], second["name"]}
+    assert all(job["progress"] == "case 1 of 1: small-digital-form" for job in evals)
+
+
+def test_an_eval_keeps_the_reports_folder_it_started_with(
+    client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Settings page can move the reports folder while an eval runs: the run stays whole."""
+    from agentic_extractor.evaluation import run_suite as real
+
+    def moved_mid_run(*args: Any, **kwargs: Any) -> Any:
+        server_env(client).set("AGX_REPORTS_DIR", str(project / "moved"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("agentic_extractor.server.routes.evals.run_suite", moved_mid_run)
+    run = evaluate(client, {"profile": "offline.yaml", "cases": ["small-digital-form"]})
+    first = project / "evals" / "reports" / run["name"]
+    assert (first / "eval_results.json").exists()
+    assert (first / "outputs" / "small-digital-form.report.json").exists()
+    assert not (project / "moved").exists()
+
+
+def test_a_case_of_a_run_still_going_is_shown_without_its_results_file(
+    client: TestClient, project: Path
+) -> None:
+    """While an eval runs, its case reports exist before eval_results.json does."""
+    run = evaluate(client, {"dataset_file": "smoke.yaml", "strategy": "rules"})
+    run_dir = project / "evals" / "reports" / run["name"]
+    (run_dir / "eval_results.json").unlink()
+    case = client.get(f"/api/eval/runs/{run['name']}/cases/small-digital-form")
+    assert case.status_code == 200, case.text

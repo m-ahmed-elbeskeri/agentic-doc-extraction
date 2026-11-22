@@ -127,18 +127,40 @@ describe("DatasetView actions", () => {
 });
 
 describe("DatasetView editing", () => {
-  it("closes the form it opened by stepping back, so Back then leaves the dataset", async () => {
+  it("closes the form it opened to the dataset's page, keeping the case, and Back never reopens it", async () => {
     vi.spyOn(api, "datasetCases").mockResolvedValue([]);
     history.replaceState(null, "", "/#/datasets");
-    history.pushState(null, "", "/#/datasets/scans.yaml");
+    history.pushState(null, "", "/#/datasets/scans.yaml?case=a");
+    const back = vi.spyOn(history, "back");
     render(<DatasetView file="scans.yaml" />);
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    expect(window.location.hash).toBe("#/datasets/scans.yaml?edit=1");
+    expect(window.location.hash).toBe("#/datasets/scans.yaml?case=a&edit=1");
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(window.location.hash).toBe("#/datasets/scans.yaml"));
-    // One entry for the dataset, not two: Back goes to the list.
+    // An explicit close, replacing the form's entry: not a step back that assumes what came before.
+    expect(window.location.hash).toBe("#/datasets/scans.yaml?case=a");
+    expect(back).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
+    back.mockRestore();
+    act(() => history.back());
+    await waitFor(() => expect(window.location.hash).toBe("#/datasets/scans.yaml?case=a")); // not the form
     act(() => history.back());
     await waitFor(() => expect(window.location.hash).toBe("#/datasets"));
+  });
+
+  it("closes to the dataset's page after a save, whatever the entry before the form was", async () => {
+    vi.spyOn(api, "datasetCases").mockResolvedValue([]);
+    const save = vi.spyOn(api, "editDataset").mockResolvedValue(makeDatasetInfo({ file: "scans.yaml" }));
+    // The form opened from elsewhere (a link from the runs page): stepping back would leave the dataset.
+    history.replaceState(null, "", "/#/runs");
+    history.pushState(null, "", "/#/datasets/scans.yaml?edit=1");
+    const back = vi.spyOn(history, "back");
+    render(<DatasetView file="scans.yaml" />);
+    fireEvent.change(await screen.findByRole("textbox", { name: /Name/ }), { target: { value: "Scans, renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/datasets/scans.yaml"));
+    expect(save).toHaveBeenCalledWith("scans.yaml", expect.objectContaining({ name: "Scans, renamed" }));
+    expect(back).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
   });
 
   it("asks before Back closes the form with changes in it, and keeps them on a no", async () => {
@@ -277,5 +299,58 @@ describe("DatasetView, what went wrong", () => {
       expect.stringContaining("scans.yaml is in use"),
       expect.stringContaining("labels unreadable"),
     ]);
+  });
+});
+
+describe("DatasetView, a case's label edited", () => {
+  const cases = ["a", "b"].map((id) => makeDatasetCase({ id, pages: 1 }));
+  const labelled = (surname: string) => ({ donor_details: { surname } });
+  const box = () => screen.queryByRole<HTMLTextAreaElement>("textbox", { name: "Golden label (JSON)" });
+
+  beforeEach(() => {
+    history.replaceState(null, "", "/#/datasets/scans.yaml?case=a");
+    vi.spyOn(api, "dataset").mockResolvedValue(makeDataset({ file: "scans.yaml", name: "Scans", cases }));
+  });
+
+  it("loads the case's labels again once saved, and shows the new ones", async () => {
+    const load = vi
+      .spyOn(api, "datasetCase")
+      .mockImplementation(async ({ caseId: id }) => makeDatasetDetail({ id, document: labelled("Doe") }));
+    vi.spyOn(api, "updateCase").mockImplementation(async () => {
+      load.mockImplementation(async ({ caseId: id }) => makeDatasetDetail({ id, document: labelled("Dee") }));
+      return { saved: "a.golden.json" };
+    });
+    render(<DatasetView file="scans.yaml" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit label" }));
+    fireEvent.change(box()!, { target: { value: JSON.stringify(labelled("Dee")) } });
+    fireEvent.click(screen.getByRole("button", { name: "Save label" }));
+    expect(await screen.findByText("Dee")).toBeTruthy();
+    expect(api.updateCase).toHaveBeenCalledWith({ datasetFile: "scans.yaml", caseId: "a" }, labelled("Dee"));
+    expect(screen.getByRole("status").textContent).toBe("Saved a.golden.json");
+  });
+
+  it("asks before another case, the dataset's form or Back drops an edited label, and keeps it on a no", async () => {
+    vi.spyOn(api, "datasetCase").mockImplementation(async ({ caseId: id }) =>
+      makeDatasetDetail({ id, document: labelled("Doe") }),
+    );
+    history.replaceState(null, "", "/#/datasets");
+    history.pushState(null, "", "/#/datasets/scans.yaml?case=a"); // so Back has somewhere to go
+    render(<DatasetView file="scans.yaml" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit label" }));
+    fireEvent.change(box()!, { target: { value: "{}" } });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "b" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(window.location.hash).toBe("#/datasets/scans.yaml?case=a");
+    act(() => history.back());
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(window.location.hash).toBe("#/datasets/scans.yaml?case=a"));
+    expect(box()?.value).toBe("{}"); // kept: the user said no each time
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "b" }));
+    expect(window.location.hash).toBe("#/datasets/scans.yaml?case=b");
+    expect(await screen.findByRole("heading", { level: 2, name: "B" })).toBeTruthy();
+    expect(box()).toBeNull();
   });
 });

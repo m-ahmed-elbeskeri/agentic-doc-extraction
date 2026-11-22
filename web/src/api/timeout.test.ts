@@ -1,7 +1,8 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { get, isUnreachable } from "./http";
-import { fetchWithin, READ_TIMEOUT_MS, RequestTimeout } from "./timeout";
+import { fetchWithin, NetworkError, READ_TIMEOUT_MS, RequestTimeout } from "./timeout";
 
 afterEach(() => vi.useRealTimers());
 
@@ -42,5 +43,48 @@ describe("read timeout", () => {
     );
     await expect(get("/api/runs")).resolves.toEqual([]);
     expect(vi.getTimerCount()).toBe(0); // the timer is cleared
+  });
+
+  it("gives up on a read whose body stalls after its headers came in time", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) => {
+        // Headers at once, then one chunk and nothing more; the body errors when the signal aborts, as in the browser.
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("[1,"));
+            init?.signal?.addEventListener("abort", () => controller.error(new DOMException("aborted", "AbortError")));
+          },
+        });
+        return Promise.resolve(new Response(body, { status: 200 }));
+      }),
+    );
+    const read = get("/api/runs").catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
+    const failure = await read;
+    expect(failure).toBeInstanceOf(RequestTimeout);
+    expect((failure as Error).message).toBe("the server did not answer within 30 s");
+  });
+
+  it("marks fetch's own failure as the network's, and keeps its message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    const failure = await get("/api/runs").catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(NetworkError);
+    expect((failure as Error).message).toBe("Failed to fetch");
+    expect(isUnreachable(failure)).toBe(true);
+    const sent = await fetchWithin("/x", undefined, 1000).catch((e: unknown) => e);
+    expect(sent).toBeInstanceOf(NetworkError);
+  });
+
+  it("answers a read with no body (204)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(null, { status: 204 }))),
+    );
+    expect((await fetchWithin("/x", undefined, 1000)).status).toBe(204);
   });
 });

@@ -2,30 +2,26 @@
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { api, ApiError } from "@/api/client";
+import { api } from "@/api/client";
 import { invalidateDatasets, queries } from "@/api/queries";
-import type { ExtractResponse, NewCaseResult, ValidationError } from "@/api/types";
+import type { ExtractResponse, NewCaseResult } from "@/api/types";
 import { listOf, useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { SafeButton } from "@/components/SafeButton";
+import { schemaErrorsOf } from "@/components/schemaErrors";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
 import { messageOf } from "@/lib/errors";
-import { inFolder } from "@/lib/folders";
+import { inFolder } from "@/lib/lookups";
 import { href } from "@/lib/routes";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 
-import { APP_CASES, suggestCaseId } from "./caseId";
+import { APP_CASES, suggestCaseId } from "./helpers";
 import styles from "./SaveCase.module.css";
-
-const schemaErrors = (detail: unknown): ValidationError[] | null => {
-  const errors = (detail as { errors?: unknown } | null)?.errors;
-  return Array.isArray(errors) ? (errors as ValidationError[]) : null;
-};
 
 /** The server's refusal (400 bad id, 404 expired run, 409 id taken) or its 422 schema errors. */
 function objection(failure: unknown): ReactNode {
-  const errors = failure instanceof ApiError && failure.status === 422 ? schemaErrors(failure.detail) : null;
+  const errors = schemaErrorsOf(failure);
   if (!errors) return messageOf(failure);
   return (
     <>
@@ -100,14 +96,14 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
         <div role="status">
           Saved <b className="mono">{saved.case_id}</b> to <span className="mono">{saved.dataset_file}</span>, with its
           label in <span className="mono">{saved.golden}</span>. That label is this run&apos;s output as it stands:
-          check it against the pages, and correct the golden file where the extraction was wrong, before scoring against
-          it. <a href={href.dataset(saved.dataset_file, saved.case_id)}>Open the case in Datasets</a>
+          check it against the pages, and correct it with Edit label in Datasets, before scoring against it.{" "}
+          <a href={href.dataset(saved.dataset_file, saved.case_id)}>Open the case in Datasets</a>
         </div>
       )}
       <form id={formId} hidden={!open} aria-label="Save as a labelled case" onSubmit={save}>
         <p className="small">
           Adds this PDF to a dataset as a new case. Its label is <b>this extraction&apos;s output as it stands</b>,
-          mistakes included, so check it and correct the golden file in Datasets before trusting scores against it.
+          mistakes included, so check it and correct it in Datasets (Edit label) before trusting scores against it.
         </p>
         {!result.validation.valid && (
           <p className="small hint-text">
@@ -137,7 +133,9 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
             </select>
             {dataset === APP_CASES && (
               <span className="muted small" id={`${formId}-ungated`}>
-                Not gated: give the case its gates once its label is checked, then move it to a gated dataset.
+                Not gated. Gates are set on disk, not in the app: once the label is checked, add a{" "}
+                <span className="mono">thresholds</span> entry to this case in{" "}
+                <span className="mono">{inFolder(folders.suite_dir, APP_CASES)}</span>, or move it to a gated dataset.
               </span>
             )}
             {loaded.error && <span className="small tone-bad">Could not load the datasets: {loaded.error}</span>}

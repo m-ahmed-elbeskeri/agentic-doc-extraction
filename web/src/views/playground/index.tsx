@@ -26,7 +26,7 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
   const [agent, setAgent] = useState<AgentId | null>(null);
   const split = useRef<HTMLElement>(null);
   const extraction = useExtraction(meta);
-  useResultAddress(extraction);
+  const { goneJob } = useResultAddress(extraction);
   const { result } = extraction.task;
 
   // A result that has not been opened yet opens on its first page. A new result has to reset panel
@@ -80,6 +80,12 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
 
       <Setup meta={meta} extraction={extraction} onRun={extract} />
       <JobProblem error={extraction.task.error} lost={extraction.task.lost} onCancelLost={extraction.cancelLost} />
+      {/* Known gone from an earlier visit or a reload: said here, as the task's own error is gone. */}
+      {goneJob && extraction.task.errorCode !== "job_gone" && (
+        <p className="small muted" role="status">
+          Job <span className="mono">{goneJob}</span> is no longer on the server (it was restarted).
+        </p>
+      )}
       {extraction.task.cancelled && (
         <p className="small muted" role="status">
           Cancelled: the extraction stopped before it finished.

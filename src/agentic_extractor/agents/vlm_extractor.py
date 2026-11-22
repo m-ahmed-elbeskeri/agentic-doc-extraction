@@ -14,7 +14,7 @@ from string import Template
 
 from agentic_extractor.agents.base import Agent
 from agentic_extractor.agents.model_io import Prices, kind_for, prompt, record_usage
-from agentic_extractor.core.confidence import VLM_DEFAULT_CONFIDENCE
+from agentic_extractor.core.confidence import MAX_REVIEW_CONFIDENCE, VLM_DEFAULT_CONFIDENCE
 from agentic_extractor.core.paths import flatten
 from agentic_extractor.core.records import FieldCandidate, IssueCode, Severity
 from agentic_extractor.core.schema import blank_to_none, section_schema, to_llm_schema
@@ -61,6 +61,7 @@ class VlmExtractionAgent(Agent):
             # Provenance: which model read the value, from which pages (no box: a model reads
             # the whole page images, so there is no one place on a page to point at).
             note = f"read by {response.model} from {_pages_text(pages)}"
+            confidence = section_confidence(response.data)
             payload = blank_to_none(response.data.get(group.key))
             for path, value in flatten({group.key: payload}):
                 if value is None or path == group.key:
@@ -69,7 +70,7 @@ class VlmExtractionAgent(Agent):
                     FieldCandidate(
                         path=path,
                         value=value,
-                        confidence=VLM_DEFAULT_CONFIDENCE,
+                        confidence=confidence,
                         source=f"{self.name}:{response.model}",
                         raw=str(value),
                         notes=[note],
@@ -85,7 +86,7 @@ class VlmExtractionAgent(Agent):
                         FieldCandidate(
                             path,
                             None,
-                            VLM_DEFAULT_CONFIDENCE,
+                            confidence,
                             self.name,
                             kind=kind_for(path, state),
                         )
@@ -133,11 +134,15 @@ class VlmExtractionAgent(Agent):
         )
         schema = {
             "type": "object",
-            "properties": {group.key: to_llm_schema(section_schema(group.key, state.form.schema))},
-            "required": [group.key],
+            "properties": {
+                group.key: to_llm_schema(section_schema(group.key, state.form.schema)),
+                CONFIDENCE_KEY: CONFIDENCE_SCHEMA,
+            },
+            "required": [group.key, CONFIDENCE_KEY],
             "additionalProperties": False,
         }
-        # Replayed by the section and its pages, not by the OCR hints' exact text.
+        # Replayed by the section and its pages, not by the OCR hints' exact text (nor the
+        # schema: an answer recorded before the confidence was asked for still replays).
         replay = (
             "extract",
             prompt_hash(template),
@@ -154,6 +159,26 @@ class VlmExtractionAgent(Agent):
             replay,
             template_id=state.template.id,
         )
+
+
+# One confidence per section request, not per field: a field each would double the schema.
+CONFIDENCE_KEY = "confidence"
+CONFIDENCE_SCHEMA = {
+    "type": "number",
+    "description": "How sure you are, from 0 to 1, that every value in this section is "
+    "exactly what is written on the page (lower it for any value that was hard to read).",
+}
+
+
+def section_confidence(data: dict[str, object]) -> float:
+    """The confidence a section request's answer gives its values: the model's own, at most
+    ``MAX_REVIEW_CONFIDENCE`` (a model's reading never counts as certain); the fixed
+    ``VLM_DEFAULT_CONFIDENCE`` where it gave none (an answer recorded before it was asked
+    for, or a provider that does not return it)."""
+    given = data.get(CONFIDENCE_KEY)
+    if isinstance(given, bool) or not isinstance(given, int | float):
+        return VLM_DEFAULT_CONFIDENCE
+    return min(max(float(given), 0.0), MAX_REVIEW_CONFIDENCE)
 
 
 def _group_pages(group: VlmGroup, state: DocumentState) -> list[int]:

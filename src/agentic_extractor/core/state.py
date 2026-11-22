@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -56,6 +57,9 @@ class DocumentState:
     # The PDF's sha256 (set by the OCR agent): which document a model's answer is about, so a
     # recorded answer is never replayed for another document.
     document_id: str = ""
+    # The run's date: two-digit years are read against it and dates after it are refused, so a
+    # run (or a test) is the same whatever day it is repeated on.
+    today: date = field(default_factory=date.today)
     # Set from another thread to stop the run (a cancelled job): the orchestrator checks it
     # between agents, and agents that make several model requests check it between them.
     stop: threading.Event | None = field(default=None, repr=False)

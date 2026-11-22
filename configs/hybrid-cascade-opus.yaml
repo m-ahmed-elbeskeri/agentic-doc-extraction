@@ -1,0 +1,30 @@
+# The most accurate pipeline measured: offline rules first, Haiku reviews the flagged fields
+# as image crops, and the answers it is unsure of (below 0.9 confidence) go to Opus, whose
+# answers stand. Needs ANTHROPIC_API_KEY (or `ant auth login`).
+# Run live three times (2026-11-22, evals/reports/live-cascade-haiku-opus-*): F1 1.000, every
+# critical field right and no silent errors in all three, about $53 per 1,000 forms.
+# Use it where critical fields must be right without a person; configs/hybrid-cascade.yaml
+# (Haiku then Sonnet) costs half as much and suits a team that checks flagged fields anyway.
+profile:
+  name: Hybrid cascade, Claude (Opus)
+  description: >-
+    Offline first; Haiku rechecks flagged fields as image crops and passes the answers it is
+    unsure of to Opus. Every critical field right in 3 of 3 live runs.
+  gate: cascade-live  # no silent errors; F1 at least 0.95
+ocr:
+  # A second, independent OCR read of each handwritten answer; where it disagrees with the
+  # first, the field goes to review even if the first read was confident (experiment 13).
+  cross_check: true
+pipeline:
+  strategy: hybrid
+  max_review_rounds: 2
+  review_confidence_threshold: 0.9
+vlm:
+  provider: anthropic
+  model: claude-haiku-5-5
+  # null sends nothing, so each model runs at its own default (vlm/models.py): adaptive
+  # thinking, billed as output tokens. Haiku 5.5 gets no refusal fallback (it has none).
+  effort: null
+  thinking: null
+  escalate_model: claude-opus-5-5
+  escalate_below: 0.9

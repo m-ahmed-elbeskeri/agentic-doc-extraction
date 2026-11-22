@@ -1,12 +1,12 @@
 /** Everything App provides its pages: the whole-visit session stores (made here, so they outlive the page
  *  that uses them), the server's labels and folders, and title focus. */
 import type { ContextType, ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import type { Meta } from "@/api/types";
 import { LabelsProvider } from "@/hooks/LabelsProvider";
 import { FoldersProvider } from "@/hooks/useFolders";
-import { DEFAULT_FOLDERS } from "@/lib/folders";
+import { DEFAULT_FOLDERS } from "@/lib/lookups";
 import { createEvaluateStore, EvaluateStoreContext } from "@/session/evaluateStore";
 import { createJobs, JobsContext } from "@/session/jobs";
 import { createPlaygroundStore, PlaygroundStoreContext } from "@/session/playgroundStore";
@@ -25,7 +25,10 @@ export function AppProviders({
   const [jobs] = useState(() => createJobs());
   const [playground] = useState(() => createPlaygroundStore());
   const [evaluate] = useState(() => createEvaluateStore());
-  useEffect(() => {
+  // A layout effect, so the jobs a reload interrupted are resumed before any page's own effects run
+  // (passive effects all run after layout effects; children's would otherwise run first, and the
+  // Playground would fetch the URL's job instead of following the run in progress).
+  useLayoutEffect(() => {
     jobs.resumeFollowed();
     return () => jobs.dispose();
   }, [jobs]);
