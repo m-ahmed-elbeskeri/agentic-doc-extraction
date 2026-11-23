@@ -34,7 +34,7 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
     {
       key: "created",
       label: "Run",
-      tip: "The run's label, or its pipeline if it has none, and when it ran. Click a row to open it; sort to order by date.",
+      tip: "The run's label, or its pipeline if it has none, and when it ran. “×3” means each document was run 3 times, to see how steady the results are. Click a row to open it; sort to order by date.",
     },
     {
       key: "pipeline",
@@ -137,6 +137,7 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
                     )}
                     <td className={styles["run-cell"]}>
                       <a href={href.run(r.name)}>{runTitle(r)}</a>
+                      <RepeatsMark times={r.repeats ?? 1} />
                       <div className="muted small">
                         {anyDataset && r.dataset_name ? <>{r.dataset_name} · </> : null}
                         {fmtDate(r.created)}
@@ -155,12 +156,14 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
                     </td>
                     {columns.map((m) => {
                       const detail = m.detail?.(r);
+                      const sub = m.sub?.(r);
                       return (
                         <td key={m.key} className={cx("num", m.tone?.(r))} title={detail?.join("\n")}>
                           {m.band && m.value(r) !== null && (
                             <span className={cx("band-dot", `band-${m.band(r) ?? "plain"}`)} aria-hidden="true" />
                           )}
                           {m.format(r) ?? <NotRecorded />}
+                          {sub && <div className="muted small">{sub}</div>}
                           {/* The title is a mouse extra: the same lines are read out with the cell. */}
                           {detail && <span className="sr-only"> ({detail.join("; ")})</span>}
                         </td>
@@ -177,6 +180,17 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
         </div>
       </ColumnGuide>
     </>
+  );
+}
+
+/** "×3" beside a run whose documents were each run several times; read out as "run 3 times". */
+function RepeatsMark({ times }: { times: number }) {
+  if (times <= 1) return null;
+  return (
+    <span className={cx("tag", styles["repeats"])} title={`Each document was run ${times} times`}>
+      <span aria-hidden="true">×{times}</span>
+      <span className="sr-only"> run {times} times</span>
+    </span>
   );
 }
 

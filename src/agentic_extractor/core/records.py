@@ -119,6 +119,14 @@ Kind = Literal[
 ]
 
 
+class CandidateFlag(StrEnum):
+    """What an agent records about a candidate for itself or a later run to act on. Notes are
+    the field's history for people; decisions read these flags, never a note's wording."""
+
+    REPAIRED_IDENTITY = "repaired_identity"  # a repair a person must check (VALUE_REPAIRED)
+    AMBIGUOUS_DATE = "ambiguous_date"  # a repaired date that reads more than one way
+
+
 class Severity(StrEnum):
     ERROR = "error"
     WARNING = "warning"
@@ -276,6 +284,9 @@ class FieldCandidate:
     # The value (repr) the normaliser already lowered the confidence of for being invalid, so
     # running it again after a review round does not lower it again. Not part of the report.
     penalised_invalid: str | None = None
+    # Decisions an agent took about the value that later runs act on (not part of the report;
+    # its notes say the same for people).
+    flags: set[CandidateFlag] = field(default_factory=set)
 
     def to_dict(self) -> dict[str, Any]:
         return {

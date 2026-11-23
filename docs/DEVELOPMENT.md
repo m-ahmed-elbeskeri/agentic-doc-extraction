@@ -254,7 +254,7 @@ not a package (`lib/format`), which only a misconfigured resolver would find.
 `.ts` files beside the components that use it, one file per topic (`evaluate/estimate.ts`,
 `run/caseColumns.ts`, `runs/runFilter.ts`). Small helpers with no topic of their own go in the
 folder's `helpers.ts` (`SaveCase.tsx` takes `suggestCaseId` from `playground/helpers.ts`). A
-context goes in a `.ts` file of its own (`run/deltaContext.ts`), or in `hooks/` when several
+context goes in a `.ts` file of its topic (`run/deltaOptions.ts`), or in `hooks/` when several
 pages use it.
 
 ### Data flow
@@ -313,9 +313,25 @@ flowchart LR
     job finished first, its result arrives.
   - The extraction task keeps its last result and the id of the job that made it. A finished
     evaluation invalidates the runs.
+* **Runs per document (repeats).** An evaluation can run each document up to 20 times
+  (`repeats` in its request, set on Evaluate as "Runs per document"). A model can answer
+  differently from one run to the next, so a run then reports each case's figures as an
+  average with the lowest and highest (`EvalCase.summary`), how many runs got every critical
+  field right and passed the gate, and the figures of every run (`per_repeat`). The case's own
+  fields are its worst run (`shown_repeat`, numbered from 1), the one the case report opens on
+  and the only one scored field by field. Each row of the case's "Runs of this document" table
+  links to that run: `?repeat=k` on the run page (`views/runs/case/repeats.ts`, `viewedRepeat`)
+  loads `GET /api/eval/runs/{name}/cases/{case}?repeat=k` and draws what run k read on its
+  pages, unscored: no right or wrong marks, field map or tables, as those belong to the shown
+  run. A box says "Viewing run k of N" and links back to the shown run; Back works too, and a
+  `repeat` the case lacks (or the shown run's) opens the shown run. Switching case drops
+  `repeat`. The Runs page and the case-by-case
+  table show "Critical fields correct" (the worst case's share, and "all right in k of N runs"),
+  and a run made with repeats is marked "×N". Runs made before repeats read as one run each.
 * **The address.** State a link should restore lives in the address, read through
   `useHashParams` only (the route itself is just the page and its argument) and changed with
-  `writeParams`: a run's tab, case, view, field and the run compared with (`vs=`); the runs'
+  `writeParams`: a run's tab (a click adds a history entry, arrowing along the tabs replaces it,
+  so Back skips the tabs passed), case, view, field and the run compared with (`vs=`); the runs'
   dataset filter; the case open in a dataset and whether the dataset is being edited
   (`edit=1`; closing the form replaces that entry rather than stepping Back); and the job
   behind the Playground's result (`job=`). The rules for that one are at the top of
@@ -383,6 +399,9 @@ The recipes for the common changes, in the order to do them.
   3. Once `tests/integration/test_api_contract.py` has recorded the answer into `contract/`, one
      entry in `ENDPOINTS` (`contract/endpoints.ts`): the recording, its type and its route(s).
      `contract.test.ts`, `keys.test.ts` and the mock server (`web/mock/mockApi.ts`) all read it.
+     A recording of a route already listed, but with a query (`eval-run-case-repeat`, the case
+     report with `?repeat=k`), gets no route of its own, as the mock matches the path alone: the
+     mock answers it by hand before the routes.
   4. If views read it: a builder in `api/queries.ts` whose key covers every argument.
   5. If it takes a body: a full sample in `REQUEST_SAMPLES` (`test/fixtures.ts`), checked by
      `contract/requests.test.ts` against `contract/requests.json`.
@@ -392,7 +411,8 @@ The recipes for the common changes, in the order to do them.
   (`lib/metrics/runColumns.ts`); a case-by-case column one in `CASE_METRICS`
   (`views/runs/run/caseColumns.ts`). Each says how to read, format, sort and tone its value; the
   figures themselves are worked out in `lib/metrics/figures.ts`, null when a run predates them
-  (shown as "not recorded"). Test the column in the file's own test, and the figure in
+  (shown as "not recorded"). A second line under the figure (as "all right in 2 of 3 runs")
+  is the column's `sub`. Test the column in the file's own test, and the figure in
   `figures.test.ts`.
 * **State in the address.** Read it with `useHashParams().get(key)` and write it with
   `writeParams({ key: value })`: a replace by default, or `push` when Back should step back
@@ -458,6 +478,6 @@ How to run the tests, what the shared setup resets, and what the browser tests c
   install chromium` fetches the browser. `npm run e2e:mock` runs the same test against `npm run
   dev:mock`, which it starts itself, and the mock-only specs (`e2e/*.mock.spec.ts`: the token
   dialog, with the mock wanting a token, a missing run, and Back on a form with changes): a
-  quick check of the UI with no Python; CI runs the real one.
+  quick check of the UI with no Python. CI's web job runs it, and the e2e job runs the real one.
 * A page's test support (rendering it with App's stores, say) sits beside it as
   `<name>.test-utils.tsx`, out of coverage; `src/test/` holds what any test may use.

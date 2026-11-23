@@ -13,6 +13,7 @@
       "model": null,
       "effort": null,
       "tracing": false,
+      "repeats": 1,
       "file": "offline.yaml",
       "overrides": {},
       "label": "contract",
@@ -24,6 +25,12 @@
     "usd": 0.0,
     "usd_estimated": false,
     "created": "2000-01-01T00:00:00",
+    "critical_accuracy": 1.0,
+    "repeats": 1,
+    "all_critical_right": {
+      "right": 1,
+      "of": 1
+    },
     "cases": [
       {
         "id": "small-digital-form",
@@ -36,7 +43,9 @@
         "straight_through": 0.842,
         "needs_person": true,
         "errors": 0,
-        "errors_flagged": 0
+        "errors_flagged": 0,
+        "repeats": 1,
+        "all_critical_right": 1
       }
     ]
   },
@@ -53,7 +62,8 @@
       "provider": "anthropic",
       "model": null,
       "effort": null,
-      "tracing": false
+      "tracing": false,
+      "repeats": 1
     },
     "passed": true,
     "gated": true,
@@ -61,6 +71,12 @@
     "usd": 0.0,
     "usd_estimated": false,
     "created": "2000-01-01T00:00:00",
+    "critical_accuracy": 0.8889,
+    "repeats": 1,
+    "all_critical_right": {
+      "right": 0,
+      "of": 1
+    },
     "cases": [
       {
         "id": "heldout-patel",
@@ -68,12 +84,14 @@
         "critical_accuracy": 0.9444,
         "elapsed_s": 1.0,
         "usd": 0.0,
-        "silent_errors": 3,
+        "silent_errors": 2,
         "trace_url": null,
-        "straight_through": 0.787,
+        "straight_through": 0.681,
         "needs_person": true,
         "errors": 6,
-        "errors_flagged": 3
+        "errors_flagged": 4,
+        "repeats": 1,
+        "all_critical_right": 0
       },
       {
         "id": "heldout-okafor",
@@ -83,10 +101,12 @@
         "usd": 0.0,
         "silent_errors": 0,
         "trace_url": null,
-        "straight_through": 0.872,
+        "straight_through": 0.809,
         "needs_person": true,
         "errors": 1,
-        "errors_flagged": 1
+        "errors_flagged": 1,
+        "repeats": 1,
+        "all_critical_right": 0
       },
       {
         "id": "heldout-murphy",
@@ -96,10 +116,12 @@
         "usd": 0.0,
         "silent_errors": 2,
         "trace_url": null,
-        "straight_through": 0.804,
+        "straight_through": 0.696,
         "needs_person": true,
         "errors": 6,
-        "errors_flagged": 4
+        "errors_flagged": 4,
+        "repeats": 1,
+        "all_critical_right": 0
       }
     ]
   },
@@ -116,7 +138,8 @@
       "provider": "anthropic",
       "model": null,
       "effort": null,
-      "tracing": false
+      "tracing": false,
+      "repeats": 1
     },
     "passed": true,
     "gated": true,
@@ -124,6 +147,12 @@
     "usd": 0.0,
     "usd_estimated": false,
     "created": "2000-01-01T00:00:00",
+    "critical_accuracy": 0.8889,
+    "repeats": 1,
+    "all_critical_right": {
+      "right": 0,
+      "of": 1
+    },
     "cases": [
       {
         "id": "full-scanned-form",
@@ -131,12 +160,14 @@
         "critical_accuracy": 0.8889,
         "elapsed_s": 1.0,
         "usd": 0.0,
-        "silent_errors": 3,
+        "silent_errors": 1,
         "trace_url": null,
-        "straight_through": 0.674,
+        "straight_through": 0.435,
         "needs_person": true,
         "errors": 7,
-        "errors_flagged": 4
+        "errors_flagged": 6,
+        "repeats": 1,
+        "all_critical_right": 0
       },
       {
         "id": "small-digital-form",
@@ -149,7 +180,9 @@
         "straight_through": 0.842,
         "needs_person": true,
         "errors": 0,
-        "errors_flagged": 0
+        "errors_flagged": 0,
+        "repeats": 1,
+        "all_critical_right": 1
       }
     ]
   }

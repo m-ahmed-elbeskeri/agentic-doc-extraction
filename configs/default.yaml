@@ -17,7 +17,7 @@ pipeline:
   strategy: rules
   template: aj_bell_bare_trust      # packaged template name or a path to a template YAML
   max_review_rounds: 1              # hybrid: validate -> review -> re-validate loops
-  review_confidence_threshold: 0.75 # candidates below this are queued for review
+  review_confidence_threshold: 0.9  # below this: queued for review (offline: flagged)
   review_override_confidence: 0.0  # >0: a reviewer replaces a value that passed every check only at this confidence
 
 ocr:

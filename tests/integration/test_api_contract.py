@@ -48,7 +48,7 @@ ENDPOINTS: dict[str, tuple[str, ...]] = {
     "/api/eval": ("job-accepted", "eval-run"),  # a job; its result is the run
     "/api/eval/runs": ("eval-runs",),
     "/api/eval/runs/{}": ("eval-run",),
-    "/api/eval/runs/{}/cases/{}": ("eval-run-case",),
+    "/api/eval/runs/{}/cases/{}": ("eval-run-case", "eval-run-case-repeat"),  # ?repeat=k
     "/api/datasets": ("datasets", "dataset-saved"),
     "/api/datasets/cases": ("dataset-cases",),
     "/api/datasets/{}": ("dataset-saved", "dataset-deleted"),
@@ -104,6 +104,7 @@ class Normaliser:
         self.known: dict[str, str] = {
             str(project): "<project>",
             project.as_posix(): "<project>",
+            project.name: "<project>",  # the Settings page names the project folder
             str(ROOT): "<repo>",
             ROOT.as_posix(): "<repo>",
         }
@@ -192,6 +193,10 @@ def _responses(client: TestClient, normalise: Normaliser) -> dict[str, Any]:
         "eval-runs": _ok(client.get("/api/eval/runs")),
         "eval-run": run,
         "eval-run-case": _ok(client.get(f"/api/eval/runs/{name}/cases/{SMALL_CASE}")),
+        # One repeat's report (?repeat=k, 1-based): the same shape as the case's own.
+        "eval-run-case-repeat": _ok(
+            client.get(f"/api/eval/runs/{name}/cases/{SMALL_CASE}", params={"repeat": 1})
+        ),
         "datasets": _ok(client.get("/api/datasets")),
         "dataset-cases": _ok(client.get("/api/datasets/cases")),
         "dataset": _ok(client.get("/api/dataset")),

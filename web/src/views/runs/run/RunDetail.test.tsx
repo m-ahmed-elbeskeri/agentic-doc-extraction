@@ -77,6 +77,21 @@ describe("RunDetail and the address", () => {
     await waitFor(() => expect(selected(/^Summary/)).toBeTruthy());
   });
 
+  it("adds no history entries while the arrow keys move along the tabs, only for a click", async () => {
+    await show();
+    const push = vi.spyOn(history, "pushState");
+    const summary = screen.getByRole("tab", { name: "Summary" });
+    summary.focus();
+    fireEvent.keyDown(summary, { key: "ArrowRight" });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    expect(selected(/^Fields/)).toBeTruthy();
+    expect(window.location.hash).toContain("tab=fields");
+    expect(push).not.toHaveBeenCalled(); // each step replaced the entry
+    fireEvent.click(screen.getByRole("tab", { name: "Configuration" }));
+    expect(push).toHaveBeenCalledTimes(1);
+    await go(-1, "#/runs/r?tab=fields");
+  });
+
   it("opens a failing case from the Summary as a new entry, but switches case on the Fields tab in place", async () => {
     await show();
     fireEvent.click(screen.getByRole("button", { name: "Second case" })); // the Summary's failing case
@@ -175,6 +190,14 @@ describe("RunDetail, the Fields tab", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "First case" })).toBeTruthy();
     expect(new URLSearchParams(window.location.hash.split("?")[1]).get("case")).toBe("first-case");
     expect(history.length).toBe(length); // in place, no new entry
+  });
+
+  it("drops another run's ?repeat= on switching case, so the next case opens on its shown run", async () => {
+    history.replaceState(null, "", "/#/runs/r?tab=fields&case=second-case&repeat=2");
+    render(<RunDetail name="r" vs={null} runs={[]} />);
+    await screen.findByRole("heading", { level: 2, name: "Second case" });
+    fireEvent.click(screen.getByRole("tab", { name: /^First case/ }));
+    expect(window.location.hash).toBe("#/runs/r?tab=fields&case=first-case");
   });
 
   it("offers Changed when comparing with another run, naming both runs", async () => {

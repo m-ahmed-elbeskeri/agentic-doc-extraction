@@ -22,7 +22,9 @@ import { go, href } from "@/lib/routes";
 import styles from "./DatasetForm.module.css";
 import { DISCARD, slug } from "./helpers";
 
-export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: (saved: boolean) => void }) {
+export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; onDone?: (saved: boolean) => void }) {
+  // As the form opened on it: a reload while editing changes neither the fields nor what counts as a change.
+  const [initial] = useState(() => given);
   const folders = useFolders();
   const { data: pool, error: poolError } = useApi(queries.casePool());
   const defaultFile = defaultDataset(listOf(useApi(initial ? null : queries.datasets())));

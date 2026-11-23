@@ -1,4 +1,5 @@
-/** A field in the list beside a case's page: name, result, read vs expected, flag, and B's value. */
+/** A field in the list beside a case's page: name, result, read vs expected, flag, and B's value.
+ *  Unscored (another run of a document evaluated several times): name, value read and the label, no result. */
 import type { Field, FieldResult } from "@/api/types";
 import { StatusPill } from "@/components/FieldMarks";
 import { ReadValue } from "@/components/FieldValue";
@@ -11,7 +12,8 @@ import { FieldName } from "./FieldName";
 
 export function CasePageRow({
   field,
-  truth,
+  truth: label,
+  scored = true,
   inB,
   selected,
   silent,
@@ -21,6 +23,7 @@ export function CasePageRow({
 }: {
   field: Field; // what the run read (or an unread area)
   truth: FieldResult | undefined; // its ground-truth result; none for a field with no label
+  scored?: boolean; // false: `truth` is the shown run's, so only its expected value applies here
   inB: FieldResult | undefined; // B's result, when comparing
   selected: boolean;
   silent: boolean; // a mistake no check flagged
@@ -28,6 +31,7 @@ export function CasePageRow({
   quarantined: boolean; // kept out of the output
   onFocus: (path: string) => void;
 }) {
+  const truth = scored ? label : undefined; // the result, when it is this run's
   return (
     <div
       data-path={field.path}
@@ -40,7 +44,7 @@ export function CasePageRow({
     >
       <div className={styles["case-page-row-head"]}>
         <FieldName path={field.path} critical={truth?.critical} short />
-        {!truth ? <span className="muted small">no label</span> : <StatusPill status={truth.status} />}
+        {!label ? <span className="muted small">no label</span> : truth && <StatusPill status={truth.status} />}
       </div>
       <div className="mono small">
         {field.missing ? (
@@ -57,6 +61,11 @@ export function CasePageRow({
         <div className="small muted">
           Expected <span className="mono">{fmtValue(truth.expected)}</span>
           {silent ? <span className="tone-bad">. Not flagged for review</span> : flagged ? ". Flagged for review" : ""}
+        </div>
+      )}
+      {!scored && label && (
+        <div className="small muted">
+          Expected <span className="mono">{fmtValue(label.expected)}</span>
         </div>
       )}
       {!field.missing && (

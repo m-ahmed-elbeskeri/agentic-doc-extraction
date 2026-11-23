@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from agentic_extractor.evaluation.compare import Status
-from agentic_extractor.evaluation.runner import CaseResult, SuiteResult
+from agentic_extractor.evaluation.runner import CaseResult, SuiteResult, repeat_summary
 
 _LABEL = {
     Status.CORRECT: "correct",
@@ -34,6 +34,16 @@ _OPS_HEADER = [
     " needs a person | errors flagged | silent errors | flag precision |",
     "|---|---|---|---|---|---|---|---|---|---|",
 ]
+_REPEATS_HEADER = [
+    "| case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right |"
+    " silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | passed |",
+    "|---|---|---|---|---|---|---|---|---|",
+]
+_REPEATS_LEGEND = (
+    "Each case ran {n} times, each repeat held to the gate on its own: a case passes only if "
+    "every repeat did. All critical right = repeats with every critical field right. The tables "
+    "below show each case's worst repeat by F1."
+)
 _OPS_LEGEND = (
     "Fields not flagged = extracted fields with no error, warning or low-confidence flag. "
     "Needs a person = a blocking issue is left (advisory ones, such as names that look "
@@ -51,6 +61,16 @@ def to_markdown(result: SuiteResult, *, show_correct: bool = True) -> str:
         *_SCORES_HEADER,
         *(_score_row(case) for case in result.cases),
     ]
+    repeated = [c for c in result.cases if len(c.repeat_results) > 1]
+    if repeated:
+        lines += ["", *_REPEATS_HEADER, *(_repeats_row(case) for case in repeated)]
+        lines += ["", _REPEATS_LEGEND.format(n=len(repeated[0].repeat_results))]
+        same = [f"`{c.case.id}`" for c in repeated if repeat_summary(c.repeat_results)["identical"]]
+        if same:
+            lines.append(
+                f"All repeats of {', '.join(same)} gave the same output and figures (an offline "
+                "run, or recorded hand-off answers, reads the same each time)."
+            )
     ops_cases = [c for c in result.cases if c.ops and c.review_quality]
     if ops_cases:
         lines += ["", *_OPS_HEADER, *(_ops_row(case) for case in ops_cases), "", _OPS_LEGEND]
@@ -68,6 +88,29 @@ def _score_row(case: CaseResult) -> str:
         f"{m['critical_accuracy']:.3f} | {m['mean_char_similarity']:.3f} | "
         f"{m['correct']} / {m['expected_fields']} | {schema} | "
         f"{case.elapsed_s:.1f}s | {_verdict(case)} |"
+    )
+
+
+def _range(spread: dict[str, float] | None, spec: str) -> str:
+    """``0.979 (0.936-1.000)``; one value when every repeat had it; ``—`` when none had one."""
+    if spread is None:
+        return "—"
+    mean = format(spread["mean"], spec)
+    if spread["min"] == spread["max"]:
+        return mean
+    return f"{mean} ({format(spread['min'], spec)}-{format(spread['max'], spec)})"
+
+
+def _repeats_row(case: CaseResult) -> str:
+    runs = case.repeat_results
+    s = repeat_summary(runs)
+    usd = s["usd"]
+    cost = "unpriced" if usd is None else _fmt_usd(usd["mean"], False, ".4f")
+    return (
+        f"| `{case.case.id}` | {len(runs)} | {_range(s['f1'], '.3f')} | "
+        f"{_range(s['critical_accuracy'], '.3f')} | {s['all_critical_right']}/{len(runs)} | "
+        f"{_range(s['silent_errors'], '.1f')} | {_range(s['not_flagged'], '.0%')} | {cost} | "
+        f"{s['passed']}/{len(runs)} |"
     )
 
 
@@ -105,6 +148,11 @@ def _fmt_usd(usd: float | None, estimated: bool, spec: str) -> str:
 
 def _case_section(case: CaseResult, *, show_correct: bool) -> list[str]:
     lines = ["", f"### `{case.case.id}` — {case.case.description}", ""]
+    if len(case.repeat_results) > 1:
+        lines.append(
+            f"Shown: repeat {case.shown_repeat} of {len(case.repeat_results)}, the worst by F1."
+        )
+        lines.append("")
     lines += [f"- gate failed: {failure}" for failure in case.failures]
     lines += [f"- regression: {reg}" for reg in case.regressions]
     for agent, usage in case.vlm_usage.items():

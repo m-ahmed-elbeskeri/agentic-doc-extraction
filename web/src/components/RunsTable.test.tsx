@@ -131,6 +131,41 @@ describe("RunsTable", () => {
     expect(cell.title).toBe("C: 90.0%\nOther case: 100.0%\nMean: 95.0%"); // the same, for a mouse
   });
 
+  it("marks a run whose documents were each run several times, read out as how many", () => {
+    const thrice = { ...run("thrice", "2026-01-02T00:00:00", 0), repeats: 3 };
+    render(<RunsTable runs={[thrice, run("once", "2026-01-01T00:00:00", 0)]} empty="none" />);
+    const mark = screen.getByText("run 3 times");
+    expect(mark.className).toBe("sr-only");
+    expect(mark.previousElementSibling?.textContent).toBe("×3");
+    expect(mark.previousElementSibling?.getAttribute("aria-hidden")).toBe("true");
+    // Read with the run's cell as "thrice run 3 times": the "×3" itself is hidden from a screen reader.
+    expect(screen.getByRole("cell", { name: /^thrice ?run 3 times/ })).toBeTruthy();
+    expect(screen.getAllByText(/^run \d+ times$/)).toHaveLength(1); // none on the run made once (the guide's text aside)
+    expect(screen.getByRole("link", { name: "thrice" })).toBeTruthy(); // the link keeps the run's name alone
+  });
+
+  it("gives critical fields correct, how many runs got them all right, or not recorded", () => {
+    const thrice = {
+      ...run("thrice", "2026-01-03T00:00:00", 0),
+      critical_accuracy: 0.9444,
+      repeats: 3,
+      all_critical_right: { right: 2, of: 3 },
+    };
+    const once = { ...run("once", "2026-01-02T00:00:00", 0), critical_accuracy: 1, repeats: 1 };
+    const older = run("older", "2026-01-01T00:00:00", 0); // listed before the figure existed
+    render(<RunsTable runs={[thrice, once, older]} empty="none" />);
+    const heads = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
+    const at = heads.indexOf("Critical fields correct");
+    const cellOf = (name: string) => screen.getByRole("link", { name }).closest("tr")!.children[at] as HTMLElement;
+    expect(cellOf("thrice").textContent).toBe("94.4%all right in 2 of 3 runs");
+    expect(cellOf("once").textContent).toBe("100.0%");
+    expect(cellOf("older").querySelector("[title^='Not recorded']")).not.toBeNull();
+    const critical = RUN_METRICS.find((m) => m.key === "critical")!;
+    expect(screen.getByRole("button", { name: "Critical fields correct", description: critical.tip })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Critical fields correct" }));
+    expect(order()).toEqual(["once", "thrice", "older"]); // highest first, not recorded last
+  });
+
   it("says so when there are no runs", () => {
     render(<RunsTable runs={[]} empty="Run an evaluation first." />);
     expect(screen.getByText("Run an evaluation first.")).toBeTruthy();

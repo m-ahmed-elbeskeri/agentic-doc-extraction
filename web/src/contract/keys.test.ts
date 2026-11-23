@@ -4,7 +4,7 @@
  * check that every key a type requires is there; this checks the other way round, which tsc
  * cannot (a JSON file may carry keys its type does not name): every key the server sends is one
  * the type knows, so a renamed field is caught, and every optional key turns up in at least one
- * recording, unless it is one only older saved runs lack (OLD_RUNS_ONLY). The recordings and their
+ * recording, unless it is one only older saved runs lack (NOT_IN_RECORDINGS). The recordings and their
  * types are contract/endpoints.ts's ENDPOINTS, the types read from it with the TypeScript compiler,
  * so there is no second list of recordings or keys to keep up to date.
  */
@@ -15,28 +15,12 @@ import { describe, expect, it } from "vitest";
 
 import { ENDPOINTS } from "./endpoints";
 
-/** Optional because older saved runs, or jobs in other states, lack them; the current recordings
- *  do not show them. Anything else optional and never sent is a key the server renamed or dropped. */
-const OLD_RUNS_ONLY = new Set([
+/** Optional keys the recordings never show: older saved runs, jobs in other states, or answers
+ *  of another kind have them. Each must really be absent from every recording (checked below), so
+ *  the list cannot go stale; any other optional key never sent is one the server renamed or dropped. */
+const NOT_IN_RECORDINGS = new Set([
   "JobStatus.result", // only a finished job, polled
-  "JobStatus.status_url", // only the answer that queued it
-  "JobStatus.name", // only an evaluation's job
-  "EvalCase.trace",
-  "RunMetrics.cost.estimated", // only a hand-off provider's run
-  "Field.repairs",
-  "Field.missing",
-  "EnvVar.kind",
-  "EnvVar.default",
-  "EnvVar.must_exist",
-  "EnvVar.effective",
-  "EnvVar.exists",
-  "Tunable.options",
-  "Tunable.min",
-  "Tunable.max",
-  "Tunable.step",
-  "Tunable.help",
-  "Tunable.model_only",
-  "RunConfig.overrides",
+  "Field.missing", // only a field the template locates but nothing read
 ]);
 
 // endpoints.ts compiled with the app's own options (its "@/" paths, JSON imports): each entry's type
@@ -119,6 +103,11 @@ for (const [name, t] of typed) {
 }
 
 describe("recorded keys", () => {
+  it("allowlist as never recorded only keys that really are absent from every recording", () => {
+    const recorded = [...findings.optional].filter(([, seen]) => seen).map(([k]) => k);
+    expect(recorded.filter((k) => NOT_IN_RECORDINGS.has(k))).toEqual([]);
+  });
+
   it("are read for every entry of the table, each as an object type the compiler resolved", () => {
     expect(typed.map(([name]) => name)).toEqual(Object.keys(ENDPOINTS));
     // An unresolved type (any, unknown) would let every key through unchecked.
@@ -130,7 +119,7 @@ describe("recorded keys", () => {
   });
 
   it("include every optional key, unless only older runs or other job states have it", () => {
-    const never = [...findings.optional].filter(([k, seen]) => !seen && !OLD_RUNS_ONLY.has(k)).map(([k]) => k);
+    const never = [...findings.optional].filter(([k, seen]) => !seen && !NOT_IN_RECORDINGS.has(k)).map(([k]) => k);
     expect(never).toEqual([]);
   });
 });

@@ -56,9 +56,12 @@ export interface EvalRequest {
   profile?: string;
   overrides?: TunableValues;
   label?: string;
+  repeats?: number; // run each document this many times (1-20); none: once
 }
 
 const datasetQ = (file?: string | null) => (file ? `?dataset_file=${encodeURIComponent(file)}` : "");
+// Built apart from the path, so the path stays a plain template the contract test can read.
+const repeatQ = (repeat?: number) => (repeat ? `?repeat=${repeat}` : "");
 
 interface ReadOptions {
   signal?: AbortSignal;
@@ -114,8 +117,13 @@ export const api = {
   runs: ({ signal }: ReadOptions = {}) => get<RunSummary[]>("/api/eval/runs", signal),
   run: (name: string, { signal }: ReadOptions = {}) =>
     get<EvalResult>(`/api/eval/runs/${encodeURIComponent(name)}`, signal),
-  runCase: ({ run, caseId }: { run: string; caseId: string }, { signal }: ReadOptions = {}) =>
-    get<RunCase>(`/api/eval/runs/${encodeURIComponent(run)}/cases/${encodeURIComponent(caseId)}`, signal),
+  /** A case's report; `repeat` (1-based) for one run of a document evaluated several times, else
+   *  the shown run (the worst). */
+  runCase: ({ run, caseId, repeat }: { run: string; caseId: string; repeat?: number }, { signal }: ReadOptions = {}) =>
+    get<RunCase>(
+      `/api/eval/runs/${encodeURIComponent(run)}/cases/${encodeURIComponent(caseId)}` + repeatQ(repeat),
+      signal,
+    ),
 };
 
 /** Page image URLs for <img src>, not fetched. */

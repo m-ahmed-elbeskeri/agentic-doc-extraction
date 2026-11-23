@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import type { EnvVar } from "@/api/types";
+import { ModalDialog } from "@/components/ModalDialog";
 import { SafeButton } from "@/components/SafeButton";
 import { Tag } from "@/components/Tag";
 import { useAction } from "@/hooks/useAction";
@@ -55,6 +56,11 @@ export function EnvRow({
     setDone(doneText(next === null, Boolean(v.kind), persist, dotenv));
   });
   const submit = (next: string | null) => void saving.run(next);
+  // Clearing a value that came from the env file rewrites that file on disk, so it is asked first.
+  const [asking, setAsking] = useState(false);
+  const cancelClear = useRef<HTMLButtonElement>(null);
+  const askId = useId();
+  const clear = () => (v.source === ".env" ? setAsking(true) : submit(null));
   // A new value hides the last save's outcome, which was about the old one.
   const change = (next: string) => {
     setValue(next);
@@ -170,16 +176,45 @@ export function EnvRow({
             </SafeButton>
           )}
           {v.set && (
-            <SafeButton type="button" className="link" off={saving.pending} onClick={() => submit(null)}>
+            <SafeButton type="button" className="link" off={saving.pending} onClick={clear}>
               {v.kind ? "Use default" : "Clear"}
             </SafeButton>
           )}
-          {status && (
-            <span className={status.ok ? "small muted" : "small tone-bad"} role="status">
-              {status.text}
-            </span>
-          )}
+          {/* Always there, empty when there is nothing to say, so the text is announced when it comes. */}
+          <span className={status ? (status.ok ? "small muted" : "small tone-bad") : "sr-only"} role="status">
+            {status?.text}
+          </span>
         </form>
+      )}
+      {asking && (
+        <ModalDialog
+          className={cx(styles["dialog"], "alert confirm")}
+          role="alertdialog"
+          label={`Remove ${v.name} from ${dotenv}?`}
+          describedBy={askId}
+          initialFocus={cancelClear}
+          onCancel={() => setAsking(false)}
+        >
+          <span id={askId}>
+            This deletes <span className="mono">{v.name}</span> from the <span className="mono">{dotenv}</span> file on
+            disk, not just from this server session
+            {v.kind ? ", so it goes back to its default" : ""}. To have it again, enter its value again.
+          </span>
+          <span className="row gap">
+            <button
+              type="button"
+              onClick={() => {
+                setAsking(false);
+                submit(null);
+              }}
+            >
+              Confirm
+            </button>
+            <button type="button" ref={cancelClear} onClick={() => setAsking(false)}>
+              Cancel
+            </button>
+          </span>
+        </ModalDialog>
       )}
     </div>
   );

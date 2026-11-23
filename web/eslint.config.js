@@ -1,9 +1,12 @@
-// Lint for the web app: TypeScript's recommended type-checked rules (so a floating or misused
+// Lint for the web app (src/): TypeScript's recommended type-checked rules (so a floating or misused
 // promise is an error), React's hooks rules (the plugin's whole recommended set, including the
-// React Compiler checks on purity, refs and state updates) and accessibility (jsx-a11y).
-// `npm run lint` lints the app and these config files; `npm run check` runs it with the type-check,
-// the format check and the tests.
+// React Compiler checks on purity, refs and state updates), accessibility (jsx-a11y), fast-refresh
+// exports, import order and the app's layers. The browser tests (e2e/) get the type-checked rules
+// too (an un-awaited Playwright call is a silent bug); the config files and the mock get the plain
+// recommended ones. `npm run lint` runs it; `npm run check` runs it with the type-check, the format
+// check and the tests.
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
@@ -13,13 +16,22 @@ import tseslint from "typescript-eslint";
 
 import { layers } from "./eslint/layers.js";
 
-export default tseslint.config(
+export default defineConfig(
   { ignores: ["dist", "node_modules", "coverage", "test-results", "playwright-report"] },
   {
-    // The config files (this one, vite.config.ts, vitest.config.ts): run by Node, not the browser.
-    files: ["*.{js,ts}", "eslint/**/*.js", "e2e/**/*.ts", "mock/**/*.ts"],
+    // The config files (this one, vite.config.ts, vitest.config.ts) and the mock: run by Node.
+    files: ["*.{js,ts}", "eslint/**/*.js", "mock/**/*.ts"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: { ecmaVersion: 2022, globals: globals.node },
+  },
+  {
+    files: ["e2e/**/*.ts"],
+    extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: globals.node,
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
   },
   {
     files: ["src/**/*.{ts,tsx}"],

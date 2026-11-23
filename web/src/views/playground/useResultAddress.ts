@@ -1,16 +1,24 @@
 /**
  * The result's job in the URL (`#/playground?job=<id>`). Checked after each render where the URL's
- * job, the running flag, the result held or the last failure changed. "Linked": the URL names a job
- * other than the one this tab last wrote (`writtenJob`, kept for the tab) and not one known gone.
+ * job, the running flag, the result held or the last failure changed; `decide` (resultAddress.ts)
+ * makes the choice, this hook applies it. "Linked": the URL names a job other than the one this tab
+ * last wrote (`writtenJob`, kept for the tab) and not one known gone. Rules, in the order checked:
  *
  *   running   result held vs URL                        action
  *   yes       anything                                  none: a run never touches the URL
+ *   no        URL job not held, and this mount's fetch  remember it gone (for the tab), URL kept;
+ *             of it (for this result) failed job_gone   then the rules below, with it gone
  *   no        URL job is the one held                   none; it becomes writtenJob (a link adopted)
- *   no        a result held, URL names no job           write it (the page reopened at #/playground)
- *   no        new result, URL not linked                write it; writtenJob = it
+ *   no        a result held, URL names no job           write it; writtenJob = it (the page reopened
+ *                                                       at a plain #/playground)
+ *   no        new result (not writtenJob), URL not      write it; writtenJob = it (a Back to an older
+ *             linked                                    job this tab wrote does not win over it)
  *   no        URL job not held (link, Back, reload)     fetch it, once per (job, result) per mount,
  *                                                       unless it is known gone; the URL is kept
- *   no        that fetch failed with job_gone           remember it gone (for the tab), URL kept
+ *
+ * Why `writtenJob` is kept (and kept across a reload): it is how the page tells the user's own URL
+ * change (a link, Back) from the URL this tab wrote before a newer result came, so that a run ending
+ * while the page is away, or mid-reload, wins over the older URL but not over a link opened meanwhile.
  */
 import { useEffect, useEffectEvent, useRef } from "react";
 
@@ -18,6 +26,7 @@ import { useHashParams } from "@/hooks/useAddress";
 import { hashParams, writeParams } from "@/lib/address";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 
+import { askKey, decide } from "./resultAddress";
 import type { Extraction } from "./useExtraction";
 
 export function useResultAddress(extraction: Extraction): { goneJob: string | null } {
@@ -27,26 +36,24 @@ export function useResultAddress(extraction: Extraction): { goneJob: string | nu
   const asked = useRef<string | null>(null);
 
   const sync = useEffectEvent(() => {
-    if (extraction.task.running) return;
-    const id = extraction.task.resultId;
+    const { task } = extraction;
     // The live URL: a job written in this same commit is newer than `named`.
-    const job = hashParams().get("job");
-    const ask = `${job}|${id}`;
-    if (job && job !== id && asked.current === ask && extraction.task.errorCode === "job_gone") store.markGone(job);
-    if (id && id === job && store.writtenJob() !== id) store.markWritten(id); // a link's result, adopted
-    const written = store.writtenJob();
-    const gone = job !== null && store.isGone(job);
-    const linked = job !== null && job !== written && !gone;
-    // A new result, or a held one the URL has lost (the page reopened at a plain #/playground):
-    // the URL names it, so a reload or a copied link keeps it.
-    if (id && (job === null || (id !== written && !linked))) {
-      store.markWritten(id);
-      writeParams({ job: id });
-      return;
-    }
-    if (job && job !== id && !gone && asked.current !== ask) {
-      asked.current = ask;
-      extraction.resume(job);
+    const urlJob = hashParams().get("job");
+    const action = decide({
+      running: task.running,
+      urlJob,
+      heldId: task.resultId,
+      written: store.writtenJob(),
+      gone: urlJob !== null && store.isGone(urlJob),
+      asked: asked.current,
+      errorCode: task.errorCode,
+    });
+    if (action.markGone) store.markGone(action.markGone);
+    if (action.markWritten) store.markWritten(action.markWritten);
+    if (action.write) writeParams({ job: action.write });
+    if (action.fetch) {
+      asked.current = askKey(action.fetch, task.resultId);
+      extraction.resume(action.fetch);
     }
   });
   useEffect(() => sync(), [named, running, resultId, errorCode]);

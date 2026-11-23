@@ -175,3 +175,17 @@ def test_a_repair_to_any_critical_field_is_flagged() -> None:
     NormalizationAgent()(state)
     repaired = [i for i in state.issues if i.code == IssueCode.VALUE_REPAIRED]
     assert [i.path for i in repaired] == ([path] if state.candidates[path].repairs else [])
+
+
+def test_a_doubt_follows_the_candidates_flags_not_the_wording_of_its_notes() -> None:
+    """Notes are history for people: a note that reads like a marker decides nothing, and a
+    flag decides with no note at all."""
+    from agentic_extractor.agents.normalizer import REPAIRED_IDENTITY
+    from agentic_extractor.core.records import CandidateFlag
+
+    noted, flagged = "donor_details.surname", "trustee_details[0].surname"
+    state = make_state({noted: ("Doe", "name"), flagged: ("Roe", "name")})
+    state.amend(noted, notes=[REPAIRED_IDENTITY])
+    state.amend(flagged, flags={CandidateFlag.REPAIRED_IDENTITY})
+    NormalizationAgent()(state)
+    assert issue_codes(state)["VALUE_REPAIRED"] == {flagged}

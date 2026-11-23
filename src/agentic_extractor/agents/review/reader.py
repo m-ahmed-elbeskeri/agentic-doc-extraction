@@ -245,6 +245,7 @@ class CropReader:
                 notes=notes,  # the field's history is kept: repairs, evidence, earlier reviews
                 repairs=repairs,
                 kind=kind,
+                flags=set(current.flags) if current else set(),  # and what agents decided
             ),
             replace=True,
         )

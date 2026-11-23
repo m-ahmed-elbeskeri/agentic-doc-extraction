@@ -51,3 +51,11 @@
     gap: 6px;
   }
 }
+/* Clearing a value from the env file: a native modal, drawn as the page's confirm alert. */
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  margin: auto;
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 30%);
+}

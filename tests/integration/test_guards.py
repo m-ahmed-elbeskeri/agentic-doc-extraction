@@ -89,3 +89,17 @@ def test_cross_site_reason_reads_only_writes() -> None:
     assert cross_site_reason("GET", {"sec-fetch-site": "cross-site"}) is None
     assert cross_site_reason("PUT", {"origin": "http://a:1", "host": "a:1"}) is None
     assert cross_site_reason("PUT", {"origin": "http://a:1", "host": "a:2"}) is not None
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("GET", "/api/health"), ("GET", "/api/meta"), ("GET", "/nowhere"), ("POST", "/api/env/X")],
+)
+def test_every_answer_carries_the_security_headers(project: Path, method: str, path: str) -> None:
+    """Never framed, never sniffed: on an answer, a refusal (403, 404) and the app's files."""
+    client = TestClient(create_app(project), base_url="http://localhost")
+    headers = {"origin": "http://evil.example"} if method == "POST" else {}
+    resp = client.request(method, path, headers=headers)
+    assert resp.headers["x-frame-options"] == "DENY"
+    assert resp.headers["content-security-policy"] == "frame-ancestors 'none'"
+    assert resp.headers["x-content-type-options"] == "nosniff"

@@ -6,6 +6,7 @@ from agentic_extractor.agents.base import Agent
 from agentic_extractor.core.confidence import INVALID_CONFIDENCE_FACTOR, REPAIR_CONFIDENCE_FACTOR
 from agentic_extractor.core.paths import matches_any
 from agentic_extractor.core.records import (
+    CandidateFlag,
     FieldCandidate,
     IssueCode,
     Severity,
@@ -22,10 +23,10 @@ _FORMAT_ONLY = frozenset({"name", "text", "free_text"})
 FLAG_REPAIRS_OF = frozenset(
     {"name", "email", "address", "nino", "sort_code", "account_number", "postcode", "date"}
 )
-# Kept in a repaired field's notes, so the next run (which sees the repaired value) still
-# raises VALUE_REPAIRED.
+# The notes people read beside the flags the next run acts on (CandidateFlag): a repaired
+# value is seen as repaired again, and a repaired date's doubt outlives its ISO form.
 REPAIRED_IDENTITY = "identity value repaired: check it against the page"
-AMBIGUOUS = "ambiguous date, could also be: "  # the note that keeps a repaired date's doubt
+AMBIGUOUS = "ambiguous date, could also be: "
 
 
 class NormalizationAgent(Agent):
@@ -83,14 +84,16 @@ class NormalizationAgent(Agent):
                 state.amend(cand.path, notes=[note])
         new_repairs = [r for r in repairs if r not in cand.notes]
         if new_repairs:
-            marker = [REPAIRED_IDENTITY] if _repair_is_flagged(state, cand) else []
+            flagged = _repair_is_flagged(state, cand)
+            marker = [REPAIRED_IDENTITY] if flagged else []
             state.amend(
                 cand.path,
                 notes=[*new_repairs, *(m for m in marker if m not in cand.notes)],
                 repairs=len(new_repairs),
                 confidence=cand.confidence * REPAIR_CONFIDENCE_FACTOR,
+                flags={CandidateFlag.REPAIRED_IDENTITY} if flagged else (),
             )
-        if REPAIRED_IDENTITY in cand.notes and cand.path not in settled:
+        if CandidateFlag.REPAIRED_IDENTITY in cand.flags and cand.path not in settled:
             # Not sent to a model (not reviewable): a person checks a repaired identity value,
             # however sure the repair; a confident model reading settles it.
             self.issue(
@@ -101,10 +104,13 @@ class NormalizationAgent(Agent):
                 cand.path,
             )
         if result.alternatives:
-            state.amend(cand.path, notes=[AMBIGUOUS + ", ".join(map(str, result.alternatives))])
-        # Kept as a note, so the doubt outlives the next run (which sees an ISO date).
-        doubt = next((n for n in cand.notes if n.startswith(AMBIGUOUS)), None)
-        if doubt and cand.path not in settled:
+            state.amend(
+                cand.path,
+                notes=[AMBIGUOUS + ", ".join(map(str, result.alternatives))],
+                flags={CandidateFlag.AMBIGUOUS_DATE},
+            )
+        # Flagged, so the doubt outlives the next run (which sees an ISO date).
+        if CandidateFlag.AMBIGUOUS_DATE in cand.flags and cand.path not in settled:
             self.issue(
                 state,
                 Severity.WARNING,

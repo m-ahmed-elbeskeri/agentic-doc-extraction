@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import type { EvalCase, FieldResult } from "@/api/types";
 import { Alert } from "@/components/Alert";
 import { NeedsPerson, TraceLinkView } from "@/components/RunMarks";
+import { useHashParams } from "@/hooks/useAddress";
 import { useLabels } from "@/hooks/useLabels";
 import { flashRow, rowFor } from "@/lib/a11y";
 import { bySection, flaggedPaths, STATUSES } from "@/lib/fields";
@@ -16,6 +17,7 @@ import { thresholdsOf } from "../gates/gates";
 import pageStyles from "./case.module.css";
 import { changedAgainst, mistakesFirst } from "./caseFields";
 import { CaseOnPage } from "./CaseOnPage";
+import { CaseRepeats } from "./CaseRepeats";
 import styles from "./CaseReport.module.css";
 import { viewsFor } from "./caseViewState";
 import type { ViewTab } from "./CaseViewTabs";
@@ -24,6 +26,7 @@ import { ChangedTable } from "./ChangedTable";
 import { FieldMap } from "./FieldMap";
 import { FieldTable } from "./FieldTable";
 import { caseViewIds } from "./helpers";
+import { repeatHref, viewedRepeat } from "./repeats";
 import { useCaseViewState } from "./useCaseViewState";
 import { useSectionSpy } from "./useSectionSpy";
 
@@ -65,13 +68,17 @@ export function CaseReport({
     viewsFor(Boolean(previous)),
     mistakes.length ? "mistakes" : "all",
   );
+  // Another run of a document evaluated several times (`?repeat=k`): only what it read, on the page.
+  const params = useHashParams();
+  const viewing = viewedRepeat(params, evalCase);
   const body = useRef<HTMLDivElement>(null);
   const ids = caseViewIds(useId()); // the view tabs and the case body they switch
+  const viewingTitle = useId();
   // Keyed by the tables' section headings, so the grid, the outline and its scroll targets agree.
   const sections = useMemo(() => bySection(evalCase.fields, groupOf), [evalCase.fields, groupOf]);
   const spy = useSectionSpy(body, sections, silent, {
-    shown: view === "all",
-    listening: view === "all",
+    shown: view === "all" && viewing === null,
+    listening: view === "all" && viewing === null,
     layout: `${filter.join()}|${flaggedOnly}`,
   });
   const toSection = (name: string) => {
@@ -149,74 +156,109 @@ export function CaseReport({
         </Alert>
       )}
 
-      {view !== "page" && <h3 className={pageStyles["sub-title"]}>Field map</h3>}
-      {view !== "page" && (
-        <FieldMap evalCase={evalCase} sections={sections} changed={changedPaths} lens={lens} onPick={pick} />
-      )}
+      {/* Only for a document run more than once: its figures over the runs. */}
+      <CaseRepeats run={run} evalCase={evalCase} viewing={viewing} />
 
-      <CaseViewTabs
-        ids={ids}
-        views={views}
-        view={view}
-        onView={(v) => dispatch({ type: "view", view: v })}
-        navSlot={navSlot}
-        outline={spy.outline}
-        here={spy.here}
-        onSection={toSection}
-      />
-      <div className={styles["case-body"]} ref={body} id={ids.body} role="tabpanel" aria-labelledby={ids.tab(view)}>
-        {view === "mistakes" &&
-          (mistakes.length ? (
-            <FieldTable rows={mistakes} lens={lens} />
-          ) : (
-            <div className={cx(pageStyles["case-empty"], "muted small")}>
-              No mistakes: every field matches ground truth.
-            </div>
-          ))}
-
-        {view === "changed" && <ChangedTable changed={changed} titles={titles} onPage={lens.onPage} />}
-
-        {view === "page" && (
+      {viewing !== null && (
+        <section className={styles["case-viewing"]} aria-labelledby={viewingTitle}>
+          <h3 id={viewingTitle} className={styles["case-viewing-title"]}>
+            Viewing run {viewing} of {evalCase.repeats}
+          </h3>
+          <p className="small">
+            The pages show what run {viewing} read: its values and where it found them. Right and wrong are scored for
+            the shown run only (run {evalCase.shown_repeat}, the worst), so its field map and tables are hidden while
+            another run is in view.
+          </p>
+          <p className="small">
+            <a href={repeatHref(run, params, null)}>Back to run {evalCase.shown_repeat}, the shown run</a>
+          </p>
           <CaseOnPage
             run={run}
             evalCase={evalCase}
-            order={mistakes.map((f) => f.path)}
+            repeat={viewing}
+            order={[]}
             lens={lens}
             choice={pageChoice}
             onChoose={(page, scope) => dispatch({ type: "pageView", page, scope })}
           />
-        )}
+        </section>
+      )}
 
-        {view === "all" && (
-          <>
-            <div className="table-tools status-filter">
-              <span className="label">Show</span>
-              {STATUSES.map((st) => (
-                <label key={st} className="check">
-                  <input
-                    type="checkbox"
-                    checked={filter.includes(st)}
-                    onChange={() => dispatch({ type: "status", status: st })}
-                  />
-                  {st} <span className="muted">{evalCase.metrics[st]}</span>
-                </label>
+      {/* The shown run: field map, view tabs and the view picked. */}
+      {viewing === null && (
+        <>
+          {view !== "page" && <h3 className={pageStyles["sub-title"]}>Field map</h3>}
+          {view !== "page" && (
+            <FieldMap evalCase={evalCase} sections={sections} changed={changedPaths} lens={lens} onPick={pick} />
+          )}
+
+          <CaseViewTabs
+            ids={ids}
+            views={views}
+            view={view}
+            onView={(v) => dispatch({ type: "view", view: v })}
+            navSlot={navSlot}
+            outline={spy.outline}
+            here={spy.here}
+            onSection={toSection}
+          />
+          <div className={styles["case-body"]} ref={body} id={ids.body} role="tabpanel" aria-labelledby={ids.tab(view)}>
+            {view === "mistakes" &&
+              (mistakes.length ? (
+                <FieldTable rows={mistakes} lens={lens} />
+              ) : (
+                <div className={cx(pageStyles["case-empty"], "muted small")}>
+                  No mistakes: every field matches ground truth.
+                </div>
               ))}
-              <label className="check">
-                <input type="checkbox" checked={flaggedOnly} onChange={() => dispatch({ type: "flaggedOnly" })} />
-                sent for review only{" "}
-                <span className="muted">
-                  {flagged.size} in {caseName(evalCase.id).toLowerCase()}
-                </span>
-              </label>
-            </div>
-            {rows.length ? (
-              <FieldTable rows={rows} lens={lens} grouped />
-            ) : (
-              <div className={cx(pageStyles["case-empty"], "muted small")}>No fields with the selected results.</div>
+
+            {view === "changed" && <ChangedTable changed={changed} titles={titles} onPage={lens.onPage} />}
+
+            {view === "page" && (
+              <CaseOnPage
+                run={run}
+                evalCase={evalCase}
+                order={mistakes.map((f) => f.path)}
+                lens={lens}
+                choice={pageChoice}
+                onChoose={(page, scope) => dispatch({ type: "pageView", page, scope })}
+              />
             )}
-          </>
-        )}
-      </div>
+
+            {view === "all" && (
+              <>
+                <div className="table-tools status-filter">
+                  <span className="label">Show</span>
+                  {STATUSES.map((st) => (
+                    <label key={st} className="check">
+                      <input
+                        type="checkbox"
+                        checked={filter.includes(st)}
+                        onChange={() => dispatch({ type: "status", status: st })}
+                      />
+                      {st} <span className="muted">{evalCase.metrics[st]}</span>
+                    </label>
+                  ))}
+                  <label className="check">
+                    <input type="checkbox" checked={flaggedOnly} onChange={() => dispatch({ type: "flaggedOnly" })} />
+                    sent for review only{" "}
+                    <span className="muted">
+                      {flagged.size} in {caseName(evalCase.id).toLowerCase()}
+                    </span>
+                  </label>
+                </div>
+                {rows.length ? (
+                  <FieldTable rows={rows} lens={lens} grouped />
+                ) : (
+                  <div className={cx(pageStyles["case-empty"], "muted small")}>
+                    No fields with the selected results.
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }

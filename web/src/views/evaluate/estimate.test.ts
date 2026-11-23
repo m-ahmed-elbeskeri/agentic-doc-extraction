@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { RunConfig, RunSummary } from "@/api/types";
 import { makeRunSummary } from "@/test/fixtures";
 
-import { lastRunLike, scaledTo } from "./estimate";
+import { estimateScope, lastRunLike, scaledTo } from "./estimate";
 
 const run = (name: string, config: RunConfig, extra: Partial<RunSummary> = {}): RunSummary =>
   makeRunSummary({ name, dataset_name: "Scans", strategy: "rules", config, elapsed_s: 4, usd: 0, cases: [], ...extra });
@@ -52,5 +52,28 @@ describe("scaledTo", () => {
   it("scales time and cost per case to the dataset's count, keeping an unknown cost unknown", () => {
     expect(scaledTo(ran(2, 0.5), 4)).toEqual({ elapsed_s: 20, usd: 1, scaled: true });
     expect(scaledTo(ran(2, null), 1)).toEqual({ elapsed_s: 5, usd: null, scaled: true });
+  });
+
+  it("multiplies by the runs per document asked for", () => {
+    expect(scaledTo(ran(2, 0.5), 2, 3)).toEqual({ elapsed_s: 30, usd: 1.5, scaled: true });
+    expect(scaledTo(ran(2, 0.5), 4, 3)).toEqual({ elapsed_s: 60, usd: 3, scaled: true });
+  });
+
+  it("divides by the runs per document the earlier run made, from its summary or else its config", () => {
+    const thrice = { ...ran(2, 0.9), repeats: 3 };
+    expect(scaledTo(thrice, 2, 3)).toEqual({ elapsed_s: 10, usd: 0.9, scaled: false }); // the same again
+    expect(scaledTo(thrice, 2)).toMatchObject({ scaled: true });
+    expect(scaledTo(thrice, 2).elapsed_s).toBeCloseTo(10 / 3);
+    expect(scaledTo(thrice, 2).usd).toBeCloseTo(0.3);
+    const configured = { ...ran(2, 0.6), repeats: undefined, config: { file: "vlm.yaml", repeats: 2 } };
+    expect(scaledTo(configured, 2, 4)).toEqual({ elapsed_s: 20, usd: 1.2, scaled: true });
+  });
+});
+
+describe("estimateScope", () => {
+  it("names the cases, and the runs of each when there is more than one", () => {
+    expect(estimateScope(12, 1)).toBe("12 cases");
+    expect(estimateScope(12, 3)).toBe("3 runs of each of 12 cases");
+    expect(estimateScope(1, 3)).toBe("3 runs of the 1 case");
   });
 });

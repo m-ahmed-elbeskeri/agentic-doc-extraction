@@ -38,6 +38,7 @@ import datasets from "./datasets.json" with { type: "json" };
 import env from "./env.json" with { type: "json" };
 import evalRun from "./eval-run.json" with { type: "json" };
 import evalRunCase from "./eval-run-case.json" with { type: "json" };
+import evalRunCaseRepeat from "./eval-run-case-repeat.json" with { type: "json" };
 import evalRuns from "./eval-runs.json" with { type: "json" };
 import extract from "./extract.json" with { type: "json" };
 import job from "./job.json" with { type: "json" };
@@ -95,6 +96,9 @@ export const ENDPOINTS = {
   "eval-runs": endpoint<RunSummary[]>(evalRuns, ["GET", "/api/eval/runs"]),
   "eval-run": endpoint<EvalResult>(evalRun, ["GET", "/api/eval/runs/:name"]),
   "eval-run-case": endpoint<RunCase>(evalRunCase, ["GET", "/api/eval/runs/:name/cases/:case"]),
+  // The same route with ?repeat=k (one run of a document evaluated several times): the mock
+  // answers it before the routes, as they match the path alone.
+  "eval-run-case-repeat": endpoint<RunCase>(evalRunCaseRepeat),
   datasets: endpoint<DatasetInfo[]>(datasets, ["GET", "/api/datasets"]),
   "dataset-cases": endpoint<PoolCase[]>(datasetCases, ["GET", "/api/datasets/cases"]),
   "dataset-saved": endpoint<DatasetInfo>(datasetSaved, ["POST", "/api/datasets"], ["PUT", "/api/datasets/:file"]),

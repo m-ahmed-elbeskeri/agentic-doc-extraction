@@ -15,6 +15,7 @@ from agentic_extractor.core.records import (
     AgentMessage,
     AnyCode,
     BBox,
+    CandidateFlag,
     FieldCandidate,
     Issue,
     Page,
@@ -151,12 +152,13 @@ class DocumentState:
         notes: Sequence[str] = (),
         repairs: int = 0,
         penalised_invalid: str | None = None,
+        flags: Collection[CandidateFlag] = (),
     ) -> None:
         """Change a candidate in place; agents change one only through this.
 
         Sets whichever of value, source, confidence, raw and ``penalised_invalid`` are given
-        (the rest stay), appends ``notes`` to the field's history and adds ``repairs`` to its
-        count, so every change is recorded."""
+        (the rest stay), appends ``notes`` to the field's history, adds ``repairs`` to its
+        count and ``flags`` to its flags, so every change is recorded."""
         cand = self.candidates[path]
         if value is not _KEEP:
             cand.value = value
@@ -168,6 +170,7 @@ class DocumentState:
             cand.raw = raw
         cand.notes.extend(notes)
         cand.repairs += repairs
+        cand.flags.update(flags)
         if penalised_invalid is not None:  # the invalid value its confidence was lowered for
             cand.penalised_invalid = penalised_invalid
 

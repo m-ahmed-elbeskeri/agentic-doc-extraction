@@ -229,6 +229,8 @@ describe("queries", () => {
   it("encodes each segment, so no name can pose as another key", () => {
     expect(queries.run("x:case:y").key).not.toBe(queries.caseReport({ run: "x", caseId: "y" }).key);
     expect(queries.caseReport({ run: "x", caseId: "y" }).key).toBe("run:x:case:y");
+    // Each run of a case evaluated several times is its own entry, still under the run's key.
+    expect(queries.caseReport({ run: "x", caseId: "y", repeat: 2 }).key).toBe("run:x:case:y:repeat:2");
     expect(keyOf("dataset", "a/b.yaml")).toBe("dataset:a%2Fb.yaml");
   });
 

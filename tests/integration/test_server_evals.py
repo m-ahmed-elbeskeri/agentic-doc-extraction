@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from tests.integration.server_support import (
     evaluate,
+    finished,
     server_env,
 )
 
@@ -100,3 +101,57 @@ def test_a_case_of_a_run_still_going_is_shown_without_its_results_file(
     (run_dir / "eval_results.json").unlink()
     case = client.get(f"/api/eval/runs/{run['name']}/cases/small-digital-form")
     assert case.status_code == 200, case.text
+
+
+def test_an_eval_that_fails_or_is_cancelled_leaves_no_run_folder(
+    client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its case reports were written as it went: they go with it, so the Runs page never lists a
+    run with no results."""
+    from agentic_extractor.server.routes import evals as route
+
+    def half_then_fail(*_: Any, outputs_dir: Path, **__: Any) -> Any:
+        outputs_dir.mkdir(parents=True)
+        (outputs_dir / "small-digital-form.report.json").write_text("{}", encoding="utf-8")
+        raise RuntimeError("the server stopped")
+
+    monkeypatch.setattr(route, "run_suite", half_then_fail)
+    resp = client.post("/api/eval", json={"strategy": "rules", "cases": ["small-digital-form"]})
+    assert resp.status_code == 202, resp.text
+    assert finished(client, resp.json())["status"] == "failed"
+    assert not list((project / "evals" / "reports").glob("app-*"))
+
+
+@pytest.mark.parametrize("repeats", [0, 21, "two"])
+def test_an_eval_asks_for_a_bounded_number_of_repeats(client: TestClient, repeats: Any) -> None:
+    resp = client.post("/api/eval", json={"strategy": "rules", "repeats": repeats})
+    assert resp.status_code == 422 and "repeats" in resp.text
+
+
+def test_an_eval_with_repeats_keeps_each_and_lists_them(client: TestClient) -> None:
+    run = evaluate(client, {"strategy": "rules", "cases": ["small-digital-form"], "repeats": 2})
+    [case] = run["cases"]
+    assert case["repeats"] == 2 and len(case["per_repeat"]) == 2 and case["summary"]["identical"]
+    [listed] = [r for r in client.get("/api/eval/runs").json() if r["name"] == run["name"]]
+    assert listed["repeats"] == 2 and listed["all_critical_right"] == {"right": 2, "of": 2}
+    assert listed["critical_accuracy"] == 1.0
+    assert listed["cases"][0]["repeats"] == 2 and listed["cases"][0]["all_critical_right"] == 2
+
+
+def test_each_repeat_of_a_case_has_its_own_report(client: TestClient) -> None:
+    """`?repeat=k` (1-based, as `per_repeat` numbers them): that repeat's report; without it,
+    the repeat the case shows; 404 for a repeat it did not run, 422 out of the bounds."""
+    run = evaluate(client, {"strategy": "rules", "cases": ["small-digital-form"], "repeats": 2})
+    url = f"/api/eval/runs/{run['name']}/cases/small-digital-form"
+    shown = client.get(url)
+    assert shown.status_code == 200
+    for k in (1, 2):
+        each = client.get(url, params={"repeat": k})
+        assert each.status_code == 200 and each.json()["report"]["fields"]
+    assert client.get(url, params={"repeat": 3}).status_code == 404
+    assert client.get(url, params={"repeat": 0}).status_code == 422
+    assert client.get(url, params={"repeat": 21}).status_code == 422
+    once = evaluate(client, {"strategy": "rules", "cases": ["small-digital-form"]})
+    one_url = f"/api/eval/runs/{once['name']}/cases/small-digital-form"
+    assert client.get(one_url, params={"repeat": 1}).status_code == 200  # a run of one repeat
+    assert client.get(one_url, params={"repeat": 2}).status_code == 404

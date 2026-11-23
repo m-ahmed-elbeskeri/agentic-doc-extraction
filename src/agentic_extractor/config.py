@@ -13,6 +13,8 @@ RunStrategy = Literal["rules", "vlm", "hybrid"]  # what "auto" resolves to for a
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 # The same choices as plain tuples, for CLI choices and the web app's controls.
 STRATEGIES: tuple[str, ...] = get_args(Strategy)
+# How many times an eval may run each case (agx eval --repeat, POST /api/eval "repeats").
+MAX_EVAL_REPEATS = 20
 EFFORTS: tuple[str, ...] = get_args(Effort)
 
 
@@ -39,11 +41,12 @@ class PipelineConfig(_Section):
         "answered is not asked again; a doubt left after the last round goes to a person.",
     )
     review_confidence_threshold: float = Field(
-        0.75,
+        0.9,
         ge=0,
         le=1,
-        description="Fields read below this confidence go to review; a review answer at "
-        "least this confident settles the doubts about the reading.",
+        description="Fields read below this confidence go to review (offline: are flagged for "
+        "a person); a review answer at least this confident settles the doubts about the "
+        "reading. 0.9: at 0.75 OCR misreads read at 0.87-0.89 went unchecked (experiment 10).",
     )
     review_override_confidence: float = Field(
         0.0,
@@ -332,6 +335,3 @@ class Settings(_Section):
         "ready" check; an offline run calls none of them."""
         stronger = self.vlm.escalation() if self.pipeline.strategy == "hybrid" else None
         return [self.vlm] if stronger is None else [self.vlm, stronger]
-
-
-# --------------------------------------------------------------------------- loading

@@ -2,11 +2,12 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError } from "./api/client";
-import type { EvalResult } from "./api/types";
+import { api, ApiError } from "@/api/client";
+import type { EvalResult } from "@/api/types";
+import { ROUTES } from "@/lib/routes";
+import { makeEvalResult, makeMeta, makeRunSummary } from "@/test/fixtures";
+
 import { App } from "./App";
-import { ROUTES } from "./lib/routes";
-import { makeEvalResult, makeMeta, makeRunSummary } from "./test/fixtures";
 
 afterEach(() => {
   vi.useRealTimers();

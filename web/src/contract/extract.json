@@ -566,7 +566,7 @@
         "strategy": "rules",
         "template": "aj_bell_bare_trust",
         "max_review_rounds": 1,
-        "review_confidence_threshold": 0.75,
+        "review_confidence_threshold": 0.9,
         "review_override_confidence": 0.0
       },
       "ocr": {

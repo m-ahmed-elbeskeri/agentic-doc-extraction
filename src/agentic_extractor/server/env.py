@@ -195,13 +195,13 @@ def check_path(root: Path, name: str, value: str, env: EnvStore) -> str | None:
     path = resolve(root, value)
     if env.get(EXTERNAL_PATHS_VAR) != "1" and not path.is_relative_to(root.resolve()):
         return (
-            f"{name} must be inside the project folder ({root.resolve()}); set "
+            f"{name} must be inside the project folder ({root.name}); set "
             f"{EXTERNAL_PATHS_VAR}=1 where the server starts to allow folders elsewhere"
         )
     if spec["must_exist"] and not path.exists():
-        return f"{path} does not exist"
+        return f"{shown_path(path, root)} does not exist"
     if path.exists() and (path.is_dir() != (spec["kind"] == "dir")):
-        return f"{path} is not a {'folder' if spec['kind'] == 'dir' else 'file'}"
+        return f"{shown_path(path, root)} is not a {'folder' if spec['kind'] == 'dir' else 'file'}"
     return None
 
 

@@ -56,6 +56,8 @@ def test_summary_adds_up_cases() -> None:
         "needs_person": None,  # a run from before the figure was kept
         "errors": 3,
         "errors_flagged": 2,
+        "repeats": 1,  # a run from before repeats: one each
+        "all_critical_right": 1,  # its critical accuracy was 1.0
     }
 
 
@@ -151,3 +153,15 @@ def test_only_the_oldest_app_runs_past_the_limit_are_pruned(tmp_path: Path) -> N
         [*names[2:], "latest", "handoff-cascade", "app-20261121-000000-ffff-offline"]
     )
     assert history.prune_runs(reports, keep=3) == []
+
+
+def test_an_app_run_that_never_finished_is_removed_once_it_is_a_day_old(tmp_path: Path) -> None:
+    reports = tmp_path / "reports"
+    going, dead = reports / "app-20261123-100000-aaaa-x", reports / "app-20261120-100000-bbbb-x"
+    for folder in (going, dead):
+        (folder / "outputs").mkdir(parents=True)
+    day_and_a_bit = 25 * 3600
+    old = dead.stat().st_mtime - day_and_a_bit
+    os.utime(dead, (old, old))
+    history.prune_runs(reports, keep=10)
+    assert going.exists() and not dead.exists()

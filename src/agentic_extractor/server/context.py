@@ -21,6 +21,7 @@ import yaml
 from fastapi import Depends, HTTPException, Request
 
 from agentic_extractor.config import Settings
+from agentic_extractor.evaluation import Suite
 from agentic_extractor.folders import resolve_paths
 from agentic_extractor.forms import FormContract, form_contract, load_template
 from agentic_extractor.loading import ENV_CONFIG_FILE, load_settings
@@ -84,6 +85,7 @@ class AppContext:
     pages: PageCache = field(default_factory=lambda: PageCache(Limits().page_cache_mb * 2**20))
     # The server's variables, from the environment when it started (server/env.py).
     env: EnvStore = field(default_factory=lambda: EnvStore(dict(os.environ)))
+    _templates: dict[str, Any] = field(default_factory=dict, repr=False)  # _default_template
 
     # ------------------------------------------------------------------ folders
     @property
@@ -143,12 +145,29 @@ class AppContext:
     def form(self, dataset_file: str | None = None) -> FormContract:
         """The output contract of a dataset's form (its ``template:``), else of the default
         profile's form."""
-        template = self.index.load_suite(dataset_file).template if dataset_file else None
-        name = template or self.settings_for(None, None).pipeline.template
+        template = (
+            Suite.cached(self.index.suite_file(dataset_file)).template if dataset_file else None
+        )
+        name = template or self._default_template()
         try:
             return form_contract(load_template(name).id)
         except USER_MISTAKES as exc:  # a dataset naming a form that is not installed
             raise user_mistake(exc) from exc
+
+    def _default_template(self) -> str:
+        """The default profile's ``pipeline.template``, loaded once per version of what decides
+        it (the server's variables and the profile file's modification time)."""
+        named = self.env.get(ENV_CONFIG_FILE)
+        path = resolve(self.root, named) if named else None
+        stamp = path.stat().st_mtime_ns if path is not None and path.is_file() else None
+        key = (tuple(sorted(self.env.snapshot().items())), stamp)
+        if self._templates.get("key") != key:
+            self._templates.clear()
+            self._templates.update(
+                key=key, template=self.settings_for(None, None).pipeline.template
+            )
+        template: str = self._templates["template"]
+        return template
 
     def settings_for(
         self,

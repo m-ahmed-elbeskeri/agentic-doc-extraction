@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { tabFrom } from "./helpers";
+import { tabFrom } from "./tabs";
 
 describe("tabFrom", () => {
   it("opens the tab the address names, Fields for a link to a view, else Summary", () => {

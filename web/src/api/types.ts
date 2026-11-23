@@ -199,6 +199,7 @@ export interface RunConfig {
   label?: string | null;
   dataset_file?: string; // the dataset file the run was scored on
   gate?: string | null; // whose thresholds the run was held to (a strategy's, or the profile's)
+  repeats?: number; // how many times each document was run; older runs lack it (once)
 }
 
 export interface Metrics {
@@ -285,6 +286,42 @@ export interface EvalCase {
   ops?: RunMetrics;
   review_quality?: ReviewQuality;
   trace?: TraceLink;
+  /** How many times the document was run; the case's own fields are its worst repeat (by F1, then
+   *  critical fields, then silent errors), `shown_repeat` (1-based). Older runs lack all four. */
+  repeats?: number;
+  shown_repeat?: number;
+  per_repeat?: RepeatResult[];
+  summary?: RepeatSummary;
+}
+
+/** One repeat of a case: its figures, and where its output and report were written. */
+export interface RepeatResult {
+  repeat: number; // 1-based
+  passed: boolean;
+  failures: string[];
+  regressions: string[];
+  metrics: Metrics;
+  review_quality?: ReviewQuality;
+  cost?: RunMetrics["cost"];
+  elapsed_s: number;
+  outputs: { output: string; report: string }; // paths in the run's folder
+}
+
+/** A figure over a case's repeats; null when no repeat recorded it. */
+export type Spread = { mean: number; min: number; max: number } | null;
+
+/** A case's figures over its repeats. */
+export interface RepeatSummary {
+  f1: Spread;
+  critical_accuracy: Spread;
+  silent_errors: Spread;
+  silent_critical_errors: Spread;
+  not_flagged: Spread;
+  usd: Spread;
+  elapsed_s: Spread;
+  all_critical_right: number; // repeats with every critical field right
+  passed: number; // repeats that passed the gate
+  identical: boolean; // every repeat read the same values
 }
 
 /** GET /api/eval/runs/{name}, and an evaluation job's result. */
@@ -310,6 +347,10 @@ export interface RunSummary {
   elapsed_s: number;
   usd: number | null;
   usd_estimated?: boolean;
+  critical_accuracy?: number | null; // the worst case's; older runs lack it
+  repeats?: number; // the most times any case was run
+  /** The case with the smallest share of runs with every critical field right: k of N. */
+  all_critical_right?: { right: number; of: number } | null;
   cases: {
     id: string;
     f1: number;
@@ -322,6 +363,8 @@ export interface RunSummary {
     needs_person?: boolean | null; // null: an older run, which did not record it
     errors?: number | null;
     errors_flagged?: number | null;
+    repeats?: number;
+    all_critical_right?: number | null; // repeats with every critical field right
   }[];
 }
 

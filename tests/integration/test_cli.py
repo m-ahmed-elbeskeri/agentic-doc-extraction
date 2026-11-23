@@ -347,3 +347,10 @@ def test_a_template_file_is_found_under_the_project_from_any_folder(
     args = ["extract", str(small_pdf), *offline(tmp_path), "--set", f"pipeline.template={template}"]
     assert main([*args, "-o", str(out)]) == 0
     assert out.is_file()
+
+
+@pytest.mark.parametrize("n", ["0", "21", "x"])
+def test_eval_refuses_a_repeat_count_out_of_range(n: str) -> None:
+    with pytest.raises(SystemExit) as exit_:
+        main(["eval", "--repeat", n])
+    assert exit_.value.code == 2

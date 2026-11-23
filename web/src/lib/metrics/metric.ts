@@ -10,5 +10,6 @@ export interface Metric<R> {
   better: "up" | "down";
   value: (r: R) => number | null; // null when not recorded: sorted last, no change shown
   format: (r: R) => string | null; // null when not recorded: the cell says so
+  sub?: (r: R) => string | null; // a smaller line under the figure, when there is more to say
   tone?: (r: R) => string | undefined; // a class for the cell
 }

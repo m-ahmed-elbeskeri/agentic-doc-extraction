@@ -78,8 +78,9 @@ export function SettingsPage({ meta }: { meta: Meta }) {
           <div className="card-head">
             <h2>Folders</h2>
             <span className="muted small">
-              Relative paths are relative to <span className="mono">{env.root}</span>. A change applies to the next
-              request.
+              {/* The server names only its project folder (`root`), not where that folder is on disk. */}
+              Relative paths are relative to the project folder (<span className="mono">{env.root}</span>). A change
+              applies to the next request.
             </span>
           </div>
           {paths.map((v) => (

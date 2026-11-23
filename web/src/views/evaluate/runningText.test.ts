@@ -22,6 +22,13 @@ describe("runningText", () => {
     ).toBe('Running Offline on smoke with 2 settings changed, labelled "night"');
   });
 
+  it("says how many times each document is run, when more than once", () => {
+    expect(runningText({ profile: "offline.yaml", repeats: 3, label: "night" }, meta, datasets)).toBe(
+      'Running Offline on suite, each document 3 times, labelled "night"',
+    );
+    expect(runningText({ profile: "offline.yaml", repeats: 1 }, meta, datasets)).toBe("Running Offline on suite");
+  });
+
   it("names the server's defaults when the request names none", () => {
     expect(runningText({}, meta, datasets)).toBe("Running the default profile on suite");
   });

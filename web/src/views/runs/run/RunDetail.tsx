@@ -22,13 +22,13 @@ import { BackToRuns } from "./BackToRuns";
 import { CasePicker } from "./CasePicker";
 import { CompareBar } from "./CompareBar";
 import { ConfigPanel } from "./ConfigPanel";
-import type { RunTab } from "./helpers";
-import { tabFrom } from "./helpers";
 import { ResultsTable } from "./ResultsTable";
 import styles from "./RunDetail.module.css";
 import { RunHeader } from "./RunHeader";
 import { RunVerdict } from "./RunVerdict";
 import { SummaryTiles } from "./SummaryTiles";
+import type { RunTab } from "./tabs";
+import { tabFrom } from "./tabs";
 
 export function RunDetail({
   name,
@@ -51,13 +51,16 @@ export function RunDetail({
   // Fields tab: the case report draws its view tabs and outline into this right-sidebar slot.
   const [navSlot, setNavSlot] = useState<HTMLDivElement | null>(null);
 
-  const setTab = (next: RunTab) => {
+  const setTab = (next: RunTab, via: "click" | "keys" = "click") => {
     if (next === tab) return;
     // Written even for Summary: a view or field left in the URL would otherwise read as Fields.
-    writeParams({ tab: next }, true); // Back returns to the previous tab
+    // A click adds a history entry, so Back returns to the previous tab; arrowing along the tabs
+    // replaces it, so Back does not step through every tab passed on the way.
+    writeParams({ tab: next }, via === "click");
   };
   // One write; a new history entry only when the tab changes too.
-  const setCaseId = (id: string) => writeParams({ case: id, view: null, field: null, tab: "fields" }, tab !== "fields");
+  const setCaseId = (id: string) =>
+    writeParams({ case: id, view: null, field: null, repeat: null, tab: "fields" }, tab !== "fields");
   const caseOnPage = (id: string) => href.run(name, vs, { tab: "fields", case: id, view: "page" });
   /** From a summary tile to the Fields tab on the view asked for; Back returns to the Summary. */
   const drill = (what: "flagged" | "mistakes") =>
@@ -67,6 +70,7 @@ export function RunDetail({
         view: what === "mistakes" ? "mistakes" : "all",
         review: what === "flagged" ? "1" : null,
         field: null,
+        repeat: null, // the shown run: the tables score it alone
       },
       true,
     );

@@ -10,6 +10,8 @@ export const SCALE_NOTE =
 export const TIPS = {
   critical:
     "Share of the fields matching the dataset's critical-field patterns that are exactly right: the fields where a mistake costs most.",
+  allCriticalRight:
+    "When each document was run several times, the line under the figure counts the runs that got every critical field right (a model can read a form differently each time).",
   notFlagged:
     "Share of the extracted fields with no error, warning or low-confidence flag: fields a person need not look at. A dataset can set a least share for each case (not flagged ≥ …); the case fails its gate below it, as it does on F1.",
   needsPerson:

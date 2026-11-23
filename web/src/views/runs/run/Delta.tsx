@@ -7,8 +7,7 @@ import type { Metric } from "@/lib/metrics/metric";
 
 import type { CaseMetric } from "./caseColumns";
 import styles from "./Delta.module.css";
-import { DeltaOnly } from "./deltaContext";
-import { POINTS } from "./helpers";
+import { DeltaOnly, POINTS } from "./deltaOptions";
 
 type Dir = Metric<unknown>["better"];
 

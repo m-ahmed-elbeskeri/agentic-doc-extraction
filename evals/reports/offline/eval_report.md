@@ -2,17 +2,27 @@
 
 | case | F1 | precision | recall | critical acc. | char sim. | correct / expected | schema | time | gate |
 |---|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | **0.879** | 0.909 | 0.851 | 0.889 | 0.929 | 40 / 47 | valid | 1.0s | pass (rules) |
+| `full-scanned-form` | **0.879** | 0.909 | 0.851 | 0.889 | 0.929 | 40 / 47 | valid | 1.1s | pass (rules) |
 | `small-digital-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 19 / 19 | valid | 0.0s | pass (rules) |
+
+| case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right | silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | passed |
+|---|---|---|---|---|---|---|---|---|
+| `full-scanned-form` | 10 | 0.879 | 0.889 | 0/10 | 1.0 | 44% | $0 | 10/10 |
+| `small-digital-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 84% | $0 | 10/10 |
+
+Each case ran 10 times, each repeat held to the gate on its own: a case passes only if every repeat did. All critical right = repeats with every critical field right. The tables below show each case's worst repeat by F1.
+All repeats of `full-scanned-form`, `small-digital-form` gave the same output and figures (an offline run, or recorded hand-off answers, reads the same each time).
 
 | case | time | s / page | model cost | per 1,000 docs | fields not flagged | needs a person | errors flagged | silent errors | flag precision |
 |---|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | 1.0s | 0.1s | $0 | $0 | 67% | yes | 4 / 7 | 3 | 25% |
+| `full-scanned-form` | 1.1s | 0.1s | $0 | $0 | 44% | yes | 6 / 7 | 1 | 22% |
 | `small-digital-form` | 0.0s | 0.0s | $0 | $0 | 84% | yes | 0 / 0 | 0 | 0% |
 
 Fields not flagged = extracted fields with no error, warning or low-confidence flag. Needs a person = a blocking issue is left (advisory ones, such as names that look swapped as written, are noted but do not stop the document). Silent errors = wrong, missing or unexpected fields nobody is asked to check. Flag precision = of the flagged fields, the share that were wrong.
 
 ### `full-scanned-form` — 8-page scanned, handwritten application (the primary deliverable).
+
+Shown: repeat 1 of 10, the worst by F1.
 
 
 | field | expected | predicted | result |
@@ -66,6 +76,8 @@ Fields not flagged = extracted fields with no error, warning or low-confidence f
 | `trustee_details[0].title` | Miss | Miss | correct |
 
 ### `small-digital-form` — 1-page digital PDF (text layer) covering Sections B and C.
+
+Shown: repeat 1 of 10, the worst by F1.
 
 
 | field | expected | predicted | result |

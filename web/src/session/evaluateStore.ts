@@ -9,12 +9,19 @@ export interface EvaluateSetup {
   profile: string;
   overrides: TunableValues;
   label: string;
+  // How many times each document is run. Optional, so a choice kept before the field existed still
+  // loads (as 1) without a version bump; the page checks the 1-20 range itself.
+  repeats?: number;
 }
 
 const KEY = STORAGE_KEYS.evaluate;
 const VERSION = 1;
 const isSetup = (v: unknown): v is EvaluateSetup =>
-  isRecord(v) && typeof v.profile === "string" && isRecord(v.overrides) && typeof v.label === "string";
+  isRecord(v) &&
+  typeof v.profile === "string" &&
+  isRecord(v.overrides) &&
+  typeof v.label === "string" &&
+  (v.repeats === undefined || Number.isInteger(v.repeats));
 
 export interface EvaluateStore {
   readSetup: () => EvaluateSetup | null;

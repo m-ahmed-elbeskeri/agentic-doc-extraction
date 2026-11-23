@@ -254,8 +254,11 @@ def test_a_case_that_raises_is_recorded_as_a_failure(tmp_path: Path) -> None:
     assert failed.score.recall == 0.0 and failed.output == {}
     # Scored with the form's critical fields, none of them extracted: never a vacuous 1.000.
     assert any(f.critical for f in failed.score.fields) and failed.score.critical_accuracy == 0.0
+    assert failed.gate == "rules" and not failed.to_dict()["schema_valid"]  # held to its gate
     write_reports(result, tmp_path)  # a failed case still renders in both reports
-    assert "gate failed: extraction failed" in (tmp_path / "eval_report.md").read_text("utf-8")
+    report = (tmp_path / "eval_report.md").read_text("utf-8")
+    assert "gate failed: extraction failed" in report
+    assert "strategy `rules` — FAILED" in report and "NOT GATED" not in report
 
 
 def test_a_named_profile_gate_never_falls_back_to_a_weaker_one() -> None:
@@ -308,3 +311,17 @@ def test_a_suite_is_parsed_once_per_version_of_its_file(tmp_path: Path) -> None:
     suite_file.write_text(suite_file.read_text("utf-8").replace("name: ", "name: x"), "utf-8")
     os.utime(suite_file, ns=(1, 10**18))  # a new version, whatever the clock's resolution
     assert Suite.cached(suite_file) is not first
+
+
+@pytest.mark.parametrize(
+    ("golden", "predicted", "same"),
+    [
+        ("01/02/1980", "1980-02-01", True),  # a golden label written day first
+        ("1 Feb 1980", "1980-02-01", True),
+        ("1980-02-01", "1980-02-01", True),
+        ("01/02/1980", "1980-01-02", False),  # the day and month swapped is another date
+        ("01/02/1980", "O1/02/1980", False),  # a reading that needs an OCR repair is not mended
+    ],
+)
+def test_dates_are_compared_as_dates(golden: str, predicted: str, same: bool) -> None:
+    assert (canonical("date", golden) == canonical("date", predicted)) is same

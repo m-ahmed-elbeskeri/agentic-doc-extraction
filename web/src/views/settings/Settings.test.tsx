@@ -28,7 +28,7 @@ const meta = makeMeta({
 const env: EnvState = {
   editable: false,
   dotenv: ".env",
-  root: "/project",
+  root: "agentic-doc-extraction", // the project folder's name, not its path
   vars: [
     {
       name: "ANTHROPIC_API_KEY",
@@ -61,6 +61,12 @@ describe("Settings", () => {
     expect(await screen.findByRole("heading", { name: "Model providers" })).toBeTruthy();
     expect(screen.getByText(/Read only/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Folders" })).toBeTruthy();
+    expect(
+      screen.getByText((_text, el) => el?.tagName === "SPAN" && el.textContent?.startsWith("Relative paths") === true)
+        .textContent,
+    ).toBe(
+      "Relative paths are relative to the project folder (agentic-doc-extraction). A change applies to the next request.",
+    );
     const [profiles, destinations] = screen.getAllByRole("table");
     if (!profiles || !destinations) throw new Error("expected the profiles and tracing tables");
     const names = within(profiles)

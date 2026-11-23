@@ -31,3 +31,8 @@
 .compare-bar:global(.is-active) {
   border-bottom: 1px solid var(--line);
 }
+/* "×3": each document was run several times; it sits beside the run's name. */
+.repeats {
+  margin-left: 6px;
+  vertical-align: 1px;
+}

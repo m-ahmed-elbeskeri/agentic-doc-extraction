@@ -1,0 +1,43 @@
+/* views/runs/case/CaseRepeats: a case run several times, its figures over the runs. */
+.repeats {
+  margin-bottom: 14px;
+}
+.repeats p {
+  margin: 0 0 8px;
+}
+/* Label and figure side by side, a short list rather than a table. */
+.spread {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 16px;
+  margin: 0 0 8px;
+}
+.spread div {
+  display: contents;
+}
+.spread dt {
+  color: var(--muted);
+}
+.spread dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.counts {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+.repeat-table th[scope="row"] {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+/* The run in view is named in words too ("shown below"); the tint only helps the eye find it. */
+.repeat-table tr.is-shown {
+  background: var(--ink-soft);
+}
+.shown-mark {
+  font-weight: 400;
+  color: var(--muted);
+}

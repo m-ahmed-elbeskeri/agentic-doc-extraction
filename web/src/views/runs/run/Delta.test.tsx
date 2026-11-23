@@ -3,8 +3,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { Change, CostChange, TimeChange } from "./Delta";
-import { DeltaOnly } from "./deltaContext";
-import { POINTS } from "./helpers";
+import { DeltaOnly, POINTS } from "./deltaOptions";
 
 const text = (ui: ReactElement) => render(ui).container.textContent;
 /** The classes of the change shown in `c` (its tone): the bracketed figure, or a bare one. */

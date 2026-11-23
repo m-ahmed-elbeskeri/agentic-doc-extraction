@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -72,7 +73,7 @@ async def extract(
     )
     return await run_queued(
         ctx.jobs,
-        lambda control: run_extraction(ctx, pdf, name, settings, profile, control.stop),
+        lambda control: run_extraction(ctx, pdf(), name, settings, profile, control.stop),
         {"filename": name, "profile": profile, "kind": "extract"},
         disconnected=request.is_disconnected,  # a client that leaves stops the job
     )
@@ -93,7 +94,7 @@ def submit_job(
     pdf, name, settings = take_input(ctx, file, sample, profile, strategy, model, overrides)
     job = submit(
         ctx.jobs,
-        lambda control: run_extraction(ctx, pdf, name, settings, profile, control.stop),
+        lambda control: run_extraction(ctx, pdf(), name, settings, profile, control.stop),
         {"filename": name, "profile": profile, "kind": "extract"},
     )
     return accepted(request, ctx, job)
@@ -162,18 +163,28 @@ def take_input(
     strategy: str | None,
     model: str | None,
     overrides: str | None,
-) -> tuple[Path, str, Settings]:
-    """Check and save the request's PDF and settings, before any work is queued."""
+) -> tuple[Callable[[], Path], str, Settings]:
+    """Check the request's PDF and settings before any work is queued: the PDF (its pages and
+    their image budget), the settings, the model's credentials. The first item gives the PDF
+    to run on: an upload is saved only when the job runs, so a request refused here, or by a
+    full queue, leaves no file behind."""
     if file is not None and file.filename:
         data = _read_upload(file, ctx.limits)
         if not data.startswith(b"%PDF"):
             raise HTTPException(400, "the upload is not a PDF")
         sizes = _check_pages(data, ctx.limits)
         name = Path(file.filename).name
-        pdf = ctx.uploads.save(data, name)
+
+        def pdf() -> Path:
+            return ctx.uploads.save(data, name)
+
     elif sample:
-        pdf, name = ctx.data_file(sample), sample
-        sizes = _check_pages(pdf, ctx.limits)
+        sample_pdf, name = ctx.data_file(sample), sample
+        sizes = _check_pages(sample_pdf, ctx.limits)
+
+        def pdf() -> Path:
+            return sample_pdf
+
     else:
         raise HTTPException(400, "send a PDF `file` or a `sample` name")
     try:

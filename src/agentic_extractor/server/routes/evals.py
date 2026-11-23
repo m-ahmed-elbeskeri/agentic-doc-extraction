@@ -5,19 +5,21 @@ POST /api/eval                         queue an eval of the suite (or another da
                                        GET /api/jobs/{id} like an extraction (with progress)
 GET  /api/eval/runs[/{name}]           past eval runs
 GET  /api/eval/runs/{name}/cases/{id}  a run's extraction report for one case (boxes, checks)
+                                       (?repeat=k: of its repeat k; else the one it shows)
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
-from agentic_extractor.config import OcrConfig, Settings
+from agentic_extractor.config import MAX_EVAL_REPEATS, OcrConfig, Settings
 from agentic_extractor.evaluation import Suite, run_suite, write_reports
 from agentic_extractor.evaluation.history import find_run, list_runs, prune_runs
 from agentic_extractor.pipeline import require_credentials
@@ -71,25 +73,31 @@ def _run_eval(
     keep: int,
 ) -> dict[str, Any]:
     """The eval, written to ``run_dir`` (its folder name is the run's name); then the oldest
-    runs past the newest ``keep`` are deleted (``AGX_REPORTS_KEEP``)."""
-    result = run_suite(
-        suite,
-        settings,
-        case_ids=body.cases or None,
-        # Per-case extraction reports (boxes, checks, unread areas) for the Runs page.
-        outputs_dir=run_dir / "outputs",
-        stop=control.stop,
-        progress=control.progress,
-    )
-    result.config.update(
-        {
-            "file": body.profile,
-            "overrides": {k: v for k, v in body.overrides.items() if v not in (None, "")},
-            "label": body.label,
-            "dataset_file": dataset_file.name,
-        }
-    )
-    write_reports(result, run_dir)
+    runs past the newest ``keep`` are deleted (``AGX_REPORTS_KEEP``). A run that is cancelled
+    or fails leaves no folder behind: its case reports are removed with it."""
+    try:
+        result = run_suite(
+            suite,
+            settings,
+            case_ids=body.cases or None,
+            # Per-case extraction reports (boxes, checks, unread areas) for the Runs page.
+            outputs_dir=run_dir / "outputs",
+            stop=control.stop,
+            progress=control.progress,
+            repeats=body.repeats,
+        )
+        result.config.update(
+            {
+                "file": body.profile,
+                "overrides": {k: v for k, v in body.overrides.items() if v not in (None, "")},
+                "label": body.label,
+                "dataset_file": dataset_file.name,
+            }
+        )
+        write_reports(result, run_dir)
+    except BaseException:
+        shutil.rmtree(run_dir, ignore_errors=True)
+        raise
     prune_runs(run_dir.parent, keep)
     return {"name": run_dir.name, **result.to_dict()}
 
@@ -109,13 +117,29 @@ def eval_run(name: str, ctx: Ctx) -> dict[str, Any]:
 
 
 @router.get("/runs/{name}/cases/{case_id}", response_model=CaseReport)
-def eval_run_case(name: str, case_id: str, ctx: Ctx) -> dict[str, Any]:
-    """The extraction report a run kept for one case, with the page sizes to draw it on."""
+def eval_run_case(
+    name: str,
+    case_id: str,
+    ctx: Ctx,
+    repeat: Annotated[int | None, Query(ge=1, le=MAX_EVAL_REPEATS)] = None,
+) -> dict[str, Any]:
+    """The extraction report a run kept for one case, with the page sizes to draw it on: of
+    repeat ``repeat`` (1-based, as ``shown_repeat`` and ``per_repeat`` number them), else of
+    the repeat the case shows (its worst). 404 for a repeat the case did not run."""
     reports = ctx.reports_dir().resolve()
     run_dir = (reports / name).resolve()
     path = (run_dir / "outputs" / f"{case_id}.report.json").resolve()
     if reports not in run_dir.parents or path.parent != run_dir / "outputs":
         raise HTTPException(404, f"unknown case {case_id!r}")
+    results_file = run_dir / "eval_results.json"
+    results = json.loads(results_file.read_text(encoding="utf-8")) if results_file.exists() else {}
+    if repeat is not None:
+        case = next((c for c in results.get("cases") or [] if c.get("id") == case_id), None)
+        ran = int((case or {}).get("repeats") or 1)
+        if case is None or repeat > ran:
+            raise HTTPException(404, f"case {case_id!r} has no repeat {repeat} in this run")
+        if ran > 1:  # one repeat keeps its report under the case's own name
+            path = run_dir / "outputs" / f"{case_id}.r{repeat}.report.json"
     if not path.exists():
         # A code as well as words: the web app tells this 404 from an unknown case by the code.
         raise HTTPException(
@@ -125,8 +149,6 @@ def eval_run_case(name: str, case_id: str, ctx: Ctx) -> dict[str, Any]:
     report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     # The case's PDF through the run's own dataset (where the case says it is), else by name.
     # A run still going has case reports but no results file yet.
-    results_file = run_dir / "eval_results.json"
-    results = json.loads(results_file.read_text(encoding="utf-8")) if results_file.exists() else {}
     dataset_file = (results.get("config") or {}).get("dataset_file")
     pdf = (ctx.index.case_pdf(dataset_file, case_id) if dataset_file else None) or ctx.data_file(
         report["source"]

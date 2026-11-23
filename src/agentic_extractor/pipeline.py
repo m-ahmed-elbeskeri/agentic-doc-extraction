@@ -140,15 +140,19 @@ class ExtractionPipeline:
         self._vlm_client = self._traced(self._vlm_client)
         return self._vlm_client
 
-    def _escalation(self) -> VlmClient | None:
-        """The stronger model low-confidence review answers go to (vlm.escalate_model)."""
+    def _escalation(self) -> tuple[VlmClient, Prices] | None:
+        """The stronger model low-confidence review answers go to (vlm.escalate_model), and
+        its prices; None without one."""
         stronger = self.settings.vlm.escalation()
         if stronger is None:
             return None
         if self._escalation_client is None:
             self._escalation_client = self._lazy(stronger)
         self._escalation_client = self._traced(self._escalation_client)
-        return self._escalation_client
+        prices = prices_for(
+            stronger.model, stronger.price_input_per_mtok, stronger.price_output_per_mtok
+        )
+        return self._escalation_client, prices
 
     def _prices(self) -> Prices:
         """The prices of the main model (vlm.model): the profile's, else the price table's."""
@@ -238,11 +242,9 @@ class ExtractionPipeline:
         review: list[ReviewAgent] = [
             VlmReviewAgent(self._vlm(), escalate_below=escalate_below, prices=self._prices())
         ]
-        if stronger is not None and (config := self.settings.vlm.escalation()) is not None:
-            prices = prices_for(
-                config.model, config.price_input_per_mtok, config.price_output_per_mtok
-            )
-            review.append(VlmEscalationAgent(stronger, prices=prices))
+        if stronger is not None:
+            client, prices = stronger
+            review.append(VlmEscalationAgent(client, prices=prices))
         return Plan(steps=steps, review=review, recheck=[normalize, reconcile, validate])
 
     def _run(self, state: DocumentState, strategy: RunStrategy) -> None:

@@ -1,0 +1,69 @@
+{
+  "trust_registration_details": {
+    "HMRC_unique_reference_number": "URN-QRST-482915",
+    "proof_of_registration_attached": false
+  },
+  "donor_details": {
+    "title": "Mr",
+    "surname": "Patel",
+    "forenames": "John",
+    "date_of_birth": "1962-07-14",
+    "permanent_residential_address": "42 Elm Grove",
+    "postcode": "B15 2TT",
+    "country_of_residence": "United Kingdom",
+    "country_of_nationality": "United Kingdom",
+    "deceased": false
+  },
+  "trustee_details": [
+    {
+      "title": "Miss",
+      "surname": "Patel",
+      "forenames": "Priya",
+      "date_of_birth": "1988-11-03",
+      "national_insurance_number": "AB123456C",
+      "permanent_residential_address": "Q Station Road",
+      "postcode": "B16 8QG",
+      "country": "United Kingdom",
+      "telephone_number": "07700900123",
+      "existing_aj_bell_account": true,
+      "existing_account_number": "AJB123456",
+      "born_in_uk": true,
+      "solely_uk_citizen": true
+    }
+  ],
+  "beneficiary_details": {
+    "title": "Ms",
+    "surname": "Patel",
+    "forenames": "Arjun",
+    "date_of_birth": "2016-05-22",
+    "national_insurance_number": null,
+    "permanent_residential_address": "Q Station Road",
+    "postcode": "B16 8QG",
+    "country": "United Kingdom",
+    "telephone_number": "07700900456",
+    "born_in_uk": true
+  },
+  "nominated_bank_account": {
+    "account_holder_name": "Priya Patel",
+    "account_number": "02088765",
+    "sort_code": "01-02-03"
+  },
+  "security_information": {
+    "username": "PriyaPatelBg",
+    "security_questions": {
+      "mother_maiden_name": "Meera Shah",
+      "first_school_name": "Oakfield Primary School"
+    }
+  },
+  "data_privacy_statement": {
+    "identity_verification_consent": true,
+    "fraud_prevention_checks_consent": true,
+    "communication_preference_consent": false,
+    "trustee_signatures": [
+      {
+        "name": "Priya Patel",
+        "date": "2025-03-21"
+      }
+    ]
+  }
+}

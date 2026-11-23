@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setApiToken } from "./api/auth";
-import { invalidate } from "./api/cache";
-import { api, ApiError } from "./api/client";
-import { queries } from "./api/queries";
-import type { FieldResult } from "./api/types";
+import { setApiToken } from "@/api/auth";
+import { invalidate } from "@/api/cache";
+import { api, ApiError } from "@/api/client";
+import { queries } from "@/api/queries";
+import type { FieldResult } from "@/api/types";
+import { makeDataset, makeEvalCase, makeEvalResult, makeExtract, makeMeta } from "@/test/fixtures";
+
 import { App } from "./App";
-import { makeDataset, makeEvalCase, makeEvalResult, makeExtract, makeMeta } from "./test/fixtures";
 
 const meta = makeMeta({
   version: "1.0",

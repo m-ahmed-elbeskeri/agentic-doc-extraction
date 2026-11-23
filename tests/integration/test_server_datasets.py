@@ -374,3 +374,17 @@ def test_a_save_that_fails_halfway_leaves_no_golden_file_and_no_copied_pdf(
     assert not (project / "evals" / "golden" / "rolled-back.golden.json").exists()
     assert not (project / "data" / "rollback.pdf").exists()
     assert "rolled-back" not in (project / "evals" / "suite.yaml").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("golden", "notes"),
+    [
+        ("DataExtraction.golden.json", "DataExtraction.annotations.yaml"),
+        ("plain.json", "plain.annotations.yaml"),  # not the golden file read as YAML
+        ("a.b.golden.json", "a.b.annotations.yaml"),
+    ],
+)
+def test_a_cases_labelling_notes_are_found_beside_its_golden_file(golden: str, notes: str) -> None:
+    from agentic_extractor.server.routes.datasets import annotations_file
+
+    assert annotations_file(Path("evals/golden") / golden) == Path("evals/golden") / notes

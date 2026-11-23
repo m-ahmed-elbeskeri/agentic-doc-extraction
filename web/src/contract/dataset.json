@@ -44,7 +44,7 @@
           "require_schema_valid": true,
           "max_silent_errors": 3,
           "max_silent_critical": 0,
-          "min_not_flagged": 0.55
+          "min_not_flagged": 0.35
         },
         "hybrid": {
           "min_f1": 0.95,
@@ -68,7 +68,7 @@
           "require_schema_valid": true,
           "max_silent_errors": 0,
           "max_silent_critical": null,
-          "min_not_flagged": 0.4
+          "min_not_flagged": 0.25
         },
         "cascade": {
           "min_f1": 1.0,

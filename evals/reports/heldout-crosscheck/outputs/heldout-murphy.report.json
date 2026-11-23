@@ -7,13 +7,13 @@
     "fields_extracted": 46,
     "issues": {
       "error": 4,
-      "warning": 36,
+      "warning": 43,
       "info": 0
     },
     "needs_human_review": true,
-    "blocking_issues": 40,
+    "blocking_issues": 47,
     "advisory_issues": 0,
-    "elapsed_s": 0.51
+    "elapsed_s": 0.5
   },
   "issues": [
     {
@@ -236,50 +236,99 @@
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.618 below 0.75",
+      "message": "confidence 0.618 below 0.9",
       "path": "donor_details.surname",
       "agent": "validation"
     },
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.624 below 0.75",
+      "message": "confidence 0.898 below 0.9",
+      "path": "donor_details.national_insurance_number",
+      "agent": "validation"
+    },
+    {
+      "severity": "warning",
+      "code": "LOW_CONFIDENCE",
+      "message": "confidence 0.624 below 0.9",
       "path": "donor_details.country_of_residence",
       "agent": "validation"
     },
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.597 below 0.75",
+      "message": "confidence 0.597 below 0.9",
       "path": "donor_details.country_of_nationality",
       "agent": "validation"
     },
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.590 below 0.75",
+      "message": "confidence 0.850 below 0.9",
+      "path": "trustee_details[0].surname",
+      "agent": "validation"
+    },
+    {
+      "severity": "warning",
+      "code": "LOW_CONFIDENCE",
+      "message": "confidence 0.870 below 0.9",
+      "path": "trustee_details[0].national_insurance_number",
+      "agent": "validation"
+    },
+    {
+      "severity": "warning",
+      "code": "LOW_CONFIDENCE",
+      "message": "confidence 0.590 below 0.9",
       "path": "trustee_details[0].country",
       "agent": "validation"
     },
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.486 below 0.75",
+      "message": "confidence 0.773 below 0.9",
+      "path": "trustee_details[0].telephone_number",
+      "agent": "validation"
+    },
+    {
+      "severity": "warning",
+      "code": "LOW_CONFIDENCE",
+      "message": "confidence 0.486 below 0.9",
       "path": "trustee_details[0].email_address",
       "agent": "validation"
     },
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.728 below 0.75",
+      "message": "confidence 0.728 below 0.9",
       "path": "beneficiary_details.country",
       "agent": "validation"
     },
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.494 below 0.75",
+      "message": "confidence 0.494 below 0.9",
       "path": "beneficiary_details.email_address",
+      "agent": "validation"
+    },
+    {
+      "severity": "warning",
+      "code": "LOW_CONFIDENCE",
+      "message": "confidence 0.794 below 0.9",
+      "path": "nominated_bank_account.sort_code",
+      "agent": "validation"
+    },
+    {
+      "severity": "warning",
+      "code": "LOW_CONFIDENCE",
+      "message": "confidence 0.850 below 0.9 (inferred: declaration wording present and a signature block was completed)",
+      "path": "data_privacy_statement.identity_verification_consent",
+      "agent": "validation"
+    },
+    {
+      "severity": "warning",
+      "code": "LOW_CONFIDENCE",
+      "message": "confidence 0.850 below 0.9 (inferred: declaration wording present and a signature block was completed)",
+      "path": "data_privacy_statement.fraud_prevention_checks_consent",
       "agent": "validation"
     },
     {
@@ -1621,11 +1670,11 @@
       "sender": "validation",
       "recipient": "synthesizer",
       "kind": "validated",
-      "summary": "4 errors, 34 warnings, 0 info; 30 field(s) queued for review",
+      "summary": "4 errors, 41 warnings, 0 info; 30 field(s) queued for review",
       "payload": {
         "counts": {
           "error": 4,
-          "warning": 34,
+          "warning": 41,
           "info": 0
         },
         "review_queue": [
@@ -1685,24 +1734,24 @@
     }
   ],
   "timings_s": {
-    "ocr": 0.412,
-    "layout": 0.012,
-    "rules_extractor": 0.04,
+    "ocr": 0.363,
+    "layout": 0.009,
+    "rules_extractor": 0.031,
     "normalizer": 0.001,
     "reconciler": 0.0,
-    "ocr_cross_check": 0.043,
+    "ocr_cross_check": 0.089,
     "validation": 0.002,
     "synthesizer": 0.002
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 0.51,
+      "total_s": 0.5,
       "per_page_s": 0.06,
-      "pages_per_minute": 934.4,
+      "pages_per_minute": 966.0,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 0.41
+        "s": 0.36
       }
     },
     "pages": {
@@ -1723,8 +1772,8 @@
     "review": {
       "needs_person": true,
       "fields_extracted": 46,
-      "fields_flagged": 29,
-      "straight_through_rate": 0.37,
+      "fields_flagged": 31,
+      "straight_through_rate": 0.326,
       "mean_confidence": 0.89,
       "repaired_fields": 3,
       "flagged_paths": [
@@ -1735,6 +1784,8 @@
         "beneficiary_details.permanent_residential_address",
         "beneficiary_details.postcode",
         "beneficiary_details.telephone_number",
+        "data_privacy_statement.fraud_prevention_checks_consent",
+        "data_privacy_statement.identity_verification_consent",
         "data_privacy_statement.trustee_signatures[0].date",
         "data_privacy_statement.trustee_signatures[0].name",
         "data_privacy_statement.trustee_signatures[0].signature",
@@ -1776,7 +1827,7 @@
       "strategy": "rules",
       "template": "aj_bell_bare_trust",
       "max_review_rounds": 1,
-      "review_confidence_threshold": 0.75,
+      "review_confidence_threshold": 0.9,
       "review_override_confidence": 0.0
     },
     "ocr": {
@@ -1830,7 +1881,7 @@
       "options": {},
       "handoff_dir": ".agx_handoff",
       "handoff_answers": [],
-      "cache_dir": ".cache/vlm",
+      "cache_dir": null,
       "price_input_per_mtok": null,
       "price_output_per_mtok": null,
       "escalate_model": null,

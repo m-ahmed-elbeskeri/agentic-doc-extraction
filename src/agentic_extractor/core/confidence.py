@@ -1,7 +1,7 @@
 """Every fixed confidence the agents give or apply, in one place, with what each means.
 
 A reading's confidence decides whether its field goes to review (below
-``pipeline.review_confidence_threshold``, 0.75 by default, 0.9 in the review profiles) and
+``pipeline.review_confidence_threshold``, 0.9 by default) and
 whether a review answer settles it, so changing one can change which fields a model is asked
 about.
 """

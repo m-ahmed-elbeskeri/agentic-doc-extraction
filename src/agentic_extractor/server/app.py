@@ -34,7 +34,7 @@ from agentic_extractor.environment import load_dotenv, project_root
 from agentic_extractor.server import auth
 from agentic_extractor.server.context import AppContext, RunStore
 from agentic_extractor.server.env import EnvStore
-from agentic_extractor.server.guards import CrossSiteGuard, allowed_hosts
+from agentic_extractor.server.guards import CrossSiteGuard, SecurityHeaders, allowed_hosts
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import BodyLimit, Limits
 from agentic_extractor.server.pages import PageCache
@@ -80,12 +80,14 @@ def create_app(
         openapi_url=None,
     )
     app.state.context = context
-    # Middleware runs last-added first: the host check, then the body size, then cross-site.
+    # Middleware runs last-added first: the security headers (on every answer, refusals too),
+    # the host check, then the body size, then cross-site.
     app.add_middleware(CrossSiteGuard)
     app.add_middleware(BodyLimit, max_bytes=limits.max_upload_bytes)
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=allowed_hosts(env.snapshot()), www_redirect=False
     )
+    app.add_middleware(SecurityHeaders)
     for router in ROUTERS:
         app.include_router(router, dependencies=auth.REQUIRE_TOKEN)
     app.include_router(auth.router)  # /api/session checks the bearer token itself

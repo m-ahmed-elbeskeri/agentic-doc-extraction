@@ -230,3 +230,20 @@ Two guards hold with or without a token (`server/guards.py`):
   (the `Host` it was sent to). Scripts and curl send neither header and are not affected. A
   reverse proxy must pass the original `Host` on (`proxy_set_header Host $host` in nginx), or
   the app's own writes look cross-site.
+- **Never framed, never sniffed.** Every response, the refusals above and the web app's own
+  files included, carries `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors
+  'none'` and `X-Content-Type-Options: nosniff` (`SecurityHeaders`), so no other page can show
+  the app in a frame to trick a click on the Settings page or a delete button.
+- **The API docs load Swagger UI from a CDN.** `/api/docs` is FastAPI's page, which fetches
+  Swagger UI's script and stylesheet from jsDelivr; the OpenAPI schema itself
+  (`/api/openapi.json`) is served by the app, behind the token. Bundling Swagger UI (about
+  1.5 MB) would add a vendored dependency for a developer page, so it is not done: on a machine
+  with no internet access, read `/api/openapi.json` directly, or point any OpenAPI viewer at it.
+
+### Settings saved under Docker Compose
+
+`docker compose up` mounts `./evals` and `./data`, not the project's `.env`. A value the
+Settings page saves "in .env" is written to `/app/.env` inside the container, which is lost
+when the container is recreated (`docker compose up --build`, `docker compose down`). Keep
+lasting values in the shell environment or a `.env` beside `docker-compose.yml` that Compose
+reads (its `${VAR}` entries above), not on the Settings page.

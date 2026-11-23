@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -197,3 +198,30 @@ def test_the_health_check_is_open_and_says_nothing_else(client: TestClient) -> N
     """The container's HEALTHCHECK has no token: /api/health answers it, and only that."""
     resp = client.get("/api/health")
     assert resp.status_code == 200 and resp.json() == {"status": "ok"}
+
+
+OPEN = {"/api/session", "/api/health"}
+
+
+def test_every_api_route_but_the_open_two_needs_the_token(client: TestClient) -> None:
+    """Enumerated from the app itself (its OpenAPI schema, plus the docs routes that are not
+    in it), so a route added later is covered without a list to keep: each method of each /api
+    route answers 401 without the token."""
+    paths: dict[str, Any] = client.app.openapi()["paths"]  # type: ignore[attr-defined]
+    routes = [(m.upper(), p) for p, ops in paths.items() for m in ops]
+    routes += [("GET", "/api/docs"), ("GET", "/api/openapi.json")]
+    checked = 0
+    for method, route in routes:
+        if not route.startswith("/api") or route in OPEN:
+            continue
+        path = route.replace("{", "").replace("}", "")  # a placeholder as a value
+        resp = client.request(method, path)
+        assert resp.status_code == 401, (method, route, resp.status_code)
+        checked += 1
+    assert checked >= 20  # every router mounted
+
+
+@pytest.mark.parametrize("path", sorted(OPEN))
+def test_only_the_session_and_health_routes_are_open(client: TestClient, path: str) -> None:
+    method = "GET" if path == "/api/health" else "DELETE"
+    assert client.request(method, path).status_code != 401

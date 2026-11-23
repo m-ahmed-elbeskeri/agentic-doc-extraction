@@ -43,7 +43,9 @@ def env_list(request: Request, ctx: Ctx) -> dict[str, Any]:
     return {
         "editable": editable,
         "dotenv": ctx.dotenv.name,
-        "root": str(ctx.root),  # what the page's relative folders are relative to
+        # What the page's relative folders are relative to: the project folder, by its name
+        # (where it is on the server is not the client's business).
+        "root": ctx.root.name,
         "vars": describe(ctx.dotenv, ctx.env, ctx.root, editable=editable),
     }
 

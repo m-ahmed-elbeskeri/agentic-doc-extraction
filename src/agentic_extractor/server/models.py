@@ -269,6 +269,9 @@ class EvalRunSummary(TypedDict):
     usd: Number | None
     usd_estimated: bool
     created: str
+    critical_accuracy: Number | None  # the worst case's
+    repeats: int  # the most times a case ran (1: once each)
+    all_critical_right: dict[str, int] | None  # {"right", "of"}: the worst case's repeats
     cases: list[dict[str, Any]]
 
 

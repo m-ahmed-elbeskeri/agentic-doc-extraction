@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { MockInstance } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,8 +28,9 @@ beforeEach(() => {
 
 const meta = makeMeta({
   profiles: [
-    makeProfile({ file: "offline.yaml", name: "Offline", values: {} }),
-    makeProfile({ file: "offline-300dpi.yaml", name: "Offline 300 dpi", values: {} }),
+    makeProfile({ file: "offline.yaml", name: "Offline", strategy: "rules", values: {} }),
+    makeProfile({ file: "offline-300dpi.yaml", name: "Offline 300 dpi", strategy: "rules", values: {} }),
+    makeProfile({ file: "vision.yaml", name: "Vision", strategy: "vlm", ready: true, values: {} }),
   ],
   tunables: [],
 });
@@ -84,6 +86,13 @@ function holdJob(evaluate: MockInstance<typeof api.evaluateJob>) {
 /** The summary under the setup, once the dataset is in: its name and case count. */
 const summary = (text: RegExp) => screen.findByText(text);
 const runButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Run evaluation" });
+const repeatsBox = () => screen.getByRole<HTMLInputElement>("spinbutton", { name: "Runs per document" });
+/** Types `text` into the runs-per-document box in place of what it holds. */
+async function setRepeats(text: string) {
+  const user = userEvent.setup();
+  await user.clear(repeatsBox());
+  if (text) await user.type(repeatsBox(), text);
+}
 
 describe("Evaluate", () => {
   it("keeps the pipeline, its settings and the label when the page is left and shown again", async () => {
@@ -94,12 +103,82 @@ describe("Evaluate", () => {
       target: { value: "offline-300dpi.yaml" },
     });
     fireEvent.change(screen.getByRole("textbox", { name: "Run label" }), { target: { value: "try 300 dpi" } });
+    await setRepeats("4");
     view.unmount(); // another page
     renderEvaluate([], store);
     expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Pipeline profile" }).value).toBe(
       "offline-300dpi.yaml",
     );
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe("try 300 dpi");
+    expect(repeatsBox().value).toBe("4");
+  });
+
+  it("keeps only a valid runs per document: a bad one left behind comes back as the default", async () => {
+    const store = createEvaluateStore();
+    const { view } = renderEvaluate([], store);
+    await summary(/suite: 2 cases/);
+    await setRepeats("30");
+    view.unmount();
+    renderEvaluate([], store);
+    expect(repeatsBox().value).toBe("1");
+  });
+
+  it("runs each document once by default, leaving the count out of the request", async () => {
+    const { evaluate } = renderEvaluate();
+    await summary(/suite: 2 cases/);
+    const box = repeatsBox();
+    expect(box.value).toBe("1");
+    expect([box.min, box.max, box.step]).toEqual(["1", "20", "1"]);
+    expect(box.getAttribute("aria-invalid")).toBeNull();
+    fireEvent.click(runButton());
+    await waitFor(() => expect(evaluate).toHaveBeenCalled());
+    expect(evaluate.mock.calls[0]?.[0]?.repeats).toBeUndefined(); // so it is not on the wire
+  });
+
+  it("sends the runs per document asked for, and says so while it runs", async () => {
+    const { evaluate } = renderEvaluate();
+    holdJob(evaluate);
+    await summary(/suite: 2 cases/);
+    await setRepeats("3");
+    fireEvent.click(runButton());
+    expect(evaluate.mock.calls[0]?.[0]).toMatchObject({ dataset_file: "suite.yaml", repeats: 3 });
+    expect(await screen.findByText("Running Offline on suite, each document 3 times")).toBeTruthy();
+  });
+
+  it.each(["0", "21", ""])("turns the run button off, saying why, while the count is %j", async (text) => {
+    const { evaluate } = renderEvaluate([past("here", "suite.yaml", 12)]);
+    await screen.findByText(/last run of this pipeline took 12/);
+    await setRepeats(text);
+    expect(runButton().getAttribute("aria-disabled")).toBe("true");
+    const why = screen.getByText("Runs per document must be a whole number from 1 to 20.");
+    expect(repeatsBox().getAttribute("aria-invalid")).toBe("true");
+    expect(repeatsBox().getAttribute("aria-describedby")).toContain(why.id); // read out with the box
+    expect(screen.queryByText(/last run of this pipeline/)).toBeNull(); // no estimate for a count it cannot run
+    fireEvent.click(runButton());
+    expect(evaluate).not.toHaveBeenCalled();
+    await setRepeats("20");
+    expect(runButton().getAttribute("aria-disabled")).not.toBe("true");
+    expect(screen.queryByText(/must be a whole number/)).toBeNull();
+  });
+
+  it("multiplies the estimate by the runs per document, and says so", async () => {
+    renderEvaluate([past("here", "suite.yaml", 12)]);
+    await screen.findByText(/last run of this pipeline took 12/);
+    await setRepeats("3");
+    expect(screen.getByText(/about 36(.0)? ?s and .* for 3 runs of each of 2 cases, by the last run/)).toBeTruthy();
+  });
+
+  it("explains the runs per document, saying 1 is enough for an offline pipeline", async () => {
+    renderEvaluate();
+    await summary(/suite: 2 cases · Offline/);
+    const hint = () => document.getElementById(repeatsBox().getAttribute("aria-describedby")!.split(" ")[0]!);
+    expect(hint()?.textContent).toContain("Each document is run this many times. A model can answer differently");
+    expect(hint()?.textContent).toContain("This pipeline is offline (rules, no model)");
+    fireEvent.change(screen.getByRole("combobox", { name: "Pipeline profile" }), { target: { value: "vision.yaml" } });
+    expect(hint()?.textContent).not.toContain("This pipeline is offline");
+    expect(hint()?.textContent).toContain(
+      "An offline pipeline gives the same answer every time, so 1 is enough for it.",
+    );
   });
 
   it("runs every case of the chosen dataset, naming none", async () => {
@@ -187,6 +266,7 @@ describe("Evaluate", () => {
     const cancel = vi.spyOn(api, "cancelJob").mockResolvedValue(makeJob({ status: "running", stopping: true }));
     await summary(/suite: 2 cases/);
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    const regions = screen.getAllByRole("status"); // the note's region is there before the note
     fireEvent.click(runButton());
     act(() => held.update(makeJob({ id: "e1", kind: "eval", status: "running" })));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -195,7 +275,7 @@ describe("Evaluate", () => {
     expect(screen.getByRole("button", { name: /Stopping/ }).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("button", { name: "Cancel" }).getAttribute("aria-disabled")).toBe("true");
     await act(async () => held.end(new ApiError(200, "cancelled while it ran", JOB_CANCELLED)));
-    expect(screen.getByText(/Cancelled: the evaluation stopped, and no run was saved/)).toBeTruthy();
+    expect(regions).toContain(screen.getByText(/Cancelled: the evaluation stopped, and no run was saved/));
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(window.location.hash).toBe("#/evaluate"); // no run to open
     expect(screen.queryByRole("alert")).toBeNull(); // a cancel is not a failure

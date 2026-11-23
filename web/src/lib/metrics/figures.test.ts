@@ -95,6 +95,24 @@ describe("totals", () => {
     expect(t.estimated).toBe(true);
   });
 
+  it("takes a repeated case's mean and lowest critical figure, and adds up the runs with every critical field right", () => {
+    const spread = (mean: number, min: number) => ({ mean, min, max: 1 });
+    const repeated = {
+      ...kase(1, 0.01, 0),
+      repeats: 3,
+      summary: { critical_accuracy: spread(0.9, 0.8), all_critical_right: 2 } as EvalCase["summary"],
+    };
+    const once = { ...kase(1, 0.01, 0), metrics: { ...kase(1, 0.01, 0).metrics, critical_accuracy: 1 } };
+    const t = totals([repeated, once]);
+    expect(t.criticalMean).toBeCloseTo(0.95); // 90% and 100%
+    expect(t.criticalLow).toBe(0.8);
+    expect(t.repeats).toBe(3);
+    expect(t.allCriticalRight).toEqual({ right: 3, of: 4 }); // 2 of 3, and 1 of 1
+    // A run before repeats: once each, all right when the figure is 100%.
+    expect(totals([once]).allCriticalRight).toEqual({ right: 1, of: 1 });
+    expect(totals([once]).repeats).toBe(1);
+  });
+
   it("leaves cost unpriced if any case is", () => {
     expect(totals([kase(1, 0.01, 0), kase(1, null, 0)]).usd).toBeNull();
   });

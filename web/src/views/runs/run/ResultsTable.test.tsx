@@ -76,9 +76,43 @@ describe("ResultsTable", () => {
     const limits = { min_f1: 0.95, min_critical_accuracy: 1, require_schema_valid: false, max_silent_errors: null };
     render(<ResultsTable run={runOf({ ...kase("a", 0.9), thresholds: limits })} compare={null} />);
     expect(row("A")["F1"]?.className).toContain("tone-bad");
-    expect(row("A")["Critical"]?.className).not.toContain("tone-bad");
+    expect(row("A")["Critical fields correct"]?.className).not.toContain("tone-bad");
     expect(screen.queryByText("All cases")).toBeNull();
     expect(screen.getByText("F1 ≥ 95%, critical ≥ 100%")).toBeTruthy();
+  });
+
+  it("gives a repeated case's critical mean and runs all right, in red when any run is below the minimum", () => {
+    const limits = { min_f1: 0.5, min_critical_accuracy: 0.95, require_schema_valid: false, max_silent_errors: null };
+    const spread = { mean: 0.9667, min: 0.9, max: 1 };
+    const repeated = {
+      ...kase("a", 1),
+      thresholds: limits,
+      repeats: 3,
+      summary: { critical_accuracy: spread, all_critical_right: 2 } as EvalCase["summary"],
+    };
+    render(<ResultsTable run={runOf(repeated)} compare={null} />);
+    const cell = row("A")["Critical fields correct"];
+    expect(cell?.textContent).toBe("96.7%mean, 2/3 all right");
+    expect(cell?.className).toContain("tone-bad"); // the mean clears 95%, one run (90%) does not
+  });
+
+  it("shows the change in critical fields correct against B, better in green and worse in red", () => {
+    const withCritical = (id: string, critical: number) => {
+      const c = kase(id, 1);
+      return { ...c, metrics: { ...c.metrics, critical_accuracy: critical } };
+    };
+    render(
+      <ResultsTable
+        run={runOf(withCritical("one", 1), withCritical("two", 0.8))}
+        compare={runOf(withCritical("one", 0.9), withCritical("two", 0.9))}
+      />,
+    );
+    const better = row("One")["Critical fields correct"]?.querySelector("[title^='This run minus B']");
+    expect(better?.textContent).toBe("+10.0 pts");
+    expect(better?.className).toContain("up");
+    const worse = row("Two")["Critical fields correct"]?.querySelector("[title^='This run minus B']");
+    expect(worse?.textContent).toBe("−10.0 pts");
+    expect(worse?.className).toContain("down");
   });
 
   it("shows no limits for an older run that did not record them, only its verdict", () => {

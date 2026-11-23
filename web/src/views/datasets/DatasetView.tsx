@@ -38,6 +38,8 @@ export function DatasetView({ file }: { file: string }) {
   const [triedOn, setTriedOn] = useState<Dataset | null>(null);
   const removing = useAction(async () => {
     await api.deleteDataset(file);
+    // Already confirmed: a label being edited has nothing left to save to, so its guard is not asked.
+    leaveGuards.allowNext();
     go(href.datasets());
     // Forgotten, not reloaded: the page shows it until the URL change renders, and the server no longer has it.
     forgetDataset(file);

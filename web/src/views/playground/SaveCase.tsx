@@ -1,41 +1,22 @@
 /** Saves the result as a dataset case whose golden label is the extraction, to correct later. */
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 import { invalidateDatasets, queries } from "@/api/queries";
-import { schemaErrorsOf } from "@/api/schemaErrors";
 import type { ExtractResponse, NewCaseResult } from "@/api/types";
 import { listOf, useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { SafeButton } from "@/components/SafeButton";
+import { SchemaErrors } from "@/components/SchemaErrors";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
-import { messageOf } from "@/lib/errors";
 import { inFolder } from "@/lib/lookups";
 import { href } from "@/lib/routes";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 
 import { APP_CASES, suggestCaseId } from "./helpers";
 import styles from "./SaveCase.module.css";
-
-/** The server's refusal (400 bad id, 404 expired run, 409 id taken) or its 422 schema errors. */
-function objection(failure: unknown): ReactNode {
-  const errors = schemaErrorsOf(failure);
-  if (!errors) return messageOf(failure);
-  return (
-    <>
-      The form&apos;s schema rejects this document, so it cannot be a label:
-      <ul>
-        {errors.map((e, i) => (
-          <li key={i}>
-            <span className="mono">{e.path}</span>: {e.message}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
 
 export function SaveCase({ result }: { result: ExtractResponse }) {
   const folders = useFolders();
@@ -92,14 +73,17 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
       <button ref={toggle} type="button" aria-expanded={open} aria-controls={formId} onClick={() => show(!open)}>
         Save as a labelled case
       </button>
-      {saved && !open && (
-        <div role="status">
-          Saved <b className="mono">{saved.case_id}</b> to <span className="mono">{saved.dataset_file}</span>, with its
-          label in <span className="mono">{saved.golden}</span>. That label is this run&apos;s output as it stands:
-          check it against the pages, and correct it with Edit label in Datasets, before scoring against it.{" "}
-          <a href={href.dataset(saved.dataset_file, saved.case_id)}>Open the case in Datasets</a>
-        </div>
-      )}
+      {/* Always there, so the save is announced; out of the layout (sr-only) while empty. */}
+      <div role="status" className={saved && !open ? undefined : "sr-only"}>
+        {saved && !open && (
+          <>
+            Saved <b className="mono">{saved.case_id}</b> to <span className="mono">{saved.dataset_file}</span>, with
+            its label in <span className="mono">{saved.golden}</span>. That label is this run&apos;s output as it
+            stands: check it against the pages, and correct it with Edit label in Datasets, before scoring against it.{" "}
+            <a href={href.dataset(saved.dataset_file, saved.case_id)}>Open the case in Datasets</a>
+          </>
+        )}
+      </div>
       <form id={formId} hidden={!open} aria-label="Save as a labelled case" onSubmit={save}>
         <p className="small">
           Adds this PDF to a dataset as a new case. Its label is <b>this extraction&apos;s output as it stands</b>,
@@ -155,7 +139,15 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
             />
           </label>
         </div>
-        {saving.failure !== null && <Alert>{objection(saving.failure)}</Alert>}
+        {/* The server's refusal (400 bad id, 404 expired run, 409 id taken) or its 422 schema errors. */}
+        {saving.failure !== null && (
+          <Alert>
+            <SchemaErrors
+              failure={saving.failure}
+              lead="The form's schema rejects this document, so it cannot be a label:"
+            />
+          </Alert>
+        )}
         <div className={styles["save-case-foot"]}>
           <button type="button" onClick={() => show(false)}>
             Cancel

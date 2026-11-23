@@ -329,3 +329,22 @@ def test_an_unreadable_pdf_gets_a_fixed_message_not_the_librarys(client: TestCli
     for body in (b"%PDF-1.7 not really", encrypted):
         resp = client.post("/api/extract", files={"file": ("x.pdf", body)})
         assert resp.status_code == 400 and resp.json()["detail"] == UNREADABLE_PDF
+
+
+def test_a_refused_upload_leaves_no_file_behind(client: TestClient, project: Path) -> None:
+    """Every check comes first (the settings, a model's credentials, the image budget); the
+    upload is written only when its job runs."""
+    pdf = (project / "data" / "DataExtractionSmallForTest.pdf").read_bytes()
+    uploads = project / ".cache" / "uploads"
+    for data in (
+        {"profile": "no-such-profile.yaml"},
+        {"profile": "offline.yaml", "overrides": "[1]"},
+        {"profile": "offline.yaml", "overrides": '{"ocr.dpi": 9999}'},
+    ):
+        resp = client.post("/api/jobs", files={"file": ("mine.pdf", pdf)}, data=data)
+        assert resp.status_code == 400, (data, resp.text)
+        assert not uploads.exists() or not list(uploads.iterdir()), data
+    ok = client.post(
+        "/api/extract", files={"file": ("mine.pdf", pdf)}, data={"profile": "offline.yaml"}
+    )
+    assert ok.status_code == 200 and len(list(uploads.iterdir())) == 1

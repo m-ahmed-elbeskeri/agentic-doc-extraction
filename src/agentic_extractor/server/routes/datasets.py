@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -70,12 +71,17 @@ def dataset(ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
     }
 
 
+def annotations_file(golden: Path) -> Path:
+    """The labelling notes beside a golden file: ``x.golden.json`` (or ``x.json``) has
+    ``x.annotations.yaml``, never the golden file itself."""
+    stem = golden.name.removesuffix(".json").removesuffix(".golden")
+    return golden.with_name(f"{stem}.annotations.yaml")
+
+
 @router.get("/dataset/{case_id}", response_model=LabelledCase)
 def dataset_case(case_id: str, ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
     case = find_case(ctx, dataset_file, case_id)
-    notes_file = case.golden.with_name(
-        case.golden.name.replace(".golden.json", ".annotations.yaml")
-    )
+    notes_file = annotations_file(case.golden)
     annotations = (
         yaml.safe_load(notes_file.read_text(encoding="utf-8")) if notes_file.exists() else {}
     )

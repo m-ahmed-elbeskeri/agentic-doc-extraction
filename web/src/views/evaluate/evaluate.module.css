@@ -1,0 +1,15 @@
+/* views/evaluate: its own rules. */
+/* The run label and the runs per document share a row: the label takes what the count leaves. */
+.run-fields {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.run-fields > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.repeats {
+  width: 9rem;
+  flex: none;
+}

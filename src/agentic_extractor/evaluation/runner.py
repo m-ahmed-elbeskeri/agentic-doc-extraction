@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
+import shutil
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agentic_extractor.config import Settings
+from agentic_extractor.config import MAX_EVAL_REPEATS, Settings
 from agentic_extractor.core.schema import validate_document
 from agentic_extractor.core.state import RunStopped
 from agentic_extractor.evaluation.compare import (
@@ -30,6 +32,7 @@ from agentic_extractor.tracing import span, tracing
 log = logging.getLogger(__name__)
 
 PipelineFactory = Callable[[Settings], ExtractionPipeline]
+MAX_REPEATS = MAX_EVAL_REPEATS  # repeats of each case a run may ask for
 
 
 @dataclass(slots=True)
@@ -49,6 +52,11 @@ class CaseResult:
     trace: Mapping[str, Any] = field(default_factory=dict)  # shapes.TraceRef
     gate: str | None = None  # the gate the case was held to; None: it has none for this run
     thresholds: Thresholds | None = None  # that gate's limits, as the run was judged by them
+    # Every repeat of the case, in order, when it ran more than once (one_of_repeats); this
+    # result is then the one shown (the worst by F1) and its failures are every repeat's.
+    repeat_results: list[CaseResult] = field(default_factory=list)
+    shown_repeat: int = 1  # which repeat (1-based) the fields and metrics above are
+    outputs: dict[str, str] = field(default_factory=dict)  # its files, under the run folder
 
     @property
     def passed(self) -> bool:
@@ -75,6 +83,33 @@ class CaseResult:
             "review_quality": self.review_quality,
             "trace": self.trace,
             "fields": [f.to_dict() for f in self.score.fields],
+            **self.repeats_dict(),
+        }
+
+    def repeat_record(self, number: int) -> dict[str, Any]:
+        """One repeat's own figures and verdict, as ``per_repeat`` lists them."""
+        return {
+            "repeat": number,
+            "passed": self.passed,
+            "failures": self.failures,
+            "regressions": self.regressions,
+            "metrics": self.score.metrics(),
+            "review_quality": self.review_quality,
+            "cost": (self.ops or {}).get("cost") or {},
+            "elapsed_s": round(self.elapsed_s, 2),
+            "outputs": self.outputs,
+        }
+
+    def repeats_dict(self) -> dict[str, Any]:
+        """``repeats`` (how many times the case ran), ``shown_repeat``, ``per_repeat`` (each
+        repeat's figures) and ``summary`` (their mean, min and max, and how many repeats got
+        every critical field right). One run is one repeat, so the keys are always there."""
+        runs = self.repeat_results or [self]
+        return {
+            "repeats": len(runs),
+            "shown_repeat": self.shown_repeat,
+            "per_repeat": [r.repeat_record(i) for i, r in enumerate(runs, 1)],
+            "summary": repeat_summary(runs),
         }
 
 
@@ -104,6 +139,66 @@ class SuiteResult:
             "gated": self.gated,
             "cases": [c.to_dict() for c in self.cases],
         }
+
+
+def _spread(values: list[float | int | None]) -> dict[str, float] | None:
+    """Mean, min and max of the values a repeat had (None: no repeat had one)."""
+    present = [float(v) for v in values if v is not None]
+    if not present:
+        return None
+    return {
+        "mean": round(sum(present) / len(present), 4),
+        "min": round(min(present), 4),
+        "max": round(max(present), 4),
+    }
+
+
+def repeat_summary(runs: list[CaseResult]) -> dict[str, Any]:
+    """What a case's repeats add up to: each figure's mean, min and max; ``all_critical_right``,
+    the number of repeats with every critical field right; ``identical``, whether every repeat
+    gave the same output and figures (as offline and the hand-off replays always do)."""
+    review = [(r.ops or {}).get("review") or {} for r in runs]
+    cost = [(r.ops or {}).get("cost") or {} for r in runs]
+    first = runs[0]
+    return {
+        "f1": _spread([r.score.f1 for r in runs]),
+        "critical_accuracy": _spread([r.score.critical_accuracy for r in runs]),
+        "silent_errors": _spread([r.review_quality.get("silent_errors") for r in runs]),
+        "silent_critical_errors": _spread(
+            [r.review_quality.get("silent_critical_errors") for r in runs]
+        ),
+        "not_flagged": _spread([v.get("straight_through_rate") for v in review]),
+        "usd": _spread([c.get("usd") for c in cost]),
+        "elapsed_s": _spread([r.elapsed_s for r in runs]),
+        "all_critical_right": sum(1 for r in runs if r.score.critical_accuracy == 1.0),
+        "passed": sum(1 for r in runs if r.passed),
+        "identical": all(
+            r.output == first.output and r.score.metrics() == first.score.metrics() for r in runs
+        ),
+    }
+
+
+def one_of_repeats(runs: list[CaseResult]) -> CaseResult:
+    """The result a case's repeats are shown as: the worst repeat by F1 (then by critical
+    accuracy, then by silent errors; the first of equals), carrying every repeat. It passes
+    only if every repeat passed: its failures are each failing repeat's, named by number."""
+    if len(runs) == 1:
+        return runs[0]
+
+    def badness(item: tuple[int, CaseResult]) -> tuple[float, float, int, int]:
+        number, r = item
+        silent = r.review_quality.get("silent_errors") or 0
+        return (r.score.f1, r.score.critical_accuracy, -silent, number)
+
+    number, shown = min(enumerate(runs, 1), key=badness)
+    combined = copy.copy(shown)
+    combined.repeat_results = runs
+    combined.shown_repeat = number
+    combined.failures = [f"repeat {i}: {f}" for i, r in enumerate(runs, 1) for f in r.failures]
+    combined.regressions = [
+        f"repeat {i}: {g}" for i, r in enumerate(runs, 1) for g in r.regressions
+    ]
+    return combined
 
 
 def load_baseline(path: str | Path | None) -> dict[str, dict[str, str]]:
@@ -153,14 +248,26 @@ def run_suite(
     outputs_dir: Path | None = None,
     stop: threading.Event | None = None,
     progress: Callable[[str], None] | None = None,
+    repeats: int = 1,
 ) -> SuiteResult:
     """Extract and score every case (or only ``case_ids``) and apply the quality gates.
 
     A case whose extraction raises is recorded as a failed case; the others still run. Setting
     ``stop`` ends the run (with :class:`RunStopped`) before the next case or agent; ``progress``
     hears which case is running.
+
+    ``repeats`` runs each case that many times (1 to :data:`MAX_REPEATS`), each repeat held to
+    the gate on its own: a model answers differently from run to run, and one form is a small
+    sample. With more than one, the response cache is off, so every repeat asks the model
+    again (the hand-off provider replays its recorded answers, so its repeats are identical,
+    as offline runs are). See :func:`one_of_repeats` for what the case then shows.
     """
+    if not 1 <= repeats <= MAX_REPEATS:
+        raise ValueError(f"repeats must be 1 to {MAX_REPEATS}, not {repeats}")
     settings = with_suite_form(suite, settings)
+    if repeats > 1:  # a cached answer would make every repeat after the first the same
+        settings = settings.model_copy(deep=True)
+        settings.vlm.cache_dir = None
     known = [c.id for c in suite.cases]
     if unknown := [i for i in case_ids or [] if i not in known]:
         raise UnknownCases(
@@ -172,22 +279,30 @@ def run_suite(
     results: list[CaseResult] = []
     chosen = [c for c in suite.cases if not case_ids or c.id in case_ids]
     for number, case in enumerate(chosen, 1):
-        if stop is not None and stop.is_set():
-            raise RunStopped(f"stopped before case {case.id}")
-        log.info("eval case %s (%s) with strategy=%s", case.id, case.input.name, strategy)
-        if progress is not None:
-            progress(f"case {number} of {len(chosen)}: {case.id}")
-        try:
-            result = _run_case(pipeline, suite, case, strategy, outputs_dir, stop)
-        except RunStopped:
-            raise
-        except Exception as exc:  # one broken case must not hide the others' results
-            log.exception("eval case %s failed", case.id)
-            result = _failed_case(suite, settings, case, strategy, exc)
-        if baseline and case.id in baseline:
-            result.regressions = _regressions(result.score, baseline[case.id])
-        results.append(result)
-    return SuiteResult(suite, strategy, results, _run_config(settings, strategy))
+        runs: list[CaseResult] = []
+        for repeat in range(1, repeats + 1):
+            if stop is not None and stop.is_set():
+                raise RunStopped(f"stopped before case {case.id}")
+            log.info("eval case %s (%s) with strategy=%s", case.id, case.input.name, strategy)
+            if progress is not None:
+                again = f" (repeat {repeat} of {repeats})" if repeats > 1 else ""
+                progress(f"case {number} of {len(chosen)}: {case.id}{again}")
+            name = case.id if repeats == 1 else f"{case.id}.r{repeat}"
+            try:
+                result = _run_case(pipeline, suite, case, strategy, outputs_dir, stop, name)
+            except RunStopped:
+                raise
+            except Exception as exc:  # one broken case must not hide the others' results
+                log.exception("eval case %s failed", case.id)
+                result = _failed_case(suite, settings, case, strategy, exc)
+            if baseline and case.id in baseline:
+                result.regressions = _regressions(result.score, baseline[case.id])
+            runs.append(result)
+        shown = one_of_repeats(runs)
+        if outputs_dir and repeats > 1:
+            _copy_shown_outputs(outputs_dir, case.id, shown)
+        results.append(shown)
+    return SuiteResult(suite, strategy, results, _run_config(settings, strategy, repeats))
 
 
 def _run_case(
@@ -197,7 +312,9 @@ def _run_case(
     strategy: str,
     outputs_dir: Path | None,
     stop: threading.Event | None = None,
+    name: str | None = None,
 ) -> CaseResult:
+    """One extraction of ``case``, scored and gated; its files are ``outputs_dir/<name>.*``."""
     with (
         tracing(pipeline.settings.tracing),
         span(
@@ -244,7 +361,7 @@ def _run_case(
             "request, so nothing was reviewed (see the VLM_REVIEW_FAILED warning)"
         )
     if outputs_dir:
-        _write_outputs(outputs_dir, case.id, extraction.document, report)
+        result.outputs = _write_outputs(outputs_dir, name or case.id, extraction.document, report)
     return result
 
 
@@ -261,16 +378,21 @@ def _failed_case(
         critical = suite.critical_for(form_contract(load_template(settings.pipeline.template).id))
     except Exception:  # the form itself is what failed: then every field counts as critical
         critical = suite.critical_fields or ["*"]
-    return CaseResult(
+    result = CaseResult(
         case=case,
         strategy=strategy,
         score=compare_documents(golden, {}, critical, kinds={}),  # nothing
-        schema_errors=[],
+        schema_errors=["no output: the extraction failed"],
         elapsed_s=0.0,
         issue_counts={},
         output={},
         failures=[f"extraction failed: {type(exc).__name__}: {exc}"],
     )
+    # Held to the gate it would have had, so the run reads FAILED, not NOT GATED.
+    found = case.gate_for(settings.profile.gate, strategy)
+    if found is not None:
+        result.gate, result.thresholds = found
+    return result
 
 
 def _regressions(score: CaseScore, baseline: dict[str, str]) -> list[str]:
@@ -283,14 +405,30 @@ def _regressions(score: CaseScore, baseline: dict[str, str]) -> list[str]:
 
 
 def _write_outputs(
-    outputs_dir: Path, case_id: str, document: dict[str, Any], report: Mapping[str, Any]
-) -> None:
-    """The case's output JSON and full extraction report, for the Runs page and debugging."""
-    write_json_atomic(outputs_dir / f"{case_id}.output.json", document, indent=2)
-    write_json_atomic(outputs_dir / f"{case_id}.report.json", report, indent=2, default=str)
+    outputs_dir: Path, name: str, document: dict[str, Any], report: Mapping[str, Any]
+) -> dict[str, str]:
+    """The case's output JSON and full extraction report, for the Runs page and debugging;
+    their paths under the run folder."""
+    write_json_atomic(outputs_dir / f"{name}.output.json", document, indent=2)
+    write_json_atomic(outputs_dir / f"{name}.report.json", report, indent=2, default=str)
+    folder = outputs_dir.name
+    return {"output": f"{folder}/{name}.output.json", "report": f"{folder}/{name}.report.json"}
 
 
-def _run_config(settings: Settings, strategy: str) -> dict[str, Any]:
+def _copy_shown_outputs(outputs_dir: Path, case_id: str, shown: CaseResult) -> None:
+    """The shown repeat's files again under the case's own name, where the Runs page and a run
+    of one repeat keep them (``<case>.output.json``, ``<case>.report.json``)."""
+    for kind in ("output", "report"):
+        source = outputs_dir / f"{case_id}.r{shown.shown_repeat}.{kind}.json"
+        if source.is_file():
+            shutil.copyfile(source, outputs_dir / f"{case_id}.{kind}.json")
+    shown.outputs = {
+        "output": f"{outputs_dir.name}/{case_id}.output.json",
+        "report": f"{outputs_dir.name}/{case_id}.report.json",
+    }
+
+
+def _run_config(settings: Settings, strategy: str, repeats: int = 1) -> dict[str, Any]:
     """What the run used, as the reports and the Runs page show it."""
     vision = strategy != "rules"
     return {
@@ -302,6 +440,7 @@ def _run_config(settings: Settings, strategy: str) -> dict[str, Any]:
         "model": settings.vlm.model if vision else None,
         "effort": settings.vlm.effort if vision else None,
         "tracing": settings.tracing.enabled,
+        "repeats": repeats,
     }
 
 

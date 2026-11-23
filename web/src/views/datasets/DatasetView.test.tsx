@@ -200,6 +200,28 @@ describe("DatasetView editing", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/datasets/scans.yaml"));
   });
 
+  it("keeps what was typed, and that it is a change, when the dataset reloads while the form is open", async () => {
+    vi.spyOn(api, "datasetCases").mockResolvedValue([]);
+    render(<DatasetView file="scans.yaml" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const description = await screen.findByRole<HTMLInputElement>("textbox", { name: /Description/ });
+    fireEvent.change(description, { target: { value: "Fresh" } });
+    // Saved elsewhere meanwhile: the server now has the very description typed here.
+    const asked = vi.mocked(api.dataset).mock.calls.length;
+    const changed = { file: "scans.yaml", name: "Scans", description: "Fresh", critical_fields: [], cases: [] };
+    vi.mocked(api.dataset).mockResolvedValue(changed);
+    act(() => invalidateDatasets());
+    await waitFor(() => expect(vi.mocked(api.dataset).mock.calls.length).toBe(asked + 1));
+    await act(async () => {});
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: /Name/ }).value).toBe("Scans");
+    expect(description.value).toBe("Fresh");
+    // Still a change against the dataset the form opened on, so Cancel asks.
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(confirm).toHaveBeenCalledWith("Discard your changes to this dataset?");
+    expect(window.location.hash).toBe("#/datasets/scans.yaml?edit=1");
+  });
+
   it("keeps the form open in the address, and asks before dropping unsaved changes", async () => {
     vi.spyOn(api, "datasetCases").mockResolvedValue([]);
     render(<DatasetView file="scans.yaml" />);
@@ -246,7 +268,7 @@ describe("DatasetView, the cases table", () => {
     expect(within(row).getByText("—")).toBeTruthy();
     // A gated case lists every bar of its offline gate, not flagged included.
     const gated = (await screen.findByRole("button", { name: "a" })).closest("tr")!;
-    expect(gated.textContent).toContain("F1 ≥ 85%, critical ≥ 85%, not flagged ≥ 55%, silent ≤ 3");
+    expect(gated.textContent).toContain("F1 ≥ 85%, critical ≥ 85%, not flagged ≥ 35%, silent ≤ 3, silent critical ≤ 0");
     fireEvent.click(within(row).getByText("second"));
     expect(window.location.hash).toBe("#/datasets/scans.yaml?case=b");
   });
@@ -343,6 +365,21 @@ describe("DatasetView, a case's label edited", () => {
     expect(await screen.findByText("Dee")).toBeTruthy();
     expect(api.updateCase).toHaveBeenCalledWith({ datasetFile: "scans.yaml", caseId: "a" }, labelled("Dee"));
     expect(screen.getByRole("status").textContent).toBe("Saved a.golden.json");
+  });
+
+  it("deletes the dataset with a label being edited without asking about the label, and opens the list", async () => {
+    vi.spyOn(api, "datasetCase").mockImplementation(async ({ caseId: id }) =>
+      makeDatasetDetail({ id, document: labelled("Doe") }),
+    );
+    vi.spyOn(api, "deleteDataset").mockResolvedValue({ deleted: "scans.yaml" });
+    render(<DatasetView file="scans.yaml" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit label" }));
+    fireEvent.change(box()!, { target: { value: "{}" } });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete dataset" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/datasets"));
+    expect(confirm).not.toHaveBeenCalled(); // the delete was confirmed already
   });
 
   it("asks before another case, the dataset's form or Back drops an edited label, and keeps it on a no", async () => {

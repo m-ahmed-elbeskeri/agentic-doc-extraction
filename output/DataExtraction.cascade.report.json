@@ -13,7 +13,7 @@
     "needs_human_review": true,
     "blocking_issues": 8,
     "advisory_issues": 2,
-    "elapsed_s": 1.48
+    "elapsed_s": 1.31
   },
   "issues": [
     {
@@ -1696,16 +1696,16 @@
     }
   ],
   "timings_s": {
-    "ocr": 1.039,
+    "ocr": 0.952,
     "layout": 0.01,
-    "rules_extractor": 0.043,
+    "rules_extractor": 0.04,
     "normalizer": 0.002,
     "reconciler": 0.0,
-    "ocr_cross_check": 0.044,
-    "validation": 0.011,
-    "vlm_reviewer": 0.254,
-    "vlm_escalation": 0.071,
-    "synthesizer": 0.002
+    "ocr_cross_check": 0.045,
+    "validation": 0.009,
+    "vlm_reviewer": 0.192,
+    "vlm_escalation": 0.063,
+    "synthesizer": 0.001
   },
   "vlm_usage": {
     "vlm_reviewer": {
@@ -1735,12 +1735,12 @@
   },
   "metrics": {
     "latency": {
-      "total_s": 1.48,
-      "per_page_s": 0.18,
-      "pages_per_minute": 325.0,
+      "total_s": 1.31,
+      "per_page_s": 0.16,
+      "pages_per_minute": 365.2,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 1.04
+        "s": 0.95
       }
     },
     "pages": {

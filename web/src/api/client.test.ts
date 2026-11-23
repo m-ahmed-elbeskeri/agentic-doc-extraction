@@ -357,6 +357,16 @@ describe("the requests each call sends", () => {
     expect(passed.aborted).toBe(false);
   });
 
+  it("asks for a case's shown run plainly, and for another run of it with ?repeat=", async () => {
+    const requests = sent();
+    await api.runCase({ run: "r 1", caseId: "a/b" });
+    await api.runCase({ run: "r 1", caseId: "a/b", repeat: 3 });
+    expect(requests().map(({ url }) => url)).toEqual([
+      "/api/eval/runs/r%201/cases/a%2Fb",
+      "/api/eval/runs/r%201/cases/a%2Fb?repeat=3",
+    ]);
+  });
+
   it("creates a dataset with a POST, and edits one by its file with a PUT, both as JSON", async () => {
     const requests = sent();
     await api.createDataset(edit);

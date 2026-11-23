@@ -123,7 +123,8 @@ async function bodyOf(req: IncomingMessage): Promise<Json> {
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse, next: () => void): Promise<void> {
-  const path = new URL(req.url ?? "/", "http://mock").pathname;
+  const url = new URL(req.url ?? "/", "http://mock");
+  const path = url.pathname;
   if (!path.startsWith("/api/")) return next();
   const body = req.method === "GET" ? {} : await bodyOf(req);
   if (path === "/api/__mock/token" && req.method === "POST") {
@@ -133,6 +134,9 @@ async function handle(req: IncomingMessage, res: ServerResponse, next: () => voi
   // Every route wants the token once one is set; a session, only the right one.
   const session = path === "/api/session" && req.method === "POST";
   if (session ? token && req.headers.authorization !== `Bearer ${token}` : !authorised(req)) return send(res, refused);
+  // One run of a case evaluated several times: the same path as the shown run's report, with ?repeat=.
+  if (req.method === "GET" && url.searchParams.has("repeat") && /^\/api\/eval\/runs\/[^/]+\/cases\/[^/]+$/.test(path))
+    return send(res, { body: ENDPOINTS["eval-run-case-repeat"].recording });
   const route = ROUTES.find(([method, re]) => method === req.method && re.test(path));
   const answer = route
     ? route[2](path.match(route[1])!.slice(1).map(decodeURIComponent), body)

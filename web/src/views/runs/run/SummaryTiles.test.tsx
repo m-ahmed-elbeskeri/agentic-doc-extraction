@@ -120,6 +120,28 @@ describe("SummaryTiles, against B", () => {
     expect(tile("Model cost").textContent).toContain("vs B $0.01");
   });
 
+  it("marks the worst case's critical fields as better or worse than in B", () => {
+    const withCritical = (critical: number) => {
+      const c = kase("a", 0.9);
+      return { ...c, metrics: { ...c.metrics, critical_accuracy: critical } };
+    };
+    against(runOf(withCritical(0.9)), runOf(withCritical(0.8)));
+    const better = screen.getByText("(+10.0 pts)", { selector: "span" });
+    expect(tile("Critical fields").contains(better)).toBe(true);
+    expect(better.className).toContain("up");
+    expect(tile("Critical fields").textContent).toContain("vs B 80.0%");
+  });
+
+  it("marks critical fields worse than in B in red", () => {
+    const withCritical = (critical: number) => {
+      const c = kase("a", 0.9);
+      return { ...c, metrics: { ...c.metrics, critical_accuracy: critical } };
+    };
+    against(runOf(withCritical(0.8)), runOf(withCritical(1)));
+    const worse = [...tile("Critical fields").querySelectorAll("span")].find((el) => el.textContent === "(−20.0 pts)");
+    expect(worse?.className).toContain("down");
+  });
+
   it("gives no change for figures B did not record, or for a case B did not run", () => {
     against(runOf(kase("a", 0.9)), runOf(kase("other", 0.5, undefined, true)));
     expect(tile("F1").textContent).not.toContain("vs B");

@@ -1,13 +1,13 @@
 /** A Record over View, so a page added to lib/routes' ROUTES without one here fails to compile. */
 import type { ReactNode } from "react";
 
-import type { Meta } from "./api/types";
-import type { Route, View } from "./lib/routes";
-import { DatasetsPage } from "./views/datasets";
-import { EvaluatePage } from "./views/evaluate";
-import { PlaygroundPage } from "./views/playground";
-import { RunsPage } from "./views/runs";
-import { SettingsPage } from "./views/settings";
+import type { Meta } from "@/api/types";
+import type { Route, View } from "@/lib/routes";
+import { DatasetsPage } from "@/views/datasets";
+import { EvaluatePage } from "@/views/evaluate";
+import { PlaygroundPage } from "@/views/playground";
+import { RunsPage } from "@/views/runs";
+import { SettingsPage } from "@/views/settings";
 
 export interface PageProps {
   meta: Meta;

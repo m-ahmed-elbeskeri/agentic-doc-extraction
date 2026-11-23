@@ -75,23 +75,28 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
     [pageKeys],
   );
 
+  const showGone = Boolean(goneJob) && extraction.task.errorCode !== "job_gone";
+  const showPrevious = result !== null && extraction.task.running;
+
   return (
     <div className="view">
       <PageHead title="Playground" intro="Extract one PDF with a pipeline and check what it read." />
 
       <Setup meta={meta} extraction={extraction} onRun={extract} />
       <JobProblem error={extraction.task.error} lost={extraction.task.lost} onCancelLost={extraction.cancelLost} />
+      {/* The notes below are live regions always in the page, so a note is announced when it appears;
+          sr-only keeps an empty one out of the layout. */}
       {/* Known gone from an earlier visit or a reload: said here, as the task's own error is gone. */}
-      {goneJob && extraction.task.errorCode !== "job_gone" && (
-        <p className="small muted" role="status">
-          Job <span className="mono">{goneJob}</span> is no longer on the server (it was restarted).
-        </p>
-      )}
-      {extraction.task.cancelled && (
-        <p className="small muted" role="status">
-          Cancelled: the extraction stopped before it finished.
-        </p>
-      )}
+      <p className={showGone ? "small muted" : "sr-only"} role="status">
+        {showGone && (
+          <>
+            Job <span className="mono">{goneJob}</span> is no longer on the server (it was restarted).
+          </>
+        )}
+      </p>
+      <p className={extraction.task.cancelled ? "small muted" : "sr-only"} role="status">
+        {extraction.task.cancelled && "Cancelled: the extraction stopped before it finished."}
+      </p>
 
       {result && !extraction.task.running && (
         <Summary
@@ -110,12 +115,14 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
       )}
 
       {/* The last result stays, dimmed and labelled, while a new one runs, so it is not read as new. */}
-      {result && extraction.task.running && (
-        <p className={cx(styles["previous-note"], "small")} role="status">
-          Below is the previous result, for <span className="mono">{result.filename}</span>, until this extraction
-          finishes.
-        </p>
-      )}
+      <p className={showPrevious ? cx(styles["previous-note"], "small") : "sr-only"} role="status">
+        {showPrevious && (
+          <>
+            Below is the previous result, for <span className="mono">{result.filename}</span>, until this extraction
+            finishes.
+          </>
+        )}
+      </p>
       {result && (
         <ResultPanels
           result={result}

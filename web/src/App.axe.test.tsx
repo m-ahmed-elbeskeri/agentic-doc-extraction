@@ -4,10 +4,11 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "./api/client";
+import { api } from "@/api/client";
+import { violations } from "@/test/axe";
+import { makeDataset, makeDatasetInfo, makeEnvState, makeEvalResult, makeMeta, makeRunSummary } from "@/test/fixtures";
+
 import { App } from "./App";
-import { violations } from "./test/axe";
-import { makeDataset, makeDatasetInfo, makeEnvState, makeEvalResult, makeMeta, makeRunSummary } from "./test/fixtures";
 
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});

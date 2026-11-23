@@ -13,7 +13,7 @@
     "needs_human_review": true,
     "blocking_issues": 2,
     "advisory_issues": 1,
-    "elapsed_s": 0.03
+    "elapsed_s": 0.49
   },
   "issues": [
     {
@@ -484,7 +484,7 @@
     }
   ],
   "timings_s": {
-    "ocr": 0.022,
+    "ocr": 0.482,
     "layout": 0.002,
     "rules_extractor": 0.004,
     "normalizer": 0.0,
@@ -496,12 +496,12 @@
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 0.03,
-      "per_page_s": 0.03,
-      "pages_per_minute": 1985.3,
+      "total_s": 0.49,
+      "per_page_s": 0.49,
+      "pages_per_minute": 122.6,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 0.02
+        "s": 0.48
       }
     },
     "pages": {
@@ -547,7 +547,7 @@
       "strategy": "rules",
       "template": "aj_bell_bare_trust",
       "max_review_rounds": 1,
-      "review_confidence_threshold": 0.75,
+      "review_confidence_threshold": 0.9,
       "review_override_confidence": 0.0
     },
     "ocr": {
@@ -601,7 +601,7 @@
       "options": {},
       "handoff_dir": ".agx_handoff",
       "handoff_answers": [],
-      "cache_dir": ".cache/vlm",
+      "cache_dir": null,
       "price_input_per_mtok": null,
       "price_output_per_mtok": null,
       "escalate_model": null,

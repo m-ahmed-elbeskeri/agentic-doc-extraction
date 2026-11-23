@@ -77,8 +77,46 @@ describe("run columns", () => {
     expect(metric("silent").detail).toBeUndefined(); // the cell says it all
   });
 
+  it("gives the worst case's critical fields correct, with how many runs got them all right when repeated", () => {
+    const once = run("once", [{ f1: 1 }], {
+      critical_accuracy: 0.8889,
+      repeats: 1,
+      all_critical_right: { right: 0, of: 1 },
+    });
+    const thrice = run("thrice", [{ f1: 1 }], {
+      critical_accuracy: 0.9444,
+      repeats: 3,
+      all_critical_right: { right: 2, of: 3 },
+    });
+    const critical = metric("critical");
+    expect(critical.label).toBe("Critical fields correct");
+    expect(critical.format(once)).toBe("88.9%");
+    expect(critical.sub?.(once)).toBeNull(); // run once: nothing to count
+    expect(critical.format(thrice)).toBe("94.4%");
+    expect(critical.sub?.(thrice)).toBe("all right in 2 of 3 runs");
+    // A run listed before the figure existed: not recorded, and no line under it.
+    expect(critical.format(old)).toBeNull();
+    expect(critical.value(old)).toBeNull();
+    expect(critical.sub?.(old)).toBeNull();
+    expect(critical.tip).toMatch(/^Share of the fields matching the dataset's critical-field patterns/);
+    expect(critical.tip).toContain("lowest of any case");
+    expect(critical.tip).toContain("runs that got every critical field right");
+  });
+
+  it("sorts by critical fields correct, the percentage, runs without it last", () => {
+    const low = run("low", [{ f1: 1 }], {
+      critical_accuracy: 0.5,
+      repeats: 3,
+      all_critical_right: { right: 3, of: 3 },
+    });
+    const high = run("high", [{ f1: 1 }], { critical_accuracy: 1 });
+    expect(sortRuns([low, old, high], "critical", true).map((r) => r.name)).toEqual(["high", "low", "old"]);
+    expect(sortRuns([low, old, high], "critical", false).map((r) => r.name)).toEqual(["low", "high", "old"]);
+  });
+
   it("says which way is better", () => {
     expect(metric("f1").better).toBe("up");
     expect(metric("silent").better).toBe("down");
+    expect(metric("critical").better).toBe("up");
   });
 });

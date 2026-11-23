@@ -2,12 +2,18 @@
  *  has one rule for unrecorded figures: if any case lacks one, the total is null, not zero. */
 import type { EvalCase, RunSummary } from "@/api/types";
 
+import { orNull } from "./metric";
+
 type SummaryCase = RunSummary["cases"][number];
 
 /** Null where unrecorded: older runs lack review and cost figures, and summaries carry only some. */
 export interface CaseRecord {
   f1: number;
-  critical: number;
+  critical: number; // the shown (worst) repeat's
+  criticalMean: number | null; // over the repeats; null when a summary gives only the shown one
+  criticalLow: number; // the lowest of any repeat: the gate checks every repeat
+  repeats: number; // times the document was run (1 for runs before repeats)
+  allCriticalRight: number | null; // repeats with every critical field right
   precision: number | null;
   recall: number | null;
   similarity: number | null;
@@ -29,9 +35,17 @@ export interface CaseRecord {
 const count = (yes: boolean | null | undefined): number | null =>
   yes === undefined || yes === null ? null : Number(yes);
 
+/** The case's repeat summary, only when it ran more than once: with one run the case's own figures say it all. */
+const repeatSummary = (c: EvalCase) => ((c.repeats ?? 1) > 1 ? c.summary : undefined);
+
 export const fromEvalCase = (c: EvalCase): CaseRecord => ({
   f1: c.metrics.f1,
   critical: c.metrics.critical_accuracy,
+  criticalMean: repeatSummary(c)?.critical_accuracy?.mean ?? c.metrics.critical_accuracy,
+  criticalLow: repeatSummary(c)?.critical_accuracy?.min ?? c.metrics.critical_accuracy,
+  repeats: c.repeats ?? 1,
+  // Run once (as every run before repeats was): all right or not, from its one figure.
+  allCriticalRight: repeatSummary(c)?.all_critical_right ?? Number(c.metrics.critical_accuracy === 1),
   precision: c.metrics.precision,
   recall: c.metrics.recall,
   similarity: c.metrics.mean_char_similarity,
@@ -52,6 +66,11 @@ export const fromEvalCase = (c: EvalCase): CaseRecord => ({
 export const fromSummaryCase = (c: SummaryCase): CaseRecord => ({
   f1: c.f1,
   critical: c.critical_accuracy,
+  // A summary gives only the shown repeat's figure: with one run that is also the mean and the lowest.
+  criticalMean: (c.repeats ?? 1) > 1 ? null : c.critical_accuracy,
+  criticalLow: c.critical_accuracy,
+  repeats: c.repeats ?? 1,
+  allCriticalRight: c.all_critical_right ?? null,
   precision: null,
   recall: null,
   similarity: null,
@@ -77,6 +96,11 @@ export interface Totals {
   precision: number | null;
   recall: number | null;
   critical: number | null;
+  criticalMean: number | null; // mean over cases of each case's mean over its repeats
+  criticalLow: number | null; // the lowest of any repeat of any case
+  repeats: number; // the most times any case was run
+  /** Runs (repeats, added up over the cases) with every critical field right; null if a case lacks it. */
+  allCriticalRight: { right: number; of: number } | null;
   similarity: number | null;
   correct: number | null;
   expected: number | null;
@@ -95,6 +119,8 @@ export interface Totals {
 
 type Figure = Exclude<keyof CaseRecord, "estimated" | "ops">;
 
+const minOf = (xs: number[]) => (xs.length ? Math.min(...xs) : null);
+
 /** Add records up. No cases: no rates and no worst case, but counts of zero. */
 export function aggregate(cases: CaseRecord[]): Totals {
   const known = (k: Figure) => cases.every((c) => c[k] !== null);
@@ -105,11 +131,15 @@ export function aggregate(cases: CaseRecord[]): Totals {
   };
   return {
     f1: mean("f1"),
-    worstF1: cases.length ? Math.min(...cases.map((c) => c.f1)) : null,
-    worstCritical: cases.length ? Math.min(...cases.map((c) => c.critical)) : null,
+    worstF1: minOf(cases.map((c) => c.f1)),
+    worstCritical: minOf(cases.map((c) => c.critical)),
     precision: mean("precision"),
     recall: mean("recall"),
     critical: mean("critical"),
+    criticalMean: mean("criticalMean"),
+    criticalLow: minOf(cases.map((c) => c.criticalLow)),
+    repeats: Math.max(1, ...cases.map((c) => c.repeats)),
+    allCriticalRight: orNull(sum("allCriticalRight"), (right) => ({ right, of: sum("repeats") ?? 0 })),
     similarity: mean("similarity"),
     correct: sum("correct"),
     expected: sum("expected"),

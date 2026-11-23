@@ -15,17 +15,19 @@ import { go } from "@/lib/routes";
 import { thresholdsOf } from "../gates/gates";
 import { CASE_METRICS } from "./caseColumns";
 import { MetricChange } from "./Delta";
-import { DeltaOnly } from "./deltaContext";
+import { DeltaOnly } from "./deltaOptions";
 import styles from "./ResultsTable.module.css";
 
 function MetricCells({ now, before, gate }: { now: Totals; before?: Totals; gate?: CaseThresholds | null }) {
   return CASE_METRICS.map((m) => {
-    const value = m.value(now);
+    const value = (m.gateValue ?? m.value)(now);
     const min = gate && m.gateMin ? m.gateMin(gate) : undefined;
     const low = min !== undefined && value !== null && value < min;
+    const sub = m.sub?.(now);
     return (
       <td key={m.key} className={cx("num", m.strong && styles["strong"], low && "tone-bad", m.tone?.(now))}>
         {m.format(now) ?? <NotRecorded />}
+        {sub && <div className="muted small">{sub}</div>}
         <MetricChange m={m} now={now} before={before} />
       </td>
     );

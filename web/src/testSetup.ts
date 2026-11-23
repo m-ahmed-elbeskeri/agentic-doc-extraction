@@ -1,9 +1,9 @@
 /** Runs before every test file; vitest.config.ts also restores mocks and unstubs globals after each test. */
 import { afterEach } from "vitest";
 
-import { resetAuthForTests } from "./api/auth";
-import { clearApiCache } from "./api/cache";
-import { installLeaveGuards, resetGuardsForTests } from "./lib/leaveGuards";
+import { resetAuthForTests } from "@/api/auth";
+import { clearApiCache } from "@/api/cache";
+import { installLeaveGuards, resetGuardsForTests } from "@/lib/leaveGuards";
 
 // As App does on its first render; tests also render pages without App.
 installLeaveGuards();

@@ -19,7 +19,7 @@ from typing import Any
 import yaml
 
 from agentic_extractor import __version__
-from agentic_extractor.config import STRATEGIES, Settings
+from agentic_extractor.config import MAX_EVAL_REPEATS, STRATEGIES, Settings
 from agentic_extractor.environment import (
     TOKEN_VAR,
     default_suite,
@@ -49,6 +49,17 @@ class JsonLogFormatter(logging.Formatter):
         if record.exc_info:
             entry["exc"] = self.formatException(record.exc_info)
         return json.dumps(entry, ensure_ascii=False)
+
+
+def _repeats(text: str) -> int:
+    """``--repeat``: a whole number from 1 to MAX_EVAL_REPEATS (argparse says why if not)."""
+    try:
+        n = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {text!r}") from None
+    if not 1 <= n <= MAX_EVAL_REPEATS:
+        raise argparse.ArgumentTypeError(f"must be 1 to {MAX_EVAL_REPEATS}, not {n}")
+    return n
 
 
 def _configure_logging(settings: Settings, verbose: int) -> None:
@@ -156,6 +167,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
             suite,
             settings,
             case_ids=args.case or None,
+            repeats=args.repeat,
             baseline=load_baseline(args.baseline) if args.baseline else None,
             outputs_dir=out_dir / "outputs",
         )
@@ -306,6 +318,14 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="where the reports go (default: evals/reports/latest in the project; a path given "
         "here is relative to the current folder, as every path typed on the command line is)",
+    )
+    p.add_argument(
+        "--repeat",
+        type=_repeats,
+        default=1,
+        metavar="N",
+        help=f"run each case N times (1-{MAX_EVAL_REPEATS}), each a fresh model call; report the "
+        "mean, min and max, and gate every repeat",
     )
     p.add_argument("--baseline", help="fail on fields that regressed vs this results JSON")
     p.add_argument(

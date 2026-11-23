@@ -17,6 +17,7 @@ export interface CaseMetric extends Metric<Totals> {
   noise?: number; // changes this small are shown but not coloured
   strong?: boolean;
   gateMin?: (g: Minimums) => number | undefined; // the case's minimum (none: not gated on it); red below it
+  gateValue?: (t: Totals) => number | null; // what the gate checks, when the cell shows another figure (default: value)
   thClass?: string;
 }
 
@@ -34,13 +35,19 @@ export const CASE_METRICS: CaseMetric[] = [
   },
   {
     key: "critical",
-    label: "Critical",
-    tip: TIPS.critical,
+    label: "Critical fields correct",
+    tip: `${TIPS.critical} ${TIPS.allCriticalRight} With several runs the figure is their mean, and “2/3 all right” means 2 of the 3 runs got every critical field right (on All cases, the runs of every case added up). The gate checks each run, so the figure is red when any run is below the case's minimum.`,
     better: "up",
-    value: (t) => t.critical,
-    format: (t) => orNull(t.critical, (x) => pct(x)),
+    // The mean over repeats (with one run, the figure itself), so the change against B compares like with like.
+    value: (t) => t.criticalMean,
+    format: (t) => orNull(t.criticalMean, (x) => pct(x)),
+    sub: (t) =>
+      t.repeats > 1 && t.allCriticalRight
+        ? `mean, ${t.allCriticalRight.right}/${t.allCriticalRight.of} all right`
+        : null,
     change: "points",
     gateMin: (g) => g.min_critical_accuracy,
+    gateValue: (t) => t.criticalLow,
   },
   {
     key: "similarity",

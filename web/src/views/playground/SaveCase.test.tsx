@@ -62,6 +62,8 @@ describe("SaveCase", () => {
       dataset_file: "scans.yaml",
     });
     const invalidate = vi.spyOn(queries, "invalidateDatasets");
+    const region = screen.getByRole("status"); // there before the news, so it is announced
+    expect(region.textContent).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Save case" }));
 
     const link = await screen.findByRole<HTMLAnchorElement>("link", { name: "Open the case in Datasets" });
@@ -74,6 +76,7 @@ describe("SaveCase", () => {
       run_id: "run-7",
     });
     expect(invalidate).toHaveBeenCalled();
+    expect(screen.getByRole("status")).toBe(region);
     expect(screen.getByRole("status").textContent).toMatch(/golden\/donor-2\.golden\.json/);
     expect(screen.getByRole("status").textContent).toMatch(/correct it with Edit label in Datasets/);
   });

@@ -14,7 +14,7 @@ export type Band = "good" | "warn" | "bad" | undefined;
 export const band = (x: number): Band => (x >= 0.98 ? "good" : x >= 0.95 ? undefined : x >= 0.9 ? "warn" : "bad");
 
 export interface RunMetric extends Metric<RunSummary> {
-  key: "f1" | "review" | "caught" | "silent" | "time" | "cost" | "per1000";
+  key: "f1" | "critical" | "review" | "caught" | "silent" | "time" | "cost" | "per1000";
   sortName: string; // "By <sortName>, highest first"
   wide?: boolean; // left out of the compact table
   /** More than the cell shows, a line each: read out with the cell (sr-only), and its title on hover. */
@@ -41,6 +41,19 @@ export const RUN_METRICS: RunMetric[] = [
       `Mean: ${orNull(meanF1(r), (x) => pct(x)) ?? "not recorded"}`,
     ],
     band: (r) => orNull(worstF1(r), band) ?? undefined,
+  },
+  {
+    key: "critical",
+    label: "Critical fields correct",
+    sortName: "critical fields correct",
+    tip: `${TIPS.critical} This is the lowest of any case, which is what the gates judge. ${TIPS.allCriticalRight} Here it is the case where that happened least: “all right in 2 of 3 runs”.`,
+    better: "up",
+    value: (r) => r.critical_accuracy ?? null, // runs listed before it lack it: not recorded
+    format: (r) => orNull(r.critical_accuracy ?? null, (x) => pct(x)),
+    sub: (r) => {
+      const all = r.all_critical_right;
+      return (r.repeats ?? 1) > 1 && all ? `all right in ${all.right} of ${all.of} runs` : null;
+    },
   },
   {
     key: "review",

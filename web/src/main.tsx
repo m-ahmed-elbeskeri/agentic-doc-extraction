@@ -3,14 +3,16 @@ import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
-import "./styles/index.css";
+import "@/styles/index.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { useAddress } from "@/hooks/useAddress";
+import { installLeaveGuards } from "@/lib/leaveGuards";
+
 import { App } from "./App";
-import { ErrorBoundary } from "./components/ErrorBoundary";
-import { useAddress } from "./hooks/useAddress";
 
 /** A shell error (outside any page) shows a way out instead of a blank window; another URL retries. */
 function Root() {
@@ -20,6 +22,10 @@ function Root() {
     </ErrorBoundary>
   );
 }
+
+// Before the app renders, so the leave guards hear a history move before any of the app's own URL
+// listeners (lib/leaveGuards).
+installLeaveGuards();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

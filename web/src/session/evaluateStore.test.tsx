@@ -8,7 +8,7 @@ import type { EvaluateSetup } from "./evaluateStore";
 import { createEvaluateStore, EvaluateStoreContext, useEvaluateStore } from "./evaluateStore";
 
 const KEY = STORAGE_KEYS.evaluate;
-const setup: EvaluateSetup = { profile: "offline.yaml", overrides: { "ocr.dpi": 300 }, label: "nightly" };
+const setup: EvaluateSetup = { profile: "offline.yaml", overrides: { "ocr.dpi": 300 }, label: "nightly", repeats: 3 };
 const keep = (value: unknown, version = 1) => sessionStorage.setItem(KEY, JSON.stringify({ version, value }));
 
 describe("evaluateStore", () => {
@@ -26,11 +26,19 @@ describe("evaluateStore", () => {
     ["a profile that is not a string", { ...setup, profile: 3 }],
     ["overrides that are not an object", { ...setup, overrides: [] }],
     ["no label", { profile: "offline.yaml", overrides: {} }],
+    ["runs per document that are not a whole number", { ...setup, repeats: 2.5 }],
+    ["runs per document that are not a number", { ...setup, repeats: "3" }],
     ["not an object at all", "offline.yaml"],
   ])("drops a kept choice with %s, and forgets it", (_what, value) => {
     keep(value);
     expect(createEvaluateStore().readSetup()).toBeNull();
     expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("loads a choice kept before runs per document existed, which names none", () => {
+    const older = { profile: setup.profile, overrides: setup.overrides, label: setup.label }; // no repeats
+    keep(older);
+    expect(createEvaluateStore().readSetup()).toEqual(older);
   });
 
   it("drops a choice an older app kept", () => {

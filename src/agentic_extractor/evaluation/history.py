@@ -11,6 +11,7 @@ import copy
 import json
 import logging
 import shutil
+import time
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -21,6 +22,7 @@ log = logging.getLogger(__name__)
 RESULTS_FILE = "eval_results.json"
 BASELINE_PREFIX = "baseline:"
 APP_RUN_PREFIX = "app-"  # the runs the web app saves: app-<date>-<time>-<id>-<profile>
+UNFINISHED_AFTER_S = 24 * 3600  # an app run with no results this old never finished
 
 
 def prune_runs(reports_dir: Path, keep: int) -> list[str]:
@@ -28,8 +30,17 @@ def prune_runs(reports_dir: Path, keep: int) -> list[str]:
 
     Only finished ``app-*`` folders count (their names start with the time they were made).
     Runs saved by ``agx eval``, a run still being written and the baselines (kept beside the
-    suite, not here) are never touched.
+    suite, not here) are never touched. An ``app-*`` folder with no results that has not
+    changed for :data:`UNFINISHED_AFTER_S` is a run that never finished (the server stopped
+    under it): it is deleted too.
     """
+    stale = time.time() - UNFINISHED_AFTER_S
+    for left in reports_dir.glob(f"{APP_RUN_PREFIX}*"):
+        try:
+            if not (left / RESULTS_FILE).exists() and left.stat().st_mtime < stale:
+                shutil.rmtree(left, ignore_errors=True)
+        except OSError:
+            continue
     finished = sorted(
         (p for p in reports_dir.glob(f"{APP_RUN_PREFIX}*") if (p / RESULTS_FILE).is_file()),
         key=lambda p: p.name,
@@ -67,8 +78,34 @@ def summarize_run(name: str, data: dict[str, Any], created: str) -> dict[str, An
         "usd": round(sum(priced), 4) if len(priced) == len(costs) else None,
         "usd_estimated": any(_cost(c).get("estimated") for c in cases),
         "created": created,
+        # The Runs page's "critical fields correct": the worst case's, so one bad form shows.
+        "critical_accuracy": min((c["metrics"]["critical_accuracy"] for c in cases), default=None),
+        "repeats": max((_repeats(c) for c in cases), default=1),
+        "all_critical_right": _worst_all_critical(cases),
         "cases": [summarize_case(c) for c in cases],
     }
+
+
+def _repeats(case: dict[str, Any]) -> int:
+    """How many times a case ran (1 for a run saved before repeats existed)."""
+    return int(case.get("repeats") or 1)
+
+
+def _all_critical_right(case: dict[str, Any]) -> int:
+    """Repeats of a case with every critical field right."""
+    summary = case.get("summary") or {}
+    if "all_critical_right" in summary:
+        return int(summary["all_critical_right"])
+    return int(case["metrics"]["critical_accuracy"] == 1.0)
+
+
+def _worst_all_critical(cases: list[dict[str, Any]]) -> dict[str, int] | None:
+    """``{"right": k, "of": n}`` for the case with the smallest share of its repeats that got
+    every critical field right (None for a run with no cases)."""
+    if not cases:
+        return None
+    worst = min(cases, key=lambda c: _all_critical_right(c) / _repeats(c))
+    return {"right": _all_critical_right(worst), "of": _repeats(worst)}
 
 
 def summarize_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -86,6 +123,8 @@ def summarize_case(case: dict[str, Any]) -> dict[str, Any]:
         "needs_person": (case.get("ops") or {}).get("review", {}).get("needs_person"),
         "errors": quality.get("errors"),
         "errors_flagged": quality.get("errors_flagged"),
+        "repeats": _repeats(case),
+        "all_critical_right": _all_critical_right(case),
     }
 
 

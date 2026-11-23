@@ -19,8 +19,10 @@ export const queries = {
   env: () => query(["env"], (signal) => api.env({ signal })),
   runs: () => query(["runs"], (signal) => api.runs({ signal })),
   run: (name: string) => query(["run", name], (signal) => api.run(name, { signal })),
-  caseReport: (at: { run: string; caseId: string }) =>
-    query(["run", at.run, "case", at.caseId], (signal) => api.runCase(at, { signal })),
+  caseReport: (at: { run: string; caseId: string; repeat?: number }) =>
+    query(["run", at.run, "case", at.caseId, ...(at.repeat ? ["repeat", String(at.repeat)] : [])], (signal) =>
+      api.runCase(at, { signal }),
+    ),
   datasets: () => query(["datasets"], (signal) => api.datasets({ signal })),
   /** The default dataset is keyed by its file too, so it is cached once. */
   dataset: (datasetFile: string) => query(["dataset", datasetFile], (signal) => api.dataset(datasetFile, { signal })),

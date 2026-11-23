@@ -1,36 +1,17 @@
 /** Edit a case's golden label as JSON: only its document, which the server checks against the form's
  *  schema and writes to the case's golden file. Gates, description and notes are not edited here. */
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "@/api/client";
-import { schemaErrorsOf } from "@/api/schemaErrors";
 import { Alert } from "@/components/Alert";
 import { SafeButton } from "@/components/SafeButton";
+import { SchemaErrors } from "@/components/SchemaErrors";
 import { useAction } from "@/hooks/useAction";
-import { messageOf } from "@/lib/errors";
 import { leaveGuards } from "@/lib/leaveGuards";
 
 import { DISCARD, readLabel } from "./helpers";
 import styles from "./LabelEditor.module.css";
-
-/** The server's refusal: its 422 schema errors, path by path, or its message. */
-function objection(failure: unknown): ReactNode {
-  const errors = schemaErrorsOf(failure);
-  if (!errors) return messageOf(failure);
-  return (
-    <>
-      The form&apos;s schema rejects this label, so nothing was saved:
-      <ul>
-        {errors.map((e, i) => (
-          <li key={i}>
-            <span className="mono">{e.path}</span>: {e.message}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
 
 export function LabelEditor({
   at,
@@ -73,7 +54,11 @@ export function LabelEditor({
     onDone(null);
   };
 
-  const problem = badJson ?? (saving.failure !== null ? objection(saving.failure) : null);
+  const problem =
+    badJson ??
+    (saving.failure !== null ? (
+      <SchemaErrors failure={saving.failure} lead="The form's schema rejects this label, so nothing was saved:" />
+    ) : null);
   return (
     <form className={styles["label-editor"]} aria-label="Edit label" onSubmit={save}>
       <label className="label" htmlFor={`${id}-json`}>

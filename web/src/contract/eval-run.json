@@ -11,6 +11,7 @@
     "model": null,
     "effort": null,
     "tracing": false,
+    "repeats": 1,
     "file": "offline.yaml",
     "overrides": {},
     "label": "contract",
@@ -262,7 +263,94 @@
           "similarity": 1.0,
           "critical": false
         }
-      ]
+      ],
+      "repeats": 1,
+      "shown_repeat": 1,
+      "per_repeat": [
+        {
+          "repeat": 1,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 1.0,
+          "outputs": {
+            "output": "outputs/small-digital-form.output.json",
+            "report": "outputs/small-digital-form.report.json"
+          }
+        }
+      ],
+      "summary": {
+        "f1": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "critical_accuracy": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "silent_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "silent_critical_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "not_flagged": {
+          "mean": 0.842,
+          "min": 0.842,
+          "max": 0.842
+        },
+        "usd": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "elapsed_s": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "all_critical_right": 1,
+        "passed": 1,
+        "identical": true
+      }
     }
   ]
 }

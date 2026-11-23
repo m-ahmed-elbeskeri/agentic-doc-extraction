@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from agentic_extractor.config import MAX_EVAL_REPEATS
 
 
 class _Body(BaseModel):
@@ -28,6 +30,8 @@ class EvalBody(_Body):
     model: str | None = None
     overrides: dict[str, Any] = {}  # dotted keys, e.g. {"pipeline.max_review_rounds": 2}
     label: str | None = None
+    # Each case this many times, every repeat a fresh model call (agx eval --repeat).
+    repeats: int = Field(1, ge=1, le=MAX_EVAL_REPEATS)
 
 
 class EnvBody(_Body):

@@ -1,0 +1,151 @@
+"""Evaluating each case several times: fresh model calls, every repeat gated, the spread kept."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from agentic_extractor.config import Settings
+from agentic_extractor.evaluation import Suite
+from agentic_extractor.evaluation.history import summarize_run
+from agentic_extractor.evaluation.report import to_markdown
+from agentic_extractor.evaluation.runner import run_suite
+from agentic_extractor.pipeline import ExtractionPipeline
+from agentic_extractor.vlm import VlmRequest
+from tests.conftest import FakeVlm
+
+ROOT = Path(__file__).resolve().parents[2]
+SMALL = "small-digital-form"
+GOLDEN = json.loads(
+    (ROOT / "evals" / "golden" / "DataExtractionSmallForTest.golden.json").read_text("utf-8")
+)
+
+
+def _suite() -> Suite:
+    return Suite.load(ROOT / "evals" / "suite.yaml")
+
+
+def _varying() -> FakeVlm:
+    """A model that reads every section right except, on its second pass over the document,
+    the donor's surname (a critical field): as a real model may on another run."""
+    seen: dict[str, int] = {}
+
+    def respond(request: VlmRequest) -> dict[str, Any]:
+        key = request.schema["required"][0]
+        seen[key] = seen.get(key, 0) + 1
+        section = json.loads(json.dumps(GOLDEN.get(key)))
+        if key == "donor_details" and seen[key] == 2:
+            section["surname"] = "Roe"
+        return {key: section, "confidence": 0.95}
+
+    return FakeVlm(respond)
+
+
+def _vlm_settings(settings: Settings) -> Settings:
+    out = settings.model_copy(deep=True)
+    out.pipeline.strategy = "vlm"
+    return out
+
+
+def test_each_repeat_is_gated_and_the_case_shows_its_worst(
+    settings: Settings, tmp_path: Path
+) -> None:
+    fake = _varying()
+    result = run_suite(
+        _suite(),
+        _vlm_settings(settings),
+        case_ids=[SMALL],
+        repeats=3,
+        pipeline_factory=lambda s: ExtractionPipeline(s, vlm_client=fake),
+        outputs_dir=tmp_path / "outputs",
+    )
+    [case] = result.cases
+    assert [r.score.f1 for r in case.repeat_results][1] < 1.0  # the second repeat misread
+    assert case.shown_repeat == 2 and case.score.f1 < 1.0  # the worst is the one shown
+    assert not case.passed and not result.passed  # one failing repeat fails the case
+    assert case.failures and all(f.startswith("repeat 2: ") for f in case.failures)
+    out = case.to_dict()
+    assert out["repeats"] == 3 and len(out["per_repeat"]) == 3
+    assert [r["passed"] for r in out["per_repeat"]] == [True, False, True]
+    summary = out["summary"]
+    assert summary["all_critical_right"] == 2 and summary["passed"] == 2
+    assert summary["f1"]["max"] == 1.0 and summary["f1"]["min"] < 1.0
+    assert not summary["identical"]
+    assert set(summary) >= {
+        "f1", "critical_accuracy", "silent_errors", "silent_critical_errors", "not_flagged",
+        "usd", "elapsed_s", "all_critical_right",
+    }  # fmt: skip
+    # Each repeat's files, and the shown one's under the case's own name for the Runs page.
+    assert out["per_repeat"][1]["outputs"]["report"] == f"outputs/{SMALL}.r2.report.json"
+    assert (tmp_path / "outputs" / f"{SMALL}.r3.output.json").is_file()
+    shown = json.loads((tmp_path / "outputs" / f"{SMALL}.output.json").read_text("utf-8"))
+    assert shown["donor_details"]["surname"] == "Roe"
+    report = to_markdown(result)
+    assert "| `small-digital-form` | 3 |" in report and "2/3" in report
+    assert "Shown: repeat 2 of 3, the worst by F1." in report
+
+
+def test_repeats_never_reuse_a_cached_answer(settings: Settings, tmp_path: Path) -> None:
+    """With repeats, the response cache is off: every repeat asks the model again."""
+    settings = _vlm_settings(settings)
+    settings.vlm.cache_dir = str(tmp_path / "vlm-cache")
+    given: list[str | None] = []
+
+    def factory(s: Settings) -> ExtractionPipeline:
+        given.append(s.vlm.cache_dir)
+        return ExtractionPipeline(s, vlm_client=fake)
+
+    fake = _varying()
+    run_suite(_suite(), settings, case_ids=[SMALL], repeats=2, pipeline_factory=factory)
+    assert given == [None]
+    assert len(fake.requests) == 2 * 2  # two sections, asked twice
+    once = _varying()
+    run_suite(
+        _suite(),
+        settings,
+        case_ids=[SMALL],
+        pipeline_factory=lambda s: ExtractionPipeline(s, vlm_client=once),
+    )
+    assert settings.vlm.cache_dir == str(tmp_path / "vlm-cache")  # the caller's left as it was
+
+
+def test_offline_repeats_are_identical_and_the_report_says_so(settings: Settings) -> None:
+    result = run_suite(_suite(), settings, case_ids=[SMALL], repeats=2)
+    [case] = result.cases
+    assert case.passed and case.to_dict()["summary"]["identical"]
+    assert "All repeats of `small-digital-form` gave the same output" in to_markdown(result)
+    summary = summarize_run("r", result.to_dict(), "2026-01-01T00:00:00")
+    assert summary["repeats"] == 2 and summary["all_critical_right"] == {"right": 2, "of": 2}
+    assert summary["critical_accuracy"] == 1.0
+
+
+def test_one_run_keeps_its_shape_with_one_repeat(settings: Settings) -> None:
+    """Old runs and the UI read the case's own fields; one repeat adds only the new keys."""
+    [case] = run_suite(_suite(), settings, case_ids=[SMALL]).cases
+    out = case.to_dict()
+    assert out["repeats"] == 1 and out["shown_repeat"] == 1 and len(out["per_repeat"]) == 1
+    assert out["per_repeat"][0]["metrics"] == out["metrics"]
+    assert not case.repeat_results and case.failures == []
+
+
+def test_a_run_saved_before_repeats_is_summarised_as_one_repeat() -> None:
+    old = {
+        "strategy": "rules",
+        "passed": True,
+        "cases": [
+            {"id": "a", "metrics": {"f1": 1.0, "critical_accuracy": 1.0}},
+            {"id": "b", "metrics": {"f1": 0.9, "critical_accuracy": 0.889}},
+        ],
+    }
+    summary = summarize_run("old", old, "2026-01-01T00:00:00")
+    assert summary["repeats"] == 1 and summary["critical_accuracy"] == 0.889
+    assert summary["all_critical_right"] == {"right": 0, "of": 1}
+
+
+@pytest.mark.parametrize("n", [0, 21])
+def test_the_number_of_repeats_is_bounded(settings: Settings, n: int) -> None:
+    with pytest.raises(ValueError, match="repeats must be 1 to 20"):
+        run_suite(_suite(), settings, case_ids=[SMALL], repeats=n)

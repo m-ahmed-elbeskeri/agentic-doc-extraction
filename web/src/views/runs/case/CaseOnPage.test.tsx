@@ -111,6 +111,21 @@ describe("CaseOnPage", () => {
     expect(api.runCase).toHaveBeenCalledTimes(1);
   });
 
+  it("draws another run of the case unscored: its values and the labels, no right or wrong", async () => {
+    render(
+      <CaseOnPage run="r" evalCase={evalCase} repeat={3} order={[]} lens={lens()} choice={null} onChoose={() => {}} />,
+    );
+    expect(await screen.findByRole("heading", { name: "Page 1, run 3" })).toBeTruthy();
+    expect(api.runCase).toHaveBeenCalledWith({ run: "r", caseId: "a", repeat: 3 }, expect.anything());
+    // The shown run's results are not this run's: no mistake steps, no "Not correct" list, no status.
+    expect(screen.queryByRole("button", { name: /mistake/ })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Not correct" })).toBeNull();
+    const row = document.querySelector('[data-path="donor_details.name"]')!;
+    expect(row.textContent).not.toMatch(/wrong/);
+    expect(row.textContent).toMatch(/Expected v/);
+    expect(screen.queryByText(/with no place on the page/)).toBeNull();
+  });
+
   it("says a run predates per-case reports by the server's code, not its wording", async () => {
     vi.spyOn(api, "runCase").mockRejectedValue(new ApiError(404, {}, CASE_REPORTS_NOT_KEPT, "gone"));
     render(onPage(null));

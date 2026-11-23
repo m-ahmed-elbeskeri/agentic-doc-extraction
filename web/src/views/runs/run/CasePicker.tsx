@@ -33,7 +33,7 @@ export function CasePicker({
         labelledBy={heading}
         vertical
         selected={active.id}
-        onSelect={onPick}
+        onSelect={(id) => onPick(id)}
         items={cases.map((c) => ({
           id: c.id,
           controls: controls(c),

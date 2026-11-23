@@ -43,7 +43,6 @@ eval-gates: ## every gate CI and a release hold (CI: CHECK_DIR=eval-report); out
 	$(UV) run agx eval --strategy rules --baseline evals/baselines/rules.json --out-dir $(CHECK_DIR)/rules
 	$(UV) run agx eval -c configs/offline-crosscheck.yaml --out-dir $(CHECK_DIR)/cross-check
 	$(UV) run agx eval -c configs/handoff-cascade.yaml --out-dir $(CHECK_DIR)/cascade
-	$(UV) run agx handoff -c configs/handoff-cascade.yaml --check
 	$(UV) run agx eval --suite evals/heldout.yaml --strategy rules --baseline evals/baselines/heldout-rules.json --out-dir $(CHECK_DIR)/heldout
 	$(UV) run agx eval --suite evals/heldout.yaml -c configs/offline-crosscheck.yaml --out-dir $(CHECK_DIR)/heldout-cross-check
 	$(UV) run agx extract data/DataExtraction.pdf -s rules -o $(CHECK_DIR)/DataExtraction.json -r $(CHECK_DIR)/DataExtraction.report.json

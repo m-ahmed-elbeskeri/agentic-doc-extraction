@@ -99,7 +99,9 @@ def test_folders_can_be_changed_from_settings(
 
     # A folder that does not exist is refused; an existing one applies to the next request.
     missing = client.put("/api/env/AGX_DATA_DIR", json={"value": "nowhere"})
-    assert missing.status_code == 400 and "does not exist" in missing.json()["detail"]
+    assert missing.status_code == 400 and missing.json()["detail"] == "nowhere does not exist"
+    # The server's own folders are never named: the project by its name, paths inside it.
+    assert listing["root"] == project.name and str(project) not in json.dumps(listing)
     other = project / "other-pdfs"
     other.mkdir()
     shutil.copy(project / "data" / "DataExtractionSmallForTest.pdf", other / "only-one.pdf")
@@ -127,7 +129,9 @@ def test_settings_keeps_the_folders_inside_the_project(
     for value in (str(elsewhere), "../outside-the-project"):
         refused = client.put("/api/env/AGX_REPORTS_DIR", json={"value": value})
         assert refused.status_code == 400
-        assert "inside the project folder" in refused.json()["detail"]
+        detail = refused.json()["detail"]
+        assert f"inside the project folder ({project.name})" in detail
+        assert str(project) not in detail
     assert client.put("/api/env/AGX_REPORTS_DIR", json={"value": "evals/runs"}).status_code == 200
     # The switch is not one the app can set.
     sneaky = client.put("/api/env/AGX_ALLOW_EXTERNAL_PATHS", json={"value": "1"})

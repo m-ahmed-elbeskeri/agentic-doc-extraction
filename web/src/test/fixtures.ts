@@ -185,6 +185,7 @@ export const REQUEST_SAMPLES = {
     profile: "offline.yaml",
     overrides: { "ocr.dpi": 300 },
     label: "contract",
+    repeats: 3,
   } satisfies Required<EvalRequest>,
   NewCase: {
     document: { donor_details: { surname: "Doe" } },

@@ -56,3 +56,17 @@
 :global(.has-side) .case-body {
   scroll-margin-top: 12px;
 }
+/* Another run of a document evaluated several times: a framed box, so it reads as apart from the shown run. */
+.case-viewing {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+}
+.case-viewing p {
+  margin: 0 0 8px;
+}
+.case-viewing-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  margin: 0 0 6px;
+}

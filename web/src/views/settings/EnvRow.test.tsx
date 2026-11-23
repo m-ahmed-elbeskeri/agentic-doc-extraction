@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -71,7 +71,7 @@ describe("EnvRow", () => {
     expect(document.activeElement).toBe(input());
   });
 
-  it("clears a value where it was set: from .env, .env is rewritten", async () => {
+  it("asks before a clear rewrites .env, sends nothing on Cancel, and clears it there on Confirm", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(
       <EnvRow
@@ -84,8 +84,43 @@ describe("EnvRow", () => {
     );
     expect(screen.getByText("sk-1...23, from .env")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    const question = screen.getByRole("alertdialog", { name: "Remove OPENAI_API_KEY from .env?" });
+    expect(question.textContent).toMatch(/deletes OPENAI_API_KEY from the .env file on disk/);
+    expect(document.activeElement).toBe(within(question).getByRole("button", { name: "Cancel" })); // the safe answer
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Cleared."));
     expect(onSave).toHaveBeenCalledWith("OPENAI_API_KEY", null, true);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears a value not from .env (the environment, or set this session) without asking", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <EnvRow
+        v={key({ set: true, preview: "sk-1...23", source: "environment" })}
+        editable
+        dotenv=".env"
+        onSave={onSave}
+        profiles={[]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Cleared."));
+    expect(onSave).toHaveBeenCalledWith("OPENAI_API_KEY", null, false);
+  });
+
+  it("has its status region in place before there is anything to say", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<EnvRow v={key()} editable dotenv=".env" onSave={onSave} profiles={[]} />);
+    expect(screen.getByRole("status").textContent).toBe("");
+    fireEvent.change(input(), { target: { value: "sk-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save for this session" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Set for this server session."));
   });
 
   it("keeps focus in the row when a clear takes the Clear button away", async () => {
@@ -94,6 +129,7 @@ describe("EnvRow", () => {
     const { rerender } = render(<EnvRow v={v} editable dotenv=".env" onSave={onSave} profiles={[]} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Clear" }));
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Cleared."));
     rerender(<EnvRow v={{ ...v, set: false }} editable dotenv=".env" onSave={onSave} profiles={[]} />);
     expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
@@ -126,11 +162,11 @@ describe("EnvRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save for this session" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Set for this server session."));
     fireEvent.change(select(), { target: { value: "profiles/cloud.yaml" } });
-    expect(screen.queryByRole("status")).toBeNull(); // the "done" was about the other profile
+    expect(screen.getByRole("status").textContent).toBe(""); // the "done" was about the other profile
     fireEvent.click(screen.getByRole("button", { name: "Save for this session" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("no such profile"));
     fireEvent.change(select(), { target: { value: "profiles/offline.yaml" } });
-    expect(screen.queryByRole("status")).toBeNull(); // nor does the refusal stay
+    expect(screen.getByRole("status").textContent).toBe(""); // nor does the refusal stay
   });
 });
 

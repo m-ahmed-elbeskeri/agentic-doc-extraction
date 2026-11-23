@@ -155,6 +155,7 @@ describe("Playground", () => {
     );
     const cancel = vi.spyOn(api, "cancelJob").mockResolvedValue(makeJob({ status: "cancelled" }));
     render(page(createJobs()));
+    const regions = screen.getAllByRole("status"); // the note's region is there before the note
     fireEvent.click(screen.getByRole("button", { name: "Extract" }));
     act(() => update(makeJob({ id: "x1", status: "queued", position: 1 })));
     expect(screen.getByRole("button", { name: /Queued, 1 ahead/ })).toBeTruthy();
@@ -163,7 +164,7 @@ describe("Playground", () => {
     expect(screen.getByRole("button", { name: /Stopping/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Extract" })).toBeNull(); // nothing new until it stops
     await act(async () => end(new ApiError(200, "cancelled before it ran", JOB_CANCELLED)));
-    expect(screen.getByText("Cancelled: the extraction stopped before it finished.")).toBeTruthy();
+    expect(regions).toContain(screen.getByText("Cancelled: the extraction stopped before it finished."));
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Extract" }).disabled).toBe(false);
   });
 });

@@ -1,30 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 
+import { ApiError } from "@/api/client";
+import { metaProblem } from "@/api/metaProblem";
+import { queries } from "@/api/queries";
+import { useApi } from "@/api/useApi";
+import { Alert } from "@/components/Alert";
+import { AppProviders } from "@/components/AppProviders";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { PageLoading } from "@/components/feedback";
+import { Sidebar } from "@/components/Sidebar";
+import { TokenDialog } from "@/components/TokenDialog";
 import { focusPageTitle, useTitleFocus } from "@/hooks/titleFocus";
+import { useAddress, useRoute } from "@/hooks/useAddress";
+import { useRetry } from "@/hooks/useRetry";
+import { cx } from "@/lib/format";
+import { ROUTES } from "@/lib/routes";
+import { readStored, writeStored } from "@/lib/storage";
+import { STORAGE_KEYS } from "@/lib/storageKeys";
 
-import { ApiError } from "./api/client";
-import { metaProblem } from "./api/metaProblem";
-import { queries } from "./api/queries";
-import { useApi } from "./api/useApi";
-import { Alert } from "./components/Alert";
-import { AppProviders } from "./components/AppProviders";
-import { ErrorBoundary } from "./components/ErrorBoundary";
-import { PageLoading } from "./components/feedback";
-import { Sidebar } from "./components/Sidebar";
-import { TokenDialog } from "./components/TokenDialog";
-import { useAddress, useRoute } from "./hooks/useAddress";
-import { useRetry } from "./hooks/useRetry";
-import { cx } from "./lib/format";
-import { installLeaveGuards } from "./lib/leaveGuards";
-import { ROUTES } from "./lib/routes";
-import { readStored, writeStored } from "./lib/storage";
-import { STORAGE_KEYS } from "./lib/storageKeys";
 import { CurrentPage } from "./pages";
 
 const SIDEBAR_KEY = STORAGE_KEYS.sidebar;
 
 export function App() {
-  useState(installLeaveGuards); // once, before any URL listener the app adds
   const route = useRoute();
   const address = useAddress();
   const { data: meta, error, failure, reload, refreshing } = useApi(queries.meta());

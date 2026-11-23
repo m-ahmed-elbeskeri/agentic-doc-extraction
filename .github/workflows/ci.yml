@@ -89,6 +89,10 @@ jobs:
       - run: npm run format:check
       - run: npm run coverage # the tests, failing under the coverage floor (vitest.config.ts)
       - run: npm run build -- --outDir dist
+      # The browser tests against the mock API (no Python): the token dialog, a missing run, and
+      # Back on a form with unsaved changes, which only a real browser shows.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e:mock
 
   e2e:
     name: Browser smoke test (Playwright against agx serve)

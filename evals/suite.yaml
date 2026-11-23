@@ -27,8 +27,9 @@ cases:
     # it runs) holds `rules`, `cross-check` and `cascade`. Each is a bar the product must clear,
     # with room below what it measures; a field that regresses is caught separately, by the
     # field-level baseline (evals/baselines/rules.json, `--baseline`).
-    #   rules        F1 and critical >= 0.85 (measured 0.879, 0.889); at most 3 silent errors,
-    #                what an offline read of a hand leaves: the cross-check is what removes them.
+    #   rules        F1 and critical >= 0.85 (measured 0.879, 0.889); at most 3 silent errors
+    #                (measured 1 at the 0.9 review threshold), what an offline read of a hand
+    #                leaves: the cross-check is what removes them.
     #                None of them in a critical field (max_silent_critical: 0, measured 0 here
     #                and on the held-out set).
     #   cross-check  the same accuracy bars and no silent errors: on the one real scan, every
@@ -41,13 +42,14 @@ cases:
     #   cascade-live the same cascade on the live API: 0.95 and no silent errors, room for a
     #                real model to read differently (three live runs measured 0.979-1.000).
     #   min_not_flagged, on every gate: flagging every field would clear the other bars, so a
-    #   gate also needs that share of fields left for nobody to check (measured 67% rules, 48%
-    #   cross-check, 68-85% hybrid, 91% vlm, 85% cascade, 77% live; the bars sit below).
+    #   gate also needs that share of fields left for nobody to check (measured 44% rules, 33%
+    #   cross-check at the 0.9 default threshold; 68-85% hybrid, 91% vlm, 85% cascade, 77% live;
+    #   the bars sit below).
     thresholds:
-      rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, max_silent_critical: 0, min_not_flagged: 0.55}
+      rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, max_silent_critical: 0, min_not_flagged: 0.35}
       hybrid: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.55}
       vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.80}
-      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.40}
+      cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.25}
       cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
       cascade-live: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.65}
 

@@ -2,19 +2,30 @@
 
 | case | F1 | precision | recall | critical acc. | char sim. | correct / expected | schema | time | gate |
 |---|---|---|---|---|---|---|---|---|---|
-| `heldout-patel` | **0.901** | 0.932 | 0.872 | 0.944 | 0.930 | 41 / 47 | valid | 0.9s | pass (rules) |
-| `heldout-okafor` | **0.979** | 0.979 | 0.979 | 0.944 | 0.998 | 46 / 47 | valid | 0.8s | pass (rules) |
-| `heldout-murphy` | **0.901** | 0.932 | 0.872 | 0.889 | 0.913 | 41 / 47 | valid | 0.5s | pass (rules) |
+| `heldout-patel` | **0.901** | 0.932 | 0.872 | 0.944 | 0.930 | 41 / 47 | valid | 0.5s | pass (rules) |
+| `heldout-okafor` | **0.979** | 0.979 | 0.979 | 0.944 | 0.998 | 46 / 47 | valid | 0.4s | pass (rules) |
+| `heldout-murphy` | **0.901** | 0.932 | 0.872 | 0.889 | 0.913 | 41 / 47 | valid | 0.4s | pass (rules) |
+
+| case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right | silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | passed |
+|---|---|---|---|---|---|---|---|---|
+| `heldout-patel` | 10 | 0.901 | 0.944 | 0/10 | 2.0 | 68% | $0 | 10/10 |
+| `heldout-okafor` | 10 | 0.979 | 0.944 | 0/10 | 0.0 | 81% | $0 | 10/10 |
+| `heldout-murphy` | 10 | 0.901 | 0.889 | 0/10 | 2.0 | 70% | $0 | 10/10 |
+
+Each case ran 10 times, each repeat held to the gate on its own: a case passes only if every repeat did. All critical right = repeats with every critical field right. The tables below show each case's worst repeat by F1.
+All repeats of `heldout-patel`, `heldout-okafor`, `heldout-murphy` gave the same output and figures (an offline run, or recorded hand-off answers, reads the same each time).
 
 | case | time | s / page | model cost | per 1,000 docs | fields not flagged | needs a person | errors flagged | silent errors | flag precision |
 |---|---|---|---|---|---|---|---|---|---|
-| `heldout-patel` | 0.9s | 0.1s | $0 | $0 | 79% | yes | 3 / 6 | 3 | 30% |
-| `heldout-okafor` | 0.8s | 0.1s | $0 | $0 | 87% | yes | 1 / 1 | 0 | 17% |
-| `heldout-murphy` | 0.5s | 0.1s | $0 | $0 | 80% | yes | 4 / 6 | 2 | 40% |
+| `heldout-patel` | 0.5s | 0.1s | $0 | $0 | 68% | yes | 4 / 6 | 2 | 27% |
+| `heldout-okafor` | 0.4s | 0.1s | $0 | $0 | 81% | yes | 1 / 1 | 0 | 11% |
+| `heldout-murphy` | 0.4s | 0.1s | $0 | $0 | 70% | yes | 4 / 6 | 2 | 27% |
 
 Fields not flagged = extracted fields with no error, warning or low-confidence flag. Needs a person = a blocking issue is left (advisory ones, such as names that look swapped as written, are noted but do not stop the document). Silent errors = wrong, missing or unexpected fields nobody is asked to check. Flag precision = of the flagged fields, the share that were wrong.
 
 ### `heldout-patel` — Re-filled with the Patel family's details (Ink Free).
+
+Shown: repeat 1 of 10, the worst by F1.
 
 
 | field | expected | predicted | result |
@@ -69,6 +80,8 @@ Fields not flagged = extracted fields with no error, warning or low-confidence f
 
 ### `heldout-okafor` — Re-filled with the Okafor family's details (Segoe Print).
 
+Shown: repeat 1 of 10, the worst by F1.
+
 
 | field | expected | predicted | result |
 |---|---|---|---|
@@ -121,6 +134,8 @@ Fields not flagged = extracted fields with no error, warning or low-confidence f
 | `trustee_details[0].title` | Miss | Miss | correct |
 
 ### `heldout-murphy` — Re-filled with the Murphy family's details (Ink Free).
+
+Shown: repeat 1 of 10, the worst by F1.
 
 
 | field | expected | predicted | result |

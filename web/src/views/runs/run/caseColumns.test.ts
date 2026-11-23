@@ -11,6 +11,10 @@ describe("case columns", () => {
   const t = {
     f1: 0.936,
     critical: 1,
+    criticalMean: 1,
+    criticalLow: 1,
+    repeats: 1,
+    allCriticalRight: { right: 2, of: 2 },
     similarity: 0.98,
     correct: 45,
     expected: 50,
@@ -40,6 +44,26 @@ describe("case columns", () => {
       "≈$15.00",
     ]);
     expect(costPer1000(t)).toBe("≈$15.00");
+  });
+
+  it("gives critical fields correct as the mean over repeats, with how many runs got them all right", () => {
+    const critical = caseMetric("critical");
+    expect(critical.label).toBe("Critical fields correct");
+    expect(critical.sub?.(t)).toBeNull(); // run once: just the figure
+    const repeated = {
+      ...t,
+      criticalMean: 0.9667,
+      criticalLow: 0.9,
+      repeats: 3,
+      allCriticalRight: { right: 2, of: 3 },
+    };
+    expect(critical.format(repeated)).toBe("96.7%");
+    expect(critical.sub?.(repeated)).toBe("mean, 2/3 all right");
+    expect(critical.value(repeated)).toBe(0.9667); // sorted and compared with B by the mean
+    expect(critical.gateValue?.(repeated)).toBe(0.9); // the gate checks every run: the lowest
+    expect(critical.format({ ...t, criticalMean: null })).toBeNull(); // not recorded
+    expect(critical.tip).toContain("every critical field right");
+    expect(critical.tip).toContain("their mean");
   });
 
   it("says yes or no for one document's need of a person, and nothing for a run that did not record it", () => {

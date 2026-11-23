@@ -109,6 +109,8 @@ describe("CaseDetail, Edit label", () => {
     const save = vi.spyOn(api, "updateCase").mockResolvedValue({ saved: "small-form.golden.json" });
     const reload = vi.spyOn(queries, "invalidateDatasets");
     const user = await edit();
+    const region = screen.getByRole("status"); // there before the news, so it is announced
+    expect(region.textContent).toBe("");
     expect(document.activeElement).toBe(box());
     expect(JSON.parse(box().value)).toEqual(detail.document);
     expect(screen.queryByRole("region", { name: "Golden values" })).toBeNull(); // the editor in its place
@@ -120,6 +122,7 @@ describe("CaseDetail, Edit label", () => {
       { donor_details: { surname: "Dee" } },
     );
     expect((await screen.findByRole("status")).textContent).toBe("Saved small-form.golden.json");
+    expect(screen.getByRole("status")).toBe(region);
     expect(reload).toHaveBeenCalled();
     expect(screen.queryByRole("textbox", { name: "Golden label (JSON)" })).toBeNull();
     expect(document.activeElement).toBe(editButton()); // focus back where it was

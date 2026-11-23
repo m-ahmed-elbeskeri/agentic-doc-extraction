@@ -127,11 +127,14 @@ export function CaseDetail({
               </button>
             )}
           </div>
-          {saved && !editing && (
-            <div role="status" className="small">
-              Saved <span className="mono">{saved}</span>
-            </div>
-          )}
+          {/* Always there, empty until a save, so the news is announced when it comes. */}
+          <div role="status" className="small">
+            {saved && !editing && (
+              <>
+                Saved <span className="mono">{saved}</span>
+              </>
+            )}
+          </div>
           {editing ? (
             <LabelEditor at={{ datasetFile, caseId: current.id }} document={detail.document} onDone={closeEditor} />
           ) : (

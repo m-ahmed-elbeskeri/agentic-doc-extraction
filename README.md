@@ -102,8 +102,9 @@ A field is flagged by any warning or error on it (`Issue.needs_person`, as the e
 The document needs a person (`needs_human_review`) while a blocking issue is left; advisory
 ones, such as names that look swapped as written, are only noted.
 Exit codes: 0 done, 2 a usage or settings mistake, 3 with `--fail-on-error` when an error
-remains. `agx validate file.json` checks a JSON file against the schema; `agx config`
-prints the effective settings, and names the profile when `AGX_CONFIG` chose it.
+remains. `agx validate file.json` checks a JSON file against the schema and the form's typed
+model; `agx config` prints the effective settings, and names the profile when `AGX_CONFIG`
+chose it.
 
 ### 2. Choose a pipeline
 
@@ -112,7 +113,7 @@ setting ([CONFIGURATION](docs/CONFIGURATION.md)).
 
 | If you need | Use | Measured on the scan |
 |---|---|---|
-| No API key, nothing leaves the machine | `offline.yaml` | F1 0.879, 3 silent errors, $0 |
+| No API key, nothing leaves the machine | `offline.yaml` | F1 0.879, 1 silent error, $0 |
 | No API key, and every misread answer flagged | `offline-crosscheck.yaml` | F1 0.879, all 7 mistakes flagged, $0 |
 | Every critical field right without a person | `hybrid-cascade-opus.yaml` (Haiku then Opus) | F1 1.000 and no silent errors in 3 of 3 live runs, $53 per 1,000 forms |
 | Cheaper, when a person checks flagged fields anyway | `hybrid-cascade.yaml` (Haiku then Sonnet) | F1 0.979-1.000, no silent errors in 3 live runs, $26 per 1,000 forms |
@@ -129,12 +130,17 @@ uv run agx eval -c configs/offline-crosscheck.yaml      # score any profile agai
 uv run agx eval --suite evals/heldout.yaml              # the held-out re-fills
 uv run agx eval --case full-scanned-form --show-correct # one case, every field
 uv run agx eval --baseline evals/baselines/rules.json   # fail on any field that regressed
+uv run agx eval -c configs/hybrid-cascade.yaml --repeat 3  # each case 3 times: mean, min, max
 ```
 
 It prints a scorecard (F1, precision, recall, critical-field accuracy, time, cost, fields not
 flagged, errors flagged, silent errors) and every wrong field, writes `eval_results.json` and
 `eval_report.md` to `--out-dir` (default `evals/reports/latest`), and exits 1 when a gate
 fails. Read silent errors first: a flagged wrong value costs a glance, an unflagged one ships.
+With `--repeat N` (1 to 20; `repeats` in `POST /api/eval`) each case runs N times, each a
+fresh model call (the response cache is off), and every repeat is held to the gate: the
+scorecard adds each case's mean (min-max) and how many repeats got every critical field right,
+and says when all repeats were identical (offline runs and hand-off replays always are).
 
 Gates are set per case in the suite file (`thresholds`): minimum F1 and critical-field
 accuracy, schema validity, the most silent errors allowed (and in critical fields, none for
@@ -230,7 +236,10 @@ What the columns mean:
 * **Silent errors** are wrong values the system did not flag, so nobody would check them. For
   a form like this they are the worst kind of mistake, so this is the number to keep at zero.
 * **Fields not flagged** is the share of fields the system was confident enough about to leave
-  unmarked. The higher it is, the less a person has to check by hand.
+  unmarked. The higher it is, the less a person has to check by hand. It is a share of fields,
+  not of forms: every bundled form still needs a person (an unsigned signature block, NI
+  numbers HMRC never issued, a low-confidence reading), so no route yet sends a whole form
+  through untouched, and that "straight-through" rate is not shown.
 * **Cost** is what the model calls cost, from the token counts the API reported, at list
   prices. The offline pipelines make no model calls.
 
@@ -264,8 +273,8 @@ are listed run by run.
 | Offline + cross-check, then a cascade (`hybrid-cascade.yaml`) | Haiku 5.5 → Sonnet 5.5 | 0.993 | 0.981 | 2 of 3 runs | 0, 0, 0 | 80% | $26 | 37 |
 | Offline + cross-check, then one model checks the flagged fields | Sonnet 5.5 | 0.989 | 1.000 | 3 of 3 runs | 1, 1, 1 | 83% | $38 | 25 |
 | Offline + cross-check, then one model checks the flagged fields | Haiku 5.5 | 0.979 | 0.944 | 0 of 3 runs | 0, 0, 0 | 54% | $3 | 35 |
-| Offline + cross-check (`offline-crosscheck.yaml`) | none | 0.879 | 0.889 | no | 0 | 48% | $0 | 1 (135 on a new scan) |
-| Offline (`offline.yaml`) | none | 0.879 | 0.889 | no | 3 | 67% | $0 | 1 (90 on a new scan) |
+| Offline + cross-check (`offline-crosscheck.yaml`) | none | 0.879 | 0.889 | no | 0 | 33% | $0 | 1 (135 on a new scan) |
+| Offline (`offline.yaml`) | none | 0.879 | 0.889 | no | 1 | 44% | $0 | 1 (90 on a new scan) |
 
 \* In these runs, every value a model read from whole pages got the same fixed confidence
 (0.9), so whether a field was flagged depended on that constant, not on the model, and there
@@ -300,7 +309,7 @@ What the comparison shows:
 
 On three **held-out** forms (the scan's answers re-written with new names, dates and addresses
 in a handwriting font, `evals/heldout.yaml`, never used to tune anything), the offline pipeline
-scores F1 0.901, 0.979 and 0.901 with 3, 0 and 2 silent errors (none in a critical field), and
+scores F1 0.901, 0.979 and 0.901 with 2, 0 and 2 silent errors (none in a critical field), and
 with the cross-check 0, 0 and 1.
 
 ### How far to trust these figures
@@ -329,7 +338,7 @@ them. After that, every idea was treated as an experiment:
    so a change cannot fix one field and quietly break another.
 4. **Decide by the result**: keep it, remove it, or keep it switched off. Every result,
    including the failures, is written down in the
-   [experiment log](docs/EVALUATION.md#experiment-log) (27 entries).
+   [experiment log](docs/EVALUATION.md#experiment-log) (28 entries).
 
 What follows is that log as a story, in the order it happened.
 

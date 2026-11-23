@@ -9,7 +9,8 @@
     "provider": "anthropic",
     "model": null,
     "effort": null,
-    "tracing": false
+    "tracing": false,
+    "repeats": 10
   },
   "passed": true,
   "gated": true,
@@ -26,7 +27,7 @@
         "require_schema_valid": true,
         "max_silent_errors": 3,
         "max_silent_critical": 0,
-        "min_not_flagged": 0.65
+        "min_not_flagged": 0.55
       },
       "failures": [],
       "regressions": [],
@@ -46,19 +47,19 @@
       "schema_errors": [],
       "issue_counts": {
         "error": 6,
-        "warning": 14,
+        "warning": 22,
         "info": 0
       },
-      "elapsed_s": 0.95,
+      "elapsed_s": 0.47,
       "vlm_usage": {},
       "ops": {
         "latency": {
-          "total_s": 0.95,
-          "per_page_s": 0.12,
-          "pages_per_minute": 507.2,
+          "total_s": 0.47,
+          "per_page_s": 0.06,
+          "pages_per_minute": 1028.9,
           "slowest_agent": {
             "agent": "ocr",
-            "s": 0.87
+            "s": 0.39
           }
         },
         "pages": {
@@ -79,38 +80,42 @@
         "review": {
           "needs_person": true,
           "fields_extracted": 47,
-          "fields_flagged": 10,
-          "straight_through_rate": 0.787,
+          "fields_flagged": 15,
+          "straight_through_rate": 0.681,
           "mean_confidence": 0.887,
           "repaired_fields": 3,
           "flagged_paths": [
             "beneficiary_details.country",
             "beneficiary_details.email_address",
             "beneficiary_details.postcode",
+            "data_privacy_statement.fraud_prevention_checks_consent",
+            "data_privacy_statement.identity_verification_consent",
             "data_privacy_statement.trustee_signatures[0].signature",
             "donor_details.country_of_nationality",
             "donor_details.country_of_residence",
+            "donor_details.forenames",
             "donor_details.national_insurance_number",
             "nominated_bank_account.sort_code",
+            "security_information.username",
             "trustee_details[0].country",
             "trustee_details[0].email_address",
-            "trustee_details[0].postcode"
+            "trustee_details[0].postcode",
+            "trustee_details[0].telephone_number"
           ]
         }
       },
       "review_quality": {
         "errors": 6,
-        "errors_flagged": 3,
-        "silent_errors": 3,
+        "errors_flagged": 4,
+        "silent_errors": 2,
         "silent_error_paths": [
           "beneficiary_details.permanent_residential_address",
-          "security_information.username",
           "trustee_details[0].permanent_residential_address"
         ],
         "silent_critical_errors": 0,
-        "error_detection_rate": 0.5,
-        "flag_precision": 0.3,
-        "auto_accept_accuracy": 0.919
+        "error_detection_rate": 0.667,
+        "flag_precision": 0.267,
+        "auto_accept_accuracy": 0.938
       },
       "trace": {
         "id": null,
@@ -493,7 +498,511 @@
           "similarity": 1.0,
           "critical": false
         }
-      ]
+      ],
+      "repeats": 10,
+      "shown_repeat": 1,
+      "per_repeat": [
+        {
+          "repeat": 1,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.47,
+          "outputs": {
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
+          }
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.4,
+          "outputs": {
+            "output": "outputs/heldout-patel.r2.output.json",
+            "report": "outputs/heldout-patel.r2.report.json"
+          }
+        },
+        {
+          "repeat": 3,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-patel.r3.output.json",
+            "report": "outputs/heldout-patel.r3.report.json"
+          }
+        },
+        {
+          "repeat": 4,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-patel.r4.output.json",
+            "report": "outputs/heldout-patel.r4.report.json"
+          }
+        },
+        {
+          "repeat": 5,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.37,
+          "outputs": {
+            "output": "outputs/heldout-patel.r5.output.json",
+            "report": "outputs/heldout-patel.r5.report.json"
+          }
+        },
+        {
+          "repeat": 6,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.4,
+          "outputs": {
+            "output": "outputs/heldout-patel.r6.output.json",
+            "report": "outputs/heldout-patel.r6.report.json"
+          }
+        },
+        {
+          "repeat": 7,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.37,
+          "outputs": {
+            "output": "outputs/heldout-patel.r7.output.json",
+            "report": "outputs/heldout-patel.r7.report.json"
+          }
+        },
+        {
+          "repeat": 8,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-patel.r8.output.json",
+            "report": "outputs/heldout-patel.r8.report.json"
+          }
+        },
+        {
+          "repeat": 9,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-patel.r9.output.json",
+            "report": "outputs/heldout-patel.r9.report.json"
+          }
+        },
+        {
+          "repeat": 10,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9296,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.36,
+          "outputs": {
+            "output": "outputs/heldout-patel.r10.output.json",
+            "report": "outputs/heldout-patel.r10.report.json"
+          }
+        }
+      ],
+      "summary": {
+        "f1": {
+          "mean": 0.9011,
+          "min": 0.9011,
+          "max": 0.9011
+        },
+        "critical_accuracy": {
+          "mean": 0.9444,
+          "min": 0.9444,
+          "max": 0.9444
+        },
+        "silent_errors": {
+          "mean": 2.0,
+          "min": 2.0,
+          "max": 2.0
+        },
+        "silent_critical_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "not_flagged": {
+          "mean": 0.681,
+          "min": 0.681,
+          "max": 0.681
+        },
+        "usd": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "elapsed_s": {
+          "mean": 0.3882,
+          "min": 0.3646,
+          "max": 0.4665
+        },
+        "all_critical_right": 0,
+        "passed": 10,
+        "identical": true
+      }
     },
     {
       "id": "heldout-okafor",
@@ -507,7 +1016,7 @@
         "require_schema_valid": true,
         "max_silent_errors": 3,
         "max_silent_critical": 0,
-        "min_not_flagged": 0.65
+        "min_not_flagged": 0.55
       },
       "failures": [],
       "regressions": [],
@@ -527,19 +1036,19 @@
       "schema_errors": [],
       "issue_counts": {
         "error": 0,
-        "warning": 7,
+        "warning": 11,
         "info": 0
       },
-      "elapsed_s": 0.81,
+      "elapsed_s": 0.38,
       "vlm_usage": {},
       "ops": {
         "latency": {
-          "total_s": 0.81,
-          "per_page_s": 0.1,
-          "pages_per_minute": 595.0,
+          "total_s": 0.38,
+          "per_page_s": 0.05,
+          "pages_per_minute": 1257.8,
           "slowest_agent": {
             "agent": "ocr",
-            "s": 0.75
+            "s": 0.34
           }
         },
         "pages": {
@@ -560,15 +1069,18 @@
         "review": {
           "needs_person": true,
           "fields_extracted": 47,
-          "fields_flagged": 6,
-          "straight_through_rate": 0.872,
+          "fields_flagged": 9,
+          "straight_through_rate": 0.809,
           "mean_confidence": 0.94,
           "repaired_fields": 1,
           "flagged_paths": [
             "beneficiary_details.country",
+            "data_privacy_statement.fraud_prevention_checks_consent",
+            "data_privacy_statement.identity_verification_consent",
             "data_privacy_statement.trustee_signatures[0].signature",
             "donor_details.country_of_nationality",
             "donor_details.country_of_residence",
+            "donor_details.forenames",
             "nominated_bank_account.sort_code",
             "trust_registration_details.HMRC_unique_reference_number",
             "trustee_details[0].country"
@@ -582,7 +1094,7 @@
         "silent_error_paths": [],
         "silent_critical_errors": 0,
         "error_detection_rate": 1.0,
-        "flag_precision": 0.167,
+        "flag_precision": 0.111,
         "auto_accept_accuracy": 1.0
       },
       "trace": {
@@ -966,7 +1478,481 @@
           "similarity": 1.0,
           "critical": false
         }
-      ]
+      ],
+      "repeats": 10,
+      "shown_repeat": 1,
+      "per_repeat": [
+        {
+          "repeat": 1,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
+          }
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.37,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r2.output.json",
+            "report": "outputs/heldout-okafor.r2.report.json"
+          }
+        },
+        {
+          "repeat": 3,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r3.output.json",
+            "report": "outputs/heldout-okafor.r3.report.json"
+          }
+        },
+        {
+          "repeat": 4,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.37,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r4.output.json",
+            "report": "outputs/heldout-okafor.r4.report.json"
+          }
+        },
+        {
+          "repeat": 5,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r5.output.json",
+            "report": "outputs/heldout-okafor.r5.report.json"
+          }
+        },
+        {
+          "repeat": 6,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r6.output.json",
+            "report": "outputs/heldout-okafor.r6.report.json"
+          }
+        },
+        {
+          "repeat": 7,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.37,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r7.output.json",
+            "report": "outputs/heldout-okafor.r7.report.json"
+          }
+        },
+        {
+          "repeat": 8,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r8.output.json",
+            "report": "outputs/heldout-okafor.r8.report.json"
+          }
+        },
+        {
+          "repeat": 9,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.36,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r9.output.json",
+            "report": "outputs/heldout-okafor.r9.report.json"
+          }
+        },
+        {
+          "repeat": 10,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9787,
+            "recall": 0.9787,
+            "f1": 0.9787,
+            "critical_accuracy": 0.9444,
+            "mean_char_similarity": 0.9984,
+            "expected_fields": 47,
+            "correct": 46,
+            "wrong": 1,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 1,
+            "errors_flagged": 1,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.111,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.36,
+          "outputs": {
+            "output": "outputs/heldout-okafor.r10.output.json",
+            "report": "outputs/heldout-okafor.r10.report.json"
+          }
+        }
+      ],
+      "summary": {
+        "f1": {
+          "mean": 0.9787,
+          "min": 0.9787,
+          "max": 0.9787
+        },
+        "critical_accuracy": {
+          "mean": 0.9444,
+          "min": 0.9444,
+          "max": 0.9444
+        },
+        "silent_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "silent_critical_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "not_flagged": {
+          "mean": 0.809,
+          "min": 0.809,
+          "max": 0.809
+        },
+        "usd": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "elapsed_s": {
+          "mean": 0.372,
+          "min": 0.3578,
+          "max": 0.3816
+        },
+        "all_critical_right": 0,
+        "passed": 10,
+        "identical": true
+      }
     },
     {
       "id": "heldout-murphy",
@@ -980,7 +1966,7 @@
         "require_schema_valid": true,
         "max_silent_errors": 3,
         "max_silent_critical": 0,
-        "min_not_flagged": 0.65
+        "min_not_flagged": 0.55
       },
       "failures": [],
       "regressions": [],
@@ -1000,19 +1986,19 @@
       "schema_errors": [],
       "issue_counts": {
         "error": 4,
-        "warning": 13,
+        "warning": 20,
         "info": 0
       },
-      "elapsed_s": 0.45,
+      "elapsed_s": 0.37,
       "vlm_usage": {},
       "ops": {
         "latency": {
-          "total_s": 0.45,
-          "per_page_s": 0.06,
-          "pages_per_minute": 1055.0,
+          "total_s": 0.37,
+          "per_page_s": 0.05,
+          "pages_per_minute": 1305.0,
           "slowest_agent": {
             "agent": "ocr",
-            "s": 0.39
+            "s": 0.32
           }
         },
         "pages": {
@@ -1033,22 +2019,27 @@
         "review": {
           "needs_person": true,
           "fields_extracted": 46,
-          "fields_flagged": 9,
-          "straight_through_rate": 0.804,
+          "fields_flagged": 14,
+          "straight_through_rate": 0.696,
           "mean_confidence": 0.89,
           "repaired_fields": 3,
           "flagged_paths": [
             "beneficiary_details.country",
             "beneficiary_details.email_address",
+            "data_privacy_statement.fraud_prevention_checks_consent",
+            "data_privacy_statement.identity_verification_consent",
             "data_privacy_statement.trustee_signatures[0].signature",
             "donor_details.country_of_nationality",
             "donor_details.country_of_residence",
             "donor_details.forenames",
+            "donor_details.national_insurance_number",
             "donor_details.surname",
             "nominated_bank_account.sort_code",
             "trustee_details[0].country",
             "trustee_details[0].email_address",
-            "trustee_details[0].surname"
+            "trustee_details[0].national_insurance_number",
+            "trustee_details[0].surname",
+            "trustee_details[0].telephone_number"
           ]
         }
       },
@@ -1062,8 +2053,8 @@
         ],
         "silent_critical_errors": 0,
         "error_detection_rate": 0.667,
-        "flag_precision": 0.4,
-        "auto_accept_accuracy": 0.946
+        "flag_precision": 0.267,
+        "auto_accept_accuracy": 0.938
       },
       "trace": {
         "id": null,
@@ -1446,7 +2437,511 @@
           "similarity": 1.0,
           "critical": false
         }
-      ]
+      ],
+      "repeats": 10,
+      "shown_repeat": 1,
+      "per_repeat": [
+        {
+          "repeat": 1,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.37,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
+          }
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r2.output.json",
+            "report": "outputs/heldout-murphy.r2.report.json"
+          }
+        },
+        {
+          "repeat": 3,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.37,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r3.output.json",
+            "report": "outputs/heldout-murphy.r3.report.json"
+          }
+        },
+        {
+          "repeat": 4,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.36,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r4.output.json",
+            "report": "outputs/heldout-murphy.r4.report.json"
+          }
+        },
+        {
+          "repeat": 5,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.39,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r5.output.json",
+            "report": "outputs/heldout-murphy.r5.report.json"
+          }
+        },
+        {
+          "repeat": 6,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.37,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r6.output.json",
+            "report": "outputs/heldout-murphy.r6.report.json"
+          }
+        },
+        {
+          "repeat": 7,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.36,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r7.output.json",
+            "report": "outputs/heldout-murphy.r7.report.json"
+          }
+        },
+        {
+          "repeat": 8,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.38,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r8.output.json",
+            "report": "outputs/heldout-murphy.r8.report.json"
+          }
+        },
+        {
+          "repeat": 9,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.37,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r9.output.json",
+            "report": "outputs/heldout-murphy.r9.report.json"
+          }
+        },
+        {
+          "repeat": 10,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 0.9318,
+            "recall": 0.8723,
+            "f1": 0.9011,
+            "critical_accuracy": 0.8889,
+            "mean_char_similarity": 0.9131,
+            "expected_fields": 47,
+            "correct": 41,
+            "wrong": 3,
+            "missing": 3,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 6,
+            "errors_flagged": 4,
+            "silent_errors": 2,
+            "silent_error_paths": [
+              "beneficiary_details.permanent_residential_address",
+              "trustee_details[0].permanent_residential_address"
+            ],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 0.667,
+            "flag_precision": 0.267,
+            "auto_accept_accuracy": 0.938
+          },
+          "cost": {
+            "model_requests": 0,
+            "cached_requests": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "usd_per_page": 0.0,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 0.36,
+          "outputs": {
+            "output": "outputs/heldout-murphy.r10.output.json",
+            "report": "outputs/heldout-murphy.r10.report.json"
+          }
+        }
+      ],
+      "summary": {
+        "f1": {
+          "mean": 0.9011,
+          "min": 0.9011,
+          "max": 0.9011
+        },
+        "critical_accuracy": {
+          "mean": 0.8889,
+          "min": 0.8889,
+          "max": 0.8889
+        },
+        "silent_errors": {
+          "mean": 2.0,
+          "min": 2.0,
+          "max": 2.0
+        },
+        "silent_critical_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "not_flagged": {
+          "mean": 0.696,
+          "min": 0.696,
+          "max": 0.696
+        },
+        "usd": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "elapsed_s": {
+          "mean": 0.3704,
+          "min": 0.3557,
+          "max": 0.3861
+        },
+        "all_critical_right": 0,
+        "passed": 10,
+        "identical": true
+      }
     }
   ]
 }
