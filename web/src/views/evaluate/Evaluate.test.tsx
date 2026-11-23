@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { MockInstance } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -49,16 +49,26 @@ const DATASETS: Record<string, Dataset> = {
 
 /** An earlier run of the Offline profile on `dataset`. */
 const past = (name: string, dataset: string, elapsed: number, cases: RunSummary["cases"] = []) =>
-  makeRunSummary({ name, config: { file: "offline.yaml", dataset_file: dataset }, elapsed_s: elapsed, usd: 0, cases });
+  makeRunSummary({
+    name,
+    config: { file: "offline.yaml", dataset_file: dataset },
+    elapsed_s: elapsed,
+    usd: 0,
+    elapsed_total_s: elapsed,
+    usd_total: 0,
+    cases,
+  });
 
-function renderEvaluate(runs: RunSummary[] = [], store = createEvaluateStore()) {
+/** The Evaluate page over two datasets; `runs` is the runs list, or why it fails. */
+function renderEvaluate(runs: RunSummary[] | Error = [], store = createEvaluateStore()) {
   vi.spyOn(api, "datasets").mockResolvedValue([info("suite.yaml", true), info("other.yaml", false)]);
   vi.spyOn(api, "dataset").mockImplementation(async (file) => {
     const found = DATASETS[file ?? "suite.yaml"];
     if (!found) throw new Error(`unknown dataset ${file}`);
     return found;
   });
-  vi.spyOn(api, "runs").mockResolvedValue(runs);
+  if (runs instanceof Error) vi.spyOn(api, "runs").mockRejectedValue(runs);
+  else vi.spyOn(api, "runs").mockResolvedValue(runs);
   const evaluate = vi.spyOn(api, "evaluateJob").mockResolvedValue(makeEvalResult({ name: "run-1" }));
   const page = (
     <JobsContext.Provider value={createJobs()}>
@@ -305,6 +315,23 @@ describe("Evaluate", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Dataset" }), { target: { value: "other.yaml" } });
     expect(await screen.findByText("Could not load the dataset: other.yaml is unreadable")).toBeTruthy();
     expect(screen.getByText("the run failed")).toBeTruthy();
+  });
+
+  it("says the recent runs could not be loaded, rather than loading them for good, and tries again", async () => {
+    renderEvaluate(new Error("the server is down"));
+    const recent = screen.getByRole("heading", { name: "Recent runs" }).closest("section")!;
+    const alert = await within(recent).findByRole("alert");
+    expect(alert.textContent).toMatch(/Could not load the runs: the server is down/);
+    expect(recent.querySelector(".skeleton")).toBeNull();
+    expect(within(recent).queryByText(/No evaluation runs/)).toBeNull();
+    // The line under the button says why there is no estimate instead of leaving it out.
+    expect(
+      await screen.findByText(/the earlier runs could not be loaded, so there is no time and cost estimate/),
+    ).toBeTruthy();
+    vi.mocked(api.runs).mockResolvedValue([past("here", "suite.yaml", 12)]);
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/last run of this pipeline took 12/)).toBeTruthy();
+    expect(within(recent).queryByRole("alert")).toBeNull();
   });
 
   it("loads the runs again on each visit, for runs made from the command line", async () => {

@@ -129,6 +129,11 @@ PATH_DEFAULTS: dict[str, str] = {v["name"]: v["default"] for v in PATH_VARS}
 EXTERNAL_PATHS_VAR = "AGX_ALLOW_EXTERNAL_PATHS"
 
 
+# One lock for every change to the process environment the server makes (each store has its own
+# for its values, but os.environ is shared by every app in the process).
+_ENVIRON = threading.Lock()
+
+
 class EnvStore:
     """The server's own variables: a snapshot of the environment when the app started, and the
     changes the Settings page made since. Provider and tracing keys (any name not starting
@@ -144,16 +149,16 @@ class EnvStore:
 
     def set(self, name: str, value: str | None) -> None:
         """Set ``name`` (``None`` unsets it)."""
-        with self._lock:
+        with self._lock, _ENVIRON:  # os.environ too: two requests may set keys at once
             if value is None:
                 self._values.pop(name, None)
             else:
                 self._values[name] = value
-        if not name.startswith("AGX"):
-            if value is None:
-                os.environ.pop(name, None)
-            else:
-                os.environ[name] = value
+            if not name.startswith("AGX"):
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
 
     def snapshot(self) -> dict[str, str]:
         """Every variable, as the settings loader reads them (``AGX__`` overrides included)."""

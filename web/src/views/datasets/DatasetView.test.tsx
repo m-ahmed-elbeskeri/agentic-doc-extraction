@@ -134,6 +134,18 @@ describe("DatasetView actions", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
   });
 
+  it("says why Delete is missing when the list of datasets failed, and tries it again", async () => {
+    vi.spyOn(api, "datasets").mockRejectedValueOnce(new Error("server down"));
+    render(<DatasetView file="scans.yaml" />);
+    const why = await screen.findByText(/Could not load the list of datasets \(server down\)/);
+    expect(why.textContent).toMatch(/Delete stays hidden until it is/);
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    vi.mocked(api.datasets).mockResolvedValue([makeDatasetInfo({ file: "scans.yaml", default: false })]);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Delete" })).toBeTruthy();
+    expect(screen.queryByText(/Could not load the list of datasets/)).toBeNull();
+  });
+
   it("never offers to delete the default dataset", async () => {
     vi.spyOn(api, "datasets").mockResolvedValue([makeDatasetInfo({ file: "scans.yaml", default: true })]);
     render(<DatasetView file="scans.yaml" />);

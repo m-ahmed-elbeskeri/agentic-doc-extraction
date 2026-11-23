@@ -3,7 +3,7 @@ import type { RunSummary } from "@/api/types";
 import { pct, per1000, perDoc, secs, usd } from "@/lib/format";
 import { caseName } from "@/lib/labels";
 
-import { F1_MEANS, SCALE_NOTE, TIPS } from "./copy";
+import { allRunsLine, F1_MEANS, SCALE_NOTE, TIPS } from "./copy";
 import { meanF1, meanReview, mistakesFlagged, silentOf, worstF1 } from "./figures";
 import type { Metric } from "./metric";
 import { orNull } from "./metric";
@@ -96,26 +96,31 @@ export const RUN_METRICS: RunMetric[] = [
     key: "time",
     label: "Total time",
     sortName: "total time",
-    tip: TIPS.time,
+    tip: `${TIPS.time} ${TIPS.perPass}`,
     better: "down",
     wide: true,
     value: (r) => r.elapsed_s || null,
     format: (r) => (r.elapsed_s ? secs(r.elapsed_s) : null),
+    sub: (r) => allRunsLine(r.elapsed_total_s === undefined ? null : secs(r.elapsed_total_s), r.repeats),
   },
   {
     key: "cost",
     label: "Cost",
     sortName: "cost",
-    tip: `${TIPS.cost} ${TIPS.estimated}`,
+    tip: `${TIPS.cost} ${TIPS.perPass} ${TIPS.estimated}`,
     better: "down",
     value: (r) => r.usd,
     format: (r) => (hasOps(r) ? `${r.usd_estimated && r.usd ? "≈" : ""}${usd(r.usd)}` : null),
+    sub: (r) =>
+      hasOps(r) && r.usd_total !== undefined && r.usd_total !== null
+        ? allRunsLine(`${r.usd_estimated && r.usd_total ? "≈" : ""}${usd(r.usd_total)}`, r.repeats)
+        : null,
   },
   {
     key: "per1000",
     label: "Per 1,000 docs",
     sortName: "cost per 1,000 docs",
-    tip: "Model cost per document in this run, times 1,000. The run's documents differ in size (an 8-page scan and a 1-page form), so this is their average.",
+    tip: "Model cost per document in this run, times 1,000 (one run of each document, when each was run several times). The run's documents differ in size (an 8-page scan and a 1-page form), so this is their average.",
     better: "down",
     wide: true,
     value: (r) => perDoc(r.usd, r.cases.length),

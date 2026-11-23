@@ -984,9 +984,9 @@
           "max": 0.0389
         },
         "elapsed_s": {
-          "mean": 14.8603,
-          "min": 13.6145,
-          "max": 20.1783
+          "mean": 14.86,
+          "min": 13.61,
+          "max": 20.18
         },
         "all_critical_right": 10,
         "passed": 10,
@@ -1703,9 +1703,9 @@
           "max": 0.0
         },
         "elapsed_s": {
-          "mean": 0.0259,
-          "min": 0.0197,
-          "max": 0.0687
+          "mean": 0.025,
+          "min": 0.02,
+          "max": 0.07
         },
         "all_critical_right": 10,
         "passed": 10,

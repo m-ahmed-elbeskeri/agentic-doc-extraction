@@ -2,7 +2,7 @@
  * The result's job in the URL (`#/playground?job=<id>`). Checked after each render where the URL's
  * job, the running flag, the result held or the last failure changed; `decide` (resultAddress.ts)
  * makes the choice, this hook applies it. "Linked": the URL names a job other than the one this tab
- * last wrote (`writtenJob`, kept for the tab) and not one known gone. Rules, in the order checked:
+ * last wrote (`writtenJob`, kept for the page load) and not one known gone. Rules, in the order checked:
  *
  *   running   result held vs URL                        action
  *   yes       anything                                  none: a run never touches the URL
@@ -16,9 +16,10 @@
  *   no        URL job not held (link, Back, reload)     fetch it, once per (job, result) per mount,
  *                                                       unless it is known gone; the URL is kept
  *
- * Why `writtenJob` is kept (and kept across a reload): it is how the page tells the user's own URL
- * change (a link, Back) from the URL this tab wrote before a newer result came, so that a run ending
- * while the page is away, or mid-reload, wins over the older URL but not over a link opened meanwhile.
+ * Why `writtenJob` is kept (in memory, for the page load): it is how the page tells the user's own
+ * URL change (a link, Back) from the URL this page wrote before a newer result came, so that a run
+ * ending while the page is away wins over the older URL but not over a link opened meanwhile.
+ * resultAddress.ts names the tests that need each thing kept.
  */
 import { useEffect, useEffectEvent, useRef } from "react";
 

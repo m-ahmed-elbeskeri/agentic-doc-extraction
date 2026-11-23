@@ -265,8 +265,10 @@ class EvalRunSummary(TypedDict):
     config: dict[str, Any]
     passed: bool
     gated: bool
-    elapsed_s: Number
-    usd: Number | None
+    elapsed_s: Number  # one pass over the dataset: each case's mean over its repeats
+    elapsed_total_s: Number  # every repeat of every case
+    usd: Number | None  # one pass, as elapsed_s
+    usd_total: Number | None  # every repeat
     usd_estimated: bool
     created: str
     critical_accuracy: Number | None  # the worst case's

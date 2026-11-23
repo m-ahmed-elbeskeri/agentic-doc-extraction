@@ -5,12 +5,12 @@
 | `full-scanned-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 47 / 47 | valid | 30.6s | FAIL |
 | `small-digital-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 19 / 19 | valid | 4.0s | pass (vlm) |
 
-| case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right | silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | passed |
-|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 63% (47%-92%) | $0.1228 | 1/10 |
-| `small-digital-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 84% | $0.0238 | 10/10 |
+| case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right | silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | cost total | passed |
+|---|---|---|---|---|---|---|---|---|---|
+| `full-scanned-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 63% (47%-92%) | $0.1228 | $1.2285 | 1/10 |
+| `small-digital-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 84% | $0.0238 | $0.2380 | 10/10 |
 
-Each case ran 10 times, each repeat held to the gate on its own: a case passes only if every repeat did. All critical right = repeats with every critical field right. The tables below show each case's worst repeat by F1.
+Each case ran 10 times, each repeat held to the gate on its own: a case passes only if every repeat did. All critical right = repeats with every critical field right. Cost mean = one run of the case on average; cost total = all its repeats. The tables below show each case's worst repeat by F1.
 All repeats of `full-scanned-form`, `small-digital-form` gave the same output and figures (an offline run, or recorded hand-off answers, reads the same each time).
 
 | case | time | s / page | model cost | per 1,000 docs | fields not flagged | needs a person | errors flagged | silent errors | flag precision |

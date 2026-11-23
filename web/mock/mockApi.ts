@@ -6,7 +6,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { Plugin } from "vite";
 
-import { type EndpointName, ENDPOINTS, type Route as Recorded } from "../src/contract/endpoints.ts";
+import type { EndpointName, Route as Recorded } from "../src/contract/endpoints.ts";
+import { ENDPOINTS } from "../src/contract/endpoints.ts";
 
 type Json = Record<string, unknown>;
 

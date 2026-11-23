@@ -1,6 +1,6 @@
 /** The Runs pages: the list of evaluation runs (filtered by dataset), or one run in detail. */
 import { queries } from "@/api/queries";
-import { listOf, useApi } from "@/api/useApi";
+import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { Empty } from "@/components/feedback";
 import { PageHead } from "@/components/PageHead";
@@ -17,7 +17,8 @@ import styles from "./runs.module.css";
 export function RunsPage({ name }: { name: string | null }) {
   // Refetched per visit (to list CLI runs) while the held list shows, so switching runs stays steady.
   const loaded = useApi(queries.runs(), { refetchOnMount: true });
-  const runs = listOf(loaded);
+  // Null while loading, and also when the list failed: the alert says why, and no "No runs" claims the list is empty.
+  const runs = loaded.data;
   const error = loaded.error;
   const params = useHashParams();
   const dataset = params.get(DATASET_NAME);
@@ -34,33 +35,35 @@ export function RunsPage({ name }: { name: string | null }) {
         intro="Every evaluation, newest first. Open one to see its mistakes, or tick two to compare."
       />
       {error && <Alert onRetry={loaded.reload}>Could not load the runs: {error}</Alert>}
-      <section className="card">
-        {runs && runs.length > 0 && (
-          <div className={cx(styles["runs-filter"], "table-tools")}>
-            <label className="inline-field">
-              <span className="label">Dataset</span>
-              <select value={dataset ?? ""} onChange={(e) => choose(e.target.value)}>
-                <option value="">All datasets</option>
-                {runDatasets(runs, dataset).map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
-        {shown && shown.length === 0 && runs && runs.length > 0 ? (
-          <Empty title="No runs on this dataset">
-            No evaluation has been run on {dataset} yet.{" "}
-            <button type="button" className="link" onClick={() => choose("")}>
-              Show all datasets
-            </button>
-          </Empty>
-        ) : (
-          <RunsTable runs={shown} empty="No runs yet. Start one on the Evaluate page." />
-        )}
-      </section>
+      {!(error && !runs) && (
+        <section className="card">
+          {runs && runs.length > 0 && (
+            <div className={cx(styles["runs-filter"], "table-tools")}>
+              <label className="inline-field">
+                <span className="label">Dataset</span>
+                <select value={dataset ?? ""} onChange={(e) => choose(e.target.value)}>
+                  <option value="">All datasets</option>
+                  {runDatasets(runs, dataset).map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {shown && shown.length === 0 && runs && runs.length > 0 ? (
+            <Empty title="No runs on this dataset">
+              No evaluation has been run on {dataset} yet.{" "}
+              <button type="button" className="link" onClick={() => choose("")}>
+                Show all datasets
+              </button>
+            </Empty>
+          ) : (
+            <RunsTable runs={shown} empty="No runs yet. Start one on the Evaluate page." />
+          )}
+        </section>
+      )}
     </div>
   );
 }

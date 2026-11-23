@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
 from agentic_extractor.config import Settings
@@ -42,7 +42,7 @@ from agentic_extractor.server.models import (
     ValidationReport,
 )
 from agentic_extractor.server.pages import VIEWER_DPI, page_response
-from agentic_extractor.server.queued import run_queued, submit
+from agentic_extractor.server.queued import accepted, run_queued, submit
 from agentic_extractor.server.schemas import ValidateBody
 from agentic_extractor.vlm import VlmConfigError
 
@@ -97,17 +97,7 @@ def submit_job(
         lambda control: run_extraction(ctx, pdf(), name, settings, profile, control.stop),
         {"filename": name, "profile": profile, "kind": "extract"},
     )
-    return accepted(request, ctx, job)
-
-
-def accepted(request: Request, ctx: AppContext, job: Job | JSONResponse) -> Any:
-    """The 202 answer for a queued job (its summary and where to poll), or the 429 as it is."""
-    if isinstance(job, JSONResponse):
-        return job
-    return {
-        **job.summary(ctx.jobs.position(job)),
-        "status_url": str(request.url_for("job_status", job_id=job.id)),
-    }
+    return accepted(request, ctx.jobs, job)
 
 
 @router.get("/jobs/{job_id}", name="job_status", response_model=JobStatus)

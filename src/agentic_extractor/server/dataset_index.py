@@ -19,6 +19,7 @@ import yaml
 from fastapi import HTTPException
 
 from agentic_extractor.evaluation import Suite
+from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.forms import FormContract
 
 
@@ -85,11 +86,10 @@ class DatasetIndex:
 
 
 def _sha256(path: Path) -> str:
-    stat = path.stat()
-    return _sha256_of(str(path), stat.st_mtime_ns, stat.st_size)
+    return _sha256_of(file_version(path))
 
 
 @lru_cache(maxsize=256)
-def _sha256_of(path: str, mtime_ns: int, size: int) -> str:
-    """A file's hash, computed once per version of the file (its time and size are the key)."""
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+def _sha256_of(version: FileVersion) -> str:
+    """A file's hash, computed once per version of the file."""
+    return hashlib.sha256(Path(version[0]).read_bytes()).hexdigest()

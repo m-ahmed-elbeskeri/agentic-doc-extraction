@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -75,9 +76,9 @@ def test_job_runs_and_keeps_its_result() -> None:
 
 
 def test_a_failing_job_reports_its_error() -> None:
-    from agentic_extractor.server.queued import failure_message
+    from agentic_extractor.server.queued import route_failure_message
 
-    queue = JobQueue(workers=1, describe_failure=failure_message)  # as the app makes it
+    queue = JobQueue(workers=1, describe_failure=route_failure_message)  # as the app makes it
 
     def boom(_: object) -> dict[str, Any]:
         raise HTTPException(400, "bad page")  # a user's mistake: said as it is
@@ -281,7 +282,7 @@ def test_a_failed_job_tells_the_client_a_users_mistake_but_not_a_bugs_details() 
 
     from agentic_extractor.loading import ConfigError
     from agentic_extractor.server.jobs import BUG_MESSAGE, failure_message
-    from agentic_extractor.server.queued import failure_message as route_failure_message
+    from agentic_extractor.server.queued import route_failure_message
 
     # The routes' own refusals are theirs to word; the queue itself knows nothing of HTTP.
     refused = HTTPException(400, "unknown profile 'x'")
@@ -295,5 +296,27 @@ def test_a_failed_job_tells_the_client_a_users_mistake_but_not_a_bugs_details() 
     try:
         job = queue.submit(lambda _: (_ for _ in ()).throw(leaky), {})
         assert finished(job, 5) and job.status == "failed" and job.error == BUG_MESSAGE
+    finally:
+        queue.shutdown()
+
+
+def _returning(result: dict[str, Any]) -> Callable[[object], dict[str, Any]]:
+    return lambda _: result
+
+
+def test_finished_results_are_kept_within_a_byte_budget_oldest_forgotten_first() -> None:
+    """Results can be megabytes (an eval of many repeats): past the budget the oldest finished
+    jobs go, never the newest and never one still waiting or running."""
+    queue = JobQueue(workers=1, keep_bytes=2500)
+    try:
+        jobs = []
+        for n in range(4):
+            job = queue.submit(_returning({"n": n, "pad": "x" * 1000}), {})  # about 1 KB
+            assert finished(job, 5)
+            jobs.append(job)
+        kept = [j for j in jobs if queue.get(j.id) is not None]
+        assert kept == jobs[-2:]  # two results fit in 2.5 KB; the oldest two are forgotten
+        big = queue.submit(lambda _: {"pad": "x" * 10_000}, {})
+        assert finished(big, 5) and queue.get(big.id) is not None  # the newest always stays
     finally:
         queue.shutdown()

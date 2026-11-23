@@ -117,7 +117,9 @@ class CaseScore:
 
     @property
     def critical_accuracy(self) -> float:
-        crit = [f for f in self.fields if f.critical and f.status != Status.UNEXPECTED]
+        """The share of critical fields right: every critical field the golden file has or the
+        output has. A value made up where the golden is blank is wrong, so it counts too."""
+        crit = [f for f in self.fields if f.critical]
         return sum(f.status == Status.CORRECT for f in crit) / len(crit) if crit else 1.0
 
     @property

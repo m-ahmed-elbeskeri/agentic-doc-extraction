@@ -13,12 +13,20 @@ export interface ImageStatus {
 /** The same image, past any cached failure. */
 const retried = (url: string) => `${url}${url.includes("?") ? "&" : "?"}retry=1`;
 
-/** One renewal shared by every image that fails meanwhile. */
+/** One renewal shared by every image that fails meanwhile. True unless the token was refused: an
+ *  unreachable server is worth one more try of the image. */
 let renewing: Promise<boolean> | null = null;
 const renewSession = (): Promise<boolean> =>
-  (renewing ??= startSession().finally(() => {
-    renewing = null;
-  }));
+  (renewing ??= startSession()
+    .then((outcome) => outcome !== "refused")
+    .finally(() => {
+      renewing = null;
+    }));
+
+/** For testSetup: no renewal carries over from one test to the next. */
+export function resetImageStatusForTests(): void {
+  renewing = null;
+}
 
 interface Shown {
   url: string;

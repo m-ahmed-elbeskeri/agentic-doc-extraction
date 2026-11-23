@@ -3,15 +3,17 @@ import { afterEach } from "vitest";
 
 import { resetAuthForTests } from "@/api/auth";
 import { clearApiCache } from "@/api/cache";
+import { resetImageStatusForTests } from "@/hooks/useImageStatus";
 import { installLeaveGuards, resetGuardsForTests } from "@/lib/leaveGuards";
 
-// As App does on its first render; tests also render pages without App.
+// As main.tsx does when it loads, before createRoot; tests render pages without main.tsx.
 installLeaveGuards();
 
 // Clear module state and storage after each test, so nothing reaches the next.
 afterEach(() => {
   clearApiCache();
   resetAuthForTests();
+  resetImageStatusForTests();
   if (typeof window !== "undefined") resetGuardsForTests();
   if (typeof sessionStorage !== "undefined") sessionStorage.clear();
   if (typeof localStorage !== "undefined") localStorage.clear();

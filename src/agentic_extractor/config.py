@@ -46,7 +46,7 @@ class PipelineConfig(_Section):
         le=1,
         description="Fields read below this confidence go to review (offline: are flagged for "
         "a person); a review answer at least this confident settles the doubts about the "
-        "reading. 0.9: at 0.75 OCR misreads read at 0.87-0.89 went unchecked (experiment 10).",
+        "reading. 0.9, not lower: OCR is often 87-89% sure of a misread.",
     )
     review_override_confidence: float = Field(
         0.0,

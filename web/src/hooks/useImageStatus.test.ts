@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as auth from "@/api/auth";
 
-import { useImageStatus } from "./useImageStatus";
+import { resetImageStatusForTests, useImageStatus } from "./useImageStatus";
 
 const URL = "/api/documents/a.pdf/pages/1";
 
@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe("useImageStatus", () => {
   it("renews an expired session once and asks again, then reports a second failure", async () => {
-    const renew = vi.spyOn(auth, "startSession").mockResolvedValue(true);
+    const renew = vi.spyOn(auth, "startSession").mockResolvedValue("accepted");
     const { result } = renderHook(() => useImageStatus(URL));
     expect(result.current.src).toBe(URL);
 
@@ -33,7 +33,7 @@ describe("useImageStatus", () => {
   });
 
   it("shows the retried image once it loads", async () => {
-    vi.spyOn(auth, "startSession").mockResolvedValue(true);
+    vi.spyOn(auth, "startSession").mockResolvedValue("accepted");
     const { result } = renderHook(() => useImageStatus(URL));
     act(() => result.current.onError());
     await act(async () => {});
@@ -42,7 +42,7 @@ describe("useImageStatus", () => {
   });
 
   it("fails at once without a token, and when the session is refused", async () => {
-    const renew = vi.spyOn(auth, "startSession").mockResolvedValue(false);
+    const renew = vi.spyOn(auth, "startSession").mockResolvedValue("refused");
     const { result } = renderHook(() => useImageStatus(URL));
     act(() => result.current.onError());
     await act(async () => {});
@@ -56,8 +56,29 @@ describe("useImageStatus", () => {
     expect(renew).toHaveBeenCalledTimes(1);
   });
 
+  it("asks for the image again when the server could not be reached to renew the session", async () => {
+    vi.spyOn(auth, "startSession").mockResolvedValue("unreachable");
+    const { result } = renderHook(() => useImageStatus(URL));
+    act(() => result.current.onError());
+    await act(async () => {});
+    expect(result.current).toMatchObject({ failed: false, src: URL + "?retry=1" });
+  });
+
+  it("shares one renewal while it is pending, and the test reset ends it", () => {
+    const renew = vi.spyOn(auth, "startSession").mockReturnValue(new Promise(() => {})); // never answers
+    const one = renderHook(() => useImageStatus(URL));
+    const two = renderHook(() => useImageStatus("/q"));
+    act(() => one.result.current.onError());
+    act(() => two.result.current.onError());
+    expect(renew).toHaveBeenCalledTimes(1);
+    resetImageStatusForTests(); // as testSetup does after each test
+    const three = renderHook(() => useImageStatus("/r"));
+    act(() => three.result.current.onError());
+    expect(renew).toHaveBeenCalledTimes(2);
+  });
+
   it("starts a new URL as loading, with its own retry", async () => {
-    vi.spyOn(auth, "startSession").mockResolvedValue(true);
+    vi.spyOn(auth, "startSession").mockResolvedValue("accepted");
     const { result, rerender } = renderHook(({ url }) => useImageStatus(url), { initialProps: { url: URL } });
     act(() => result.current.onError());
     await act(async () => {});

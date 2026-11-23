@@ -21,10 +21,11 @@ from agentic_extractor.core.records import IssueCode, Severity, count_by_severit
 from agentic_extractor.core.schema import pydantic_error_path, validate_document
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.forms import RuleInputs
+from agentic_extractor.reading.glyphs import CLOSE_LOOK_ALIKES, TO_LETTER
 
 # OCR's look-alikes: a letter that may be a digit, and a digit that may be a letter.
-LOOK_ALIKE_DIGIT = {"O": "0", "o": "0", "I": "1", "l": "1", "S": "5", "B": "8", "Z": "2"}
-LOOK_ALIKE_LETTER = {"0": "O", "1": "I", "5": "S", "8": "B", "2": "Z"}
+LOOK_ALIKE_DIGIT = CLOSE_LOOK_ALIKES
+LOOK_ALIKE_LETTER = {digit: TO_LETTER[digit] for digit in set(CLOSE_LOOK_ALIKES.values())}
 # One between two digits ("9O7"), or one between two letters ("K1M").
 _LETTER_AMONG_DIGITS = re.compile(rf"(?<=\d)[{''.join(LOOK_ALIKE_DIGIT)}](?=\d)")
 _DIGIT_AMONG_LETTERS = re.compile(rf"(?<=[A-Za-z])[{''.join(LOOK_ALIKE_LETTER)}](?=[A-Za-z])")

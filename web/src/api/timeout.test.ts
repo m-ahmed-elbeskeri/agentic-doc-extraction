@@ -109,6 +109,6 @@ describe("write timeout", () => {
     vi.stubGlobal("fetch", hangingFetch());
     const started = startSession("s3cret");
     await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
-    await expect(started).resolves.toBe(true); // no answer is not a refusal
+    await expect(started).resolves.toBe("unreachable"); // no answer is not a refusal, nor an acceptance
   });
 });

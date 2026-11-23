@@ -120,3 +120,30 @@ describe("run columns", () => {
     expect(metric("critical").better).toBe("up");
   });
 });
+
+describe("time and cost of a run made several times", () => {
+  it("shows one run over the dataset, and every run together under it", () => {
+    const tenTimes = run("ten", [{ f1: 1, silent_errors: 0 }], {
+      repeats: 10,
+      elapsed_s: 5,
+      elapsed_total_s: 50,
+      usd: 0.056,
+      usd_total: 0.56,
+    });
+    expect(metric("time").format(tenTimes)).toBe("5.0s");
+    expect(metric("time").sub?.(tenTimes)).toBe("50.0s for 10 runs");
+    expect(metric("cost").format(tenTimes)).toBe("$0.0560");
+    expect(metric("cost").sub?.(tenTimes)).toBe("$0.5600 for 10 runs");
+    expect(metric("cost").sub?.({ ...tenTimes, usd_estimated: true })).toBe("≈$0.5600 for 10 runs");
+    expect(metric("time").tip).toContain("one run over the dataset");
+  });
+
+  it("adds no line for a run made once, or one saved before the totals", () => {
+    const once = run("once", [{ f1: 1, silent_errors: 0 }], { repeats: 1, elapsed_total_s: 2, usd_total: 0.02 });
+    expect(metric("time").sub?.(once)).toBeNull();
+    expect(metric("cost").sub?.(once)).toBeNull();
+    const older = run("older", [{ f1: 1, silent_errors: 0 }], { repeats: 3 });
+    expect(metric("time").sub?.(older)).toBeNull();
+    expect(metric("cost").sub?.(older)).toBeNull();
+  });
+});

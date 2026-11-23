@@ -50,6 +50,7 @@ passed to the process environment, where the model SDKs read them.
 | `AGX_INSECURE` | `1`: `agx serve --host 0.0.0.0` starts without a token (the container's loopback-only setups set it) |
 | `AGX_JOB_WORKERS`, `AGX_JOB_QUEUE` | jobs run at once (2), and how many may wait |
 | `AGX_JOBS_KEEP` | finished jobs kept, and as many Playground runs (200): a job's result never outlives its run's pages |
+| `AGX_JOBS_KEEP_MB` | the finished jobs' results kept in memory, as JSON (256 MB); past it the oldest are forgotten first (an eval's run folder keeps its results on disk) |
 | `AGX_REPORTS_KEEP` | the eval runs the web app keeps in the reports folder (100); older ones are deleted after a run |
 | `AGX_API_TOKEN`, `AGX_ALLOWED_HOSTS`, `AGX_ENV_EDIT` | the API token, host names the server answers besides localhost, whether Settings may edit ([DEPLOYMENT](DEPLOYMENT.md#authentication)) |
 | `AGX_ALLOW_EXTERNAL_PATHS` | `1`: Settings may set folders outside the project (set where the server starts) |

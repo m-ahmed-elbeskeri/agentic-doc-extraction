@@ -3,7 +3,7 @@
 import type { FormEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { resumeSession, setTokenPrompt } from "@/api/auth";
+import { resumeSession, setTokenPrompt, UNREACHABLE } from "@/api/auth";
 import { cx } from "@/lib/format";
 
 import { ModalDialog } from "./ModalDialog";
@@ -59,9 +59,15 @@ export function TokenDialog() {
       {ask && (
         <form method="dialog" onSubmit={submit}>
           <h2 id={titleId}>This server needs its API token</h2>
+          {ask.reason === UNREACHABLE && (
+            <p className="small tone-bad" role="alert">
+              The server could not be reached to check that token: the network failed or it took too long. The token was
+              not kept. Check that the server is running, then send it again.
+            </p>
+          )}
           <p className="small muted">
-            The server said: {ask.reason}. It is the value of <span className="mono">AGX_API_TOKEN</span> where the
-            server was started; it is kept for this tab only.
+            {ask.reason === UNREACHABLE ? "" : `The server said: ${ask.reason}. `}It is the value of{" "}
+            <span className="mono">AGX_API_TOKEN</span> where the server was started; it is kept for this tab only.
           </p>
           <label className="stack-field">
             <span className="label">API token</span>

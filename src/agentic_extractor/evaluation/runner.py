@@ -32,7 +32,6 @@ from agentic_extractor.tracing import span, tracing
 log = logging.getLogger(__name__)
 
 PipelineFactory = Callable[[Settings], ExtractionPipeline]
-MAX_REPEATS = MAX_EVAL_REPEATS  # repeats of each case a run may ask for
 
 
 @dataclass(slots=True)
@@ -211,8 +210,13 @@ def load_baseline(path: str | Path | None) -> dict[str, dict[str, str]]:
         return {}
     if not Path(path).is_file():
         raise MissingFile(f"baseline {path} does not exist")
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return {case["id"]: {f["path"]: f["status"] for f in case["fields"]} for case in data["cases"]}
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return {c["id"]: {f["path"]: f["status"] for f in c["fields"]} for c in data["cases"]}
+    except (ValueError, KeyError, TypeError) as exc:  # not JSON, or not an eval's results
+        raise ConfigError(
+            f"baseline {path} is not an eval's results ({type(exc).__name__}: {exc})"
+        ) from exc
 
 
 class UnknownCases(ValueError):
@@ -256,14 +260,14 @@ def run_suite(
     ``stop`` ends the run (with :class:`RunStopped`) before the next case or agent; ``progress``
     hears which case is running.
 
-    ``repeats`` runs each case that many times (1 to :data:`MAX_REPEATS`), each repeat held to
+    ``repeats`` runs each case that many times (1 to :data:`MAX_EVAL_REPEATS`), each repeat held to
     the gate on its own: a model answers differently from run to run, and one form is a small
     sample. With more than one, the response cache is off, so every repeat asks the model
     again (the hand-off provider replays its recorded answers, so its repeats are identical,
     as offline runs are). See :func:`one_of_repeats` for what the case then shows.
     """
-    if not 1 <= repeats <= MAX_REPEATS:
-        raise ValueError(f"repeats must be 1 to {MAX_REPEATS}, not {repeats}")
+    if not 1 <= repeats <= MAX_EVAL_REPEATS:
+        raise ValueError(f"repeats must be 1 to {MAX_EVAL_REPEATS}, not {repeats}")
     settings = with_suite_form(suite, settings)
     if repeats > 1:  # a cached answer would make every repeat after the first the same
         settings = settings.model_copy(deep=True)
@@ -274,6 +278,7 @@ def run_suite(
             f"unknown case(s) {', '.join(unknown)} in suite {suite.name!r} "
             f"(it has: {', '.join(known)})"
         )
+    suite.check_files(case_ids or None)  # a missing PDF or label: before any extraction
     pipeline = (pipeline_factory or ExtractionPipeline)(settings)
     strategy = pipeline.resolve_strategy()
     results: list[CaseResult] = []

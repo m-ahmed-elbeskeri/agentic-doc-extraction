@@ -21,6 +21,13 @@ export const TIPS = {
     'Wrong or missing values that no check flagged, so they would reach the output unseen. Those in critical fields are counted apart ("1 critical"), and a dataset can allow none of them (silent critical ≤ 0).',
   time: "Wall time to extract every case in the run, added up. Scanned pages are mostly OCR time.",
   cost: "Model (API) cost of the run at list prices. The offline pipeline costs nothing.",
+  perPass:
+    "When each document was run several times, this is one run over the dataset (each document's average), so runs compare whatever their count; the line under it is every run together (“$0.56 for 10 runs”).",
   estimated:
     "≈ marks an estimate from the tokens the requests would use through the API, at the model's list price (thinking tokens not included), rather than billed usage.",
 };
+
+/** The line under a per-pass time or cost: every run together ("$0.56 for 10 runs"), for a run made
+ *  more than once; null otherwise, or when the total was not recorded. */
+export const allRunsLine = (total: string | null, repeats: number | undefined): string | null =>
+  total !== null && (repeats ?? 1) > 1 ? `${total} for ${repeats} runs` : null;

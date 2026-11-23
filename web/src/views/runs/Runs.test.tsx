@@ -82,6 +82,9 @@ describe("Runs, when the list cannot be loaded", () => {
     const runs = vi.spyOn(api, "runs").mockRejectedValueOnce(new Error("502 Bad Gateway")).mockResolvedValue(RUNS);
     render(<RunsPage name={null} />);
     expect(await screen.findByText("Could not load the runs: 502 Bad Gateway")).toBeTruthy();
+    // The alert alone: no skeleton for good, and no "No runs" for a list that is not empty but unread.
+    expect(screen.queryByText(/No evaluation runs|No runs yet/)).toBeNull();
+    expect(document.querySelector(".skeleton")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
     await waitFor(() => expect(titles().length).toBeGreaterThan(0));
     expect(runs).toHaveBeenCalledTimes(2);

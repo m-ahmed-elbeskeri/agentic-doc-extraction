@@ -26,19 +26,21 @@ describe("playgroundStore", () => {
 
   it("drops a kept setup that is not as this app keeps it, instead of using it", () => {
     sessionStorage.setItem("agx.playground", JSON.stringify({ version: 1, value: { sample: 3, profile: "p" } }));
-    sessionStorage.setItem("agx.resultJob", JSON.stringify({ version: 1, value: 7 }));
+    sessionStorage.setItem("agx.goneJobs", JSON.stringify({ version: 1, value: [7] }));
     const store = createPlaygroundStore();
     expect(store.readSetup()).toBeNull();
-    expect(store.writtenJob()).toBeNull();
+    expect(store.isGone("7")).toBe(false);
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("keeps the job it last put in the URL for the tab, and starts from the URL's own in a new tab", () => {
+  it("starts from the URL's own job, then keeps the one it last put there for this page load", () => {
     history.replaceState(null, "", "/#/playground?job=from-link");
-    expect(createPlaygroundStore().writtenJob()).toBe("from-link");
     const store = createPlaygroundStore();
+    expect(store.writtenJob()).toBe("from-link");
     store.markWritten("mine");
-    expect(createPlaygroundStore().writtenJob()).toBe("mine"); // a reload
+    expect(store.writtenJob()).toBe("mine");
+    expect(createPlaygroundStore().writtenJob()).toBe("from-link"); // a reload starts from the URL again
+    expect(sessionStorage.length).toBe(0); // nothing kept for it
     history.replaceState(null, "", "/#/");
   });
 

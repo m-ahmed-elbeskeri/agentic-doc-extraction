@@ -1,8 +1,9 @@
 """Command-line interface: ``agx extract | eval | validate | serve | handoff | config``.
 
 Exit codes: 0 success; 1 a check failed (an eval gate, a waiting hand-off request with
-``handoff --check``); 2 a usage or settings mistake; 3 ``extract --fail-on-error`` found an
-error-level issue in the document.
+``handoff --check``); 2 a usage or settings mistake (a file that is not a PDF included); 3 the
+pages do not look like the form (``TEMPLATE_MISMATCH``: never a valid extraction), or
+``extract --fail-on-error`` found an error-level issue in the document.
 """
 
 from __future__ import annotations
@@ -136,6 +137,10 @@ def cmd_extract(args: argparse.Namespace) -> int:
                 f"  {issue['severity']:7s} {issue['code']}: {issue['path']} - {issue['message']}",
                 file=sys.stderr,
             )
+    if any(i["code"] == "TEMPLATE_MISMATCH" for i in report["issues"]):
+        # An output with nothing in it, not a result: fail whatever --fail-on-error says.
+        print("error: the pages do not look like this form (TEMPLATE_MISMATCH)", file=sys.stderr)
+        return EXIT_DOCUMENT_ERRORS
     return EXIT_DOCUMENT_ERRORS if args.fail_on_error and summary["issues"]["error"] else EXIT_OK
 
 
@@ -160,7 +165,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return EXIT_USAGE
-    suite = Suite.load(args.suite or default_suite())
+    suite = Suite.load(args.suite or default_suite(), check_files=True)
     out_dir = args.out_dir or project_root() / "evals" / "reports" / "latest"
     try:
         result = run_suite(

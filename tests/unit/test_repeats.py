@@ -75,9 +75,15 @@ def test_each_repeat_is_gated_and_the_case_shows_its_worst(
     assert summary["f1"]["max"] == 1.0 and summary["f1"]["min"] < 1.0
     assert not summary["identical"]
     assert set(summary) >= {
-        "f1", "critical_accuracy", "silent_errors", "silent_critical_errors", "not_flagged",
-        "usd", "elapsed_s", "all_critical_right",
-    }  # fmt: skip
+        "f1",
+        "critical_accuracy",
+        "silent_errors",
+        "silent_critical_errors",
+        "not_flagged",
+        "usd",
+        "elapsed_s",
+        "all_critical_right",
+    }
     # Each repeat's files, and the shown one's under the case's own name for the Runs page.
     assert out["per_repeat"][1]["outputs"]["report"] == f"outputs/{SMALL}.r2.report.json"
     assert (tmp_path / "outputs" / f"{SMALL}.r3.output.json").is_file()
@@ -149,3 +155,27 @@ def test_a_run_saved_before_repeats_is_summarised_as_one_repeat() -> None:
 def test_the_number_of_repeats_is_bounded(settings: Settings, n: int) -> None:
     with pytest.raises(ValueError, match="repeats must be 1 to 20"):
         run_suite(_suite(), settings, case_ids=[SMALL], repeats=n)
+
+
+def test_a_repeated_runs_cost_and_time_are_one_pass_on_average_and_a_total() -> None:
+    """Not the shown repeat's: each case's mean over its repeats, and every repeat added up."""
+    case = {
+        "id": "a",
+        "metrics": {"f1": 1.0, "critical_accuracy": 1.0},
+        "elapsed_s": 9.0,  # the shown repeat's
+        "ops": {"cost": {"usd": 0.05}},
+        "repeats": 2,
+        "per_repeat": [
+            {"cost": {"usd": 0.05}, "elapsed_s": 9.0},
+            {"cost": {"usd": 0.03}, "elapsed_s": 5.0},
+        ],
+        "summary": {
+            "usd": {"mean": 0.04, "min": 0.03, "max": 0.05},
+            "elapsed_s": {"mean": 7.0, "min": 5.0, "max": 9.0},
+            "all_critical_right": 2,
+        },
+    }
+    run = summarize_run("r", {"strategy": "hybrid", "passed": True, "cases": [case]}, "t")
+    assert (run["usd"], run["usd_total"]) == (0.04, 0.08)
+    assert (run["elapsed_s"], run["elapsed_total_s"]) == (7.0, 14.0)
+    assert (run["cases"][0]["usd"], run["cases"][0]["usd_total"]) == (0.04, 0.08)

@@ -42,7 +42,13 @@ describe("lastRunLike", () => {
 describe("scaledTo", () => {
   const caseOf = makeRunSummary().cases[0]!;
   const ran = (n: number, usd: number | null) =>
-    makeRunSummary({ elapsed_s: 10, usd, cases: Array.from({ length: n }, (_, i) => ({ ...caseOf, id: `c${i}` })) });
+    makeRunSummary({
+      elapsed_s: 10,
+      usd,
+      elapsed_total_s: 10,
+      usd_total: usd,
+      cases: Array.from({ length: n }, (_, i) => ({ ...caseOf, id: `c${i}` })),
+    });
 
   it("keeps the recorded figures when the run scored as many cases, or records none", () => {
     expect(scaledTo(ran(2, 0.5), 2)).toEqual({ elapsed_s: 10, usd: 0.5, scaled: false });
@@ -59,14 +65,17 @@ describe("scaledTo", () => {
     expect(scaledTo(ran(2, 0.5), 4, 3)).toEqual({ elapsed_s: 60, usd: 3, scaled: true });
   });
 
-  it("divides by the runs per document the earlier run made, from its summary or else its config", () => {
-    const thrice = { ...ran(2, 0.9), repeats: 3 };
-    expect(scaledTo(thrice, 2, 3)).toEqual({ elapsed_s: 10, usd: 0.9, scaled: false }); // the same again
-    expect(scaledTo(thrice, 2)).toMatchObject({ scaled: true });
-    expect(scaledTo(thrice, 2).elapsed_s).toBeCloseTo(10 / 3);
-    expect(scaledTo(thrice, 2).usd).toBeCloseTo(0.3);
+  it("reads an earlier run's time and cost as one pass, whatever its runs per document", () => {
+    // Run 3 times: 10 s and $0.30 a pass, 30 s and $0.90 in all.
+    const thrice = { ...ran(2, 0.3), repeats: 3, elapsed_total_s: 30, usd_total: 0.9 };
+    expect(scaledTo(thrice, 2, 3)).toEqual({ elapsed_s: 30, usd: 0.9, scaled: false }); // the same again: its total
+    expect(scaledTo(thrice, 2)).toEqual({ elapsed_s: 10, usd: 0.3, scaled: true }); // once: one pass
+    expect(scaledTo(thrice, 4, 2)).toEqual({ elapsed_s: 40, usd: 1.2, scaled: true });
+    // Saved before the totals: the same count again is worked out, not quoted.
+    const older = { ...ran(2, 0.3), repeats: 3, elapsed_total_s: undefined, usd_total: undefined };
+    expect(scaledTo(older, 2, 3)).toMatchObject({ elapsed_s: 30, scaled: true });
     const configured = { ...ran(2, 0.6), repeats: undefined, config: { file: "vlm.yaml", repeats: 2 } };
-    expect(scaledTo(configured, 2, 4)).toEqual({ elapsed_s: 20, usd: 1.2, scaled: true });
+    expect(scaledTo(configured, 2, 4)).toEqual({ elapsed_s: 40, usd: 2.4, scaled: true });
   });
 });
 

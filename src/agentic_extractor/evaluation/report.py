@@ -8,6 +8,7 @@ from typing import Any
 
 from agentic_extractor.evaluation.compare import Status
 from agentic_extractor.evaluation.runner import CaseResult, SuiteResult, repeat_summary
+from agentic_extractor.files import write_text_atomic
 
 _LABEL = {
     Status.CORRECT: "correct",
@@ -36,13 +37,15 @@ _OPS_HEADER = [
 ]
 _REPEATS_HEADER = [
     "| case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right |"
-    " silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | passed |",
-    "|---|---|---|---|---|---|---|---|---|",
+    " silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | cost total"
+    " | passed |",
+    "|---|---|---|---|---|---|---|---|---|---|",
 ]
 _REPEATS_LEGEND = (
     "Each case ran {n} times, each repeat held to the gate on its own: a case passes only if "
-    "every repeat did. All critical right = repeats with every critical field right. The tables "
-    "below show each case's worst repeat by F1."
+    "every repeat did. All critical right = repeats with every critical field right. Cost mean = "
+    "one run of the case on average; cost total = all its repeats. The tables below show each "
+    "case's worst repeat by F1."
 )
 _OPS_LEGEND = (
     "Fields not flagged = extracted fields with no error, warning or low-confidence flag. "
@@ -106,10 +109,13 @@ def _repeats_row(case: CaseResult) -> str:
     s = repeat_summary(runs)
     usd = s["usd"]
     cost = "unpriced" if usd is None else _fmt_usd(usd["mean"], False, ".4f")
+    each = [(r.ops or {}).get("cost", {}).get("usd") for r in runs]
+    total = "unpriced" if None in each else _fmt_usd(sum(c or 0.0 for c in each), False, ".4f")
     return (
         f"| `{case.case.id}` | {len(runs)} | {_range(s['f1'], '.3f')} | "
         f"{_range(s['critical_accuracy'], '.3f')} | {s['all_critical_right']}/{len(runs)} | "
         f"{_range(s['silent_errors'], '.1f')} | {_range(s['not_flagged'], '.0%')} | {cost} | "
+        f"{total} | "
         f"{s['passed']}/{len(runs)} |"
     )
 
@@ -177,6 +183,7 @@ def write_reports(result: SuiteResult, out_dir: Path) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / "eval_results.json"
     md_path = out_dir / "eval_report.md"
-    json_path.write_text(json.dumps(result.to_dict(), indent=2, default=str), encoding="utf-8")
-    md_path.write_text(to_markdown(result), encoding="utf-8")
+    # Whole or not at all, and LF on every OS (the reference runs are committed).
+    write_text_atomic(json_path, json.dumps(result.to_dict(), indent=2, default=str))
+    write_text_atomic(md_path, to_markdown(result))
     return json_path, md_path

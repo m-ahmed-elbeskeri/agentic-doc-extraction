@@ -11,6 +11,7 @@ import { cx } from "@/lib/format";
 import { inFolder } from "@/lib/lookups";
 
 import styles from "./EnvRow.module.css";
+import { envPlaceholder, envTag } from "./envRowText";
 
 // Names the default profile, so it gets a list of profiles instead of a text box.
 const PROFILE_VAR = "AGX_CONFIG";
@@ -67,6 +68,7 @@ export function EnvRow({
     setDone(null);
     saving.reset();
   };
+  const tag = envTag(v);
   const status =
     saving.failure !== null ? { ok: false, text: messageOf(saving.failure) } : done ? { ok: true, text: done } : null;
   return (
@@ -74,17 +76,7 @@ export function EnvRow({
       <div className={styles["env-name"]}>
         <div className={styles["env-title"]}>
           <span className="mono">{v.name}</span>
-          {v.kind ? (
-            v.set ? (
-              <Tag tone="good">changed</Tag>
-            ) : (
-              <Tag>default</Tag>
-            )
-          ) : v.set ? (
-            <Tag tone="good">set</Tag>
-          ) : (
-            <Tag>not set</Tag>
-          )}
+          <Tag tone={tag.tone}>{tag.label}</Tag>
           {v.set && !v.kind && (
             <span className="mono small muted">
               {v.preview}, from {sourceName}
@@ -144,15 +136,7 @@ export function EnvRow({
                 field.current = el;
               }}
               type={v.secret ? "password" : "text"}
-              placeholder={
-                v.kind
-                  ? `Default: ${v.default}`
-                  : v.set
-                    ? "Paste a new value to replace it"
-                    : v.secret
-                      ? "Paste key"
-                      : "Value"
-              }
+              placeholder={envPlaceholder(v)}
               value={value}
               onChange={(e) => change(e.target.value)}
               autoComplete="off"

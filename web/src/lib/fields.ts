@@ -80,3 +80,14 @@ export const CONFIDENCE = { high: 0.9, mid: 0.75 } as const;
 
 export const confidenceBand = (c: number): "high" | "mid" | "low" =>
   c >= CONFIDENCE.high ? "high" : c >= CONFIDENCE.mid ? "mid" : "low";
+
+/** How a field's box on the page looks (PageViewer's class): nothing read, else its result against
+ *  ground truth when it has one (confidence is then in the tooltip), else its confidence band. */
+export const boxLook = (
+  field: Pick<Field, "missing" | "confidence">,
+  result: { status: FieldStatus } | undefined,
+): "box-missing" | "box-wrong" | "box-ok" | "box-high" | "box-mid" | "box-low" => {
+  if (field.missing) return "box-missing";
+  if (result) return isMistake(result) ? "box-wrong" : "box-ok";
+  return `box-${confidenceBand(field.confidence)}`;
+};

@@ -8,7 +8,8 @@
 #   * Each leaf is compared with a type-aware matcher (dates, booleans, NINO/postcode
 #     canonical forms, case/space-insensitive text). null and "absent" are equivalent.
 #   * precision = correct / predicted, recall = correct / expected, f1 = harmonic mean.
-#   * critical_accuracy = accuracy over the paths matched by `critical_fields`.
+#   * critical_accuracy = the share right of the paths matched by `critical_fields`, in the
+#     golden file or in the output (a value made up where the golden is blank counts as wrong).
 
 name: aj-bell-bare-trust
 description: Golden set for the AJ Bell bare trust application form, labelled by hand from the pages.

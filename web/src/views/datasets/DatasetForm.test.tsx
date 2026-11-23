@@ -84,6 +84,10 @@ describe("DatasetForm", () => {
     vi.spyOn(api, "datasetCases").mockResolvedValue([poolCase("a")]);
     const create = vi.spyOn(api, "createDataset").mockResolvedValue({ file: "scans.yaml" } as DatasetInfo);
     render(<DatasetForm />);
+    // Said, not left silent: the box is empty because the default's patterns did not load.
+    expect(
+      await screen.findByText(/default dataset's critical fields could not be loaded \(unknown dataset\)/),
+    ).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("e.g. Scanned forms only"), { target: { value: "Scans!" } });
     fireEvent.click(screen.getByRole("button", { name: "Create dataset" }));
     await waitFor(() => expect(create).toHaveBeenCalled());

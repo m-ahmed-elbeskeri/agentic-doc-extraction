@@ -5,7 +5,6 @@ export const STORAGE_KEYS = {
   playground: "agx.playground", // sessionStorage: the Playground's setup (session/playgroundStore)
   evaluate: "agx.evaluate", // sessionStorage: Evaluate's pipeline choice and label (session/evaluateStore)
   goneJobs: "agx.goneJobs", // sessionStorage: jobs the server no longer has (session/playgroundStore)
-  resultJob: "agx.resultJob", // sessionStorage: the job the Playground last put in the URL (session/playgroundStore)
   sidebar: "agx.sidebar", // localStorage: whether the sidebar is open (App)
   dataset: "agx.dataset", // localStorage: the dataset Evaluate last ran on (views/evaluate/useDataset)
 } as const;

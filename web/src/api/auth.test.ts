@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { REFUSED, resumeSession, setApiToken, setTokenPrompt } from "./auth";
+import { REFUSED, resumeSession, setApiToken, setTokenPrompt, startSession, UNREACHABLE } from "./auth";
 import { api } from "./client";
 
 beforeEach(() => {
@@ -112,6 +112,51 @@ describe("the API token", () => {
     await expect(first).resolves.toEqual([]);
     expect(prompt).toHaveBeenCalledTimes(1); // not asked twice
     expect(sentToken(fetchMock.mock.calls.at(-1))).toBe("Bearer s3cret");
+  });
+
+  it("keeps no token the server could not check, and asks again saying it could not be reached", async () => {
+    let down = true; // the first session call fails on the network
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === "/api/session" && down) {
+        down = false;
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }
+      return new Headers(init?.headers).get("Authorization") === "Bearer s3cret"
+        ? json(url === "/api/session" ? {} : [])
+        : refused();
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const asked: string[] = [];
+    setTokenPrompt(async (reason) => {
+      asked.push(reason);
+      expect(kept()).toBeNull(); // the unchecked token was not stored
+      return "s3cret";
+    });
+    await expect(api.datasets()).resolves.toEqual([]);
+    expect(asked).toEqual(["this server needs its API token", UNREACHABLE]);
+    expect(kept()).toBe("s3cret");
+  });
+
+  it("tells a refused token from a server it could not reach", async () => {
+    server();
+    await expect(startSession("s3cret")).resolves.toBe("accepted");
+    await expect(startSession("wrong")).resolves.toBe("refused");
+    await expect(startSession(null)).resolves.toBe("refused");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    await expect(startSession("s3cret")).resolves.toBe("unreachable");
+  });
+
+  it("keeps a kept token while the server cannot be reached, as it was accepted before", async () => {
+    setApiToken("s3cret");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    await resumeSession();
+    expect(kept()).toBe("s3cret");
   });
 
   it("forgets a kept token the server no longer accepts", async () => {

@@ -974,9 +974,9 @@
           "max": 0.0
         },
         "elapsed_s": {
-          "mean": 0.6536,
-          "min": 0.4006,
-          "max": 2.7203
+          "mean": 0.653,
+          "min": 0.4,
+          "max": 2.72
         },
         "all_critical_right": 0,
         "passed": 10,
@@ -1941,9 +1941,9 @@
           "max": 0.0
         },
         "elapsed_s": {
-          "mean": 0.6792,
-          "min": 0.4009,
-          "max": 3.0692
+          "mean": 0.679,
+          "min": 0.4,
+          "max": 3.07
         },
         "all_critical_right": 0,
         "passed": 10,
@@ -2936,9 +2936,9 @@
           "max": 0.0
         },
         "elapsed_s": {
-          "mean": 0.4229,
-          "min": 0.3998,
-          "max": 0.4969
+          "mean": 0.423,
+          "min": 0.4,
+          "max": 0.5
         },
         "all_critical_right": 0,
         "passed": 10,

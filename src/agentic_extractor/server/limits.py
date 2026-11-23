@@ -12,6 +12,9 @@ Variable                  Default  Limits
 ``AGX_JOB_QUEUE``         50       jobs that may wait; past that, 429
 ``AGX_JOBS_KEEP``         200      finished jobs kept, and as many Playground runs (their pages
                                    and save-as-case live as long as the job's result)
+``AGX_JOBS_KEEP_MB``      256      the finished jobs' results kept in memory (as JSON); past
+                                   it the oldest are forgotten first (an eval's run folder keeps
+                                   its results on disk)
 ``AGX_REPORTS_KEEP``      100      the eval runs the web app keeps; the oldest are deleted after
                                    a run (``agx eval`` runs and the baselines never are)
 ``AGX_SESSION_HOURS``     12       how long a session cookie opens the API (with AGX_API_TOKEN)
@@ -46,6 +49,7 @@ class Limits:
     job_workers: int = 2
     job_queue: int = 50
     jobs_keep: int = 200
+    jobs_keep_mb: int = 256
     reports_keep: int = 100
     session_hours: float = 12.0
     page_cache_mb: int = 64

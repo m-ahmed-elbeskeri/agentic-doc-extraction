@@ -9,12 +9,13 @@ import type { SectionOutline } from "./CaseViewTabs";
 const HERE_LINE = 90;
 
 /** The sidebar's outline of a case's sections: mistakes per section, the one scrolled to (`here`), a jump.
- *  A new `layout` (filters) re-reads the `[data-section]` headings in `body`, which move without a scroll. */
+ *  `active`: All fields is shown, so its headings can be watched and jumped to. A new `layout` (filters)
+ *  re-reads the `[data-section]` headings in `body`, which move without a scroll. */
 export function useSectionSpy(
   body: RefObject<HTMLElement | null>,
   sections: [string, FieldResult[]][],
   silent: ReadonlySet<string>,
-  { shown, listening, layout }: { shown: boolean; listening: boolean; layout: string },
+  { active, layout }: { active: boolean; layout: string },
 ) {
   const outline: SectionOutline[] = useMemo(
     () =>
@@ -30,7 +31,7 @@ export function useSectionSpy(
   const [here, setHere] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!jump || !shown) return;
+    if (!jump || !active) return;
     // A timeout, not an animation frame: frames never run in a hidden tab.
     const t = setTimeout(() => {
       const heads = [...(body.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])];
@@ -40,10 +41,10 @@ export function useSectionSpy(
       setJump(null);
     }, 0);
     return () => clearTimeout(t);
-  }, [body, jump, shown]);
+  }, [body, jump, active]);
 
   useEffect(() => {
-    if (!listening) return;
+    if (!active) return;
     const spy = () => {
       const heads = [...(body.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])];
       let current = heads[0]?.dataset.section ?? null;
@@ -66,9 +67,9 @@ export function useSectionSpy(
       cancelAnimationFrame(frame);
     };
     // `layout` is unread on purpose: a new value re-reads headings a filter moved.
-  }, [body, listening, layout]);
+  }, [body, active, layout]);
 
   /** Scroll to a section once All fields shows it; the caller switches the view. */
   const jumpTo = (name: string) => setJump(name);
-  return { outline, here: listening ? here : null, jumpTo };
+  return { outline, here: active ? here : null, jumpTo };
 }

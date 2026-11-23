@@ -49,7 +49,9 @@ def test_summary_adds_up_cases() -> None:
         "f1": 0.9,
         "critical_accuracy": 1.0,
         "elapsed_s": 1.25,
+        "elapsed_total_s": 1.25,  # one run: its own
         "usd": 0.01,
+        "usd_total": 0.01,
         "silent_errors": 1,
         "trace_url": "http://trace/1",
         "straight_through": 0.8,

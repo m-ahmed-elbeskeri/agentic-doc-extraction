@@ -139,6 +139,13 @@ export function DatasetView({ file }: { file: string }) {
       )}
       {/* Each failure on its own: a reload can be tried again, a refused delete only needs reading. */}
       {loaded.error && <Alert onRetry={loaded.reload}>{loaded.error}</Alert>}
+      {/* The list says whether this is the default dataset; without it, Delete and the tag stay hidden, so say why. */}
+      {datasets.error && !datasets.data && (
+        <Alert soft onRetry={datasets.reload}>
+          Could not load the list of datasets ({datasets.error}), so whether this is the default dataset is not known:
+          Delete stays hidden until it is.
+        </Alert>
+      )}
       {actionError && (
         <Alert>
           {actionError}{" "}

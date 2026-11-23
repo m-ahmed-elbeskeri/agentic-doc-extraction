@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
 from agentic_extractor.plugins import load_plugins
+from agentic_extractor.vlm.anthropic_client import anthropic_missing_credentials, anthropic_ready
 from agentic_extractor.vlm.base import (
     VlmClient,
     VlmConfigError,
@@ -19,6 +18,7 @@ from agentic_extractor.vlm.base import (
     VlmRefusal,
     VlmRequest,
     VlmResponse,
+    key_in,
 )
 from agentic_extractor.vlm.cache import CachingVlm
 from agentic_extractor.vlm.traced import TracedVlm
@@ -131,35 +131,10 @@ def create_vlm_client(config: VlmConfig, *, capture_content: bool = False) -> Vl
 
 # ------------------------------------------------------------------ the built-in providers
 # Each is imported when built, so a provider's SDK is needed only by those who choose it.
-def _key_in(config: VlmConfig, *fallback: str) -> bool:
-    """``vlm.api_key_env`` decides when set; otherwise any of the provider's usual variables."""
-    names = [config.api_key_env] if config.api_key_env else list(fallback)
-    return any(os.environ.get(name) for name in names)
-
-
 def _anthropic(config: VlmConfig) -> VlmClient:
     from agentic_extractor.vlm.anthropic_client import AnthropicVlm
 
     return AnthropicVlm(config)
-
-
-def _anthropic_ready(config: VlmConfig) -> bool:
-    # An explicit key only. An OAuth profile from `ant auth login` (~/.config/anthropic) still
-    # works when a profile names this provider (the SDK picks it up when the client is built),
-    # but a folder alone is no proof of live credentials: `strategy: auto` must not bet on it.
-    return _key_in(config, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
-
-
-def _anthropic_missing(config: VlmConfig) -> str | None:
-    if _anthropic_ready(config):
-        return None
-    if not config.api_key_env and (Path.home() / ".config" / "anthropic").is_dir():
-        return None  # an `ant auth login` profile: the SDK uses it
-    where = config.api_key_env or "ANTHROPIC_API_KEY"
-    return (
-        f"no credentials for vlm.provider anthropic (model {config.model}): set {where}, "
-        "or run `ant auth login`, or use the rules strategy"
-    )
 
 
 def _litellm(config: VlmConfig) -> VlmClient:
@@ -187,14 +162,14 @@ _LITELLM_KEYS: dict[str, tuple[str, ...]] = {
 
 def _litellm_ready(config: VlmConfig) -> bool:
     if config.api_key_env:
-        return _key_in(config)
+        return key_in(config)
     if config.base_url:  # a local OpenAI-compatible / Ollama server needs no key
         return True
     model = (config.model or "").lower()
     provider = model.split("/", 1)[0] if "/" in model else model
     for prefix, names in _LITELLM_KEYS.items():
         if provider.startswith(prefix):
-            return _key_in(config, *names)
+            return key_in(config, *names)
     from agentic_extractor.vlm.litellm_client import import_litellm
 
     try:
@@ -216,7 +191,7 @@ def _baml_ready(config: VlmConfig) -> bool:
     if config.base_url and not config.api_key_env:
         return True
     env_name = DEFAULT_KEY_ENV.get(config.baml_provider)
-    return _key_in(config, *([env_name] if env_name else []))
+    return key_in(config, *([env_name] if env_name else []))
 
 
 def _handoff(config: VlmConfig) -> VlmClient:
@@ -226,7 +201,8 @@ def _handoff(config: VlmConfig) -> VlmClient:
 
 
 register_provider(
-    "anthropic", Provider(_anthropic, _anthropic_ready, missing_credentials=_anthropic_missing)
+    "anthropic",
+    Provider(_anthropic, anthropic_ready, missing_credentials=anthropic_missing_credentials),
 )
 register_provider("litellm", Provider(_litellm, _litellm_ready))
 register_provider("baml", Provider(_baml, _baml_ready))

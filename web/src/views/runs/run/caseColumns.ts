@@ -1,7 +1,7 @@
 /** The case-by-case table's columns (ResultsTable); the run list's are runColumns. */
 import type { CaseThresholds } from "@/api/types";
 import { pct, per1000, perDoc, secs } from "@/lib/format";
-import { F1_MEANS, TIPS } from "@/lib/metrics/copy";
+import { allRunsLine, F1_MEANS, TIPS } from "@/lib/metrics/copy";
 import type { Totals } from "@/lib/metrics/figures";
 import type { Metric } from "@/lib/metrics/metric";
 import { orNull } from "@/lib/metrics/metric";
@@ -113,16 +113,17 @@ export const CASE_METRICS: CaseMetric[] = [
   {
     key: "time",
     label: "Time",
-    tip: "Wall time to extract this document.",
+    tip: "Wall time to extract this document; when it was run several times, one run's average, with every run together under it.",
     better: "down",
     value: (t) => t.elapsed,
     format: (t) => secs(t.elapsed),
+    sub: (t) => allRunsLine(t.elapsedTotal === null ? null : secs(t.elapsedTotal), t.repeats),
     change: "time",
   },
   {
     key: "per1000",
     label: "Per 1,000 docs",
-    tip: "This document's model cost, times 1,000.",
+    tip: "This document's model cost (one run's average, when it was run several times), times 1,000.",
     better: "down",
     value: (t) => perDoc(t.usd, t.docs),
     format: (t) => (t.ops ? costPer1000(t) : null),

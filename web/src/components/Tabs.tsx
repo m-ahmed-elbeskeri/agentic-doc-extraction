@@ -31,9 +31,12 @@ export function Tabs<T extends string>({
   label?: string;
   labelledBy?: string;
 }) {
+  // Along the tabs' own direction only (WAI-ARIA tabs): the other arrows stay with the page.
   const keys = rovingKeys("[role=tab]", {
     group: "[role=tablist]",
     wrap: true,
+    vertical,
+    horizontal: !vertical,
     onMove: (tab) => {
       tab.focus();
       const id = items.find((t) => t.id === (tab as HTMLElement).dataset.tab)?.id;

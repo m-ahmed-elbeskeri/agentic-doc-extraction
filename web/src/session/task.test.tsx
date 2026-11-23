@@ -142,4 +142,29 @@ describe("createTask, a lost job", () => {
     m.task.cancelLost();
     expect(cancel).not.toHaveBeenCalled(); // nothing left to cancel from before
   });
+
+  it("drops a late answer to cancelling a lost job once a newer run has started", async () => {
+    const m = manual();
+    let answer!: () => void;
+    const cancel = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
+    m.task.start("a");
+    m.cancelWith(cancel);
+    await act(async () => m.fail(new ApiError(0, "j1", JOB_LOST, "lost track of job j1")));
+    m.task.cancelLost(); // sent; its answer is slow
+    m.task.start("b"); // a new run meanwhile
+    await act(async () => answer());
+    // The answer was about "a": "b" is neither cancelled nor stopped.
+    expect(m.task.getState()).toMatchObject({ running: true, args: "b", cancelled: false });
+    await act(async () => m.finish("done"));
+    expect(m.task.getState()).toMatchObject({ running: false, cancelled: false, result: "done" });
+  });
+
+  it("still marks the lost job cancelled when its answer comes before any new run", async () => {
+    const m = manual();
+    m.task.start("a");
+    m.cancelWith(() => Promise.resolve());
+    await act(async () => m.fail(new ApiError(0, "j1", JOB_LOST, "lost track of job j1")));
+    await act(async () => m.task.cancelLost());
+    expect(m.task.getState()).toMatchObject({ lost: null, cancelled: true });
+  });
 });

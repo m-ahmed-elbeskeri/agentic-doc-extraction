@@ -354,3 +354,28 @@ def test_eval_refuses_a_repeat_count_out_of_range(n: str) -> None:
     with pytest.raises(SystemExit) as exit_:
         main(["eval", "--repeat", n])
     assert exit_.value.code == 2
+
+
+def test_extracting_a_file_that_is_not_a_pdf_is_a_usage_mistake(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Exit 2 with a reason, never an empty document and exit 0."""
+    out = tmp_path / "out.json"
+    assert main(["extract", str(ROOT / "README.md"), *offline(tmp_path), "-o", str(out)]) == 2
+    assert "not a PDF" in capsys.readouterr().err and not out.exists()
+
+
+def test_pages_that_are_not_the_form_fail_the_extract_without_asking(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A PDF of something else gives an empty document: exit 3 even without --fail-on-error."""
+    import pymupdf
+
+    new_pdf: Any = pymupdf.open  # PyMuPDF is untyped
+    doc = new_pdf()
+    doc.new_page().insert_text((72, 72), "A shopping list: milk, bread, eggs.")
+    other = tmp_path / "other.pdf"
+    doc.save(other)
+    args = ["extract", str(other), *offline(tmp_path), "-o", str(tmp_path / "o.json")]
+    assert main(args) == 3
+    assert "TEMPLATE_MISMATCH" in capsys.readouterr().err

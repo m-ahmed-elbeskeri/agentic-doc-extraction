@@ -54,6 +54,26 @@ export default defineConfig(
       "no-duplicate-imports": ["error", { allowSeparateTypeImports: true }],
     },
   },
+  // Types come in by `import type` on a line of its own (the app's convention): never as a plain
+  // import, never inline (`import { type X, y }`). --fix rewrites the first; the second is by hand.
+  {
+    files: ["**/*.{ts,tsx}"],
+    plugins: { "@typescript-eslint": tseslint.plugin },
+    languageOptions: { parser: tseslint.parser },
+    rules: {
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        { prefer: "type-imports", fixStyle: "separate-type-imports" },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportSpecifier[importKind='type']",
+          message: "Import types with a separate `import type { ... }` line, not inline.",
+        },
+      ],
+    },
+  },
   // A .tsx file exports components only, so Vite's hot reload can swap it in place; pure helpers
   // live in a sibling .ts. Tests and test support are exempt.
   {

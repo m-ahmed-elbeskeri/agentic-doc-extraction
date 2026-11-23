@@ -77,8 +77,7 @@ export function CaseReport({
   // Keyed by the tables' section headings, so the grid, the outline and its scroll targets agree.
   const sections = useMemo(() => bySection(evalCase.fields, groupOf), [evalCase.fields, groupOf]);
   const spy = useSectionSpy(body, sections, silent, {
-    shown: view === "all" && viewing === null,
-    listening: view === "all" && viewing === null,
+    active: view === "all" && viewing === null,
     layout: `${filter.join()}|${flaggedOnly}`,
   });
   const toSection = (name: string) => {

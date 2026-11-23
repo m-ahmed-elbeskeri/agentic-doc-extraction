@@ -22,13 +22,13 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from agentic_extractor.config import MAX_EVAL_REPEATS, OcrConfig, Settings
 from agentic_extractor.evaluation import Suite, run_suite, write_reports
 from agentic_extractor.evaluation.history import find_run, list_runs, prune_runs
+from agentic_extractor.loading import ConfigError
 from agentic_extractor.pipeline import require_credentials
 from agentic_extractor.reading.pdf import PdfDocument, usable_text_layer
 from agentic_extractor.server.context import Ctx, user_mistake
 from agentic_extractor.server.jobs import JobControl
 from agentic_extractor.server.models import CaseReport, EvalRun, EvalRunSummary, JobAccepted
-from agentic_extractor.server.queued import submit
-from agentic_extractor.server.routes.extract import accepted
+from agentic_extractor.server.queued import accepted, submit
 from agentic_extractor.server.schemas import EvalBody
 from agentic_extractor.vlm import VlmConfigError
 
@@ -49,6 +49,10 @@ def evaluate(body: EvalBody, request: Request, ctx: Ctx) -> Any:
     suite = Suite.load(dataset_file)
     if unknown := sorted(set(body.cases) - {c.id for c in suite.cases}):
         raise HTTPException(400, f"unknown case(s) {', '.join(unknown)} in {dataset_file.name}")
+    try:  # a case whose PDF or golden file is missing: refused now, not after the queue
+        suite.check_files(body.cases or None)
+    except ConfigError as exc:
+        raise user_mistake(exc) from exc
     # Unique even for two runs started in the same second.
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:4]}"
     name = f"app-{stamp}-{Path(body.profile or 'default').stem}"
@@ -60,7 +64,7 @@ def evaluate(body: EvalBody, request: Request, ctx: Ctx) -> Any:
         lambda control: _run_eval(body, settings, suite, dataset_file, run_dir, control, keep),
         {"filename": dataset_file.name, "profile": body.profile, "kind": "eval", "name": name},
     )
-    return accepted(request, ctx, job)
+    return accepted(request, ctx.jobs, job)
 
 
 def _run_eval(

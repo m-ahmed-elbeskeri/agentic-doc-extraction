@@ -6,13 +6,13 @@
 | `heldout-okafor` | **0.979** | 0.979 | 0.979 | 0.944 | 0.998 | 46 / 47 | valid | 0.4s | pass (rules) |
 | `heldout-murphy` | **0.901** | 0.932 | 0.872 | 0.889 | 0.913 | 41 / 47 | valid | 0.4s | pass (rules) |
 
-| case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right | silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | passed |
-|---|---|---|---|---|---|---|---|---|
-| `heldout-patel` | 10 | 0.901 | 0.944 | 0/10 | 2.0 | 68% | $0 | 10/10 |
-| `heldout-okafor` | 10 | 0.979 | 0.944 | 0/10 | 0.0 | 81% | $0 | 10/10 |
-| `heldout-murphy` | 10 | 0.901 | 0.889 | 0/10 | 2.0 | 70% | $0 | 10/10 |
+| case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right | silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | cost total | passed |
+|---|---|---|---|---|---|---|---|---|---|
+| `heldout-patel` | 10 | 0.901 | 0.944 | 0/10 | 2.0 | 68% | $0 | $0 | 10/10 |
+| `heldout-okafor` | 10 | 0.979 | 0.944 | 0/10 | 0.0 | 81% | $0 | $0 | 10/10 |
+| `heldout-murphy` | 10 | 0.901 | 0.889 | 0/10 | 2.0 | 70% | $0 | $0 | 10/10 |
 
-Each case ran 10 times, each repeat held to the gate on its own: a case passes only if every repeat did. All critical right = repeats with every critical field right. The tables below show each case's worst repeat by F1.
+Each case ran 10 times, each repeat held to the gate on its own: a case passes only if every repeat did. All critical right = repeats with every critical field right. Cost mean = one run of the case on average; cost total = all its repeats. The tables below show each case's worst repeat by F1.
 All repeats of `heldout-patel`, `heldout-okafor`, `heldout-murphy` gave the same output and figures (an offline run, or recorded hand-off answers, reads the same each time).
 
 | case | time | s / page | model cost | per 1,000 docs | fields not flagged | needs a person | errors flagged | silent errors | flag precision |

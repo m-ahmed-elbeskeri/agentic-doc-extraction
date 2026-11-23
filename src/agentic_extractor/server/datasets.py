@@ -17,6 +17,7 @@ from fastapi import HTTPException
 from agentic_extractor.core.paths import flatten
 from agentic_extractor.evaluation import Case, Suite
 from agentic_extractor.evaluation.suite_edit import new_suite, raw_cases
+from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.reading.pdf import page_count
 from agentic_extractor.server.context import AppContext
 
@@ -79,31 +80,31 @@ def case_pool(ctx: AppContext) -> dict[str, dict[str, Any]]:
 
 def case_stats(case: Case) -> tuple[int, int]:
     """(pages, labelled fields) of a case."""
-    return _pages(str(case.input), _mtime(case.input)), _golden(case)[0]
+    return _pages(_version(case.input)), _golden(case)[0]
 
 
 def _golden(case: Case) -> tuple[int, tuple[str, ...]]:
     """(labelled fields, sections with an answer) of a case's golden file."""
-    return _golden_stats(str(case.golden), _mtime(case.golden))
+    return _golden_stats(_version(case.golden))
 
 
-# Both cached until the file changes (its mtime is part of the key); 0 is a missing file.
+# Both cached until the file changes (file_version is the key); None is a missing file.
 @lru_cache(maxsize=256)
-def _golden_stats(golden: str, mtime: float) -> tuple[int, tuple[str, ...]]:
-    if not mtime:
+def _golden_stats(version: FileVersion | None) -> tuple[int, tuple[str, ...]]:
+    if version is None:
         return 0, ()
-    doc = json.loads(Path(golden).read_text(encoding="utf-8"))
+    doc = json.loads(Path(version[0]).read_text(encoding="utf-8"))
     fields = sum(1 for _, v in flatten(doc) if v is not None)
     return fields, tuple(k for k, v in doc.items() if v)
 
 
 @lru_cache(maxsize=256)
-def _pages(pdf: str, mtime: float) -> int:
-    return page_count(pdf) if mtime else 0
+def _pages(version: FileVersion | None) -> int:
+    return page_count(version[0]) if version is not None else 0
 
 
-def _mtime(path: Path) -> float:
-    return path.stat().st_mtime if path.exists() else 0.0
+def _version(path: Path) -> FileVersion | None:
+    return file_version(path) if path.exists() else None
 
 
 def case_detail(case: Case) -> dict[str, Any]:

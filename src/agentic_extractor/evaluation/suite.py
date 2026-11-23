@@ -3,11 +3,13 @@ Editing one from the web app is :mod:`agentic_extractor.evaluation.suite_edit`."
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.forms import FormContract
 from agentic_extractor.loading import ConfigError, read_yaml, validation_summary
 
@@ -65,8 +67,10 @@ class Suite(BaseModel):
         return self
 
     @classmethod
-    def load(cls, path: str | Path) -> Suite:
-        """A dataset (suite) file; :class:`ConfigError` naming it if it does not load."""
+    def load(cls, path: str | Path, *, check_files: bool = False) -> Suite:
+        """A dataset (suite) file; :class:`ConfigError` naming it if it does not load, or, with
+        ``check_files``, if a case's PDF or golden file is missing (:meth:`check_files`). The
+        web app lists and edits a dataset whose files are missing; an eval refuses it."""
         path = Path(path)
         try:
             suite = cls.model_validate(read_yaml(path, "dataset"))
@@ -78,7 +82,23 @@ class Suite(BaseModel):
         for case in suite.cases:
             case.input = (base / case.input).resolve()
             case.golden = (base / case.golden).resolve()
+        if check_files:
+            suite.check_files()
         return suite
+
+    def check_files(self, case_ids: Iterable[str] | None = None) -> None:
+        """:class:`ConfigError` naming the case and the file if a case's PDF or golden file is
+        not there (only ``case_ids``, when given): a typo is caught before any extraction runs,
+        not after one as a puzzling failure."""
+        chosen = set(case_ids) if case_ids is not None else None
+        for case in self.cases:
+            if chosen is not None and case.id not in chosen:
+                continue
+            for what, path in (("input", case.input), ("golden", case.golden)):
+                if not path.is_file():
+                    raise ConfigError(
+                        f"dataset {self.name!r}, case {case.id!r}: {what} {path} does not exist"
+                    )
 
     def critical_for(self, form: FormContract) -> list[str]:
         """The critical-field patterns this dataset is scored with: its own, else its form's."""
@@ -89,11 +109,9 @@ class Suite(BaseModel):
         """:meth:`load`, parsed once per version of the file (its modification time and size):
         the server lists every dataset on many requests. The suite is shared: read it, do not
         change it."""
-        path = Path(path)
-        stat = path.stat()
-        return _cached_suite(str(path.resolve()), stat.st_mtime_ns, stat.st_size)
+        return _cached_suite(file_version(Path(path)))
 
 
 @lru_cache(maxsize=64)
-def _cached_suite(path: str, mtime_ns: int, size: int) -> Suite:
-    return Suite.load(path)
+def _cached_suite(version: FileVersion) -> Suite:
+    return Suite.load(version[0])

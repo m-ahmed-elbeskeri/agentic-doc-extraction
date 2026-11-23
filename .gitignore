@@ -30,7 +30,7 @@ evals/reports/*
 evals/handoff/*/*.png
 
 # Web
-web/node_modules/
+node_modules/
 web/dist/
 src/agentic_extractor/server/static/
 

@@ -29,7 +29,8 @@ in particular, values are recorded as written.
 1. Both documents are flattened to leaf paths (`trustee_details[0].surname`). `null` and an
    absent key are treated as equal.
 2. Each path is compared with a type-aware matcher:
-   * dates and booleans: exact;
+   * dates: as dates (`01/02/1980` equals `1980-02-01`; a reading that needs an OCR repair
+     does not count); booleans: exact;
    * NINO, postcode, sort code, account and phone numbers: alphanumerics only;
    * country names: aliases (`UK` equals `United Kingdom`);
    * other text: case- and whitespace-insensitive.
@@ -39,7 +40,9 @@ in particular, values are recorded as written.
    * recall: correct / expected;
    * F1;
    * critical-field accuracy, over the form's identity, bank and consent patterns
-     (`FormContract.critical_fields`; a suite's `critical_fields:` overrides them);
+     (`FormContract.critical_fields`; a suite's `critical_fields:` overrides them): the share
+     right of every critical field in the golden file or in the output, so a critical value
+     made up where the golden is blank counts as wrong;
    * mean character similarity, which shows how close the wrong values are.
 
 ## Operational metrics
@@ -84,8 +87,14 @@ set is small, so one run of one form says little about a model route. `agx eval 
 * **Runs list** (`GET /api/eval/runs`): each run's `repeats`, `critical_accuracy` (its worst
   case's) and `all_critical_right` (`{"right": k, "of": N}` for the case with the smallest
   share of its repeats right); each case's `repeats` and `all_critical_right`.
-* **The scorecard** (`eval_report.md`) adds a table of each case's mean (min-max) and
-  "all critical right k/N" when a case ran more than once.
+* **The scorecard** (`eval_report.md`) adds a table of each case's mean (min-max), "all
+  critical right k/N", the cost of one run on average and of all repeats, when a case ran more
+  than once. The runs list's `usd` and `elapsed_s` are one pass over the dataset (each case's
+  mean over its repeats); `usd_total` and `elapsed_total_s` are every repeat.
+* **Scoring a kept run again.** After a change to the scoring or the gates,
+  `uv run python scripts/rescore_run.py evals/reports/<run> [...]` rescores a run from the
+  outputs it saved and the golden files, and rewrites its `eval_results.json` and
+  `eval_report.md`: no model is called, so the live runs keep what the models answered.
 
 ## Gates
 

@@ -42,7 +42,7 @@ from agentic_extractor.core.records import NEXT_AGENT, Issue, IssueCode, Severit
 from agentic_extractor.core.shapes import RunMetrics, RunReport
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.forms import form_contract, load_template
-from agentic_extractor.loading import MissingFile
+from agentic_extractor.loading import MissingFile, NotAPdf
 from agentic_extractor.metrics import run_metrics
 from agentic_extractor.ocr_engines import OcrEngine, shared_engine
 from agentic_extractor.registries import check_settings
@@ -182,6 +182,9 @@ class ExtractionPipeline:
         source = Path(pdf_path)
         if not source.is_file():
             raise MissingFile(f"file not found: {source}")
+        with source.open("rb") as head:  # what the server checks of an upload, for every caller
+            if head.read(4) != b"%PDF":
+                raise NotAPdf(f"not a PDF: {source} (a PDF starts with %PDF)")
         self.require_credentials()
         strategy = self.resolve_strategy()
         template = load_template(self.settings.pipeline.template)

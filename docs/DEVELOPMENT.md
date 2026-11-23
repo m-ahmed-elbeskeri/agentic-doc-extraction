@@ -69,12 +69,20 @@ package: `registries` needs the provider and engine registries above it, the oth
 | `registries.py` | checking a profile's names (provider, engine, form) against what is registered |
 | `environment.py` | the project root, `.env`, the API token's variable, which hosts are local |
 | `folders.py` | a run's folders made absolute for the run and relative again in a report |
-| `files.py` | atomic writes and tolerant reads of the caches |
+| `files.py` | atomic writes, tolerant reads of the caches, `file_version` (a file as a cache key) |
 | `plugins.py` | loading other packages' providers, engines and forms (entry points) |
 | `mistakes.py` | which errors are the user's (one line, exit 2 or 4xx) and which are bugs |
 | `metrics.py` | a run's latency, cost and review load; what counts as flagged |
 | `tracing.py` | OpenTelemetry: one trace per run, one span per agent and model call |
 | `cli.py` | `agx` |
+
+The package is layered, bottom up: these settings and utilities, `core`, `reading`, `forms`,
+`ocr_engines`/`vlm`/`registries`, `agents`, the pipeline, `evaluation`, then the server and
+the CLI. A module imports only from its own layer or below, and inside `server`, `vlm`,
+`evaluation`, `agents`, `core` and `reading` the same holds one level down (in `server`: the
+stores, then `context`, then `queued` and `datasets`, then the routes, which never import each
+other, then `app`); no module imports its own package's `__init__`.
+`tests/unit/test_layers.py` checks every module.
 
 ```
 tests/
@@ -86,8 +94,9 @@ evals/               suite.yaml, smoke.yaml (datasets and their gates), golden/,
                      handoff/ (the model answers behind the published figures)
 configs/             pipeline profiles
 scripts/             benchmarks, the OCR agreement study, check_output.py (the committed output
-                     is what the code produces) and make_heldout.py (the held-out re-fills);
-                     linted and type-checked too
+                     is what the code produces), make_heldout.py (the held-out re-fills) and
+                     rescore_run.py (a kept run scored again with the current scoring, from its
+                     saved outputs: no model called); linted and type-checked too
 baml_src/            BAML types and functions
 ```
 
@@ -164,27 +173,74 @@ every kept hand-off answer it is part of must be asked again.
 ## The web app
 
 `web/src/` is React 19 + TypeScript, built with Vite, with no UI library, no router and no data
-library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`).
+library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`). Every command
+below runs in `web/`.
 
-**Start here.**
-- Install once: `cd web && npm ci` (and `npx playwright install chromium` for the browser tests).
-- Run it: `uv run agx serve` in one terminal, `cd web && npm run dev` in another (or
-  `npm run dev:mock`, no Python at all).
-- Test it: `npm run check` (types, lint, format, tests with the coverage floor); `npm run
-  e2e:mock` for the browser test.
-- Add a page or an API call: see "How to add ..." below; each is a few files.
+### First hour
 
-* `npm run dev` serves it on :5173, with the API proxied to `agx serve`. Start that first, in
-  another terminal (`uv run agx serve`).
-* `npm run dev:mock` needs no server. The dev server answers the API itself, from the server's
-  recorded responses (`src/contract/`, through `mock/mockApi.ts`). Every run and dataset is the
-  recorded one, a job finishes at once, and nothing is saved.
-* `npm run check` runs `typecheck`, `lint` (ESLint and Stylelint), `format:check` and the
-  tests with coverage (`coverage`) in turn. `npm run format` fixes the formatting it finds.
-* `npm run build` writes the app into the Python package.
+A path through the app for a newcomer, in order: run it, test it, then make the two most common changes.
 
-**The five primitives to know.** Most of the app is plain components; these five ideas carry
-the rest, and each is small enough to read in one sitting.
+1. **Install.** `cd web && npm ci`, then `npx playwright install chromium` for the browser
+   tests. Both are needed once per machine.
+2. **Run it without Python.** `npm run dev:mock`, then open http://localhost:5173. The dev
+   server answers the API itself from recorded answers (`src/contract/`, through
+   `mock/mockApi.ts`): every run and dataset is the recorded one, a job finishes at once, and
+   nothing is saved. Click through the five pages in the sidebar.
+3. **Run it against the real server.** `uv run agx serve` in one terminal, `npm run dev` in
+   another. The dev server (on :5173) passes `/api` on to `agx serve`.
+4. **Test it.** `npm run check` runs the type-check, ESLint and Stylelint, the format check
+   and the unit tests with the coverage floor; it must pass before a change is done. `npm run
+   e2e:mock` runs the browser tests against the mock (it starts the dev server itself).
+   `npm run format` fixes formatting; `npx eslint --fix .` sorts imports.
+5. **Find your way.** A page is a folder in `src/views/` (the Runs page is `views/runs/`). Code
+   shared by pages sits in `components/`, `hooks/`, `session/`, `api/` and `lib/`; Layout,
+   below, says which may use which. The five primitives, below, are the ideas the rest is
+   built on.
+6. **Add a page.** Add `{ id, label }` to `ROUTES` in `lib/routes.ts` and the page to `PAGES`
+   in `pages.tsx`, then make `views/<name>/index.tsx` exporting `<Name>Page`, opening with a
+   `PageHead`. The full recipe is under "How to add ...".
+7. **Add an API call.** The request in `api/client.ts` and its types in `api/types.ts`; once
+   the server's contract test has recorded its answer, an entry in `contract/endpoints.ts`; if a
+   view reads it, a query in `api/queries.ts`. The full recipe is under "How to add ...".
+8. **Build.** `npm run build` writes the app into the Python package
+   (`src/agentic_extractor/server/static/`), which `agx serve` serves.
+
+### Glossary
+
+The app's own words, as the code and this guide use them.
+
+- **Run.** One evaluation: a pipeline scored over a dataset, saved by the server. **Case**: one
+  document in a dataset, with its hand-made **golden label** (the values it should read).
+- **Pipeline** (or **profile**). A config file in the configs folder saying how a document is
+  read (offline rules, or a vision model). **Dataset**: a suite file listing cases and the
+  **critical fields**, the patterns of field paths that matter most.
+- **Gate.** The bar a case must clear to pass: a minimum F1, a minimum share of critical fields
+  right, and a schema-valid output.
+- **Flagged** (or **sent for review**). A field a check marked for a person to look at. A
+  **silent error** is a wrong field no check flagged: the worst kind, as nobody would look.
+  **Quarantined**: kept out of the output.
+- **Repeats.** An evaluation can run each document several times ("Runs per document"), as a
+  model can answer differently each time. The **shown run** is the worst of a case's runs: the
+  one the case report scores field by field (`shown_repeat`, numbered from 1).
+- **B, or `vs`.** The other run in a comparison; the run page shows how a case changed from B.
+- **Baseline.** The run marked as the reference; regressions are fields right there but wrong now.
+- **Lens** (`CaseLens`). What a case report's tables, field map and page view share, so they
+  never disagree: the silent and flagged fields, the field in focus, and B's results.
+- **Job** and **task.** A job is long work on the server's queue (an extraction, an
+  evaluation). A task, in the app, follows one job: running, progress, result, how it ended.
+- **Query** and **key.** A query names data a view needs: a key (`run:x:case:y`) and the
+  request that loads it. Views asking for one key share one request and one answer.
+- **Leave guard.** A question ("discard your changes?") a page with unsaved changes registers,
+  asked before the app leaves it.
+- **Written job, linked, gone job** (the Playground's `?job=`). The written job is the one the
+  page last put in the URL. The URL is **linked** when it names another job (a link pasted, or
+  Back), which the page then fetches. A **gone job** is one the server no longer has (it
+  restarted): its link stays in the URL, but it is not asked for again in that tab.
+
+### The five primitives
+
+Most of the app is plain components; these five ideas carry the rest, and each is small enough
+to read in one sitting.
 
 1. **The cache and `useApi`** (`api/cache.ts`, `api/useApi.ts`, `api/queries.ts`). A view asks for
    data by a query (a key plus the request that loads it). Every view asking for the same key
@@ -290,7 +346,9 @@ flowchart LR
   `/api/meta` included; only `/api/session` and `/api/health` are open. `api/auth.ts` sends
   it as a bearer header once known. On a 401 it asks once, in a modal dialog, for every
   request refused meanwhile. It then calls `POST /api/session` with the token (the cookie lets
-  page images load), keeps it for the tab, and sends each refused request again, once.
+  page images load). Accepted, the token is kept for the tab and each refused request is sent
+  again, once. Refused, or with the server out of reach (a network failure or a timeout), the
+  token is not kept and the dialog asks again, saying which.
 * **Long work.** An extraction and an evaluation are jobs on the server's queue (`POST
   /api/jobs`, `POST /api/eval`). `pollJob` follows each one (its place in the queue, its
   progress, then its result) inside a task in `session/`, made once in App. A page reads a
@@ -313,21 +371,28 @@ flowchart LR
     job finished first, its result arrives.
   - The extraction task keeps its last result and the id of the job that made it. A finished
     evaluation invalidates the runs.
-* **Runs per document (repeats).** An evaluation can run each document up to 20 times
-  (`repeats` in its request, set on Evaluate as "Runs per document"). A model can answer
-  differently from one run to the next, so a run then reports each case's figures as an
-  average with the lowest and highest (`EvalCase.summary`), how many runs got every critical
-  field right and passed the gate, and the figures of every run (`per_repeat`). The case's own
-  fields are its worst run (`shown_repeat`, numbered from 1), the one the case report opens on
-  and the only one scored field by field. Each row of the case's "Runs of this document" table
-  links to that run: `?repeat=k` on the run page (`views/runs/case/repeats.ts`, `viewedRepeat`)
-  loads `GET /api/eval/runs/{name}/cases/{case}?repeat=k` and draws what run k read on its
-  pages, unscored: no right or wrong marks, field map or tables, as those belong to the shown
-  run. A box says "Viewing run k of N" and links back to the shown run; Back works too, and a
-  `repeat` the case lacks (or the shown run's) opens the shown run. Switching case drops
-  `repeat`. The Runs page and the case-by-case
-  table show "Critical fields correct" (the worst case's share, and "all right in k of N runs"),
-  and a run made with repeats is marked "×N". Runs made before repeats read as one run each.
+* **Runs per document (repeats), the API.** An evaluation can run each document up to 20
+  times (`repeats` in its request). A model can answer differently from one run to the next,
+  so a run then reports, per case, each figure's average with its lowest and highest
+  (`EvalCase.summary`), how many runs got every critical field right and passed the gate, and
+  every run's figures (`per_repeat`). The case's own fields are its worst run (`shown_repeat`,
+  numbered from 1), the only one scored field by field. `GET
+  /api/eval/runs/{name}/cases/{case}?repeat=k` gives what run k read (values and positions, no
+  scores). In the runs list (`GET /api/eval/runs`), a run's and each case's `usd` and
+  `elapsed_s` are one pass: each case's mean over its runs (added up over the cases, for the run);
+  `usd_total` and `elapsed_total_s` are every run of every case. Runs made before repeats read as
+  one run each, and runs saved before the totals lack them.
+* **Runs per document, the UI.** Evaluate sets the count ("Runs per document"). The Runs page
+  and the case-by-case table show "Critical fields correct" (the worst case's share, and "all
+  right in k of N runs"), and a run made with repeats is marked "×N". Time and cost, there and on
+  the run page, are one pass, with every run together on a second line ("$0.56 for 10 runs");
+  Evaluate's estimate is an earlier run's pass, per case, times the cases and the runs asked for
+  (`views/evaluate/estimate.ts`). A case report opens on the
+  shown run. Its "Runs of this document" table links each run to `?repeat=k` on the run page
+  (`views/runs/case/repeats.ts`, `viewedRepeat`), which draws what run k read on its pages,
+  unscored: no right or wrong marks, field map or tables, as those belong to the shown run. A box
+  says "Viewing run k of N" and links back to the shown run; Back works too. A `repeat` the
+  case lacks (or the shown run's own) opens the shown run, and switching case drops it.
 * **The address.** State a link should restore lives in the address, read through
   `useHashParams` only (the route itself is just the page and its argument) and changed with
   `writeParams`: a run's tab (a click adds a history entry, arrowing along the tabs replaces it,
@@ -338,9 +403,10 @@ flowchart LR
   `views/playground/useResultAddress.ts`: a run in progress never touches the URL, a new
   result is written there, and a job there whose result is not held (a link, Back, a reload)
   is fetched while the server holds it; one the server no longer has is remembered for the
-  tab, its link kept in the URL and not asked for again. The job last written is kept for the tab,
-  so a link is told from the app's own write after a reload too. The Playground's setup is
-  kept in its store (and, but for an uploaded PDF, across a reload).
+  tab, its link kept in the URL and not asked for again. The job last written is kept in memory
+  for the page load (a reload starts from the URL's job); `views/playground/resultAddress.ts`
+  names the tests that need each thing kept. The Playground's setup is kept in its store (and,
+  but for an uploaded PDF, across a reload).
 * **State adjusted while rendering.** Where a prop change must reset state the user changed, the
   component sets it during render, not in an effect, so no frame shows the stale state. React
   calls this "adjusting some state when a prop changes"
@@ -360,23 +426,6 @@ flowchart LR
   shortcut works only while focus is inside its own region (`useKeysWithin`), never from
   anywhere on the page (WCAG 2.1.4): J and K step through a case's mistakes from inside the page
   view. While a job runs, the sidebar marks its page's link ("Playground, running").
-
-**Why not TanStack Query or a router.** The app has five pages and a handful of queries; the
-cache (`api/cache`) and the hash routes (`lib/routes`, `lib/address`) are small, have no
-dependencies and are tested on their own. What they lack, and a library would bring: retries
-for ordinary loads, garbage collection by time rather than by count, refetching on window
-focus and on reconnect, devtools, and nested routes or route loaders. Reach for TanStack Query
-or a router when the app needs those, not before.
-
-**Why the API's types are written by hand.** `api/types.ts` is not generated from
-`/api/openapi.json` (with openapi-typescript, say), because that schema is too loose to type the
-app from. Every JSON route declares its response, but the server keeps reports as open
-dictionaries (`dict[str, Any]`), so many members are untyped, among them the ones the app reads
-most: `RunReport.fields`, `agent_trace` and `issues`, `EvalRunSummary.cases`, `Meta.profiles`
-and `CaseReport.report`. Generated types would be `unknown` exactly there. The safety net is
-the recorded contract instead, and it checks both ways: `contract/contract.test.ts` fails when
-the server stops sending a key the types require, and `contract/keys.test.ts` when it sends a
-key the types do not know, or never sends one they call optional.
 
 ### How to add ...
 
@@ -406,7 +455,7 @@ The recipes for the common changes, in the order to do them.
   5. If it takes a body: a full sample in `REQUEST_SAMPLES` (`test/fixtures.ts`), checked by
      `contract/requests.test.ts` against `contract/requests.json`.
 
-  Why the types are not generated is under Data flow.
+  Why the types are not generated is under "Why it is built this way".
 * **A run or case metric column.** A run-list column is one entry in `RUN_METRICS`
   (`lib/metrics/runColumns.ts`); a case-by-case column one in `CASE_METRICS`
   (`views/runs/run/caseColumns.ts`). Each says how to read, format, sort and tone its value; the
@@ -426,8 +475,9 @@ The recipes for the common changes, in the order to do them.
   put the form's URL back on a "stay" as a new history entry (the move's direction is unknown
   there). Each guard is asked once per navigation. A form leaving on purpose (saved, or its own
   Cancel asked) calls `leaveGuards.allowNext()` first. Closing the tab gets the browser's own
-  question. App calls `installLeaveGuards()` as it first renders, so the guards hear a history
-  move before any of the app's own URL listeners; importing the module does nothing by itself.
+  question. `main.tsx` calls `installLeaveGuards()` when it loads, before `createRoot`, so the
+  guards hear a history move before any of the app's own URL listeners; importing the module does
+  nothing by itself (`testSetup.ts` calls it for the tests, which render without `main.tsx`).
   `e2e/leave.mock.spec.ts` checks Back, stay and leave in a real browser, which matters: there
   React renders between two listeners of one event, which jsdom never shows.
 * **A style.** Three rules. The CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
@@ -455,8 +505,8 @@ How to run the tests, what the shared setup resets, and what the browser tests c
 * `npm test` runs Vitest once; `npx vitest` watches and runs again on each change, and `npx
   vitest run src/views/runs` (or a file, or `-t "part of a test's name"`) runs only those.
   After each test, the shared setup (`src/testSetup.ts`) clears the API cache (and its pending
-  timers), the API token's state, sessionStorage and localStorage, unmounts what the test drew,
-  and restores mocks. A test that needs storage sets it itself. Keyboard and focus
+  timers), the API token's state, a page image's pending session renewal, sessionStorage and
+  localStorage, unmounts what the test drew, and restores mocks. A test that needs storage sets it itself. Keyboard and focus
   tests use `@testing-library/user-event`; `src/App.axe.test.tsx` runs axe on each page.
 * `npm run coverage` runs the tests and writes a coverage report (`coverage/index.html`). It
   fails below the floor in `vitest.config.ts` (`coverage.thresholds`), set about two points
@@ -476,8 +526,29 @@ How to run the tests, what the shared setup resets, and what the browser tests c
   `AGX_REPORTS_DIR=/tmp/agx-e2e-reports uv run agx serve`; otherwise delete the "e2e smoke" run
   folder afterwards. The first time, `npx playwright
   install chromium` fetches the browser. `npm run e2e:mock` runs the same test against `npm run
-  dev:mock`, which it starts itself, and the mock-only specs (`e2e/*.mock.spec.ts`: the token
-  dialog, with the mock wanting a token, a missing run, and Back on a form with changes): a
-  quick check of the UI with no Python. CI's web job runs it, and the e2e job runs the real one.
+  dev:mock`, which it starts itself, and the mock-only specs (`e2e/*.mock.spec.ts`): the token
+  dialog, with the mock wanting a token, and a missing run (`errors.mock.spec.ts`); Back on a
+  form with changes (`leave.mock.spec.ts`); and another run of a document evaluated several
+  times, opened from its row and left by link and by Back (`repeats.mock.spec.ts`). A quick
+  check of the UI with no Python. CI's web job runs it, and the e2e job runs the real one.
 * A page's test support (rendering it with App's stores, say) sits beside it as
   `<name>.test-utils.tsx`, out of coverage; `src/test/` holds what any test may use.
+
+### Why it is built this way
+
+**Why not TanStack Query or a router.** The app has five pages and a handful of queries; the
+cache (`api/cache`) and the hash routes (`lib/routes`, `lib/address`) are small, have no
+dependencies and are tested on their own. What they lack, and a library would bring: retries
+for ordinary loads, garbage collection by time rather than by count, refetching on window
+focus and on reconnect, devtools, and nested routes or route loaders. Reach for TanStack Query
+or a router when the app needs those, not before.
+
+**Why the API's types are written by hand.** `api/types.ts` is not generated from
+`/api/openapi.json` (with openapi-typescript, say), because that schema is too loose to type the
+app from. Every JSON route declares its response, but the server keeps reports as open
+dictionaries (`dict[str, Any]`), so many members are untyped, among them the ones the app reads
+most: `RunReport.fields`, `agent_trace` and `issues`, `EvalRunSummary.cases`, `Meta.profiles`
+and `CaseReport.report`. Generated types would be `unknown` exactly there. The safety net is
+the recorded contract instead, and it checks both ways: `contract/contract.test.ts` fails when
+the server stops sending a key the types require, and `contract/keys.test.ts` when it sends a
+key the types do not know, or never sends one they call optional.

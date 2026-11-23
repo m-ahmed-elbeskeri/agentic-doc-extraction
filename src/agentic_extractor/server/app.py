@@ -38,7 +38,7 @@ from agentic_extractor.server.guards import CrossSiteGuard, SecurityHeaders, all
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import BodyLimit, Limits
 from agentic_extractor.server.pages import PageCache
-from agentic_extractor.server.queued import failure_message
+from agentic_extractor.server.queued import route_failure_message
 from agentic_extractor.server.routes import ROUTERS, health
 from agentic_extractor.server.static import mount_web_app
 
@@ -56,7 +56,8 @@ def create_app(
             workers=job_workers or limits.job_workers,
             max_queued=max_queued or limits.job_queue,
             keep=limits.jobs_keep,
-            describe_failure=failure_message,  # with the routes' HTTP errors
+            keep_bytes=limits.jobs_keep_mb * 2**20,
+            describe_failure=route_failure_message,  # with the routes' HTTP errors
         ),
         runs=RunStore(limits.jobs_keep),
         limits=limits,

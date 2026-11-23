@@ -10,10 +10,10 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
-from agentic_extractor.vlm import missing_credentials
 from agentic_extractor.vlm.base import (
     VlmClient,
     VlmConfigError,
@@ -21,12 +21,33 @@ from agentic_extractor.vlm.base import (
     VlmRefusal,
     VlmRequest,
     VlmResponse,
+    key_in,
     parse_json_object,
     provider_error,
 )
 from agentic_extractor.vlm.models import options_for
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
+
+def anthropic_ready(config: VlmConfig) -> bool:
+    """Whether a key is set. An OAuth profile from `ant auth login` (~/.config/anthropic) still
+    works when a profile names this provider (the SDK picks it up when the client is built), but
+    a folder alone is no proof of live credentials: `strategy: auto` must not bet on it."""
+    return key_in(config, "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+
+
+def anthropic_missing_credentials(config: VlmConfig) -> str | None:
+    """Why the provider cannot run here, or None when it may (a key, or a login profile)."""
+    if anthropic_ready(config):
+        return None
+    if not config.api_key_env and (Path.home() / ".config" / "anthropic").is_dir():
+        return None  # an `ant auth login` profile: the SDK uses it
+    where = config.api_key_env or "ANTHROPIC_API_KEY"
+    return (
+        f"no credentials for vlm.provider anthropic (model {config.model}): set {where}, "
+        "or run `ant auth login`, or use the rules strategy"
+    )
 
 
 class AnthropicVlm(VlmClient):
@@ -38,7 +59,7 @@ class AnthropicVlm(VlmClient):
         if client is None:
             # Checked before the SDK is built: without a key or a login profile it would fail
             # only at the first request, with an untyped error.
-            if (why := missing_credentials(config)) is not None:
+            if (why := anthropic_missing_credentials(config)) is not None:
                 raise VlmConfigError(why)
             import anthropic
 

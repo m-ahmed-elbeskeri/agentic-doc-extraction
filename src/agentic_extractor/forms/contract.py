@@ -38,6 +38,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from agentic_extractor.config import ValidationConfig
 from agentic_extractor.core.records import ADVISORY, AnyCode, IssueCode, Kind, Severity
 from agentic_extractor.core.template import FormTemplate, parse_template
+from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.loading import ConfigError, MissingFile, validation_summary
 from agentic_extractor.plugins import load_plugins
 from agentic_extractor.reading.derived_rules import derived_rule, derived_rules
@@ -219,8 +220,7 @@ def load_template(name_or_path: str) -> FormTemplate:
     if path.suffix in {".yaml", ".yml"}:  # a file the user named: say if it is not there
         if not path.is_file():
             raise MissingFile(f"template file {name_or_path} does not exist")
-        stat = path.stat()
-        return _template_file(str(path.resolve()), stat.st_mtime_ns, stat.st_size, name_or_path)
+        return _template_file(file_version(path), name_or_path)
     try:
         bundled = form_contract(name_or_path).template_resource
     except UnknownForm:
@@ -243,9 +243,9 @@ def _parsed(text: str, name: str) -> FormTemplate:
 
 
 @lru_cache(maxsize=32)
-def _template_file(path: str, mtime_ns: int, size: int, name: str) -> FormTemplate:
+def _template_file(version: FileVersion, name: str) -> FormTemplate:
     """A template file, read, parsed and checked once per version of the file."""
-    return _checked(_parsed(Path(path).read_text(encoding="utf-8"), name))
+    return _checked(_parsed(Path(version[0]).read_text(encoding="utf-8"), name))
 
 
 def _checked(template: FormTemplate) -> FormTemplate:

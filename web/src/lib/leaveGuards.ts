@@ -94,9 +94,10 @@ const onAddressWrite = () => {
 };
 let installed = false;
 
-/** Start listening for history moves. Called once, before the app's own URL listeners (App does, as
- *  it first renders): in a browser React renders between two listeners of one event, so a form the
- *  new page unmounts would remove a listener added later before it could ask. Safe to call again. */
+/** Start listening for history moves. Called once, before the app's own URL listeners (main.tsx does,
+ *  when it loads, before createRoot; testSetup.ts for the tests): in a browser React renders between
+ *  two listeners of one event, so a form the new page unmounts would remove a listener added later
+ *  before it could ask. Safe to call again. */
 export function installLeaveGuards(): void {
   if (installed || typeof window === "undefined") return;
   installed = true;

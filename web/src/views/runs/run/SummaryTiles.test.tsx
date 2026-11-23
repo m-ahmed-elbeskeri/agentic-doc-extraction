@@ -176,4 +176,27 @@ describe("SummaryTiles, against B", () => {
     expect(cost.querySelector("dd")?.textContent).toMatch(/^≈\$/);
     expect(cost.textContent).toContain("per 1,000 docs, estimated");
   });
+
+  it("gives time and cost for one run over the cases, and every run together for a run made several times", () => {
+    const once = kase("a", 1).per_repeat![0]!;
+    const thrice = {
+      ...kase("a", 1),
+      repeats: 3,
+      per_repeat: [1, 2, 3].map((repeat) => ({ ...once, repeat, elapsed_s: 2, cost: { ...once.cost!, usd: 0.01 } })),
+      summary: {
+        ...kase("a", 1).summary!,
+        elapsed_s: { mean: 2, min: 2, max: 2 },
+        usd: { mean: 0.01, min: 0.01, max: 0.01 },
+      },
+    };
+    tiles(runOf(thrice));
+    expect(tile("Time").querySelector("dd")?.textContent).toBe("2.0s");
+    expect(tile("Time").textContent).toContain("6.0s for 3 runs");
+    expect(tile("Model cost").textContent).toContain("$0.0300 for 3 runs");
+  });
+
+  it("adds no every-run line for a run made once", () => {
+    tiles(runOf(kase("a", 1)));
+    expect(tile("Time").textContent).not.toContain(" runs");
+  });
 });

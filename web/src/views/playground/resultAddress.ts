@@ -1,6 +1,24 @@
 /**
  * What the Playground does about the result's job in the URL (`#/playground?job=<id>`): a pure decision,
  * applied by useResultAddress, whose header table lists the rules.
+ *
+ * What the decision remembers beyond the URL, and the tests that fail without it
+ * (views/playground/PlaygroundState.test.tsx unless named otherwise):
+ *
+ *   kept                       where                        needed by
+ *   writtenJob: the job this   memory, for the page load    "follows the address: a link or Back to another
+ *   page last put in the URL   (it starts from the URL's    job's result fetches that one"; "follows a link back
+ *   or adopted from it         own job)                     to a job it fetched before, once another result was
+ *                                                           shown"; "opens another result with no field or agent
+ *                                                           left selected, by a link and by Back"; "says which
+ *                                                           job is gone, …"
+ *   the jobs known gone        sessionStorage agx.goneJobs  "says which job is gone, keeps the link's URL, and
+ *   (isGone)                   (for the tab)                never asks for it again in this tab" (it reloads)
+ *   asked: this mount's last   a ref in useResultAddress    resultAddress.test.ts "keys a fetch by the URL's job
+ *   fetch                                                   and the result held" (one fetch per job and result)
+ *
+ * writtenJob was once kept in sessionStorage too (agx.resultJob), for a link pasted mid-run followed
+ * by a reload. No test showed a need a user would meet, so a reload now starts from the URL's job.
  */
 
 export interface AddressState {

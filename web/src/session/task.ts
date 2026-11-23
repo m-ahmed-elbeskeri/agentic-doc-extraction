@@ -65,6 +65,7 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
   let state: TaskState<A, P, R> = { ...IDLE, result: null, resultId: null };
   let current: Run | null = null;
   let lostCancel: (() => Promise<unknown>) | null = null;
+  let started = 0; // runs begun so far: an answer about an older run must not touch a newer one
   const listeners = new Set<() => void>();
   const finishers = new Set<(result: R, args: A) => void>();
   const set = (patch: Partial<TaskState<A, P, R>>) => {
@@ -147,6 +148,7 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
       id: null,
     };
     current = thisRun;
+    started += 1;
     lostCancel = null;
     set({ ...IDLE, running: true, since: Date.now(), args });
     void run(args, thisRun, resume);
@@ -174,9 +176,14 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
       const request = lostCancel;
       if (!request) return;
       lostCancel = null;
+      // The cancel is for the run that lost its job. If another run has started by the time it is
+      // answered, the state is that run's, so the answer changes nothing.
+      const forRun = started;
       request().then(
-        () => set({ lost: null, error: null, cancelled: true }),
-        (e: unknown) => set({ lost: null, error: alreadyFinished(e) ? null : `Could not cancel: ${messageOf(e)}` }),
+        () => forRun === started && set({ lost: null, error: null, cancelled: true }),
+        (e: unknown) =>
+          forRun === started &&
+          set({ lost: null, error: alreadyFinished(e) ? null : `Could not cancel: ${messageOf(e)}` }),
       );
     },
     abandon: () => {

@@ -5,10 +5,13 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
+
+from agentic_extractor.config import VlmConfig
 
 
 class VlmError(RuntimeError):
@@ -154,3 +157,10 @@ def parse_json_object(text: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise VlmError("model returned JSON that is not an object")
     return data
+
+
+def key_in(config: VlmConfig, *fallback: str) -> bool:
+    """Whether a provider's key is set: ``vlm.api_key_env`` decides when set; otherwise any of
+    the provider's usual variables."""
+    names = [config.api_key_env] if config.api_key_env else list(fallback)
+    return any(os.environ.get(name) for name in names)

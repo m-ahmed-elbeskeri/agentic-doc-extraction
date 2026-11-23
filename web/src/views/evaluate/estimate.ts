@@ -24,17 +24,25 @@ export function lastRunLike(
 export interface Estimate {
   elapsed_s: number;
   usd: number | null;
-  scaled: boolean; // worked out from the run's time per document run, not as recorded
+  scaled: boolean; // worked out from the run's time per document per run, not as recorded
 }
 
-/** An earlier run's time and cost for `cases` cases each run `repeats` times: as recorded if it ran
- *  exactly that, else scaled per document run (a case run 3 times costs about 3 runs of it). */
+/** An earlier run's time and cost for `cases` cases each run `repeats` times. A run's `elapsed_s` and
+ *  `usd` are one pass over its cases (each case's mean over its runs), so the estimate is that pass,
+ *  per case, times the cases and the runs of each. It is the run's own total instead when the run did
+ *  exactly that and recorded its total (a run made once records the one pass). */
 export function scaledTo(run: RunSummary, cases: number, repeats = 1): Estimate {
   // A run that lists no cases is taken to have run this many; older runs record no repeats (once).
   const ranCases = run.cases.length || cases;
   const ranRepeats = run.repeats ?? run.config?.repeats ?? 1;
-  if (ranCases === cases && ranRepeats === repeats) return { elapsed_s: run.elapsed_s, usd: run.usd, scaled: false };
-  const k = (cases * repeats) / (ranCases * ranRepeats);
+  const totalKnown = run.elapsed_total_s !== undefined || ranRepeats === 1;
+  if (ranCases === cases && ranRepeats === repeats && totalKnown)
+    return {
+      elapsed_s: run.elapsed_total_s ?? run.elapsed_s,
+      usd: run.usd_total !== undefined ? run.usd_total : run.usd,
+      scaled: false,
+    };
+  const k = (cases * repeats) / ranCases;
   return { elapsed_s: run.elapsed_s * k, usd: run.usd === null ? null : run.usd * k, scaled: true };
 }
 

@@ -18,6 +18,16 @@ log = logging.getLogger(__name__)
 _REPLACE_ATTEMPTS = 5  # Windows refuses a rename while another thread has the target open
 
 
+FileVersion = tuple[str, int, int]
+
+
+def file_version(path: Path) -> FileVersion:
+    """A file as a cache key: its resolved path, modification time (ns) and size, so a cache
+    keyed on it reads the file again whenever it changes. ``OSError`` if it is not there."""
+    stat = path.stat()
+    return str(path.resolve()), stat.st_mtime_ns, stat.st_size
+
+
 def write_text_atomic(path: Path, text: str) -> None:
     """Write ``text`` to ``path`` (UTF-8, LF on every OS, as in the repository) so that readers
     see the old file or the new one."""

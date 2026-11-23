@@ -344,8 +344,12 @@ export interface RunSummary {
   passed: boolean;
   gated?: boolean; // as EvalResult.gated
   created: string;
+  // One pass over the dataset: each case's mean over its repeats, added up. Older runs: the shown repeat's.
   elapsed_s: number;
   usd: number | null;
+  // Every repeat of every case; older runs lack them.
+  elapsed_total_s?: number;
+  usd_total?: number | null;
   usd_estimated?: boolean;
   critical_accuracy?: number | null; // the worst case's; older runs lack it
   repeats?: number; // the most times any case was run
@@ -355,8 +359,10 @@ export interface RunSummary {
     id: string;
     f1: number;
     critical_accuracy: number;
-    elapsed_s: number | null;
+    elapsed_s: number | null; // the mean over the case's repeats
     usd: number | null;
+    elapsed_total_s?: number | null; // every repeat; older runs lack them
+    usd_total?: number | null;
     silent_errors: number | null;
     trace_url: string | null;
     straight_through?: number | null;

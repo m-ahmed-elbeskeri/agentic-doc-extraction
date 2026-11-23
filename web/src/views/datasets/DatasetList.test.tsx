@@ -31,6 +31,7 @@ describe("DatasetList", () => {
     render(<DatasetList />);
     expect((await screen.findByRole("alert")).textContent).toContain("server down");
     expect(document.querySelector("[aria-busy]")).toBeNull();
+    expect(screen.queryByText("No datasets")).toBeNull(); // the list is unread, not empty
   });
 });
 

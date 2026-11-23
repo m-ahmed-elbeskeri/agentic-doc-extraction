@@ -325,3 +325,44 @@ def test_a_suite_is_parsed_once_per_version_of_its_file(tmp_path: Path) -> None:
 )
 def test_dates_are_compared_as_dates(golden: str, predicted: str, same: bool) -> None:
     assert (canonical("date", golden) == canonical("date", predicted)) is same
+
+
+def test_a_critical_value_made_up_where_the_golden_is_blank_is_wrong() -> None:
+    """UNEXPECTED counts in critical accuracy: a made-up NI number is not a right one."""
+    golden = {"a": {"name": "Doe"}}
+    output = {"a": {"name": "Doe", "nino": "QQ123456C"}}
+    score = compare_documents(golden, output, ["a.*"], kinds={})
+    assert score.critical_accuracy == 0.5
+    assert compare_documents(golden, golden, ["a.*"], kinds={}).critical_accuracy == 1.0
+
+
+def test_a_case_whose_files_are_missing_is_refused_before_anything_runs(tmp_path: Path) -> None:
+    """A typo in a case's input or golden path is named at load, not after an extraction."""
+    from agentic_extractor.evaluation.runner import run_suite
+    from agentic_extractor.loading import ConfigError
+
+    good_pdf = ROOT / "data" / "DataExtractionSmallForTest.pdf"
+    good_golden = ROOT / "evals" / "golden" / "DataExtractionSmallForTest.golden.json"
+    suite_file = tmp_path / "typo.yaml"
+    suite_file.write_text(
+        "name: typo\ncases:\n"
+        f"  - {{id: good, input: '{good_pdf.as_posix()}', golden: '{good_golden.as_posix()}'}}\n"
+        "  - {id: bad, input: nowhere.pdf, golden: g.json}\n",
+        encoding="utf-8",
+    )
+    suite = Suite.load(suite_file)  # listing and editing a dataset does not need its files
+    with pytest.raises(ConfigError, match=r"case 'bad': input .*nowhere.pdf does not exist"):
+        Suite.load(suite_file, check_files=True)
+    with pytest.raises(ConfigError, match="case 'bad'"):
+        run_suite(suite, Settings(), pipeline_factory=_BrokenPipeline)
+    suite.check_files(["good"])  # only the cases asked for are checked
+
+
+@pytest.mark.parametrize("text", ["not json", '{"cases": [{"no": "id"}]}', "[1, 2]"])
+def test_a_baseline_that_is_not_an_evals_results_is_named(tmp_path: Path, text: str) -> None:
+    from agentic_extractor.loading import ConfigError
+
+    path = tmp_path / "base.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ConfigError, match=r"baseline .*base\.json is not an eval's results"):
+        load_baseline(path)

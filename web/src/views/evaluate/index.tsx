@@ -12,7 +12,7 @@ import { RunsTable } from "@/components/RunsTable";
 import { NoKeyHint, SetupFoot } from "@/components/SetupFoot";
 import { useElapsed } from "@/hooks/useElapsed";
 import { usePipelineChoice } from "@/hooks/usePipelineChoice";
-import { cx, plural, secs, usd } from "@/lib/format";
+import { cx } from "@/lib/format";
 import { defaultDataset, profileOf } from "@/lib/lookups";
 import { queueLabel } from "@/lib/queueLabel";
 import { go, href } from "@/lib/routes";
@@ -21,10 +21,11 @@ import { useJobs } from "@/session/jobs";
 import { useTask } from "@/session/task";
 
 import { DatasetPicker } from "./DatasetPicker";
-import { estimateScope, lastRunLike, scaledTo } from "./estimate";
+import { lastRunLike, scaledTo } from "./estimate";
 import styles from "./evaluate.module.css";
 import { MAX_REPEATS, MIN_REPEATS, parseRepeats, REPEATS_PROBLEM, repeatsHint } from "./repeats";
 import { runningText } from "./runningText";
+import { setupLine } from "./setupLine";
 import { useDataset } from "./useDataset";
 
 export function EvaluatePage({ meta }: { meta: Meta }) {
@@ -32,7 +33,9 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
   const [saved] = useState(() => store.readSetup());
   const datasetChoice = useDataset();
   // Refetched on each visit so runs made from the command line count too.
-  const runs = useApi(queries.runs(), { refetchOnMount: true }).data;
+  const loadedRuns = useApi(queries.runs(), { refetchOnMount: true });
+  const runs = loadedRuns.data;
+  const runsFailed = loadedRuns.error !== null && runs === null;
   const {
     data: dataset,
     error: datasetError,
@@ -154,22 +157,15 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
           )}
           {runningLine && <span className="muted small">{runningLine}</span>}
           <span className="muted small" hidden={running}>
-            {dataset
-              ? `${dataset.name}: ${plural(caseCount, "case")}`
-              : datasetError
-                ? "dataset not loaded"
-                : "loading the dataset"}{" "}
-            · {pipeline.name}
-            {repeats === null ? null : estimate ? (
-              <>
-                {" "}
-                {estimate.scaled
-                  ? `· about ${secs(estimate.elapsed_s)} and ${usd(estimate.usd)} for ${estimateScope(caseCount, repeats)}, by the last run of this pipeline`
-                  : `· last run of this pipeline${repeats > 1 ? `, also ${estimateScope(caseCount, repeats)},` : ""} took ${secs(estimate.elapsed_s)} and cost ${usd(estimate.usd)}`}
-              </>
-            ) : (
-              runs && datasetChoice.file && <> · no earlier run of this pipeline to estimate time and cost from</>
-            )}
+            {setupLine({
+              dataset: dataset ? { name: dataset.name, cases: caseCount } : null,
+              datasetFailed: datasetError !== null,
+              datasetChosen: datasetChoice.file !== null,
+              pipeline: pipeline.name,
+              repeats,
+              estimate,
+              runs: runs ? "loaded" : runsFailed ? "failed" : "loading",
+            })}
           </span>
           {blocked && <NoKeyHint className="small hint-text" />}
           {repeats === null && (
@@ -194,7 +190,11 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
             All runs
           </a>
         </div>
-        <RunsTable runs={runs && runs.slice(0, 3)} empty="Run an evaluation above to see it here." compact />
+        {runsFailed ? (
+          <Alert onRetry={loadedRuns.reload}>Could not load the runs: {loadedRuns.error}</Alert>
+        ) : (
+          <RunsTable runs={runs && runs.slice(0, 3)} empty="Run an evaluation above to see it here." compact />
+        )}
       </section>
     </div>
   );

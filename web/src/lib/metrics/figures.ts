@@ -25,8 +25,10 @@ export interface CaseRecord {
   errors: number | null; // mistakes
   silent: number | null; // mistakes nothing flagged
   silentCritical: number | null; // of those, the ones in critical fields
-  elapsed: number | null;
+  elapsed: number | null; // one run of the document: the mean over its repeats
   usd: number | null;
+  elapsedTotal: number | null; // every run of the document, added up
+  usdTotal: number | null;
   estimated: boolean; // cost estimated from tokens, not billed
   ops: boolean; // review and cost figures were recorded
 }
@@ -37,6 +39,18 @@ const count = (yes: boolean | null | undefined): number | null =>
 
 /** The case's repeat summary, only when it ran more than once: with one run the case's own figures say it all. */
 const repeatSummary = (c: EvalCase) => ((c.repeats ?? 1) > 1 ? c.summary : undefined);
+
+/** A figure over every repeat of a case, added up; null when a repeat lacks it. One run: `once`. */
+const overRepeats = (
+  c: EvalCase,
+  of: (r: NonNullable<EvalCase["per_repeat"]>[number]) => number | null | undefined,
+  once: number | null,
+) => {
+  const runs = repeatSummary(c) ? (c.per_repeat ?? []) : [];
+  if (!runs.length) return once;
+  const xs = runs.map(of);
+  return xs.every((x) => x !== undefined && x !== null) ? xs.reduce<number>((n, x) => n + (x ?? 0), 0) : null;
+};
 
 export const fromEvalCase = (c: EvalCase): CaseRecord => ({
   f1: c.metrics.f1,
@@ -57,8 +71,11 @@ export const fromEvalCase = (c: EvalCase): CaseRecord => ({
   errors: c.review_quality?.errors ?? null,
   silent: c.review_quality?.silent_errors ?? null,
   silentCritical: c.review_quality?.silent_critical_errors ?? null,
-  elapsed: c.elapsed_s,
-  usd: c.ops ? c.ops.cost.usd : null,
+  // One run of the document (the mean, as the runs list gives it), then every run together.
+  elapsed: repeatSummary(c)?.elapsed_s?.mean ?? c.elapsed_s,
+  usd: c.ops ? (repeatSummary(c)?.usd?.mean ?? c.ops.cost.usd) : null,
+  elapsedTotal: overRepeats(c, (r) => r.elapsed_s, c.elapsed_s),
+  usdTotal: c.ops ? overRepeats(c, (r) => r.cost?.usd, c.ops.cost.usd) : null,
   estimated: Boolean(c.ops?.cost.estimated),
   ops: Boolean(c.ops),
 });
@@ -84,6 +101,9 @@ export const fromSummaryCase = (c: SummaryCase): CaseRecord => ({
   silentCritical: null, // run summaries do not list it
   elapsed: c.elapsed_s ?? null,
   usd: c.usd ?? null,
+  // Older summaries lack the totals: with one run they are the case's own figures, else unknown.
+  elapsedTotal: c.elapsed_total_s ?? ((c.repeats ?? 1) > 1 ? null : (c.elapsed_s ?? null)),
+  usdTotal: c.usd_total !== undefined ? c.usd_total : (c.repeats ?? 1) > 1 ? null : (c.usd ?? null),
   estimated: false, // a summary marks estimates per run (usd_estimated)
   ops: c.silent_errors !== null && c.silent_errors !== undefined,
 });
@@ -110,8 +130,10 @@ export interface Totals {
   errors: number | null;
   silent: number | null;
   silentCritical: number | null;
-  elapsed: number | null;
+  elapsed: number | null; // one run over the cases (each case's mean over its repeats)
   usd: number | null;
+  elapsedTotal: number | null; // every run of every case
+  usdTotal: number | null;
   estimated: boolean;
   ops: boolean; // review and cost figures were recorded for every case
   docs: number; // documents the figures cover, for the cost per document
@@ -151,6 +173,8 @@ export function aggregate(cases: CaseRecord[]): Totals {
     silentCritical: sum("silentCritical"),
     elapsed: sum("elapsed"),
     usd: sum("usd"),
+    elapsedTotal: sum("elapsedTotal"),
+    usdTotal: sum("usdTotal"),
     estimated: cases.some((c) => c.estimated),
     ops: cases.every((c) => c.ops),
     docs: cases.length,

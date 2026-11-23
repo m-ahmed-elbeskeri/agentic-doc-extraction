@@ -13,7 +13,6 @@ import threading
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from functools import cached_property
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -86,6 +85,12 @@ class AppContext:
     # The server's variables, from the environment when it started (server/env.py).
     env: EnvStore = field(default_factory=lambda: EnvStore(dict(os.environ)))
     _templates: dict[str, Any] = field(default_factory=dict, repr=False)  # _default_template
+    # The uploaded PDFs (server/uploads.py): one store per app, made with it (not lazily, which
+    # two request threads could do at once), so its pruning is throttled across requests.
+    uploads: UploadStore = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self.uploads = UploadStore(self.uploads_dir, self.limits.upload_keep_days)
 
     # ------------------------------------------------------------------ folders
     @property
@@ -95,11 +100,6 @@ class AppContext:
     @property
     def uploads_dir(self) -> Path:
         return self.root / ".cache" / "uploads"
-
-    @cached_property
-    def uploads(self) -> UploadStore:
-        """The uploaded PDFs (server/uploads.py): one store per app, so pruning is throttled."""
-        return UploadStore(self.uploads_dir, self.limits.upload_keep_days)
 
     def data_dir(self) -> Path:
         return path_from_env(self.root, "AGX_DATA_DIR", self.env)

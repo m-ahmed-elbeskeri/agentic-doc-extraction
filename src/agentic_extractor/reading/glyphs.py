@@ -22,23 +22,21 @@ class Normalized:
     alternatives: list[Any] = field(default_factory=list)
 
 
-# OCR confusions between look-alike glyphs, applied only where the expected class is known.
+# The closest look-alikes (letter -> digit): pairs OCR, and people, confuse either way. A
+# critical value with one of these among the other kind is doubted (GLYPH_AMBIGUOUS).
+CLOSE_LOOK_ALIKES = {"O": "0", "o": "0", "I": "1", "l": "1", "S": "5", "B": "8", "Z": "2"}
+# OCR confusions between look-alike glyphs, applied only where the expected class is known:
+# the close ones above, and the further ones a repair may still undo.
 TO_DIGIT = {
-    "O": "0",
-    "o": "0",
+    **CLOSE_LOOK_ALIKES,
     "D": "0",
     "Q": "0",
-    "I": "1",
-    "l": "1",
     "i": "1",
     "|": "1",
     "L": "1",
     "!": "1",
-    "Z": "2",
     "z": "2",
-    "S": "5",
     "s": "5",
-    "B": "8",
     "G": "6",
     "b": "6",
     "T": "7",

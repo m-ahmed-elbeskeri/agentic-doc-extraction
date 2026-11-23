@@ -177,3 +177,43 @@ describe("worstCases", () => {
     expect(worstCases([])).toBeNull();
   });
 });
+
+describe("time and cost over repeats", () => {
+  const base = makeEvalCase();
+  const once = base.per_repeat![0]!;
+  const costOf = (usd: number) => ({ ...once.cost!, usd });
+
+  it("counts a case run three times as its mean for one run, and the sum for every run", () => {
+    const thrice = makeEvalCase({
+      repeats: 3,
+      elapsed_s: 9, // the shown run's
+      ops: makeRunMetrics({ cost: { usd: 0.3 } }),
+      per_repeat: [1, 2, 3].map((repeat) => ({ ...once, repeat, elapsed_s: repeat * 2, cost: costOf(repeat / 10) })),
+      summary: {
+        ...base.summary!,
+        elapsed_s: { mean: 4, min: 2, max: 6 },
+        usd: { mean: 0.2, min: 0.1, max: 0.3 },
+      },
+    });
+    const t = totals([thrice]);
+    expect(t.elapsed).toBe(4);
+    expect(t.usd).toBeCloseTo(0.2);
+    expect(t.elapsedTotal).toBe(12);
+    expect(t.usdTotal).toBeCloseTo(0.6);
+    // A repeat without a cost leaves the total unknown, not short.
+    const unpriced = { ...thrice, per_repeat: thrice.per_repeat!.map((r, i) => (i ? r : { ...r, cost: undefined })) };
+    expect(totals([unpriced]).usdTotal).toBeNull();
+  });
+
+  it("takes a summary's totals as given, and a case run once as its own figures", () => {
+    const r = summary([
+      { f1: 1, elapsed_s: 2, usd: 0.1, elapsed_total_s: 6, usd_total: 0.3, repeats: 3 },
+      { f1: 1, elapsed_s: 1, usd: 0.05, repeats: 1 },
+    ]);
+    const t = runFigures(r);
+    expect(t.elapsedTotal).toBe(7);
+    expect(t.usdTotal).toBeCloseTo(0.35);
+    // Saved before the totals, a case run several times has none.
+    expect(runFigures(summary([{ f1: 1, elapsed_s: 2, usd: 0.1, repeats: 3 }])).elapsedTotal).toBeNull();
+  });
+});

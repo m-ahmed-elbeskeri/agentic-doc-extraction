@@ -5,7 +5,7 @@ import { useImageStatus } from "@/hooks/useImageStatus";
 import { usePageKeys } from "@/hooks/useKeys";
 import { useLabels } from "@/hooks/useLabels";
 import { activate, rovingKeys, rowFor } from "@/lib/a11y";
-import { confidenceBand, isMistake } from "@/lib/fields";
+import { boxLook, isMistake } from "@/lib/fields";
 import { cx, fmtValue, plural } from "@/lib/format";
 
 import { Pager } from "./Pager";
@@ -142,14 +142,7 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
               const out = quarantined?.has(f.path);
               const result = truth?.get(f.path);
               const wrong = isMistake(result);
-              // With ground truth boxes show the result (confidence is in the tooltip), else confidence.
-              const look = f.missing
-                ? "box-missing"
-                : result
-                  ? wrong
-                    ? "box-wrong"
-                    : "box-ok"
-                  : `box-${confidenceBand(f.confidence)}`;
+              const look = boxLook(f, result);
               return (
                 <rect
                   key={f.path}

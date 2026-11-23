@@ -29,12 +29,12 @@ for (const [name] of sections) {
   head.getBoundingClientRect = () => ({ top: tops[name] ?? 0 }) as DOMRect;
 }
 const silent = new Set(["trustee_details[0].a"]);
-const spyOn = (initialProps: { listening: boolean; shown: boolean }) =>
+const spyOn = (initialProps: { active: boolean }) =>
   renderHook((p) => useSectionSpy(body, sections, silent, { ...p, layout: "" }), { initialProps });
 
 describe("useSectionSpy", () => {
   it("outlines each section with its mistakes", () => {
-    const { result } = spyOn({ listening: false, shown: true });
+    const { result } = spyOn({ active: false });
     expect(result.current.outline).toEqual([
       { name: "Donor", wrong: 1, silent: 0 },
       { name: "Trustee 1", wrong: 1, silent: 1 },
@@ -44,7 +44,7 @@ describe("useSectionSpy", () => {
 
   it("marks the section whose heading has passed the top, as the page scrolls", () => {
     tops = { Donor: -400, "Trustee 1": 40, "Trustee 2": 600 };
-    const { result } = spyOn({ listening: true, shown: true });
+    const { result } = spyOn({ active: true });
     expect(result.current.here).toBe("Trustee 1");
     tops = { Donor: -900, "Trustee 1": -500, "Trustee 2": 20 };
     // Read once a frame however many scroll events it brings.
@@ -61,9 +61,9 @@ describe("useSectionSpy", () => {
 
   it("marks nothing while it is not following the scroll", () => {
     tops = {};
-    const { result, rerender } = spyOn({ listening: true, shown: true });
+    const { result, rerender } = spyOn({ active: true });
     expect(result.current.here).toBe("Trustee 2"); // every heading at the top: the last one
-    rerender({ listening: false, shown: true });
+    rerender({ active: false });
     expect(result.current.here).toBeNull();
   });
 
@@ -73,10 +73,10 @@ describe("useSectionSpy", () => {
       scrolled(this.textContent);
     });
     tops = { Donor: 0, "Trustee 1": 300, "Trustee 2": 600 };
-    const { result, rerender } = spyOn({ listening: false, shown: false });
+    const { result, rerender } = spyOn({ active: false });
     act(() => result.current.jumpTo("Trustee 1"));
     expect(scrolled).not.toHaveBeenCalled(); // All fields is not shown yet
-    rerender({ listening: true, shown: true });
+    rerender({ active: true });
     await waitFor(() => expect(scrolled).toHaveBeenCalledWith("Trustee 1"));
   });
 
@@ -85,12 +85,12 @@ describe("useSectionSpy", () => {
     vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
       scrolled(this.textContent);
     });
-    const { result, rerender } = spyOn({ listening: true, shown: true });
+    const { result, rerender } = spyOn({ active: true });
     act(() => result.current.jumpTo("Trustee 2"));
     await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
     // Mistakes, then All fields again: the old jump must not scroll the page back.
-    rerender({ listening: false, shown: false });
-    rerender({ listening: true, shown: true });
+    rerender({ active: false });
+    rerender({ active: true });
     await act(() => new Promise((r) => setTimeout(r, 10)));
     expect(scrolled).toHaveBeenCalledTimes(1);
     act(() => result.current.jumpTo("Trustee 2")); // the same section again is a new jump

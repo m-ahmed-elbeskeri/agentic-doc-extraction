@@ -12,10 +12,9 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from agentic_extractor.server import jobs as job_queue
 from agentic_extractor.server.jobs import (
     Job,
     JobCancelled,
@@ -24,14 +23,17 @@ from agentic_extractor.server.jobs import (
     ServerStopping,
     Work,
 )
+from agentic_extractor.server.jobs import (
+    failure_message as queue_failure_message,
+)
 
 
-def failure_message(exc: Exception) -> str:
+def route_failure_message(exc: Exception) -> str:
     """A failed job's error for the client: an HTTP error's detail (a route's own refusal,
     raised inside the job), else what the queue says (``jobs.failure_message``)."""
     if isinstance(exc, HTTPException):
         return str(exc.detail)
-    return job_queue.failure_message(exc)
+    return queue_failure_message(exc)
 
 
 def busy(exc: QueueFull) -> JSONResponse:
@@ -98,3 +100,13 @@ def _abandon(jobs: JobQueue, job: Job, waiting: asyncio.Future[Any]) -> None:
     unretrieved exception."""
     jobs.cancel(job)
     waiting.add_done_callback(lambda f: f.cancelled() or f.exception())
+
+
+def accepted(request: Request, jobs: JobQueue, job: Job | JSONResponse) -> Any:
+    """The 202 answer for a queued job (its summary and where to poll), or the 429 as it is."""
+    if isinstance(job, JSONResponse):
+        return job
+    return {
+        **job.summary(jobs.position(job)),
+        "status_url": str(request.url_for("job_status", job_id=job.id)),
+    }

@@ -53,23 +53,31 @@ const bearer = (init: RequestInit | undefined, value: string): RequestInit => {
 };
 const withToken = (init: RequestInit | undefined): RequestInit => (token ? bearer(init, token) : (init ?? {}));
 
-/** Sets the image cookie. False only on a 401: a network failure or timeout is not a refusal. */
-export async function startSession(value: string | null = token): Promise<boolean> {
-  if (!value) return false;
+/** What `POST /api/session` said of a token: accepted (the image cookie is set), refused (a 401), or
+ *  unreachable (a network failure or timeout: the token is neither good nor bad, only unchecked). */
+export type SessionOutcome = "accepted" | "refused" | "unreachable";
+
+/** Sets the image cookie for a token, and says whether the server took it. */
+export async function startSession(value: string | null = token): Promise<SessionOutcome> {
+  if (!value) return "refused";
   try {
     // Timed: the token prompt waits on this answer.
-    return (await fetchWithin("/api/session", bearer({ method: "POST" }, value), READ_TIMEOUT_MS)).status !== 401;
+    const res = await fetchWithin("/api/session", bearer({ method: "POST" }, value), READ_TIMEOUT_MS);
+    return res.status === 401 ? "refused" : "accepted";
   } catch {
-    return true;
+    return "unreachable";
   }
 }
 
+/** A token kept from earlier in this tab: dropped only if the server now refuses it. */
 export async function resumeSession(): Promise<void> {
   const kept = token;
-  if (kept && !(await startSession(kept)) && token === kept) setApiToken(null);
+  if (kept && (await startSession(kept)) === "refused" && token === kept) setApiToken(null);
 }
 
+/** The prompt's reasons after a first try: the token was refused, or could not be checked. */
 export const REFUSED = "that token was refused";
+export const UNREACHABLE = "the server could not be reached to check that token";
 
 async function reasonOf(res: Response): Promise<string> {
   try {
@@ -80,19 +88,22 @@ async function reasonOf(res: Response): Promise<string> {
   }
 }
 
-/** Prompts until the server accepts a token or the user declines (null). */
+/** Prompts until the server accepts a token or the user declines (null). Only an accepted token is
+ *  stored: one the server could not check is asked for again, saying so. */
 function askOnce(reason: string): Promise<string | null> {
   const ask = prompt;
   if (!ask) return Promise.resolve(null);
   if (!asking) {
     asking = (async () => {
-      for (let why = reason; ; why = REFUSED) {
+      for (let why = reason; ;) {
         const given = await ask(why);
         if (!given) return null;
-        if (await startSession(given)) {
+        const outcome = await startSession(given);
+        if (outcome === "accepted") {
           setApiToken(given);
           return given;
         }
+        why = outcome === "refused" ? REFUSED : UNREACHABLE;
       }
     })();
     void asking.finally(() => {

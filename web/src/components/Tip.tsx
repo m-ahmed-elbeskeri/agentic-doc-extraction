@@ -1,14 +1,5 @@
-import {
-  createContext,
-  type CSSProperties,
-  type KeyboardEvent,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { cx } from "@/lib/format";

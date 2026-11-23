@@ -64,6 +64,39 @@ describe("TokenDialog", () => {
     expect(fetchMock.mock.calls.filter(([url]) => url === "/api/session")).toHaveLength(1);
   });
 
+  it("says when the server could not be reached to check the token, and keeps asking", async () => {
+    let down = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === "/api/session" && down) {
+          down = false;
+          return Promise.reject(new TypeError("Failed to fetch"));
+        }
+        if (new Headers(init?.headers).get("Authorization") !== "Bearer abc")
+          return json({ detail: "the API token is wrong" }, 401);
+        return url === "/api/session" ? json({ session: true }) : json({ deleted: "x.yaml" });
+      }),
+    );
+    const user = userEvent.setup();
+    page();
+    let deleted!: Promise<unknown>;
+    act(() => {
+      deleted = api.deleteDataset("x.yaml");
+    });
+    await screen.findByRole("dialog", { name: "This server needs its API token" });
+    await user.type(screen.getByLabelText("API token"), "abc");
+    await user.click(screen.getByRole("button", { name: "Send again with the token" }));
+    const why = await screen.findByRole("alert");
+    expect(why.textContent).toMatch(/could not be reached to check that token/);
+    expect(why.textContent).toMatch(/The token was not kept/);
+    expect(sessionStorage.getItem("agx.token")).toBeNull();
+    await user.type(screen.getByLabelText("API token"), "abc");
+    await user.click(screen.getByRole("button", { name: "Send again with the token" }));
+    await expect(deleted).resolves.toEqual({ deleted: "x.yaml" });
+    expect(sessionStorage.getItem("agx.token")).toBe("abc");
+  });
+
   it("declines them all when cancelled", async () => {
     server();
     const user = userEvent.setup();

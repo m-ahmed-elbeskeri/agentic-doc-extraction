@@ -3,7 +3,7 @@ import type { EvalCase, EvalResult } from "@/api/types";
 import { MetricStrip } from "@/components/MetricStrip";
 import { cx, pct, plural, secs, usd } from "@/lib/format";
 import { caseName } from "@/lib/labels";
-import { TIPS } from "@/lib/metrics/copy";
+import { allRunsLine, TIPS } from "@/lib/metrics/copy";
 import { totals, worstCases } from "@/lib/metrics/figures";
 
 import type { GateCheck } from "../gates/gates";
@@ -40,6 +40,12 @@ export function SummaryTiles({
   const { f1: worst, critical: worstCrit } = worstOf;
   const several = run.cases.length > 1;
   const totalsB = compare ? totals(compare.cases) : null;
+  // Time and cost are one run over the cases; for a run made several times, every run together under them.
+  const timeAllRuns = allRunsLine(totalsA.elapsedTotal === null ? null : secs(totalsA.elapsedTotal), totalsA.repeats);
+  const costAllRuns = allRunsLine(
+    totalsA.usdTotal === null ? null : `${totalsA.estimated && totalsA.usdTotal ? "≈" : ""}${usd(totalsA.usdTotal)}`,
+    totalsA.repeats,
+  );
   const inB = (evalCase: EvalCase) => compare?.cases.find((other) => other.id === evalCase.id);
   const worstInB = inB(worst);
   const worstCritInB = inB(worstCrit);
@@ -159,16 +165,34 @@ export function SummaryTiles({
           },
           {
             label: "Time",
-            title: TIPS.time,
+            title: totalsA.repeats > 1 ? `${TIPS.time} ${TIPS.perPass}` : TIPS.time,
             value: secs(totalsA.elapsed),
-            sub: <TimeChange now={totalsA.elapsed ?? 0} before={totalsB?.elapsed ?? undefined} />,
+            sub: (
+              <>
+                {timeAllRuns && (
+                  <>
+                    {timeAllRuns}
+                    <br />
+                  </>
+                )}
+                <TimeChange now={totalsA.elapsed ?? 0} before={totalsB?.elapsed ?? undefined} />
+              </>
+            ),
           },
           {
             label: "Model cost",
             value: `${totalsA.estimated && totalsA.usd ? "≈" : ""}${usd(totalsA.usd)}`,
-            title: totalsA.estimated ? `${TIPS.cost} ${TIPS.estimated}` : TIPS.cost,
+            title: [TIPS.cost, totalsA.repeats > 1 && TIPS.perPass, totalsA.estimated && TIPS.estimated]
+              .filter(Boolean)
+              .join(" "),
             sub: (
               <>
+                {costAllRuns && (
+                  <>
+                    {costAllRuns}
+                    <br />
+                  </>
+                )}
                 {totalsA.usd !== null &&
                   `${costPer1000(totalsA)} per 1,000 docs${totalsA.estimated ? ", estimated" : ""}`}
                 {/* B with no cases has no cost to compare with (its total would read $0.00). */}

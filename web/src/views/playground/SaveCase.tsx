@@ -65,7 +65,7 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
   });
   const save = (e: FormEvent) => {
     e.preventDefault();
-    if (dataset) void saving.run(dataset);
+    void saving.run(dataset);
   };
 
   return (
@@ -152,7 +152,7 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
           <button type="button" onClick={() => show(false)}>
             Cancel
           </button>
-          <SafeButton type="submit" className="primary" off={saving.pending || !dataset}>
+          <SafeButton type="submit" className="primary" off={saving.pending}>
             {saving.pending ? "Saving" : "Save case"}
           </SafeButton>
         </div>

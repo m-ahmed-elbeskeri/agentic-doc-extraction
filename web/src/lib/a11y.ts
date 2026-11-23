@@ -31,6 +31,7 @@ export interface RovingOptions {
   group?: string;
   wrap?: boolean; // past the last item comes the first (tabs, radios)
   vertical?: boolean; // only up and down move: left and right are left to the page (turning pages)
+  horizontal?: boolean; // only left and right move: up and down are left to the page (a row of tabs)
   rows?: string; // a grid's rows: up and down change row, keeping the column
   current?: (group: Element) => Element | null; // the item moved from when focus is on none; else the focused one
   onMove: (item: Item) => void; // focus it, and select it if moving selects
@@ -51,7 +52,7 @@ export function rovingKeys(selector: string, opts: RovingOptions) {
     const ends = e.key === "Home" || e.key === "End";
     const here = e.currentTarget;
     const root = opts.group ? here.closest(opts.group) : here;
-    if (!root || !(upDown || ends || (across && !opts.vertical))) return;
+    if (!root || !((upDown && !opts.horizontal) || ends || (across && !opts.vertical))) return;
     const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
     const from = opts.current ? opts.current(root) : (e.target as Element).closest(selector);
     const items = (within: Element) => [...within.querySelectorAll<Item>(selector)];

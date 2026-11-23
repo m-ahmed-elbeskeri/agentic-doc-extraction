@@ -66,6 +66,10 @@ class MissingFile(ConfigError, FileNotFoundError):
     """A file the user named that is not there."""
 
 
+class NotAPdf(ConfigError):
+    """A file the user named to extract that is not a PDF (it does not start with ``%PDF``)."""
+
+
 def validation_summary(exc: ValidationError, what: str = "the settings") -> str:
     """A pydantic error in one line, without the values given (they may be secrets)."""
     first = exc.errors(include_input=False, include_url=False)[0]

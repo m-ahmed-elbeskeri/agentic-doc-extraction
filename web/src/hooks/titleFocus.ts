@@ -1,7 +1,5 @@
-/** Title focus across page changes (App provides TitleFocus; PageTitle claims it), and the tab title's suffix. */
+/** Title focus across page changes (App provides TitleFocus; PageTitle claims it). */
 import { createContext, useMemo, useRef } from "react";
-
-export const APP_NAME = "Agentic Extractor";
 
 /** `claim`: is this the first title of a newly opened page (it takes focus); `pass`: hand it on. */
 export const TitleFocus = createContext<{ claim: () => boolean; pass: () => void } | null>(null);

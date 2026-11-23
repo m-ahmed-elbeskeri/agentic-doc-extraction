@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 
 import type { Meta } from "@/api/types";
+import { APP_NAME } from "@/lib/appName";
 import { cx } from "@/lib/format";
 import type { View } from "@/lib/routes";
 import { href, pageHref, ROUTES } from "@/lib/routes";
@@ -81,7 +82,7 @@ export function Sidebar({
   return (
     <aside id="sidebar" className="sidebar" aria-label="Sidebar">
       <div className="sidebar-head">
-        <span className="brand">Agentic Extractor</span>
+        <span className="brand">{APP_NAME}</span>
         <button
           ref={closer}
           type="button"

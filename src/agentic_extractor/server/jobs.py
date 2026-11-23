@@ -18,6 +18,7 @@ database table, a cloud queue) in place of this class; the HTTP contract can sta
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -87,6 +88,7 @@ class Job:
     started: float | None = None
     finished: float | None = None
     result: dict[str, Any] | None = None
+    result_bytes: int = 0  # the result's size as JSON, counted against the queue's byte budget
     error: str | None = None
     progress: str | None = None  # what the work last reported ("case 2 of 5")
     # Settled by the queue only (a result, what the work raised, or JobCancelled); callers wait
@@ -119,9 +121,13 @@ class JobQueue:
         max_queued: int = 50,
         keep: int = 200,
         describe_failure: Describe = failure_message,
+        keep_bytes: int = 256 * 2**20,
     ) -> None:
         self.max_queued = max_queued
         self.keep = keep
+        # Finished jobs' results kept in memory, at most this many bytes as JSON: an eval of
+        # many cases and repeats can be megabytes (its run folder on disk keeps it anyway).
+        self.keep_bytes = keep_bytes
         self.describe_failure = describe_failure  # what a failed job's client is told
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="job")
         self._jobs: OrderedDict[str, Job] = OrderedDict()
@@ -220,9 +226,11 @@ class JobQueue:
             with self._lock:
                 self._finish(job, "failed", error=self.describe_failure(exc), exception=exc)
         else:
+            size = len(json.dumps(result, default=str))  # outside the lock: it can be large
             with self._lock:
-                job.result = result
+                job.result, job.result_bytes = result, size
                 self._finish(job, "done")
+                self._trim()
 
     def _finish(
         self,
@@ -244,7 +252,16 @@ class JobQueue:
         return sum(1 for j in self._jobs.values() if j.status == "queued")
 
     def _trim(self) -> None:
-        """Forget the oldest finished jobs beyond `keep`; never one still queued or running."""
+        """Forget the oldest finished jobs beyond `keep`, and beyond `keep_bytes` of results
+        (the newest finished job is always kept); never one still queued or running. Called
+        with the lock held."""
         finished = [j.id for j in self._jobs.values() if j.status in FINISHED]
         for job_id in finished[: max(0, len(self._jobs) - self.keep)]:
             del self._jobs[job_id]
+        ended = [j for j in self._jobs.values() if j.status in FINISHED]
+        held = sum(j.result_bytes for j in ended)
+        for job in ended[:-1]:  # oldest first
+            if held <= self.keep_bytes:
+                break
+            held -= job.result_bytes
+            del self._jobs[job.id]

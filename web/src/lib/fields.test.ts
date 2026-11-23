@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Field, Issue } from "@/api/types";
 import { makeField, makeFieldResult, makeReport } from "@/test/fixtures";
 
-import { bySection, bySeverity, flaggedPaths, quarantinedPaths, withGaps } from "./fields";
+import { boxLook, bySection, bySeverity, flaggedPaths, quarantinedPaths, withGaps } from "./fields";
 import { makeLabels } from "./labels";
 
 const field = (path: string, page: number, y: number): Field =>
@@ -97,5 +97,17 @@ describe("bySeverity", () => {
       { severity: "error", id: 4 },
     ] as const;
     expect([...checks].sort(bySeverity).map((c) => c.id)).toEqual([2, 4, 3, 1]);
+  });
+});
+
+describe("boxLook", () => {
+  const read = (confidence: number) => ({ missing: false, confidence });
+  it("marks nothing read first, then the result against ground truth, then the confidence", () => {
+    expect(boxLook({ missing: true, confidence: 0.99 }, { status: "correct" })).toBe("box-missing");
+    expect(boxLook(read(0.99), { status: "wrong" })).toBe("box-wrong");
+    expect(boxLook(read(0.1), { status: "missing" })).toBe("box-wrong");
+    expect(boxLook(read(0.1), { status: "correct" })).toBe("box-ok");
+    expect(boxLook(read(0.99), undefined)).toBe("box-high");
+    expect(boxLook(read(0), undefined)).toBe("box-low");
   });
 });

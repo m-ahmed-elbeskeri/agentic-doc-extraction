@@ -27,8 +27,12 @@ export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; on
   const [initial] = useState(() => given);
   const folders = useFolders();
   const { data: pool, error: poolError } = useApi(queries.casePool());
-  const defaultFile = defaultDataset(listOf(useApi(initial ? null : queries.datasets())));
-  const defaults = useApi(defaultFile ? queries.dataset(defaultFile) : null).data;
+  // A new dataset's critical fields start as the default dataset's; either load can fail, and the form says so.
+  const list = useApi(initial ? null : queries.datasets());
+  const defaultFile = defaultDataset(listOf(list));
+  const loadedDefaults = useApi(defaultFile ? queries.dataset(defaultFile) : null);
+  const defaults = loadedDefaults.data;
+  const defaultsError = defaults ? null : (list.error ?? loadedDefaults.error);
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [typed, setTyped] = useState<string | null>(initial ? initial.critical_fields.join("\n") : null);
@@ -181,6 +185,12 @@ export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; on
             One pattern per line over field paths; <span className="mono">*</span> matches within one part of a path.
             Critical-field accuracy is scored over these.
           </span>
+          {defaultsError && typed === null && (
+            <span className="small tone-bad">
+              The default dataset&apos;s critical fields could not be loaded ({defaultsError}), so this box starts
+              empty. Left empty, the server fills in its own.
+            </span>
+          )}
         </label>
 
         {saving.failure !== null && <Alert>{messageOf(saving.failure)}</Alert>}
