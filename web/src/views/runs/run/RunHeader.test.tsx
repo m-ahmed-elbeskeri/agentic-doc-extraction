@@ -20,7 +20,7 @@ const LIMITS = { min_f1: 0.95, min_critical_accuracy: 1, require_schema_valid: t
 describe("RunHeader", () => {
   it("names the gate the run was held to, when it records one", () => {
     render(<RunHeader run={{ ...run, config: { strategy: "hybrid", gate: "cascade" } }} silent={null} />);
-    expect(screen.getByText("Passes its cascade gates")).toBeTruthy();
+    screen.getByText("Passes its cascade gates");
   });
 
   it("says the run is not gated when a case had no gate to hold it to", () => {
@@ -31,7 +31,7 @@ describe("RunHeader", () => {
       cases: [makeEvalCase({ id: "a", passed: false, gate: null })],
     };
     render(<RunHeader run={{ ...ungated, config: { strategy: "rules" } }} silent={null} />);
-    expect(screen.getByText("Not gated: 1 case with no offline gate")).toBeTruthy();
+    screen.getByText("Not gated: 1 case with no offline gate");
   });
 
   it("stays small on every tab: the way back, the title and the verdict tag, nothing else", () => {
@@ -83,7 +83,7 @@ describe("RunVerdict", () => {
 
   it("counts the silent errors of a run that passed, claiming nothing about its gate", () => {
     verdict(run, 2);
-    expect(screen.getByText(/2 silent errors, listed first under Mistakes/)).toBeTruthy();
+    screen.getByText(/2 silent errors, listed first under Mistakes/);
     expect(screen.queryByText(/not part of the gate/)).toBeNull();
   });
 
@@ -92,10 +92,10 @@ describe("RunVerdict", () => {
       ...run,
       config: { name: "Hybrid cascade", strategy: "hybrid", model: "m-1", provider: "handoff" },
     });
-    expect(screen.getByText(/^A:/)).toBeTruthy();
-    expect(screen.getByText("Hybrid cascade")).toBeTruthy();
-    expect(screen.getByText("m-1")).toBeTruthy();
-    expect(screen.getByText("answers by hand-off")).toBeTruthy();
+    screen.getByText(/^A:/);
+    screen.getByText("Hybrid cascade");
+    screen.getByText("m-1");
+    screen.getByText("answers by hand-off");
   });
 });
 
@@ -107,6 +107,6 @@ describe("RunVerdict, not gated", () => {
       gated: false,
       cases: [makeEvalCase({ id: "a", passed: false, gate: null, failures: [] })],
     });
-    expect(screen.getByText("no gate, so not gated", { exact: false })).toBeTruthy();
+    screen.getByText("no gate, so not gated", { exact: false });
   });
 });

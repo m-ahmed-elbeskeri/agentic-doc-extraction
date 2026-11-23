@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 
 import { expectAccessible } from "./axe";
+import { tabUntil } from "./keyboard";
 
 const SAMPLE = "DataExtractionSmallForTest.pdf";
 const PROFILE = "offline.yaml";
@@ -33,8 +34,7 @@ test("extract a sample, evaluate the smoke dataset, open the run", async ({ page
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { level: 1, name: "Playground" })).toBeFocused();
     const fieldsTab = page.getByRole("tab", { name: /^Fields/ });
-    for (let i = 0; i < 60 && !(await fieldsTab.evaluate((el) => el === document.activeElement)); i++)
-      await page.keyboard.press("Tab");
+    await tabUntil(page, () => fieldsTab.evaluate((el) => el === document.activeElement), "the Fields tab", 60);
     await expect(fieldsTab).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: /^Checks/ })).toBeFocused();
@@ -86,8 +86,7 @@ test("extract a sample, evaluate the smoke dataset, open the run", async ({ page
     expect(panelFollows, "the case comes after its view tabs in the page").toBe(true);
     const inCase = () =>
       page.evaluate((id) => Boolean(document.getElementById(id!)?.contains(document.activeElement)), panelId);
-    for (let i = 0; i < 40 && !(await inCase()); i++) await page.keyboard.press("Tab");
-    expect(await inCase(), "Tab from the selected view tab reaches the case it shows").toBe(true);
+    await tabUntil(page, inCase, "the case its view tab shows");
   });
 
   await test.step("Runs: the new run listed", async () => {

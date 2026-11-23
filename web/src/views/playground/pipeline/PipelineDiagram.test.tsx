@@ -39,7 +39,7 @@ describe("PipelineDiagram", () => {
     render(<PipelineDiagram strategy="rules" plan={offline} selected="reconciler" />);
     const role = offline?.steps.find((s) => s.name === "reconciler")?.role;
     expect(role).toBeTruthy();
-    expect(screen.getByText(role!, { selector: "p" })).toBeTruthy(); // the panel's, not the node's description
+    screen.getByText(role!, { selector: "p" }); // the panel's, not the node's description
     // The steps as a list, which narrow screens show instead of the diagram (hidden here).
     expect(screen.getAllByRole("listitem", { hidden: true }).map((li) => li.textContent)).toEqual([
       "PDF",
@@ -63,7 +63,7 @@ describe("PipelineDiagram, an agent it has no place for", () => {
     };
     render(<PipelineDiagram strategy="rules" plan={plan} />);
     const node = screen.getByLabelText(/^Signature checker/);
-    expect(node?.getAttribute("aria-label")).toBe("Signature checker: Checks each signature against the register");
+    expect(node).toHaveAttribute("aria-label", "Signature checker: Checks each signature against the register");
     expect(node?.textContent).toContain("Signature checker");
   });
 });

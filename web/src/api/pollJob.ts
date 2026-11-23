@@ -31,6 +31,9 @@ export type JobErrorCode =
   | "job_gone"; // a job the server no longer has (it restarted), found while following it
 
 export const JOB_CANCELLED = "job_cancelled" satisfies JobErrorCode;
+
+/** What the app says of a job the server no longer has: its queue is in memory, so a restart empties it. */
+export const jobGoneText = (id: string): string => `Job ${id} is no longer on the server (it was restarted).`;
 /** Unreachable until the deadline, or still running at it; the job may still run. detail = the job id. */
 export const JOB_LOST = "job_lost" satisfies JobErrorCode;
 

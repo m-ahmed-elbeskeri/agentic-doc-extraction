@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { ApiError } from "@/api/client";
 import type { ExtractResponse, JobStatus } from "@/api/types";
 
 import type { ResultFacts, ResultState, ResultView } from "./resultAddress";
@@ -26,7 +27,7 @@ const at = (view: ResultView, extra: Partial<ResultState> = {}): ResultState => 
   view,
   ...extra,
 });
-const gone = Object.assign(new Error("unknown job"), { status: 404 });
+const gone = new ApiError(404, "unknown job");
 
 // The transition table: from a state, on what the page sees, to the view (and what it asks for).
 const TABLE: [string, ResultState, ResultFacts, Partial<ResultState>][] = [

@@ -23,7 +23,7 @@ describe("JsonPanel", () => {
     withClipboard({ writeText });
     render(<JsonPanel result={result} />);
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
-    expect(await screen.findByText("Copied")).toBeTruthy();
+    await screen.findByText("Copied");
     expect(writeText).toHaveBeenCalledWith(JSON.stringify(result.document, null, 2));
   });
 
@@ -52,6 +52,6 @@ describe("JsonPanel", () => {
     expect((await screen.findByRole("status")).textContent).toBe("Could not copy: permission denied");
     withClipboard(undefined);
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
-    expect(await screen.findByText(/^Could not copy: the browser allows no clipboard/)).toBeTruthy();
+    await screen.findByText(/^Could not copy: the browser allows no clipboard/);
   });
 });

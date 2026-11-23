@@ -67,14 +67,18 @@ export function CaseDetail({
         <div>
           <Pager count={current.pages} page={page} onPage={onPage} />
           <img
-            key={url}
+            key={image.src}
             className={cx(styles["dataset-page"], !image.ready && styles["is-loading"])}
             src={image.src}
             alt={`${current.input}, page ${page}`}
             onLoad={image.onLoad}
             onError={image.onError}
           />
-          {image.failed && <Alert className="subtle">Page {page} could not be loaded.</Alert>}
+          {image.failed && (
+            <Alert className="subtle" onRetry={image.retry}>
+              Page {page} could not be loaded.
+            </Alert>
+          )}
         </div>
         <div>
           {notes.length > 0 && (

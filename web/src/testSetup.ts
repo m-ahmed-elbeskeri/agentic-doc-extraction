@@ -1,4 +1,7 @@
 /** Runs before every test file; vitest.config.ts also restores mocks and unstubs globals after each test. */
+// DOM matchers for expect (toHaveAttribute, toBeDisabled, toHaveTextContent ...).
+import "@testing-library/jest-dom/vitest";
+
 import { afterEach } from "vitest";
 
 import { installLeaveGuards } from "@/lib/leaveGuards";

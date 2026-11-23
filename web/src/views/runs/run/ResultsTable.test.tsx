@@ -78,7 +78,7 @@ describe("ResultsTable", () => {
     expect(row("A")["F1"]?.className).toContain("tone-bad");
     expect(row("A")["Critical fields correct"]?.className).not.toContain("tone-bad");
     expect(screen.queryByText("All cases")).toBeNull();
-    expect(screen.getByText("F1 ≥ 95%, critical ≥ 100%")).toBeTruthy();
+    screen.getByText("F1 ≥ 95%, critical ≥ 100%");
   });
 
   it("gives a repeated case's critical mean and runs all right, in red when any run is below the minimum", () => {
@@ -151,8 +151,8 @@ describe("ResultsTable, by keyboard and screen reader", () => {
     const user = userEvent.setup();
     render(<ResultsTable run={runOf(traced("a", 1))} compare={null} />);
     const f1 = CASE_METRICS.find((m) => m.key === "f1")!;
-    expect(screen.getByRole("columnheader", { name: "F1", description: f1.tip })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Trace", description: /tracing tool/ })).toBeTruthy();
+    screen.getByRole("columnheader", { name: "F1", description: f1.tip });
+    screen.getByRole("columnheader", { name: "Trace", description: /tracing tool/ });
     expect(
       screen.getByRole("columnheader", { name: "Gate", description: /“critical” critical-field accuracy/ }),
     ).toBeTruthy();
@@ -181,7 +181,7 @@ describe("ResultsTable, opening a case", () => {
 
   it("links each case's name to its pages, with the run's boxes on them", () => {
     render(<ResultsTable run={runOf(kase("a", 1), kase("b", 0.9))} compare={null} caseLink={link} />);
-    expect(screen.getByRole("link", { name: "A" }).getAttribute("href")).toBe("#/runs/r?tab=fields&case=a&view=page");
+    expect(screen.getByRole("link", { name: "A" })).toHaveAttribute("href", "#/runs/r?tab=fields&case=a&view=page");
     expect(within(screen.getByText("All cases").closest("tr")!).queryByRole("link")).toBeNull(); // totals: nowhere to go
   });
 

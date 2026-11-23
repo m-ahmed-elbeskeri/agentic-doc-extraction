@@ -20,9 +20,9 @@ describe("TraceLinkView", () => {
   it("links to the trace in a new tab, without handing it this page", () => {
     render(<TraceLinkView url="https://traces.example/t/1" />);
     const link = screen.getByRole("link", { name: "View trace" });
-    expect(link.getAttribute("href")).toBe("https://traces.example/t/1");
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toBe("noreferrer");
+    expect(link).toHaveAttribute("href", "https://traces.example/t/1");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noreferrer");
   });
 
   it.each([undefined, null, ""])("shows a dash, not a link, with no trace (%s)", (url) => {

@@ -69,8 +69,11 @@ export function TokenDialog() {
       className={cx(styles["token-dialog"], "card")}
       labelledBy={titleId}
       initialFocus={input}
-      // Escape, or the browser closing it: declined.
-      onCancel={() => close(null)}
+      // Escape, or the browser closing it: declined; but not while the token given is being checked,
+      // as the question is answered already (it would only open again on a refusal).
+      onCancel={() => {
+        if (!checking) close(null);
+      }}
     >
       {ask && (
         <form method="dialog" onSubmit={submit} aria-busy={checking}>

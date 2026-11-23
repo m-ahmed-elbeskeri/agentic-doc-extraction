@@ -138,6 +138,15 @@ def test_a_forged_cookie_is_refused(client: TestClient) -> None:
     assert client.get(PAGE).status_code == 401
 
 
+def test_a_cookie_whose_time_is_a_non_ascii_digit_is_refused_not_a_500(
+    client: TestClient,
+) -> None:
+    # Byte 0xB2 is read as "²", a digit to str.isdigit() that int() refuses.
+    assert not session_valid("².x", TOKEN, 3600, time.time())
+    resp = client.get(PAGE, headers={"Cookie": b"agx_session=\xb2.abc"})  # type: ignore[arg-type]
+    assert resp.status_code == 401
+
+
 def test_a_session_expires(client: TestClient) -> None:
     hours = 12
     stale = session_value(TOKEN, int(time.time()) - hours * 3600 - 5)

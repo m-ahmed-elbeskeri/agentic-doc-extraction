@@ -1,6 +1,6 @@
 /** A dataset's cases card: one row per case (pick one to see its pages and labels), and its critical-field patterns. */
 import type { DatasetCase } from "@/api/types";
-import { Empty } from "@/components/feedback";
+import { Empty } from "@/components/Feedback";
 import { rowPick } from "@/lib/a11y";
 import { cx } from "@/lib/format";
 import { gateWords } from "@/lib/gateWords";

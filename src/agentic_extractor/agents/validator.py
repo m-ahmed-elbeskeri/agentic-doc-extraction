@@ -50,10 +50,6 @@ class ValidationAgent(Agent):
     role = "Schema, domain model and business rules; queues doubtful fields for review"
     replaces_issues = True  # re-validation after a review round starts from a clean slate
 
-    def __init__(self, today: date | None = None) -> None:
-        super().__init__()
-        self.today = today  # None: the run's (DocumentState.today)
-
     def run(self, state: DocumentState) -> None:
         doc = build_document(state.candidates, state.form.schema)
         for issue in validate_document(doc, state.form.schema):
@@ -138,7 +134,7 @@ class ValidationAgent(Agent):
                     parsed = date.fromisoformat(value)
                 except ValueError:
                     continue
-                if parsed > (self.today or state.today):
+                if parsed > state.today:
                     self.issue(
                         state,
                         Severity.ERROR,
@@ -162,7 +158,7 @@ class ValidationAgent(Agent):
         inputs = RuleInputs(
             doc,
             state.settings.validation,
-            self.today or state.today,
+            state.today,
             located=frozenset(state.regions),
             sections_found=frozenset(state.sections_found),
         )

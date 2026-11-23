@@ -66,12 +66,6 @@ class UploadStore:
         self._pruned_at: float | None = None  # never yet: the first upload prunes
         self._lock = threading.Lock()
 
-    def save(self, data: bytes, filename: str) -> Path:
-        """Keep ``data`` (a PDF's bytes) as an upload; its path. The same file again is not
-        rewritten (a job may be reading it): only its age is refreshed."""
-        staged = self.stage(data, filename)
-        return staged.keep()
-
     def stage(self, data: bytes, filename: str) -> Staged:
         """Write ``data`` to a file of its own, not yet an upload: a request's PDF waiting for
         its job, so the queue holds a path, not the bytes. :meth:`Staged.keep` makes it the

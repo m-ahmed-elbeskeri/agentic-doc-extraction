@@ -7,6 +7,7 @@ import type { ExtractResponse, Field, JobStatus } from "@/api/types";
 import type { Jobs } from "@/session/jobs";
 import { createJobs } from "@/session/jobs";
 import { createPlaygroundStore } from "@/session/playgroundStore";
+import { violations } from "@/test/axe";
 import { makeExtract, makeJob, makeMeta } from "@/test/fixtures";
 
 import { finishWith, playgroundPage } from "./playground.test-utils";
@@ -45,7 +46,7 @@ describe("Playground", () => {
     await finishWith(jobs, result("run-1"));
     const back = render(page(jobs));
     expect(pageShown()).toBe("2");
-    expect(screen.getByText(/first page with a field to review/)).toBeTruthy();
+    screen.getByText(/first page with a field to review/);
     back.unmount();
     // Already opened: coming back again starts the panels as they start, on page 1.
     render(page(jobs));
@@ -80,7 +81,7 @@ describe("Playground", () => {
     fireEvent.click(screen.getByRole("button", { name: /sent for review/ })); // the field on page 2
     expect(pageShown()).toBe("2");
     expect(tabShown()).toMatch(/^Fields/);
-    expect(rowOf("donor_details.f2")?.getAttribute("aria-expanded")).toBe("true");
+    expect(rowOf("donor_details.f2")).toHaveAttribute("aria-expanded", "true");
   });
 
   it("locates a field from the Checks tab, staying there, and opens it in Fields", async () => {
@@ -100,10 +101,10 @@ describe("Playground", () => {
     fireEvent.click(row);
     expect(pageShown()).toBe("3"); // the page turns to the field
     expect(tabShown()).toMatch(/^Checks/); // and the list stays
-    expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect(row).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(screen.getByRole("button", { name: "Open field" }));
     expect(tabShown()).toMatch(/^Fields/);
-    expect(rowOf("donor_details.f3")?.getAttribute("aria-expanded")).toBe("true");
+    expect(rowOf("donor_details.f3")).toHaveAttribute("aria-expanded", "true");
   });
 
   it("opens a new result afresh: its first page to review, on Fields", async () => {
@@ -116,7 +117,7 @@ describe("Playground", () => {
     await finishWith(jobs, result("run-7"), "job-2");
     expect(pageShown()).toBe("2");
     expect(tabShown()).toMatch(/^Fields/);
-    expect(screen.getByText(/first page with a field to review/)).toBeTruthy();
+    screen.getByText(/first page with a field to review/);
   });
 
   it("marks the result shown as the previous one while a new extraction runs", async () => {
@@ -127,15 +128,19 @@ describe("Playground", () => {
     expect(screen.queryByText(/is the previous result/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Extract" }));
     expect((await screen.findByText(/Below is the previous result/)).textContent).toContain(base.filename);
-    expect(screen.getByRole("region", { name: "Result" }).classList.contains("is-previous")).toBe(true);
+    const previous = document.querySelector<HTMLElement>('section[aria-label="Result"]')!;
+    expect(previous.classList.contains("is-previous")).toBe(true);
+    // Looked at, not used: nothing in it (Save case, its tabs) can be reached or pressed meanwhile.
+    expect(previous.hasAttribute("inert")).toBe(true);
+    expect(await violations()).toEqual([]);
   });
 
   it("keeps Extract off with no PDF and no sample to extract, until a PDF is dropped", () => {
     const extract = vi.spyOn(api, "extractJob");
     render(playgroundPage(makeMeta({ samples: [], default_sample: null }), createJobs(), defaultStore));
     const button = screen.getByRole("button", { name: "Extract" });
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText(/this server has no samples/)).toBeTruthy();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    screen.getByText(/this server has no samples/);
     fireEvent.click(button);
     expect(extract).not.toHaveBeenCalled();
     const pdf = new File(["%PDF"], "mine.pdf", { type: "application/pdf" });
@@ -158,10 +163,10 @@ describe("Playground", () => {
     const regions = screen.getAllByRole("status"); // the note's region is there before the note
     fireEvent.click(screen.getByRole("button", { name: "Extract" }));
     act(() => update(makeJob({ id: "x1", status: "queued", position: 1 })));
-    expect(screen.getByRole("button", { name: /Queued, 1 ahead/ })).toBeTruthy();
+    screen.getByRole("button", { name: /Queued, 1 ahead/ });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(cancel).toHaveBeenCalledWith("x1");
-    expect(screen.getByRole("button", { name: /Stopping/ })).toBeTruthy();
+    screen.getByRole("button", { name: /Stopping/ });
     expect(screen.queryByRole("button", { name: "Extract" })).toBeNull(); // nothing new until it stops
     await act(async () => end(new ApiError(200, "cancelled before it ran", JOB_CANCELLED)));
     expect(regions).toContain(screen.getByText("Cancelled: the extraction stopped before it finished."));

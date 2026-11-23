@@ -74,12 +74,6 @@ class AnthropicVlm(VlmClient):
             client = anthropic.Anthropic(**kwargs)
         self._client = client
 
-    def close(self) -> None:
-        """Close the SDK client's connection pool."""
-        closing = getattr(self._client, "close", None)
-        if callable(closing):
-            closing()
-
     def cache_identity(self) -> tuple[Any, ...]:
         # Every setting that can change the answer; a change asks the model again.
         return (

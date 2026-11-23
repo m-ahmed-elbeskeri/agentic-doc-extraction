@@ -60,7 +60,7 @@ describe("Playground state", () => {
     );
     render(page(createJobs()));
     expect(sample().value).toBe("DataExtractionSmallForTest.pdf");
-    expect(screen.getByText(/mine\.pdf was chosen before the page reloaded/)).toBeTruthy();
+    screen.getByText(/mine\.pdf was chosen before the page reloaded/);
   });
 
   it("can go back to the sample shown after a PDF was dropped", async () => {
@@ -69,10 +69,10 @@ describe("Playground state", () => {
     const zone = screen.getByRole("button", { name: /Drop a PDF/ });
     const input = zone.querySelector<HTMLInputElement>("input[type=file]")!;
     await user.upload(input, new File(["%PDF"], "form.pdf", { type: "application/pdf" }));
-    expect(screen.getByText("form.pdf")).toBeTruthy();
+    screen.getByText("form.pdf");
     await user.click(screen.getByRole("button", { name: "Remove form.pdf and use the sample" }));
     expect(screen.queryByText("form.pdf")).toBeNull();
-    expect(screen.getByText("Drop a PDF here or click to choose")).toBeTruthy();
+    screen.getByText("Drop a PDF here or click to choose");
   });
 
   it("puts the result's job in the address, and a reload shows that result without running anything", async () => {
@@ -93,7 +93,7 @@ describe("Playground state", () => {
     expect(follow).not.toHaveBeenCalled();
     expect(reloaded.extraction.getState().running).toBe(false);
     expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Extract" })).toBeTruthy();
+    screen.getByRole("button", { name: "Extract" });
   });
 
   it("follows the address: a link or Back to another job's result shows that one", async () => {
@@ -123,7 +123,7 @@ describe("Playground state", () => {
     render(page(jobs));
     await waitFor(() => expect(jobs.extraction.getState().running).toBe(true));
     expect(jobs.extraction.getState().args).toEqual({ opts: {}, strategy: null, from: "job-9" }); // not the setup's
-    expect(screen.getByRole("button", { name: /Cancel/ })).toBeTruthy(); // its progress and Cancel show
+    screen.getByRole("button", { name: /Cancel/ }); // its progress and Cancel show
     // The job kept for a reload holds none of the setup either.
     const kept = JSON.parse(sessionStorage.getItem("agx.jobs") ?? "{}") as {
       value?: { extraction?: { args: { opts: object } } };
@@ -209,13 +209,13 @@ describe("Playground result URL, with a run going on", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-held"));
     const read = vi.spyOn(api, "extractionJob").mockRejectedValue(new ApiError(404, "unknown job"));
     openLink("job-gone");
-    expect(await screen.findByText(/Job job-gone is no longer on the server/)).toBeTruthy();
+    await screen.findByText(/Job job-gone is no longer on the server/);
     expect(read).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe("#/playground?job=job-gone"); // not rewritten to the held result
     expect(jobs.extraction.getState().running).toBe(false); // nothing run for it
     first.unmount(); // another page, and back: not asked again, still said
     render(page(jobs, store));
-    expect(screen.getByText(/Job job-gone is no longer on the server/)).toBeTruthy();
+    screen.getByText(/Job job-gone is no longer on the server/);
     expect(read).toHaveBeenCalledTimes(1);
   });
 
@@ -223,7 +223,7 @@ describe("Playground result URL, with a run going on", () => {
     vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-f", undefined, "failed"));
     history.replaceState(null, "", "/#/playground?job=job-f");
     render(page(createJobs()));
-    expect(await screen.findByText("Job job-f failed: the OCR engine crashed.")).toBeTruthy();
+    await screen.findByText("Job job-f failed: the OCR engine crashed.");
   });
 
   it("keeps the run's own result after a reload mid-run, not the previous one the URL named", async () => {
@@ -313,7 +313,7 @@ describe("Playground result reopened from the address", () => {
   const chooseBoth = () => {
     fireEvent.click(row());
     fireEvent.click(document.querySelector<HTMLElement>("[data-agent]")!);
-    expect(row().getAttribute("aria-expanded")).toBe("true");
+    expect(row()).toHaveAttribute("aria-expanded", "true");
     expect(agentPressed()).not.toBeNull();
   };
 
@@ -327,13 +327,13 @@ describe("Playground result reopened from the address", () => {
     chooseBoth();
     openLink("job-2"); // a link to another result
     await waitFor(() => expect(shownRun()).toBe("r2"));
-    expect(row().getAttribute("aria-expanded")).toBe("false");
+    expect(row()).toHaveAttribute("aria-expanded", "false");
     expect(agentPressed()).toBeNull();
     chooseBoth();
     openLink("job-1"); // Back to the first one
     await waitFor(() => expect(shownRun()).toBe("r1"));
     expect(read).toHaveBeenCalledTimes(2); // the first one from what was read
-    expect(row().getAttribute("aria-expanded")).toBe("false");
+    expect(row()).toHaveAttribute("aria-expanded", "false");
     expect(agentPressed()).toBeNull();
   });
 });
@@ -437,7 +437,7 @@ describe("Playground, a linked job that ends without a result", () => {
     const { jobs, follow } = await linkedRunningThenEnds(ending, finalRead);
     expect(follow).toHaveBeenCalledTimes(1);
     expect(jobs.extraction.getState().running).toBe(false);
-    expect(screen.getByText(says)).toBeTruthy();
+    screen.getByText(says);
     expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
     expect(window.location.hash).toBe("#/playground?job=job-9");
   });

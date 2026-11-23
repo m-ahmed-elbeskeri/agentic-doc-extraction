@@ -33,7 +33,7 @@ describe("Segmented", () => {
     const width = screen.getByRole("radio", { name: "Fit width" });
     fireEvent.keyDown(width, { key: "ArrowRight" });
     const page = screen.getByRole("radio", { name: "Fit page" });
-    expect(page.getAttribute("aria-checked")).toBe("true");
+    expect(page).toHaveAttribute("aria-checked", "true");
     expect(document.activeElement).toBe(page);
     expect(page.tabIndex).toBe(0);
   });
@@ -73,7 +73,7 @@ describe("Tabs", () => {
 
   it("moves tabs down the side with Up and Down only", () => {
     render(<Three vertical />);
-    expect(screen.getByRole("tablist").getAttribute("aria-orientation")).toBe("vertical");
+    expect(screen.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
     const a = screen.getByRole("tab", { name: "A" });
     fireEvent.keyDown(a, { key: "ArrowRight" });
     expect(selectedTab()).toBe("A");

@@ -315,6 +315,12 @@ class TracingConfig(_Section):
         False, description="Put extracted values on spans. Off by default: they are personal data."
     )
     console: bool = Field(False, description="Also print spans to stderr (debugging).")
+    flush_timeout_s: float = Field(
+        2.0,
+        ge=0,
+        description="How long the end of a run waits for its spans to be sent (a collector "
+        "that is down must not hold the run up).",
+    )
 
 
 class Settings(_Section):

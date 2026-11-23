@@ -108,6 +108,15 @@ const MOCK_ONLY: Route[] = [
     ([name]) => ({ status: 404, body: { detail: `unknown run ${name}` } }),
   ],
   ["GET", /^\/api\/(?:runs|documents)\/[^/]+\/pages\/(\d+)$/, ([n]) => page(n!)],
+  // The sidebar's "API docs" link: the real server serves its OpenAPI page; the mock says what it is.
+  [
+    "GET",
+    /^\/api\/docs$/,
+    () => ({
+      type: "text/html",
+      body: '<!doctype html><meta charset="utf-8"><title>API docs (mock)</title><p>This is <code>npm run dev:mock</code>: the API is answered from recordings, so there are no API docs here. Run <code>uv run agx serve</code> and open <code>/api/docs</code> there.</p>',
+    }),
+  ],
 ];
 
 const ROUTES: Route[] = [...MOCK_ONLY, ...RECORDED];

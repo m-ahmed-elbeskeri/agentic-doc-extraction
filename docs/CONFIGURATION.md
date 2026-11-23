@@ -190,7 +190,9 @@ key set from the Settings page takes effect on the next run.
 
 Extracted values are personal data, so spans hold paths, counts, timings and token usage but
 not field values unless `tracing.capture_content: true`. The tracing SDK is the optional
-`tracing` extra; without it every span is a no-op. The span structure is tested with an
+`tracing` extra; without it every span is a no-op. Spans are sent in batches; at the end of a
+run the server waits at most `tracing.flush_timeout_s` (2 s) for them, so a collector that is
+down never holds a run up. The span structure is tested with an
 in-memory exporter. I have not sent traces to a live Phoenix, Langfuse or LangSmith instance
 from this environment.
 

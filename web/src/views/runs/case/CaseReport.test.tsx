@@ -120,7 +120,7 @@ describe("CaseReport, All fields", () => {
     expect(shownPaths()).toEqual(["donor_details.a", "donor_details.b"]);
     fireEvent.click(screen.getByRole("checkbox", { name: /^wrong/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /^missing/ }));
-    expect(screen.getByText("No fields with the selected results.")).toBeTruthy();
+    screen.getByText("No fields with the selected results.");
   });
 
   it("lists only the fields sent for review, and keeps that in the URL", () => {
@@ -144,7 +144,7 @@ describe("CaseReport, All fields", () => {
     show();
     fireEvent.click(screen.getByRole("tab", { name: "On the page" }));
     expect(hashParams().get("view")).toBe("page");
-    expect(await screen.findByRole("button", { name: /Next mistake/ })).toBeTruthy();
+    await screen.findByRole("button", { name: /Next mistake/ });
     expect(screen.queryByRole("heading", { name: "Field map" })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /^Mistakes/ }));
     expect(hashParams().get("view")).toBe("mistakes");

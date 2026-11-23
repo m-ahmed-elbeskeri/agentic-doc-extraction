@@ -69,7 +69,7 @@ def dataset(ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
         "file": path.name,
         "name": s.name,
         "description": s.description,
-        "critical_fields": s.critical_for(ctx.form(path.name)),
+        "critical_fields": s.critical_for(ctx.form_of(s)),
         "cases": [case_detail(case) for case in s.cases],
     }
 

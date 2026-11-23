@@ -2,10 +2,10 @@
 import type { ReactNode, RefObject } from "react";
 import { useLayoutEffect, useRef } from "react";
 
-import { duration } from "@/lib/queueLabel";
+import { duration } from "@/lib/format";
 import { href } from "@/lib/routes";
 
-import { Spinner } from "./feedback";
+import { Spinner } from "./Feedback";
 import { SafeButton } from "./SafeButton";
 
 /** Why the button is disabled when the chosen profile needs a key that is not set. */

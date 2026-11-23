@@ -58,9 +58,9 @@ describe("Settings", () => {
   it("lists the keys by group, the folders, the profiles in picker order and the tracing destinations", async () => {
     vi.spyOn(api, "env").mockResolvedValue(env);
     render(<SettingsPage meta={meta} />);
-    expect(await screen.findByRole("heading", { name: "Model providers" })).toBeTruthy();
-    expect(screen.getByText(/Read only/)).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Folders" })).toBeTruthy();
+    await screen.findByRole("heading", { name: "Model providers" });
+    screen.getByText(/Read only/);
+    screen.getByRole("heading", { name: "Folders" });
     expect(
       screen.getByText((_text, el) => el?.tagName === "SPAN" && el.textContent?.startsWith("Relative paths") === true)
         .textContent,
@@ -74,7 +74,7 @@ describe("Settings", () => {
       .slice(1)
       .map((r) => r.firstElementChild?.textContent);
     expect(names).toEqual(["Offline", "Vision"]); // offline first, tracing profiles apart
-    expect(within(destinations).getByText("Phoenix")).toBeTruthy();
+    within(destinations).getByText("Phoenix");
   });
 
   it("names the keys the tracing destinations read, as the server explains them", async () => {
@@ -106,7 +106,7 @@ describe("Settings", () => {
     fireEvent.change(await screen.findByLabelText("ANTHROPIC_API_KEY value"), { target: { value: "sk-new" } });
     vi.spyOn(api, "setEnv").mockResolvedValue({ ...before, vars: [key("sk-…ew")] });
     fireEvent.click(screen.getByRole("button", { name: "Save for this session" }));
-    expect(await screen.findByText("sk-…ew, from .env")).toBeTruthy();
+    await screen.findByText("sk-…ew, from .env");
     await new Promise((r) => setTimeout(r, 0));
     expect(getEnv).toHaveBeenCalledTimes(1); // the PUT's answer is the new environment
   });

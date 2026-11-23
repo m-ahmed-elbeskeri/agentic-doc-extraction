@@ -71,7 +71,11 @@
   margin: 0;
   color: var(--muted);
 }
+/* The previous result while a new one runs: grey, not faded, so its text keeps its contrast; it is
+   also inert (ResultPanels), so nothing in it can be used until the new result replaces it. */
 .split.is-previous {
-  opacity: 0.55;
-  transition: opacity 0.2s;
+  filter: grayscale(1);
+  outline: 2px dashed var(--line);
+  outline-offset: 6px;
+  border-radius: var(--r-md);
 }

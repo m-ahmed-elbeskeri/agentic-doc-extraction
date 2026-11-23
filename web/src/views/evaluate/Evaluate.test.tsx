@@ -139,7 +139,7 @@ describe("Evaluate", () => {
     const box = repeatsBox();
     expect(box.value).toBe("1");
     expect([box.min, box.max, box.step]).toEqual(["1", "20", "1"]);
-    expect(box.getAttribute("aria-invalid")).toBeNull();
+    expect(box).not.toHaveAttribute("aria-invalid");
     fireEvent.click(runButton());
     await waitFor(() => expect(evaluate).toHaveBeenCalled());
     expect(evaluate.mock.calls[0]?.[0]?.repeats).toBeUndefined(); // so it is not on the wire
@@ -152,16 +152,16 @@ describe("Evaluate", () => {
     await setRepeats("3");
     fireEvent.click(runButton());
     expect(evaluate.mock.calls[0]?.[0]).toMatchObject({ dataset_file: "suite.yaml", repeats: 3 });
-    expect(await screen.findByText("Running Offline on suite, each document 3 times")).toBeTruthy();
+    await screen.findByText("Running Offline on suite, each document 3 times");
   });
 
   it.each(["0", "21", ""])("turns the run button off, saying why, while the count is %j", async (text) => {
     const { evaluate } = renderEvaluate([past("here", "suite.yaml", 12)]);
     await screen.findByText(/last run of this pipeline took 12/);
     await setRepeats(text);
-    expect(runButton().getAttribute("aria-disabled")).toBe("true");
+    expect(runButton()).toHaveAttribute("aria-disabled", "true");
     const why = screen.getByText("Runs per document must be a whole number from 1 to 20.");
-    expect(repeatsBox().getAttribute("aria-invalid")).toBe("true");
+    expect(repeatsBox()).toHaveAttribute("aria-invalid", "true");
     expect(repeatsBox().getAttribute("aria-describedby")).toContain(why.id); // read out with the box
     expect(screen.queryByText(/last run of this pipeline/)).toBeNull(); // no estimate for a count it cannot run
     fireEvent.click(runButton());
@@ -175,7 +175,7 @@ describe("Evaluate", () => {
     renderEvaluate([past("here", "suite.yaml", 12)]);
     await screen.findByText(/last run of this pipeline took 12/);
     await setRepeats("3");
-    expect(screen.getByText(/about 36(.0)? ?s and .* for 3 runs of each of 2 cases, by the last run/)).toBeTruthy();
+    screen.getByText(/about 36(.0)? ?s and .* for 3 runs of each of 2 cases, by the last run/);
   });
 
   it("explains the runs per document, saying 1 is enough for an offline pipeline", async () => {
@@ -220,7 +220,7 @@ describe("Evaluate", () => {
     await summary(/other: 3 cases/);
     fireEvent.change(screen.getByRole("textbox", { name: "Run label" }), { target: { value: "night" } });
     fireEvent.click(runButton());
-    expect(await screen.findByText(`Running Offline on other, labelled "night"`)).toBeTruthy();
+    await screen.findByText(`Running Offline on other, labelled "night"`);
     // Kept until the server accepts the run, then cleared: it was this run's.
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe("night");
     act(() => held.update(makeJob({ id: "e1", kind: "eval", status: "queued", position: 0 })));
@@ -228,14 +228,14 @@ describe("Evaluate", () => {
     cleanup(); // leave the page, the job still running in App's jobs, and come back
     render(page);
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe(""); // the form afresh
-    expect(await screen.findByText(`Running Offline on other, labelled "night"`)).toBeTruthy();
+    await screen.findByText(`Running Offline on other, labelled "night"`);
   });
 
   it("says the dataset is loading rather than counting 0 cases", async () => {
     renderEvaluate();
     vi.mocked(api.dataset).mockReturnValue(new Promise(() => {}));
     fireEvent.change(await screen.findByRole("combobox", { name: "Dataset" }), { target: { value: "other.yaml" } });
-    expect(await screen.findByText(/loading the dataset · Offline/)).toBeTruthy();
+    await screen.findByText(/loading the dataset · Offline/);
     expect(screen.queryByText(/0 cases/)).toBeNull();
   });
 
@@ -245,7 +245,7 @@ describe("Evaluate", () => {
     await summary(/suite: 2 cases/);
     fireEvent.change(screen.getByRole("textbox", { name: "Run label" }), { target: { value: "night" } });
     fireEvent.click(runButton());
-    expect(await screen.findByText(/the queue is full/)).toBeTruthy();
+    await screen.findByText(/the queue is full/);
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Run label" }).value).toBe("night");
   });
 
@@ -254,7 +254,7 @@ describe("Evaluate", () => {
     vi.mocked(api.dataset).mockResolvedValue(dataset("suite.yaml", []));
     act(() => invalidateDatasets());
     expect(await summary(/suite: 0 cases/)).toBeTruthy();
-    expect(runButton().getAttribute("aria-disabled")).toBe("true"); // off, but still focusable
+    expect(runButton()).toHaveAttribute("aria-disabled", "true"); // off, but still focusable
   });
 
   it("shows the job's place in the queue, then the case it is on", async () => {
@@ -263,11 +263,11 @@ describe("Evaluate", () => {
     await summary(/suite: 2 cases/);
     fireEvent.click(runButton());
     act(() => held.update(makeJob({ id: "e1", kind: "eval", status: "queued", position: 2 })));
-    expect(screen.getByRole("button", { name: /Queued, 2 ahead/ })).toBeTruthy();
-    expect(screen.getByText("Waiting in the queue")).toBeTruthy();
+    screen.getByRole("button", { name: /Queued, 2 ahead/ });
+    screen.getByText("Waiting in the queue");
     act(() => held.update(makeJob({ id: "e1", kind: "eval", status: "running", progress: "case 1 of 2: small" })));
-    expect(screen.getByRole("button", { name: /Running/ })).toBeTruthy();
-    expect(screen.getByText("case 1 of 2: small")).toBeTruthy();
+    screen.getByRole("button", { name: /Running/ });
+    screen.getByText("case 1 of 2: small");
   });
 
   it("cancels the job on the server, says it is stopping, then that it was cancelled", async () => {
@@ -282,8 +282,8 @@ describe("Evaluate", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(cancel).toHaveBeenCalledWith("e1");
     // Still running until the server stops it: no second run can start meanwhile.
-    expect(screen.getByRole("button", { name: /Stopping/ }).getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByRole("button", { name: "Cancel" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: /Stopping/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
     await act(async () => held.end(new ApiError(200, "cancelled while it ran", JOB_CANCELLED)));
     expect(regions).toContain(screen.getByText(/Cancelled: the evaluation stopped, and no run was saved/));
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
@@ -294,7 +294,7 @@ describe("Evaluate", () => {
   it("estimates from the last run of the pipeline on this dataset's file", async () => {
     // Newest first: the run on another dataset of the same name must not be taken.
     renderEvaluate([past("elsewhere", "other.yaml", 99), past("here", "suite.yaml", 12)]);
-    expect(await screen.findByText(/last run of this pipeline took 12/)).toBeTruthy();
+    await screen.findByText(/last run of this pipeline took 12/);
   });
 
   it("scales the estimate to the dataset's case count when the last run scored fewer", async () => {
@@ -310,11 +310,11 @@ describe("Evaluate", () => {
     await summary(/suite: 2 cases/);
     evaluate.mockRejectedValue(new Error("the run failed"));
     fireEvent.click(screen.getByRole("button", { name: "Run evaluation" }));
-    expect(await screen.findByText("the run failed")).toBeTruthy();
+    await screen.findByText("the run failed");
     vi.mocked(api.dataset).mockRejectedValue(new Error("other.yaml is unreadable"));
     fireEvent.change(screen.getByRole("combobox", { name: "Dataset" }), { target: { value: "other.yaml" } });
-    expect(await screen.findByText("Could not load the dataset: other.yaml is unreadable")).toBeTruthy();
-    expect(screen.getByText("the run failed")).toBeTruthy();
+    await screen.findByText("Could not load the dataset: other.yaml is unreadable");
+    screen.getByText("the run failed");
   });
 
   it("says the recent runs could not be loaded, rather than loading them for good, and tries again", async () => {
@@ -330,7 +330,7 @@ describe("Evaluate", () => {
     ).toBeTruthy();
     vi.mocked(api.runs).mockResolvedValue([past("here", "suite.yaml", 12)]);
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText(/last run of this pipeline took 12/)).toBeTruthy();
+    await screen.findByText(/last run of this pipeline took 12/);
     expect(within(recent).queryByRole("alert")).toBeNull();
   });
 

@@ -98,9 +98,9 @@ describe("FieldMap", () => {
     const readout = screen.getByTestId("field-readout");
     fireEvent.mouseEnter(cell("donor_details.b"));
     expect(readout.textContent).toContain("Donor details: B");
-    expect(readout.getAttribute("aria-live")).toBe("off");
+    expect(readout).toHaveAttribute("aria-live", "off");
     fireEvent.focus(cell("donor_details.c"));
     expect(readout.textContent).toContain("Donor details: C");
-    expect(readout.getAttribute("aria-live")).toBe("polite");
+    expect(readout).toHaveAttribute("aria-live", "polite");
   });
 });

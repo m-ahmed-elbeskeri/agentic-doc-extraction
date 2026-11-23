@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Field, Meta } from "@/api/types";
-import { Empty, Skeleton } from "@/components/feedback";
+import { Empty, Skeleton } from "@/components/Feedback";
 import { JobProblem } from "@/components/JobProblem";
 import { LiveNote } from "@/components/LiveNote";
 import { PageHead } from "@/components/PageHead";

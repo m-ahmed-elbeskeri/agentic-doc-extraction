@@ -120,13 +120,13 @@ describe("createTask", () => {
     const m = manual();
     const first = render(<Status task={m.task} />);
     act(() => m.task.start("a.pdf"));
-    expect(screen.getByText("running a.pdf -")).toBeTruthy();
+    screen.getByText("running a.pdf -");
     first.unmount(); // leave the page mid-run
     act(() => m.report(2));
     render(<Status task={m.task} />);
-    expect(screen.getByText("running a.pdf 2")).toBeTruthy();
+    screen.getByText("running a.pdf 2");
     await act(async () => m.finish("done"));
-    expect(screen.getByText("idle")).toBeTruthy();
+    screen.getByText("idle");
   });
 });
 
@@ -166,5 +166,22 @@ describe("createTask, a lost job", () => {
     await act(async () => m.fail(new ApiError(0, "j1", JOB_LOST, "lost track of job j1")));
     await act(async () => m.task.cancelLost());
     expect(m.task.getState()).toMatchObject({ lost: null, cancelled: true });
+  });
+});
+
+describe("createTask, Cancel before the server has named a job", () => {
+  it("stops a request still being sent (an upload) and ends cancelled, not stopping for good", async () => {
+    // The work never answers on its own: only the abort ends it, as a fetch does.
+    const task = createTask<string, number, string>(
+      (_args, io) =>
+        new Promise<string>((_resolve, reject) =>
+          io.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+        ),
+    );
+    task.start("big.pdf");
+    task.cancel();
+    expect(task.getState().stopping).toBe(true);
+    await act(async () => {});
+    expect(task.getState()).toMatchObject({ running: false, stopping: false, cancelled: true, error: null });
   });
 });

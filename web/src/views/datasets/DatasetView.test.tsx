@@ -20,7 +20,7 @@ describe("DatasetView", () => {
     const remove = vi.spyOn(api, "deleteDataset").mockResolvedValue({ deleted: "scans.yaml" });
     render(<DatasetView file="scans.yaml" />);
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
-    expect(screen.getByRole("alertdialog", { name: "Delete this dataset?" })).toBeTruthy();
+    screen.getByRole("alertdialog", { name: "Delete this dataset?" });
     expect(remove).not.toHaveBeenCalled();
     const asked = vi.mocked(api.dataset).mock.calls.length;
     const listed = vi.mocked(api.datasets).mock.calls.length;
@@ -41,7 +41,7 @@ describe("DatasetView", () => {
     vi.mocked(api.dataset).mockRejectedValue(new ApiError(404, "no dataset scans.yaml"));
     history.replaceState(null, "", "/#/datasets/scans.yaml"); // Back
     render(<DatasetView file="scans.yaml" />);
-    expect(await screen.findByText("no dataset scans.yaml")).toBeTruthy();
+    await screen.findByText("no dataset scans.yaml");
     expect(screen.queryByRole("heading", { name: "Scans" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
@@ -60,7 +60,7 @@ describe("DatasetView", () => {
     expect(document.activeElement).toBe(deleteButton);
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete dataset" }));
-    expect(await screen.findByText("scans.yaml is in use")).toBeTruthy();
+    await screen.findByText("scans.yaml is in use");
     expect(remove).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe("#/datasets/scans.yaml");
   });
@@ -74,7 +74,7 @@ describe("DatasetView", () => {
     const objection = async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
       fireEvent.click(screen.getByRole("button", { name: "Delete dataset" }));
-      expect(await screen.findByText("scans.yaml is in use")).toBeTruthy();
+      await screen.findByText("scans.yaml is in use");
     };
     await objection();
     fireEvent.click(screen.getByRole("button", { name: "Delete" })); // the next action
@@ -94,13 +94,13 @@ describe("DatasetView", () => {
       id === "b" ? Promise.resolve(makeDatasetDetail({ id })) : new Promise((resolve) => (answer = resolve)),
     );
     render(<DatasetView file="scans.yaml" />);
-    expect(await screen.findByRole("heading", { level: 2, name: "B" })).toBeTruthy();
+    await screen.findByRole("heading", { level: 2, name: "B" });
     expect(api.datasetCase).toHaveBeenCalledWith({ datasetFile: "scans.yaml", caseId: "b" }, expect.anything());
     fireEvent.click(screen.getByRole("button", { name: "a" }));
     expect(window.location.hash).toBe("#/datasets/scans.yaml?case=a");
     // Loading: the card stays, under the new case's name, as a skeleton.
     const card = (await screen.findByRole("heading", { level: 2, name: "A" })).closest("section");
-    expect(card?.getAttribute("aria-busy")).toBe("true");
+    expect(card).toHaveAttribute("aria-busy", "true");
     await act(async () => answer(makeDatasetDetail({ id: "a" })));
     expect(
       screen.getByRole("heading", { level: 2, name: "A" }).closest("section")?.getAttribute("aria-busy"),
@@ -115,7 +115,7 @@ describe("DatasetView", () => {
     const confirm = screen.getByRole<HTMLButtonElement>("button", { name: "Delete dataset" });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
-    expect(confirm.getAttribute("aria-disabled")).toBe("true"); // off, but it keeps focus
+    expect(confirm).toHaveAttribute("aria-disabled", "true"); // off, but it keeps focus
     expect(remove).toHaveBeenCalledTimes(1);
     await act(async () => answer({ deleted: "scans.yaml" }));
     expect(window.location.hash).toBe("#/datasets");
@@ -127,10 +127,10 @@ describe("DatasetView actions", () => {
     let list!: (infos: ReturnType<typeof makeDatasetInfo>[]) => void;
     vi.spyOn(api, "datasets").mockImplementation(() => new Promise((resolve) => (list = resolve)));
     render(<DatasetView file="scans.yaml" />);
-    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
+    await screen.findByRole("button", { name: "Edit" });
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull(); // not known yet
     await act(async () => list([makeDatasetInfo({ file: "scans.yaml", default: false })]));
-    expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
+    screen.getByRole("button", { name: "Delete" });
   });
 
   it("says why Delete is missing when the list of datasets failed, and tries it again", async () => {
@@ -141,14 +141,14 @@ describe("DatasetView actions", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     vi.mocked(api.datasets).mockResolvedValue([makeDatasetInfo({ file: "scans.yaml", default: false })]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("button", { name: "Delete" })).toBeTruthy();
+    await screen.findByRole("button", { name: "Delete" });
     expect(screen.queryByText(/Could not load the list of datasets/)).toBeNull();
   });
 
   it("never offers to delete the default dataset", async () => {
     vi.spyOn(api, "datasets").mockResolvedValue([makeDatasetInfo({ file: "scans.yaml", default: true })]);
     render(<DatasetView file="scans.yaml" />);
-    expect(await screen.findByText("default")).toBeTruthy();
+    await screen.findByText("default");
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 });
@@ -166,7 +166,7 @@ describe("DatasetView editing", () => {
     // An explicit close, replacing the form's entry: not a step back that assumes what came before.
     expect(window.location.hash).toBe("#/datasets/scans.yaml?case=a");
     expect(back).not.toHaveBeenCalled();
-    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
+    await screen.findByRole("button", { name: "Edit" });
     back.mockRestore();
     act(() => history.back());
     await waitFor(() => expect(window.location.hash).toBe("#/datasets/scans.yaml?case=a")); // not the form
@@ -187,7 +187,7 @@ describe("DatasetView editing", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/datasets/scans.yaml"));
     expect(save).toHaveBeenCalledWith("scans.yaml", expect.objectContaining({ name: "Scans, renamed" }));
     expect(back).not.toHaveBeenCalled();
-    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
+    await screen.findByRole("button", { name: "Edit" });
   });
 
   it("asks before Back closes the form with changes in it, and keeps them on a no", async () => {
@@ -247,7 +247,7 @@ describe("DatasetView editing", () => {
     confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(window.location.hash).toBe("#/datasets/scans.yaml"));
-    expect(await screen.findByRole("button", { name: "Edit" })).toBeTruthy();
+    await screen.findByRole("button", { name: "Edit" });
   });
 });
 
@@ -261,11 +261,11 @@ describe("DatasetView, another case", () => {
     vi.spyOn(api, "dataset").mockResolvedValue(makeDataset({ file: "scans.yaml", name: "Scans", cases }));
     vi.spyOn(api, "datasetCase").mockImplementation(async ({ caseId: id }) => makeDatasetDetail({ id }));
     render(<DatasetView file="scans.yaml" />);
-    expect(await screen.findByRole("img", { name: "a.pdf, page 1" })).toBeTruthy();
+    await screen.findByRole("img", { name: "a.pdf, page 1" });
     fireEvent.click(screen.getByRole("button", { name: "Page 3" }));
-    expect(screen.getByRole("img", { name: "a.pdf, page 3" })).toBeTruthy();
+    screen.getByRole("img", { name: "a.pdf, page 3" });
     fireEvent.click(screen.getByRole("button", { name: "b" }));
-    expect(await screen.findByRole("img", { name: "b.pdf, page 1" })).toBeTruthy(); // b has one page
+    await screen.findByRole("img", { name: "b.pdf, page 1" }); // b has one page
   });
 });
 
@@ -276,7 +276,7 @@ describe("DatasetView, the cases table", () => {
     vi.spyOn(api, "datasetCase").mockImplementation(async ({ caseId: id }) => makeDatasetDetail({ id }));
     render(<DatasetView file="scans.yaml" />);
     const row = (await screen.findByText("second")).closest("tr")!;
-    expect(within(row).getByText("—")).toBeTruthy();
+    within(row).getByText("—");
     // A gated case lists every bar of its offline gate, not flagged included.
     const gated = (await screen.findByRole("button", { name: "a" })).closest("tr")!;
     expect(gated.textContent).toContain("F1 ≥ 85%, critical ≥ 85%, not flagged ≥ 35%, silent ≤ 3, silent critical ≤ 0");
@@ -294,7 +294,7 @@ describe("DatasetView, what went wrong", () => {
     render(<DatasetView file="scans.yaml" />);
     const alert = (await screen.findByText(/server down/)).closest<HTMLElement>("[role=alert]")!;
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Scans" })).toBeTruthy();
+    await screen.findByRole("heading", { level: 1, name: "Scans" });
     expect(alerts()).toHaveLength(0);
   });
 
@@ -304,7 +304,7 @@ describe("DatasetView, what went wrong", () => {
     vi.mocked(api.dataset).mockRejectedValueOnce(new Error("server down"));
     act(() => invalidateDatasets());
     const alert = (await screen.findByText(/server down/)).closest<HTMLElement>("[role=alert]")!;
-    expect(screen.getByRole("heading", { level: 1, name: "Scans" })).toBeTruthy(); // still shown
+    screen.getByRole("heading", { level: 1, name: "Scans" }); // still shown
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(alerts()).toHaveLength(0));
   });
@@ -319,7 +319,7 @@ describe("DatasetView, what went wrong", () => {
     const alert = (await screen.findByText(/labels unreadable/)).closest<HTMLElement>("[role=alert]")!;
     expect(alerts()).toHaveLength(1); // the dataset loaded: only the case failed
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "A" })).toBeTruthy();
+    await screen.findByRole("heading", { level: 2, name: "A" });
     expect(load).toHaveBeenCalledTimes(2);
     expect(alerts()).toHaveLength(0);
   });
@@ -373,7 +373,7 @@ describe("DatasetView, a case's label edited", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit label" }));
     fireEvent.change(box()!, { target: { value: JSON.stringify(labelled("Dee")) } });
     fireEvent.click(screen.getByRole("button", { name: "Save label" }));
-    expect(await screen.findByText("Dee")).toBeTruthy();
+    await screen.findByText("Dee");
     expect(api.updateCase).toHaveBeenCalledWith({ datasetFile: "scans.yaml", caseId: "a" }, labelled("Dee"));
     expect(screen.getByRole("status").textContent).toBe("Saved a.golden.json");
   });
@@ -414,7 +414,7 @@ describe("DatasetView, a case's label edited", () => {
     confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "b" }));
     expect(window.location.hash).toBe("#/datasets/scans.yaml?case=b");
-    expect(await screen.findByRole("heading", { level: 2, name: "B" })).toBeTruthy();
+    await screen.findByRole("heading", { level: 2, name: "B" });
     expect(box()).toBeNull();
   });
 });

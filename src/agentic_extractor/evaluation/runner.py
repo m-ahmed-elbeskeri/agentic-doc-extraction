@@ -282,6 +282,8 @@ def run_suite(
             f"(it has: {', '.join(known)})"
         )
     suite.check_files(case_ids or None)  # a missing PDF or label: before any extraction
+    if outputs_dir is not None:
+        clear_outputs(outputs_dir)
     pipeline = (pipeline_factory or ExtractionPipeline)(settings)
     strategy = pipeline.resolve_strategy()
     results: list[CaseResult] = []
@@ -418,6 +420,18 @@ def _regressions(score: CaseScore, baseline: dict[str, str]) -> list[str]:
         for f in score.fields
         if baseline.get(f.path) == Status.CORRECT.value and f.status != Status.CORRECT
     ]
+
+
+OUTPUT_PATTERNS = ("*.output.json", "*.report.json")
+
+
+def clear_outputs(outputs_dir: Path) -> None:
+    """Remove the case files an earlier run left in ``outputs_dir`` (a reused ``--out-dir``):
+    a case report of a repeat this run does not make must not be served as this run's. Only
+    the files a run writes there are removed."""
+    for pattern in OUTPUT_PATTERNS:
+        for stale in outputs_dir.glob(pattern):
+            stale.unlink(missing_ok=True)
 
 
 def _write_outputs(

@@ -45,9 +45,9 @@ describe("App shell", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Open sidebar" })); // focus kept
     // The pages stay reachable from the rail, named in full.
     const pages = screen.getByRole("navigation", { name: "Pages" });
-    expect(within(pages).getByRole("link", { name: "Runs" }).getAttribute("href")).toBe("#/runs");
+    expect(within(pages).getByRole("link", { name: "Runs" })).toHaveAttribute("href", "#/runs");
     fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
-    expect(screen.getByRole("complementary", { name: "Sidebar" })).toBeTruthy();
+    screen.getByRole("complementary", { name: "Sidebar" });
     expect(localStorage.getItem("agx.sidebar")).toBe("open");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close sidebar" }));
   });
@@ -80,9 +80,9 @@ describe("App shell", () => {
     expect(link("Playground, running")).toBeTruthy();
     expect(link("Evaluate, running")).toBeTruthy();
     expect(link("Runs")).toBeTruthy();
-    expect(within(link("Playground, running")).getByText("running")).toBeTruthy(); // seen, not only heard
+    within(link("Playground, running")).getByText("running"); // seen, not only heard
     fireEvent.click(screen.getByRole("button", { name: "Close sidebar" }));
-    expect(link("Playground, running").getAttribute("title")).toBe("Playground, running");
+    expect(link("Playground, running")).toHaveAttribute("title", "Playground, running");
     expect(link("Evaluate, running")).toBeTruthy();
     expect(marked()).toHaveLength(2); // a dot on each rail link
     await act(async () => endExtraction());
@@ -102,10 +102,10 @@ describe("App shell", () => {
     render(<App />);
     await runsPage();
     visit("#/nowhere");
-    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeTruthy();
-    expect(screen.getByText('The app has no page called "nowhere".')).toBeTruthy();
+    await screen.findByRole("heading", { level: 1, name: "Page not found" });
+    screen.getByText('The app has no page called "nowhere".');
     const main = screen.getByRole("main");
-    expect(within(main).getByRole("link", { name: "Runs" }).getAttribute("href")).toBe("#/runs");
+    expect(within(main).getByRole("link", { name: "Runs" })).toHaveAttribute("href", "#/runs");
     expect(within(main).getAllByRole("link")).toHaveLength(5);
     expect(document.querySelector('[aria-current="page"]')).toBeNull();
     expect(document.title).toBe("Page not found · Agentic Extractor");
@@ -133,7 +133,7 @@ describe("App shell", () => {
     visit("#/datasets");
     const title = await screen.findByRole("heading", { level: 1, name: "Datasets" });
     await waitFor(() => expect(document.activeElement).toBe(title));
-    expect(title.getAttribute("tabindex")).toBe("-1"); // focusable by script, not in the tab order
+    expect(title).toHaveAttribute("tabindex", "-1"); // focusable by script, not in the tab order
   });
 
   it("offers a skip link first, past the sidebar to the page's title, leaving the address alone", async () => {
@@ -158,9 +158,9 @@ describe("App shell", () => {
     vi.spyOn(api, "dataset").mockResolvedValue(makeDataset({ cases: [] }));
     history.replaceState(null, "", "/#/runs/r?tab=fields&case=broken");
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "This page failed" })).toBeTruthy();
+    await screen.findByRole("heading", { name: "This page failed" });
     visit("#/runs/r?tab=fields&case=fine");
-    expect(await screen.findByRole("heading", { name: "Fine" })).toBeTruthy();
+    await screen.findByRole("heading", { name: "Fine" });
     expect(screen.queryByRole("heading", { name: "This page failed" })).toBeNull();
   });
 
@@ -168,7 +168,7 @@ describe("App shell", () => {
     for (const hash of ["#/constructor", "#/__proto__", "#/toString"]) {
       history.replaceState(null, "", `/${hash}`);
       const { unmount } = render(<App />);
-      expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeTruthy();
+      await screen.findByRole("heading", { level: 1, name: "Page not found" });
       unmount();
     }
   });
@@ -178,30 +178,30 @@ describe("App shell", () => {
     await runsPage();
     vi.spyOn(api, "meta").mockRejectedValue(new TypeError("connection refused"));
     act(() => invalidate(queries.meta().key));
-    expect(await screen.findByText(/Cannot reach the API: connection refused/)).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Runs" })).toBeTruthy();
+    await screen.findByText(/Cannot reach the API: connection refused/);
+    screen.getByRole("heading", { name: "Runs" });
   });
 
   it("shows the page's title over a skeleton while meta loads", () => {
     vi.spyOn(api, "meta").mockReturnValue(new Promise(() => {})); // never answers
     const { container } = render(<App />);
-    expect(screen.getByRole("heading", { name: "Runs" })).toBeTruthy();
+    screen.getByRole("heading", { name: "Runs" });
     expect(container.querySelector("main [aria-busy=true]")).toBeTruthy();
   });
 
   it("says the API failed, not that it cannot be reached, when it answers with an error", async () => {
     vi.spyOn(api, "meta").mockRejectedValue(new ApiError(500, "template not found"));
     render(<App />);
-    expect(await screen.findByText(/The API failed to answer \(500\): template not found/)).toBeTruthy();
+    await screen.findByText(/The API failed to answer \(500\): template not found/);
     expect(screen.queryByText(/Cannot reach the API/)).toBeNull();
-    expect(screen.getByRole("heading", { level: 1, name: "Runs" })).toBeTruthy(); // its title, for focus
+    screen.getByRole("heading", { level: 1, name: "Runs" }); // its title, for focus
     expect(document.querySelector("[aria-busy]")).toBeNull(); // no skeleton under the error
   });
 
   it("says the API cannot be reached when the dev server's proxy finds it down", async () => {
     vi.spyOn(api, "meta").mockRejectedValue(new ApiError(502, null));
     render(<App />);
-    expect(await screen.findByText(/Cannot reach the API/)).toBeTruthy();
+    await screen.findByText(/Cannot reach the API/);
   });
 });
 

@@ -22,7 +22,7 @@ describe("DatasetList", () => {
     vi.spyOn(api, "datasets").mockResolvedValue([info]);
     render(<DatasetList />);
     expect(document.querySelector("[aria-busy]")).toBeTruthy();
-    expect(await screen.findByRole("link", { name: "Scans" })).toBeTruthy();
+    await screen.findByRole("link", { name: "Scans" });
     expect(document.querySelector("[aria-busy]")).toBeNull();
   });
 
@@ -46,12 +46,12 @@ describe("DatasetList rows", () => {
     const user = userEvent.setup();
     render(<DatasetList />);
     const text = await screen.findByRole("button", { name: long });
-    expect(text.getAttribute("aria-expanded")).toBe("false");
+    expect(text).toHaveAttribute("aria-expanded", "false");
     await user.click(text);
-    expect(text.getAttribute("aria-expanded")).toBe("true");
+    expect(text).toHaveAttribute("aria-expanded", "true");
     expect(window.location.hash).toBe("#/datasets"); // the row did not open
     await user.keyboard("{Enter}");
-    expect(text.getAttribute("aria-expanded")).toBe("false");
+    expect(text).toHaveAttribute("aria-expanded", "false");
     await user.click(screen.getByRole("cell", { name: "2" })); // elsewhere on the row: it opens
     expect(window.location.hash).toBe("#/datasets/scans.yaml");
   });

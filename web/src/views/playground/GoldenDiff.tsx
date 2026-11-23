@@ -1,5 +1,5 @@
 import type { ExtractResponse, FieldStatus } from "@/api/types";
-import { Empty } from "@/components/feedback";
+import { Empty } from "@/components/Feedback";
 import { StatusPill } from "@/components/FieldMarks";
 import { ReadValue } from "@/components/FieldValue";
 import { useLabels } from "@/hooks/useLabels";

@@ -189,3 +189,23 @@ def test_a_repeated_runs_cost_and_time_are_one_pass_on_average_and_a_total() -> 
     assert (run["usd"], run["usd_total"]) == (0.04, 0.08)
     assert (run["elapsed_s"], run["elapsed_total_s"]) == (7.0, 14.0)
     assert (run["cases"][0]["usd"], run["cases"][0]["usd_total"]) == (0.04, 0.08)
+
+
+def test_a_reused_out_dir_keeps_no_case_files_of_an_earlier_run(
+    settings: Settings, tmp_path: Path
+) -> None:
+    outputs = tmp_path / "outputs"
+    outputs.mkdir()
+    stale = [outputs / f"{SMALL}.r2.report.json", outputs / "other-case.output.json"]
+    for path in stale:
+        path.write_text("{}", encoding="utf-8")
+    notes = outputs / "notes.txt"  # not a file a run writes: left alone
+    notes.write_text("mine", encoding="utf-8")
+    offline = settings.model_copy(deep=True)
+    offline.pipeline.strategy = "rules"
+    run_suite(_suite(), offline, case_ids=[SMALL], outputs_dir=outputs)
+    assert not any(p.exists() for p in stale) and notes.exists()
+    assert sorted(p.name for p in outputs.glob("*.json")) == [
+        f"{SMALL}.output.json",
+        f"{SMALL}.report.json",
+    ]

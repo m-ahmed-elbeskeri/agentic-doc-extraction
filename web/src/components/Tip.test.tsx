@@ -22,7 +22,7 @@ describe("Tip", () => {
     expect(pop()).toBeNull();
     fireEvent.focus(trigger);
     expect(pop()?.textContent).toBe("What this column is");
-    expect(pop()?.getAttribute("aria-hidden")).toBe("true"); // seen, not read twice
+    expect(pop()).toHaveAttribute("aria-hidden", "true"); // seen, not read twice
     fireEvent.keyDown(trigger, { key: "Escape" });
     expect(pop()).toBeNull();
   });
@@ -68,7 +68,7 @@ describe("ColumnGuide", () => {
   it("names a sort button by its column alone: the order is in aria-sort, not an arrow in the name", () => {
     render(<Guided />);
     const sort = screen.getByRole("button", { name: "Sorted" }); // exactly, no " ↓"
-    expect(sort.closest("th")?.getAttribute("aria-sort")).toBe("descending");
+    expect(sort.closest("th")).toHaveAttribute("aria-sort", "descending");
     expect(sort.textContent).toContain("↓"); // still drawn for sighted users
   });
 
@@ -86,11 +86,11 @@ describe("ColumnGuide", () => {
 
   it("describes each header by its explanation, which stays on the page while closed", () => {
     render(<Guided />);
-    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("columnheader", { name: "Plain" })).toHaveProperty("tabIndex", -1);
-    expect(screen.getByRole("columnheader", { name: "Plain", description: "Only explained" })).toBeTruthy();
+    screen.getByRole("columnheader", { name: "Plain", description: "Only explained" });
     const sort = screen.getByRole("button", { name: "Sorted", description: "Explained and sortable" });
-    expect(sort.closest("th")?.getAttribute("aria-sort")).toBe("descending");
+    expect(sort.closest("th")).toHaveAttribute("aria-sort", "descending");
   });
 
   it("opens and closes by keyboard, Escape returning focus to its button", async () => {
@@ -101,19 +101,19 @@ describe("ColumnGuide", () => {
     expect(screen.queryAllByRole("definition")).toEqual([]); // closed: out of the reading order
     await user.tab();
     await user.keyboard("{Enter}");
-    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(toggle()).toHaveAttribute("aria-expanded", "true");
     expect(panel()?.hidden).toBe(false);
     expect(screen.getAllByRole("definition").map((d) => d.textContent)).toEqual([
       "Only explained",
       "Explained and sortable",
     ]);
     await user.keyboard("{Escape}");
-    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
     expect(document.activeElement).toBe(toggle());
     await user.keyboard(" ");
-    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(toggle()).toHaveAttribute("aria-expanded", "true");
     await user.keyboard(" ");
-    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
   });
 
   it("leaves focus where it is when Escape is pressed elsewhere, still closing", async () => {
@@ -124,7 +124,7 @@ describe("ColumnGuide", () => {
     const sort = screen.getByRole("button", { name: /^Sorted/ });
     sort.focus();
     await user.keyboard("{Escape}");
-    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
     expect(document.activeElement).toBe(sort);
     await user.keyboard("{Enter}");
     expect(onSort).toHaveBeenCalledOnce();

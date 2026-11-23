@@ -2,11 +2,16 @@ import { WRITE_EVENT } from "./address";
 import { onResetModuleState } from "./moduleState";
 
 /**
- * Leave guards: a page with unsaved changes asks before the app leaves it. All their state is in `leave`:
- *   stays    one per part with unsaved changes; true = stay (any one keeps the page)
- *   granted  a navigation already allowed: a hash, or ANY (allowLeaving); its popstate is not asked again
- *   keptUrl  the guarded page's URL, put back when Back/Forward is answered with stay
+ * Leave guards: a page with unsaved changes asks ("discard your changes?") before the app leaves it.
+ * Each part of a page with unsaved changes registers a guard: a function that returns true to stay.
+ * All their state is in `leave`:
+ *   stays    the guards; any one that says "stay" keeps the page
+ *   granted  a navigation the user already allowed: its address, or ANY (the page is being left on
+ *            purpose). The popstate that navigation causes is not asked about a second time.
+ *   keptUrl  the guarded page's address, put back when Back or Forward is answered with "stay"
+ *            (Back has already changed the address by the time the app can ask)
  *
+ * What happens on each event:
  *   event                         asks the guards?      then
  *   link click / go(to)           yes, unless ANY       yes: granted = to, navigate;  no: stay
  *   allowLeaving()                no                    granted = ANY

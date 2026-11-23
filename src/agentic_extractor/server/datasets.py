@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import logging
 import os
 import shutil
 from datetime import datetime
@@ -20,6 +21,8 @@ from agentic_extractor.evaluation.suite_edit import new_suite, raw_cases
 from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.reading.pdf import page_count
 from agentic_extractor.server.context import AppContext
+
+log = logging.getLogger(__name__)
 
 APP_CASES = "app-cases.yaml"
 
@@ -49,7 +52,7 @@ def dataset_summary(ctx: AppContext, name: str, path: Path, s: Suite) -> dict[st
         "cases": len(s.cases),
         "pages": sum(p for p, _ in per_case),
         "fields": sum(f for _, f in per_case),
-        "critical_fields": len(s.critical_for(ctx.form(name))),
+        "critical_fields": len(s.critical_for(ctx.form_of(s))),
         "default": path == ctx.suite_path(),
         "modified": datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds"),
     }
@@ -91,16 +94,32 @@ def _golden(case: Case) -> tuple[int, tuple[str, ...]]:
 # Both cached until the file changes (file_version is the key); None is a missing file.
 @lru_cache(maxsize=256)
 def _golden_stats(version: FileVersion | None) -> tuple[int, tuple[str, ...]]:
+    """A golden file that cannot be read counts as none (logged): one bad file must not stop
+    the datasets page from listing the rest."""
     if version is None:
         return 0, ()
-    doc = json.loads(Path(version[0]).read_text(encoding="utf-8"))
+    try:
+        doc = json.loads(Path(version[0]).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        log.warning("golden file %s cannot be read: %s", version[0], exc)
+        return 0, ()
+    if not isinstance(doc, dict):
+        log.warning("golden file %s is not a JSON object", version[0])
+        return 0, ()
     fields = sum(1 for _, v in flatten(doc) if v is not None)
     return fields, tuple(k for k, v in doc.items() if v)
 
 
 @lru_cache(maxsize=256)
 def _pages(version: FileVersion | None) -> int:
-    return page_count(version[0]) if version is not None else 0
+    """A PDF that cannot be read counts as no pages (logged), as a missing one does."""
+    if version is None:
+        return 0
+    try:
+        return page_count(version[0])
+    except (OSError, ValueError) as exc:  # damaged or encrypted: UnreadablePdf is a ValueError
+        log.warning("PDF %s cannot be read: %s", version[0], exc)
+        return 0
 
 
 def _version(path: Path) -> FileVersion | None:

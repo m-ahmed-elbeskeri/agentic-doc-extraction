@@ -9,10 +9,12 @@ export interface ImageStatus {
   failed: boolean; // it could not be loaded
   onLoad: () => void; // for the <img>
   onError: () => void;
+  /** Asks for a failed image again (a Try again button), past any failure the browser cached. */
+  retry: () => void;
 }
 
-/** The same image, past any cached failure. */
-const retried = (url: string) => `${url}${url.includes("?") ? "&" : "?"}retry=1`;
+/** The same image, past any cached failure: `n` tells one try from the next. */
+const retried = (url: string, n: number) => `${url}${url.includes("?") ? "&" : "?"}retry=${n}`;
 
 /** One renewal shared by every image that fails meanwhile. True unless the token was refused: an
  *  unreachable server is worth one more try of the image. */
@@ -32,6 +34,7 @@ interface Shown {
   url: string;
   ok: boolean | null; // null: loading (again)
   retry: boolean; // the image is asked for again, after the session was renewed
+  tries: number; // Try again presses for this URL
 }
 
 /** For `<img key={url} src={status.src}>`. Kept by URL, so a new URL starts as loading and overlays wait
@@ -41,19 +44,27 @@ interface Shown {
 export function useImageStatus(url: string): ImageStatus {
   const [shown, setShown] = useState<Shown | null>(null);
   const mine = shown?.url === url ? shown : null;
-  const settle = (ok: boolean) => setShown({ url, ok, retry: mine?.retry ?? false });
+  const tries = mine?.tries ?? 0;
+  const settle = (ok: boolean) => setShown({ url, ok, retry: mine?.retry ?? false, tries });
+  // Each try its own address: Try again presses count by two, a renewal's retry adds one.
+  const asked = 2 * tries + (mine?.retry ? 1 : 0);
   return {
-    src: mine?.retry ? retried(url) : url,
+    src: asked ? retried(url, asked) : url,
     ready: mine?.ok === true,
     failed: mine?.ok === false,
     onLoad: () => settle(true),
     onError: () => {
       if (mine?.retry || !hasApiToken()) return settle(false);
       // Loading until the renewal answers; a URL changed meanwhile is left alone.
-      setShown({ url, ok: null, retry: false });
+      setShown({ url, ok: null, retry: false, tries });
       void renewSession().then((renewed) =>
-        setShown((now) => (now?.url === url && !now.retry ? { url, ok: renewed ? null : false, retry: renewed } : now)),
+        setShown((now) =>
+          now?.url === url && !now.retry ? { url, ok: renewed ? null : false, retry: renewed, tries } : now,
+        ),
       );
     },
+    // A new try: loading again under a new address, so the browser asks the server rather than reuse
+    // its failure; the session is renewed again if that fails too.
+    retry: () => setShown({ url, ok: null, retry: false, tries: tries + 1 }),
   };
 }

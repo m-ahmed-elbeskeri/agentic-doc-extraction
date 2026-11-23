@@ -4,7 +4,7 @@ import { predatesCaseReports, urls } from "@/api/client";
 import { queries } from "@/api/queries";
 import type { EvalCase } from "@/api/types";
 import { useApi } from "@/api/useApi";
-import { Skeleton } from "@/components/feedback";
+import { Skeleton } from "@/components/Feedback";
 import { DiffValue } from "@/components/FieldMarks";
 import { PageViewer } from "@/components/PageViewer";
 import { SafeButton } from "@/components/SafeButton";

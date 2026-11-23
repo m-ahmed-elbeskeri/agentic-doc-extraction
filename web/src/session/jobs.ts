@@ -2,7 +2,7 @@ import { invalidate, writeQuery } from "@/api/cache";
 import type { EvalRequest, ExtractOptions } from "@/api/client";
 import { api, ApiError } from "@/api/client";
 import type { JobErrorCode } from "@/api/pollJob";
-import { jobAgeMs, lostJob } from "@/api/pollJob";
+import { jobAgeMs, jobGoneText, lostJob } from "@/api/pollJob";
 import { queries } from "@/api/queries";
 import type { EvalResult, ExtractResponse, JobStatus, Strategy } from "@/api/types";
 import { isRecord } from "@/lib/storage";
@@ -109,12 +109,7 @@ function following<R>(
       if (ended) followed.remember(kind, undefined);
       // A job the server no longer has (it restarted), whether resumed or started in this tab.
       if (id && e instanceof ApiError && e.status === 404)
-        throw new ApiError(
-          404,
-          e.detail,
-          "job_gone" satisfies JobErrorCode,
-          `Job ${id} is no longer on the server (it was restarted).`,
-        );
+        throw new ApiError(404, e.detail, "job_gone" satisfies JobErrorCode, jobGoneText(id));
       throw e;
     },
   );

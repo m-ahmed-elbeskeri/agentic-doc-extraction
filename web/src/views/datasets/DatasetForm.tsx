@@ -8,7 +8,7 @@ import type { Dataset as DatasetT } from "@/api/types";
 import { listOf, useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { Crumb } from "@/components/Crumb";
-import { Skeleton } from "@/components/feedback";
+import { Skeleton } from "@/components/Feedback";
 import { PageHead } from "@/components/PageHead";
 import { SafeButton } from "@/components/SafeButton";
 import { useAction } from "@/hooks/useAction";
@@ -21,7 +21,7 @@ import { defaultDataset, inFolder } from "@/lib/lookups";
 import { go, href } from "@/lib/routes";
 
 import styles from "./DatasetForm.module.css";
-import { DISCARD, slug } from "./helpers";
+import { DISCARD, orderedCases, sameCases, slug } from "./helpers";
 
 export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; onDone?: (saved: boolean) => void }) {
   // As the form opened on it: a reload while editing changes neither the fields nor what counts as a change.
@@ -38,7 +38,8 @@ export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; on
   const [description, setDescription] = useState(initial?.description ?? "");
   const [typed, setTyped] = useState<string | null>(initial ? initial.critical_fields.join("\n") : null);
   const critical = typed ?? defaults?.critical_fields.join("\n") ?? null;
-  const [cases, setCases] = useState<string[]>(initial?.cases.map((c) => c.id) ?? []);
+  const initialCases = useMemo(() => initial?.cases.map((c) => c.id) ?? [], [initial]);
+  const [cases, setCases] = useState<string[]>(initialCases);
 
   const chosen = useMemo(() => (pool ?? []).filter((c) => cases.includes(c.id)), [pool, cases]);
   // Sent with the name, so the server writes exactly the file previewed rather than deriving its own.
@@ -48,7 +49,7 @@ export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; on
     name !== (initial?.name ?? "") ||
     description !== (initial?.description ?? "") ||
     (typed !== null && typed !== (initial ?? defaults)?.critical_fields.join("\n")) ||
-    cases.join() !== (initial?.cases.map((c) => c.id).join() ?? "");
+    !sameCases(cases, initialCases);
   useEffect(() => {
     if (!dirty) return;
     return leaveGuards.add(() => !window.confirm(DISCARD.dataset));
@@ -71,7 +72,11 @@ export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; on
       name: name.trim(),
       description: description.trim(),
       ...(patterns ? { critical_fields: patterns } : {}),
-      cases,
+      cases: orderedCases(
+        cases,
+        initialCases,
+        (pool ?? []).map((c) => c.id),
+      ),
     };
     const saved = initial ? await api.editDataset(initial.file, body) : await api.createDataset({ ...body, file });
     invalidateDatasets(); // every list and page showing datasets loads them again

@@ -127,7 +127,8 @@ def missing_credentials(config: VlmConfig) -> str | None:
 
 # One client per configuration for the whole process, as the OCR engine is shared: the server
 # runs a pipeline per job, and each building its own SDK client would open a connection pool
-# per job and never close it. The oldest of SHARED_CLIENTS is closed when another is needed.
+# per job and never close it. Past SHARED_CLIENTS the oldest is dropped, not closed: a long
+# eval may still be using it, and its SDK client closes its connections once nothing holds it.
 SHARED_CLIENTS = 8
 _SHARED: OrderedDict[str, VlmClient] = OrderedDict()
 _SHARED_LOCK = threading.Lock()
@@ -155,8 +156,7 @@ def shared_vlm_client(config: VlmConfig, *, capture_content: bool = False) -> Vl
         client = create_vlm_client(config, capture_content=capture_content)
         _SHARED[key] = client
         while len(_SHARED) > SHARED_CLIENTS:
-            _, oldest = _SHARED.popitem(last=False)
-            oldest.close()
+            _SHARED.popitem(last=False)
         return client
 
 

@@ -398,3 +398,12 @@ def test_the_servers_own_errors_keep_their_status_codes(
     resp = client.get(f"/api/runs/{run['run_id']}/pages/1")
     assert resp.status_code == 503 and resp.headers["retry-after"] == "5"
     assert resp.json()["detail"] == "busy rendering pages: retry shortly"
+
+
+def test_a_finished_extraction_is_kept_when_its_golden_file_cannot_be_read(
+    client: TestClient, project: Path
+) -> None:
+    golden = project / "evals" / "golden" / "DataExtractionSmallForTest.golden.json"
+    golden.write_text("{written halfway", encoding="utf-8")
+    body = extract_small(client)
+    assert body["golden"] is None and body["document"]  # not scored, not lost

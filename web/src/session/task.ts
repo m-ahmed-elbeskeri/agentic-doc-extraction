@@ -8,8 +8,8 @@ import { messageOf } from "@/lib/errors";
  *  go on; everything else is about the current run, or the last one once it has ended. */
 export interface TaskState<A, P, R = unknown> {
   running: boolean;
-  since: number | null; // Date.now() when it started, while it runs
-  args: A | null; // what it was started with, while it runs
+  since: number | null; // when the run started (Date.now()), while it runs
+  args: A | null; // the arguments the run was started with, while it runs
   jobId: string | null; // the job it follows, once the work names it, while it runs
   progress: P | null;
   stopping: boolean; // Cancel was pressed: still running until the server says it stopped
@@ -129,7 +129,8 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
       }
     } catch (e) {
       lost = lostJob(e);
-      if (wasCancelled(e)) cancelled = true;
+      // Cancelled by the server, or stopped here before the server named a job (see cancel).
+      if (wasCancelled(e) || (thisRun.cancelPressed && thisRun.abort.signal.aborted)) cancelled = true;
       else {
         error = messageOf(e);
         errorCode = e instanceof ApiError ? (e.code ?? null) : null;
@@ -176,7 +177,10 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
       if (!current || current.cancelPressed) return;
       current.cancelPressed = true;
       set({ stopping: true, error: null });
-      sendCancel(current);
+      // Still being sent (an upload): the server has named no job yet, so there is nothing to cancel
+      // there. The request itself is stopped instead. Once it has a job, the server is asked.
+      if (!current.cancelRequest) current.abort.abort();
+      else sendCancel(current);
     },
     cancelLost: () => {
       const request = lostCancel;

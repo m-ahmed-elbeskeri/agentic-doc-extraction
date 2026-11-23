@@ -7,7 +7,7 @@ import type { RunSummary } from "@/api/types";
 import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { Crumb } from "@/components/Crumb";
-import { Empty, PageLoading } from "@/components/feedback";
+import { Empty, PageLoading } from "@/components/Feedback";
 import { PageTitle } from "@/components/PageTitle";
 import { Tabs } from "@/components/Tabs";
 import { useHashParams } from "@/hooks/useAddress";

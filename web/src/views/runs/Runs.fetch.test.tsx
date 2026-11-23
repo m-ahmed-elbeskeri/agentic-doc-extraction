@@ -32,7 +32,7 @@ describe("Runs, through fetch", () => {
   it("lists the runs the server sends", async () => {
     const fetchMock = server(json(RUNS));
     render(<RunsPage name={null} />);
-    expect(await screen.findByRole("link", { name: /first/ })).toBeTruthy();
+    await screen.findByRole("link", { name: /first/ });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -43,7 +43,7 @@ describe("Runs, through fetch", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/Could not load the runs: 502 Bad Gateway/);
     await user.click(within(alert).getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("link", { name: /first/ })).toBeTruthy();
+    await screen.findByRole("link", { name: /first/ });
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
@@ -68,7 +68,7 @@ describe("Runs, through fetch: the API token and a server that does not answer",
     const dialog = await screen.findByRole("dialog", { name: "This server needs its API token" });
     await user.type(within(dialog).getByLabelText("API token"), "s3cret");
     await user.click(within(dialog).getByRole("button", { name: "Send again with the token" }));
-    expect(await screen.findByRole("link", { name: /first/ })).toBeTruthy();
+    await screen.findByRole("link", { name: /first/ });
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/eval/runs", "/api/session", "/api/eval/runs"]);
   });
 

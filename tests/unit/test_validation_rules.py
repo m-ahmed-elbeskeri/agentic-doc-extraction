@@ -31,7 +31,8 @@ def validate(
     values: Mapping[str, tuple[Any, Kind]], settings: Settings | None = None
 ) -> DocumentState:
     state = make_state(values, settings=settings)
-    ValidationAgent(today=TODAY)(state)
+    state.today = TODAY
+    ValidationAgent()(state)
     return state
 
 
@@ -43,7 +44,8 @@ def issues_with(state: DocumentState, code: str) -> list[Any]:
 def test_missing_identity_field_is_flagged_only_where_the_answer_box_was_found() -> None:
     state = make_state({"donor_details.surname": ("Doe", "name")})
     state.regions["donor_details.forenames"] = (2, BBox(0.1, 0.1, 0.9, 0.15))
-    ValidationAgent(today=TODAY)(state)
+    state.today = TODAY
+    ValidationAgent()(state)
     assert issue_codes(state)["MISSING_FIELD"] == {"donor_details.forenames"}
 
 

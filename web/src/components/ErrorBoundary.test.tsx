@@ -22,7 +22,7 @@ describe("ErrorBoundary", () => {
     expect(screen.getByRole("alert").textContent).toContain("cannot read properties of undefined");
     // Not to Runs: Runs is what failed.
     expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#/playground"]);
-    expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+    screen.getByRole("button", { name: "Reload" });
   });
 
   it("offers Runs when another page failed", () => {
@@ -52,7 +52,7 @@ describe("ErrorBoundary", () => {
         <Page fail={false} />
       </ErrorBoundary>,
     );
-    expect(screen.getByText("The page")).toBeTruthy();
+    screen.getByText("The page");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

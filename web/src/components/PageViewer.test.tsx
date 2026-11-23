@@ -47,7 +47,7 @@ const boxes = () => [...document.querySelectorAll<SVGRectElement>("rect[data-pat
 describe("PageViewer", () => {
   it("draws the boxes once the page's image has loaded, and says when it cannot", () => {
     const { rerender } = render(viewer());
-    expect(screen.getByText("Loading page 1")).toBeTruthy();
+    screen.getByText("Loading page 1");
     expect(boxes()).toHaveLength(0);
     fireEvent.load(screen.getByAltText("page 1"));
     expect(boxes().map((b) => b.dataset.path)).toEqual(["donor_details.a", "donor_details.b"]);
@@ -56,7 +56,14 @@ describe("PageViewer", () => {
     rerender(viewer({ page: 2 }));
     expect(boxes()).toHaveLength(0);
     fireEvent.error(screen.getByAltText("page 2"));
-    expect(screen.getByRole("alert").textContent).toBe("Page 2 could not be loaded.");
+    expect(screen.getByRole("alert").textContent).toMatch(/^Page 2 could not be loaded./);
+    // Try again asks for it under a new address, past the failure the browser cached.
+    const before = screen.getByAltText("page 2").getAttribute("src");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    screen.getByText("Loading page 2");
+    expect(screen.getByAltText("page 2").getAttribute("src")).not.toBe(before);
+    fireEvent.load(screen.getByAltText("page 2"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("moves through the boxes with up and down, from the one selected", () => {

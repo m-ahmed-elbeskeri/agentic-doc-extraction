@@ -1,4 +1,4 @@
-/* components/feedback: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
+/* components/Feedback: its own rules, scoped to it as a CSS Module (classes used elsewhere are :global). */
 @keyframes spin {
   to {
     transform: rotate(360deg);

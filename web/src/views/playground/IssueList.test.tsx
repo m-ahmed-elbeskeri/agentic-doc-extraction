@@ -32,8 +32,8 @@ describe("IssueList", () => {
     render(<IssueList issues={ISSUES} selected={null} onSelect={() => {}} onOpen={() => {}} />);
     const severities = screen.getAllByText(/^(error|warning|info)$/).map((s) => s.textContent);
     expect(severities).toEqual(["error", "warning", "info"]);
-    expect(screen.getByText("3 fields, 4 checks")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Donor details: Date of birth" })).toBeTruthy();
+    screen.getByText("3 fields, 4 checks");
+    screen.getByRole("button", { name: "Donor details: Date of birth" });
     expect(screen.getByText("Document").closest("button")).toBeNull(); // nothing to pick
   });
 
@@ -45,15 +45,15 @@ describe("IssueList", () => {
 
   it("picks a field by its name, then shows all its checks and a way to open it", () => {
     const { onSelect, onOpen } = list();
-    expect(screen.getByText("kept out")).toBeTruthy(); // the most severe check
+    screen.getByText("kept out"); // the most severe check
     expect(screen.queryByText("not a date")).toBeNull(); // the rest only once picked
     fireEvent.click(screen.getByRole("button", { name: "Donor details: Date of birth" }));
     expect(onSelect).toHaveBeenCalledWith("donor_details.date_of_birth");
     cleanup();
     const open = list("donor_details.date_of_birth");
     const name = screen.getByRole("button", { name: "Donor details: Date of birth" });
-    expect(name.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText("not a date")).toBeTruthy();
+    expect(name).toHaveAttribute("aria-expanded", "true");
+    screen.getByText("not a date");
     fireEvent.click(screen.getByRole("button", { name: "Open field" }));
     expect(open.onOpen).toHaveBeenCalledWith("donor_details.date_of_birth");
     expect(open.onSelect).not.toHaveBeenCalled(); // opening is not picking again
@@ -62,6 +62,6 @@ describe("IssueList", () => {
 
   it("says when every check passed", () => {
     render(<IssueList issues={[]} selected={null} onSelect={() => {}} onOpen={() => {}} />);
-    expect(screen.getByText("All checks passed")).toBeTruthy();
+    screen.getByText("All checks passed");
   });
 });

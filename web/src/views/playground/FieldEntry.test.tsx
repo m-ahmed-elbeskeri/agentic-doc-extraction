@@ -76,35 +76,35 @@ describe("FieldEntry", () => {
     fireEvent.keyDown(row, { key: "ArrowDown" });
     expect(onArrows).toHaveBeenCalledTimes(3); // every key pressed goes to the list first
     expect(row.textContent).toContain("low confidence"); // why it was sent for review
-    expect(row.getAttribute("tabindex")).toBe("0");
+    expect(row).toHaveAttribute("tabindex", "0");
   });
 
   it("shows what ground truth expected, and that no check flagged a mistake", () => {
     entry({ c: ctx({ truth: new Map([[PATH, wrong]]), flagged: new Set() }), selected: true });
-    expect(screen.getByText("wrong")).toBeTruthy(); // the tag on the row
-    expect(screen.getByText(/and no check flagged it/)).toBeTruthy();
+    screen.getByText("wrong"); // the tag on the row
+    screen.getByText(/and no check flagged it/);
     expect(screen.getByText(/Read by VLM extractor \(claude-x\)/).textContent).toContain("raw reading Dce");
   });
 
   it("lists the first check until asked for the rest, which does not pick the field again", () => {
     const { onAllChecks, onSelect } = entry({ selected: true });
-    expect(screen.getByText("read with low confidence")).toBeTruthy();
+    screen.getByText("read with low confidence");
     expect(screen.queryByText("re-read")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "and 1 more check" }));
     expect(onAllChecks).toHaveBeenCalledTimes(1);
     expect(onSelect).not.toHaveBeenCalled();
     cleanup();
     entry({ selected: true, allChecks: true });
-    expect(screen.getByText("re-read")).toBeTruthy();
+    screen.getByText("re-read");
     expect(screen.queryByRole("button", { name: /more check/ })).toBeNull();
   });
 
   it("says when nothing was read, and when a value was kept out of the output", () => {
     entry({ f: field({ missing: true, value: null }), selected: true });
-    expect(screen.getByText("not read")).toBeTruthy();
-    expect(screen.getByText(/nothing was read from it/)).toBeTruthy();
+    screen.getByText("not read");
+    screen.getByText(/nothing was read from it/);
     cleanup();
     entry({ c: ctx({ quarantined: new Set([PATH]) }) });
-    expect(screen.getByText("not in output")).toBeTruthy();
+    screen.getByText("not in output");
   });
 });

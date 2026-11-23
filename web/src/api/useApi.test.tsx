@@ -30,18 +30,18 @@ describe("useApi", () => {
     const { rerender } = render(<Show id="a" loads={loads} />);
     rerender(<Show id="b" loads={loads} />);
     await act(async () => b.resolve("answer for b"));
-    expect(screen.getByText("answer for b")).toBeTruthy();
+    screen.getByText("answer for b");
     await act(async () => a.resolve("stale answer for a"));
     expect(screen.queryByText("stale answer for a")).toBeNull();
-    expect(screen.getByText("answer for b")).toBeTruthy();
+    screen.getByText("answer for b");
   });
 
   it("reports loading, then the error", async () => {
     const a = deferred<string>();
     render(<Show id="a" loads={{ a: a.promise }} />);
-    expect(screen.getByText("loading")).toBeTruthy();
+    screen.getByText("loading");
     await act(async () => a.reject(new Error("server down")));
-    expect(screen.getByText("server down")).toBeTruthy();
+    screen.getByText("server down");
   });
 
   it("keeps the data while reloading, and says it is refreshing", async () => {
@@ -95,6 +95,6 @@ describe("useApi", () => {
 
   it("loads nothing for a null key", () => {
     render(<Show id={null} loads={{}} />);
-    expect(screen.getByText("idle")).toBeTruthy();
+    screen.getByText("idle");
   });
 });

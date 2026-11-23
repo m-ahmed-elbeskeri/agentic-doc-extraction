@@ -483,13 +483,13 @@ def test_pipelines_with_the_same_model_settings_share_one_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The server runs a pipeline per job: they share one SDK client (one connection pool),
-    a new key gets a new one, and the oldest past the limit is closed."""
+    a new key gets a new one, and the oldest past the limit is dropped but never closed: a
+    pipeline still using it goes on working."""
     from agentic_extractor import vlm as vlm_module
     from agentic_extractor.config import VlmConfig
-    from agentic_extractor.vlm import shared_vlm_client
+    from agentic_extractor.vlm import LazyVlm, VlmResponse, shared_vlm_client
 
     built: list[Any] = []
-    closed: list[Any] = []
 
     class Counting:
         provider, model = "counting", "m"
@@ -497,8 +497,8 @@ def test_pipelines_with_the_same_model_settings_share_one_client(
         def __init__(self, config: VlmConfig) -> None:
             built.append(self)
 
-        def close(self) -> None:
-            closed.append(self)
+        def complete_json(self, request: Any) -> VlmResponse:
+            return VlmResponse(data={"answered_by": built.index(self)}, model="m")
 
     monkeypatch.setattr(vlm_module, "_SHARED", type(vlm_module._SHARED)())
     monkeypatch.setattr(vlm_module, "SHARED_CLIENTS", 2)
@@ -507,9 +507,12 @@ def test_pipelines_with_the_same_model_settings_share_one_client(
     )
     monkeypatch.setenv("ANTHROPIC_API_KEY", "key-one")
     config = VlmConfig(provider="anthropic", model="claude-haiku-5-5")
+    in_use = LazyVlm(lambda: shared_vlm_client(config), "counting", "m")  # a running eval
+    assert in_use.complete_json(None).data == {"answered_by": 0}  # type: ignore[arg-type]
     first = shared_vlm_client(config)
-    assert shared_vlm_client(config) is first and len(built) == 1
+    assert first is built[0] and len(built) == 1
     monkeypatch.setenv("ANTHROPIC_API_KEY", "key-two")  # changed on the Settings page
     assert shared_vlm_client(config) is not first and len(built) == 2
     shared_vlm_client(config.model_copy(update={"model": "claude-opus-5-5"}))
-    assert closed == [first]  # the oldest of three, past a limit of two
+    assert first not in vlm_module._SHARED.values()  # the oldest of three, past a limit of two
+    assert in_use.complete_json(None).data == {"answered_by": 0}  # type: ignore[arg-type]

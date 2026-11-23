@@ -1,12 +1,14 @@
-/** Key and request built together, so a key always means one request and answer type. Keys are
- *  `:`-joined encoded segments, so `invalidate(prefix)` reaches everything under a prefix. */
+/** The app's queries. Each one is built with its key and its request together, so a key always means
+ *  the same request and the same type of answer. A key is a list of segments, each encoded and joined
+ *  with ":", so `invalidate(prefix)` reaches every key that starts with that prefix. */
 import type { Query } from "./cache";
 import { forget, invalidate } from "./cache";
 import { api } from "./client";
 
 export type { Query };
 
-/** Run "x:case:y" is "run:x%3Acase%3Ay", never case "y" of run "x". */
+/** Builds a key from its segments, each encoded, so a name that contains ":" stays one segment: run
+ *  "x:case:y" has the key "run:x%3Acase%3Ay", which can never be mistaken for case "y" of run "x". */
 export const keyOf = (...segments: string[]): string => segments.map(encodeURIComponent).join(":");
 
 const query = <T>(segments: string[], load: (signal: AbortSignal) => Promise<T>): Query<T> => ({

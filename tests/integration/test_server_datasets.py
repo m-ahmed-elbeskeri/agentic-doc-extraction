@@ -429,3 +429,48 @@ def test_a_default_dataset_that_does_not_load_is_a_400_naming_it(
     ):
         assert resp.status_code == 400, resp.text
         assert "suite.yaml" in resp.json()["detail"] and "\n" not in resp.json()["detail"]
+
+
+def test_one_unreadable_golden_or_pdf_does_not_break_the_datasets_listing(
+    client: TestClient, project: Path
+) -> None:
+    (project / "data" / "broken.pdf").write_bytes(b"%PDF-1.7\nnot really a PDF")
+    (project / "evals" / "golden" / "broken.golden.json").write_text("{half", encoding="utf-8")
+    (project / "evals" / "broken.yaml").write_text(
+        "name: broken\ncases:\n"
+        "  - id: broken-case\n    input: ../data/broken.pdf\n"
+        "    golden: golden/broken.golden.json\n",
+        encoding="utf-8",
+    )
+    resp = client.get("/api/datasets")
+    assert resp.status_code == 200, resp.text
+    listing = {d["file"]: d for d in resp.json()}
+    assert listing["broken.yaml"]["pages"] == 0 and listing["broken.yaml"]["fields"] == 0
+    assert listing["suite.yaml"]["pages"] == 9  # the others are listed as before
+    assert client.get("/api/datasets/cases").status_code == 200
+
+
+def test_listing_the_datasets_looks_each_up_once_not_once_per_dataset(
+    client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agentic_extractor.server.dataset_index import DatasetIndex
+
+    calls: list[int] = []
+    real = DatasetIndex.datasets
+
+    def counted(self: DatasetIndex) -> Any:
+        calls.append(1)
+        return real(self)
+
+    monkeypatch.setattr(DatasetIndex, "datasets", counted)
+
+    def lookups() -> int:
+        calls.clear()
+        assert client.get("/api/datasets").status_code == 200
+        return len(calls)
+
+    before = lookups()
+    smoke = (project / "evals" / "smoke.yaml").read_text(encoding="utf-8")
+    for i in range(5):
+        (project / "evals" / f"copy-{i}.yaml").write_text(smoke, encoding="utf-8")
+    assert lookups() == before  # five more datasets, no more lookups of them all

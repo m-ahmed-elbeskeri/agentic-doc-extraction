@@ -1,6 +1,6 @@
 /** The Playground through the app's real request stack (jobs, pollJob, api/client, http, auth, cache),
  *  with only fetch stubbed: an extraction kept for a reload is followed to its end and shown. */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { createJobs } from "@/session/jobs";
@@ -38,11 +38,35 @@ describe("Playground, through fetch", () => {
     const jobs = createJobs();
     jobs.resumeFollowed(); // as App does before the page mounts
     render(playgroundPage(makeMeta(), jobs, createPlaygroundStore()));
-    expect(await screen.findByRole("button", { name: /Cancel/ })).toBeTruthy(); // followed, so it can be stopped
+    await screen.findByRole("button", { name: /Cancel/ }); // followed, so it can be stopped
     await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-y"));
     await waitFor(() => expect(document.querySelector("img")?.getAttribute("src")).toContain("/api/runs/Y/"));
     expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
     expect(polls).toBe(2);
     expect(sessionStorage.getItem("agx.jobs")).not.toContain("job-y"); // ended: nothing left to resume
+  });
+});
+
+describe("Playground, through fetch: Cancel during the upload", () => {
+  it("stops an extraction whose upload has not been answered, rather than stopping for good", async () => {
+    history.replaceState(null, "", "/#/playground");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === "/api/jobs" && init?.method === "POST")
+          // A slow upload: no answer, until the request is aborted.
+          return new Promise<Response>((_resolve, reject) =>
+            init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+          );
+        if (url === "/api/datasets") return Promise.resolve(json([]));
+        return Promise.resolve(new Response("not found", { status: 404 }));
+      }),
+    );
+    const jobs = createJobs();
+    render(playgroundPage(makeMeta(), jobs, createPlaygroundStore()));
+    fireEvent.click(screen.getByRole("button", { name: "Extract" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
+    await screen.findByText("Cancelled: the extraction stopped before it finished.");
+    expect(jobs.extraction.getState()).toMatchObject({ running: false, stopping: false, cancelled: true });
   });
 });

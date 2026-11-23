@@ -137,8 +137,7 @@ def _llm_node(node: dict[str, Any]) -> dict[str, Any]:
     # Blank text is "" rather than null. The Anthropic API allows at most 16 nullable or union
     # fields in one schema (and at most 24 optional ones), and a section such as a trustee's
     # has more, so only fields that cannot be text (true/false, numbers) stay nullable. It also
-    # refuses an enum beside a type list. Both were found in the first live vlm runs
-    # (docs/EVALUATION.md, experiment 26); the extractor reads "" as blank (blank_to_none).
+    # refuses an enum beside a type list. The extractor reads "" as blank (blank_to_none).
     types = [t for t in _as_list(typ or "string") if t != "null"]
     if "enum" in out:
         values = [v for v in out["enum"] if v is not None]

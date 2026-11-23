@@ -52,7 +52,7 @@ describe("App focus", () => {
     act(() => {
       window.location.hash = "#/runs/gone";
     });
-    expect(await screen.findByText(/unknown run gone/)).toBeTruthy();
+    await screen.findByText(/unknown run gone/);
     const title = screen.getByRole("heading", { level: 1, name: "Run" });
     await waitFor(() => expect(document.activeElement).toBe(title));
     await user.keyboard("{Tab}"); // the page still has somewhere to go from
@@ -63,8 +63,8 @@ describe("App focus", () => {
     vi.spyOn(api, "meta").mockRejectedValue(new ApiError(500, "template not found"));
     history.replaceState(null, "", "/#/datasets");
     render(<App />);
-    expect(await screen.findByText(/template not found/)).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1, name: "Datasets" })).toBeTruthy();
+    await screen.findByText(/template not found/);
+    screen.getByRole("heading", { level: 1, name: "Datasets" });
   });
 
   it("draws the sidebar from the one route table", async () => {
@@ -83,7 +83,7 @@ describe("App when meta fails", () => {
     const meta = vi.spyOn(api, "meta").mockRejectedValue(new ApiError(502, null));
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     render(<App />);
-    expect(await screen.findByText(/Cannot reach the API/)).toBeTruthy();
+    await screen.findByText(/Cannot reach the API/);
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(meta).toHaveBeenCalledTimes(2));
     meta.mockResolvedValue(makeMeta());

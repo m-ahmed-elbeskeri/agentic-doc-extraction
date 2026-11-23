@@ -98,7 +98,7 @@ describe("RunDetail and the address", () => {
     expect(window.location.hash).toBe("#/runs/r?case=second-case&tab=fields");
     fireEvent.click(screen.getByRole("tab", { name: /^First case/ }));
     expect(window.location.hash).toBe("#/runs/r?case=first-case&tab=fields");
-    expect(screen.getByRole("heading", { name: "First case" })).toBeTruthy();
+    screen.getByRole("heading", { name: "First case" });
     // One entry for both: Back leaves the Fields tab rather than returning to the second case.
     await go(-1, "#/runs/r");
   });
@@ -143,7 +143,7 @@ describe("RunDetail layout", () => {
     history.replaceState(null, "", "/#/runs/r?tab=fields&case=second-case");
     render(<RunDetail name="r" vs={null} runs={[]} />);
     const side = await screen.findByRole("complementary", { name: "Cases and sections" });
-    expect(within(side).getByRole("tablist", { name: /Case/ })).toBeTruthy();
+    within(side).getByRole("tablist", { name: /Case/ });
     // The case's views too, and nothing of the run nav is left in the main column.
     expect(
       within(side)
@@ -172,7 +172,7 @@ describe("RunDetail, loaded, when a reload fails", () => {
     act(() => invalidate(queries.run("r").key));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/Could not load this run again: .*Bad Gateway/);
-    expect(screen.getByRole("tab", { name: "Summary" })).toBeTruthy(); // still the run
+    screen.getByRole("tab", { name: "Summary" }); // still the run
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(load).toHaveBeenCalledTimes(3); // the first load, the one that failed, the retry
@@ -183,11 +183,11 @@ describe("RunDetail, the Fields tab", () => {
   it("opens on the first failing case, and switches case from the sidebar in place", async () => {
     history.replaceState(null, "", "/#/runs/r?tab=fields");
     render(<RunDetail name="r" vs={null} runs={[]} />);
-    expect(await screen.findByRole("heading", { level: 2, name: "Second case" })).toBeTruthy();
+    await screen.findByRole("heading", { level: 2, name: "Second case" });
     const side = screen.getByRole("complementary", { name: "Cases and sections" });
     const length = history.length;
     fireEvent.click(within(side).getByRole("tab", { name: /^First case/ }));
-    expect(await screen.findByRole("heading", { level: 2, name: "First case" })).toBeTruthy();
+    await screen.findByRole("heading", { level: 2, name: "First case" });
     expect(new URLSearchParams(window.location.hash.split("?")[1]).get("case")).toBe("first-case");
     expect(history.length).toBe(length); // in place, no new entry
   });
@@ -205,7 +205,7 @@ describe("RunDetail, the Fields tab", () => {
     vi.spyOn(api, "run").mockImplementation((n: string) => Promise.resolve(n === "b" ? before : run));
     history.replaceState(null, "", "/#/runs/r?tab=fields&vs=b&case=second-case");
     render(<RunDetail name="r" vs="b" runs={[]} />);
-    expect(await screen.findByRole("tab", { name: /^Changed/ })).toBeTruthy();
+    await screen.findByRole("tab", { name: /^Changed/ });
   });
 
   it("lists every case's figures on the case-by-case tab, each linking to its pages", async () => {

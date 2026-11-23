@@ -3,7 +3,7 @@ import { queries } from "@/api/queries";
 import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { ExpandText } from "@/components/ExpandText";
-import { Empty, Skeleton } from "@/components/feedback";
+import { Empty, Skeleton } from "@/components/Feedback";
 import { PageHead } from "@/components/PageHead";
 import { Tag } from "@/components/Tag";
 import { useFolders } from "@/hooks/useFolders";

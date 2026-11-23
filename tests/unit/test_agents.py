@@ -124,7 +124,8 @@ def test_validator_business_rules() -> None:
             "data_privacy_statement.trustee_signatures[0].date": ("2025-02-13", "date"),
         }
     )
-    ValidationAgent(today=date(2025, 6, 1))(state)
+    state.today = date(2025, 6, 1)
+    ValidationAgent()(state)
     found = issue_codes(state)
     assert "trustee_details[0].national_insurance_number" in found["NINO_PREFIX_NOT_ISSUED"]
     assert "trustee_details[0].date_of_birth" in found["DATE_IN_FUTURE"]

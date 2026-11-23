@@ -113,7 +113,7 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
       </Pager>
       <div className={cx(styles["viewer-canvas"], !ready && "is-loading")} style={{ aspectRatio: `1 / ${aspect}` }}>
         <img
-          key={url}
+          key={image.src}
           src={image.src}
           alt={`page ${page}`}
           draggable={false}
@@ -123,6 +123,14 @@ export function PageViewer({ pages, page, onPage, src, fields, selected, onSelec
         {!ready && (
           <div className={styles["canvas-loading"]} role={failed ? "alert" : undefined}>
             {failed ? `Page ${page} could not be loaded.` : `Loading page ${page}`}
+            {failed && (
+              <>
+                {" "}
+                <button type="button" className="link" onClick={image.retry}>
+                  Try again
+                </button>
+              </>
+            )}
           </div>
         )}
         {ready && (

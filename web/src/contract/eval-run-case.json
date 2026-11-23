@@ -662,7 +662,8 @@
         "service_name": "agentic-extractor",
         "trace_url": "http://localhost:6006/redirects/traces/{trace_id}",
         "capture_content": false,
-        "console": false
+        "console": false,
+        "flush_timeout_s": 1.0
       }
     }
   },

@@ -51,9 +51,9 @@ describe("RunsTable", () => {
     await user.click(screen.getByRole("checkbox", { name: "Select old to compare" }));
     await user.click(screen.getByRole("checkbox", { name: "Select new to compare" }));
     expect(screen.getByText(/compared with/).textContent).toBe("Open old (A, ticked first) compared with new (B).");
-    expect(screen.getByRole("link", { name: "Compare" }).getAttribute("href")).toBe("#/runs/old?vs=new");
+    expect(screen.getByRole("link", { name: "Compare" })).toHaveAttribute("href", "#/runs/old?vs=new");
     await user.click(screen.getByRole("button", { name: "Swap A and B" }));
-    expect(screen.getByRole("link", { name: "Compare" }).getAttribute("href")).toBe("#/runs/new?vs=old");
+    expect(screen.getByRole("link", { name: "Compare" })).toHaveAttribute("href", "#/runs/new?vs=old");
   });
 
   it("lists the newest run first", () => {
@@ -117,9 +117,9 @@ describe("RunsTable", () => {
     const silent = RUN_METRICS.find((m) => m.key === "silent")!;
     const button = screen.getByRole("button", { name: "Silent errors", description: silent.tip });
     expect(button.closest("th")?.hasAttribute("aria-sort")).toBe(false);
-    expect(screen.getByRole("button", { name: "Run" }).closest("th")?.getAttribute("aria-sort")).toBe("descending");
-    expect(screen.getByRole("columnheader", { name: "Gates", description: /met its gate/ })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Pipeline", description: /config profile/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Run" }).closest("th")).toHaveAttribute("aria-sort", "descending");
+    screen.getByRole("columnheader", { name: "Gates", description: /met its gate/ });
+    screen.getByRole("columnheader", { name: "Pipeline", description: /config profile/ });
   });
 
   it("reads out each case's F1 and the mean with the worst-case cell, not only on hover", () => {
@@ -137,11 +137,11 @@ describe("RunsTable", () => {
     const mark = screen.getByText("run 3 times");
     expect(mark.className).toBe("sr-only");
     expect(mark.previousElementSibling?.textContent).toBe("×3");
-    expect(mark.previousElementSibling?.getAttribute("aria-hidden")).toBe("true");
+    expect(mark.previousElementSibling).toHaveAttribute("aria-hidden", "true");
     // Read with the run's cell as "thrice run 3 times": the "×3" itself is hidden from a screen reader.
-    expect(screen.getByRole("cell", { name: /^thrice ?run 3 times/ })).toBeTruthy();
+    screen.getByRole("cell", { name: /^thrice ?run 3 times/ });
     expect(screen.getAllByText(/^run \d+ times$/)).toHaveLength(1); // none on the run made once (the guide's text aside)
-    expect(screen.getByRole("link", { name: "thrice" })).toBeTruthy(); // the link keeps the run's name alone
+    screen.getByRole("link", { name: "thrice" }); // the link keeps the run's name alone
   });
 
   it("gives critical fields correct, how many runs got them all right, or not recorded", () => {
@@ -161,13 +161,13 @@ describe("RunsTable", () => {
     expect(cellOf("once").textContent).toBe("100.0%");
     expect(cellOf("older").querySelector("[title^='Not recorded']")).not.toBeNull();
     const critical = RUN_METRICS.find((m) => m.key === "critical")!;
-    expect(screen.getByRole("button", { name: "Critical fields correct", description: critical.tip })).toBeTruthy();
+    screen.getByRole("button", { name: "Critical fields correct", description: critical.tip });
     fireEvent.click(screen.getByRole("button", { name: "Critical fields correct" }));
     expect(order()).toEqual(["once", "thrice", "older"]); // highest first, not recorded last
   });
 
   it("says so when there are no runs", () => {
     render(<RunsTable runs={[]} empty="Run an evaluation first." />);
-    expect(screen.getByText("Run an evaluation first.")).toBeTruthy();
+    screen.getByText("Run an evaluation first.");
   });
 });

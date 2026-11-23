@@ -65,7 +65,7 @@ describe("CaseReport, a document run several times", () => {
   it("gives each figure's mean with its lowest and highest", () => {
     show(repeated());
     const s = within(section());
-    expect(s.getByRole("heading", { level: 3, name: "Runs of this document" })).toBeTruthy();
+    s.getByRole("heading", { level: 3, name: "Runs of this document" });
     // Each figure is a term (dt) and its value (dd) in the list.
     const figure = (label: string) => s.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
     expect(figure("F1")).toBe("90.0% (80.0%–100.0%)");
@@ -80,18 +80,18 @@ describe("CaseReport, a document run several times", () => {
   it("says in how many runs it was right and passed, and which run is shown", () => {
     show(repeated());
     const s = within(section());
-    expect(s.getByText("Every critical field right in 1 of 3 runs.")).toBeTruthy();
-    expect(s.getByText("Passed its gate in 2 of 3 runs.")).toBeTruthy();
+    s.getByText("Every critical field right in 1 of 3 runs.");
+    s.getByText("Passed its gate in 2 of 3 runs.");
     expect(
       s.getByText("Shown below: run 2 of 3, the worst. Pick a run in the table to see what it read."),
     ).toBeTruthy();
-    expect(s.getByText("The runs did not all read the same values.")).toBeTruthy();
+    s.getByText("The runs did not all read the same values.");
   });
 
   it("says when every run read the same values, and leaves out the pass count with no gate", () => {
     show(repeated({ summary: { ...summary, identical: true }, gate: null }));
     const s = within(section());
-    expect(s.getByText("All 3 runs read the same values.")).toBeTruthy();
+    s.getByText("All 3 runs read the same values.");
     expect(s.queryByText(/Passed its gate/)).toBeNull();
   });
 
@@ -117,38 +117,38 @@ describe("CaseReport, a document run several times", () => {
     show(repeated());
     const link = (n: number) => within(section()).getByRole("link", { name: `Run ${n}` });
     // The rest of the URL (B, the view) is kept, so coming back lands where it was.
-    expect(link(1).getAttribute("href")).toBe("#/runs/r?vs=b&case=a&view=all&repeat=1");
-    expect(link(2).getAttribute("href")).toBe("#/runs/r?vs=b&case=a&view=all");
-    expect(link(3).getAttribute("href")).toBe("#/runs/r?vs=b&case=a&view=all&repeat=3");
-    expect(link(2).getAttribute("aria-current")).toBe("true");
-    expect(link(1).getAttribute("aria-current")).toBeNull();
+    expect(link(1)).toHaveAttribute("href", "#/runs/r?vs=b&case=a&view=all&repeat=1");
+    expect(link(2)).toHaveAttribute("href", "#/runs/r?vs=b&case=a&view=all");
+    expect(link(3)).toHaveAttribute("href", "#/runs/r?vs=b&case=a&view=all&repeat=3");
+    expect(link(2)).toHaveAttribute("aria-current", "true");
+    expect(link(1)).not.toHaveAttribute("aria-current");
   });
 
   it("opens another run from its row, says which, and goes back to the shown run by link or Back", async () => {
     vi.spyOn(api, "runCase").mockResolvedValue(makeRunCase());
     show(repeated());
-    expect(screen.getByRole("heading", { name: "Field map" })).toBeTruthy();
+    screen.getByRole("heading", { name: "Field map" });
     fireEvent.click(within(section()).getByRole("link", { name: "Run 3" }));
     const viewing = await screen.findByRole("region", { name: "Viewing run 3 of 3" });
     expect(window.location.hash).toBe("#/runs/r?case=a&repeat=3");
     expect(viewing.textContent).toMatch(/scored for the shown run only \(run 2, the worst\)/);
-    expect(within(section()).getByText("Shown below: run 3 of 3. The report opens on run 2, the worst.")).toBeTruthy();
-    expect(within(section()).getByRole("link", { name: "Run 3" }).getAttribute("aria-current")).toBe("true");
+    within(section()).getByText("Shown below: run 3 of 3. The report opens on run 2, the worst.");
+    expect(within(section()).getByRole("link", { name: "Run 3" })).toHaveAttribute("aria-current", "true");
     // Only the shown run is scored: its field map, view tabs and tables are put away.
     expect(screen.queryByRole("heading", { name: "Field map" })).toBeNull();
     expect(screen.queryByRole("tablist")).toBeNull();
-    expect(await screen.findByRole("heading", { name: /^Page \d+, run 3$/ })).toBeTruthy();
+    await screen.findByRole("heading", { name: /^Page \d+, run 3$/ });
     expect(api.runCase).toHaveBeenCalledWith({ run: "r", caseId: base.id, repeat: 3 }, expect.anything());
 
     const back = within(viewing).getByRole("link", { name: "Back to run 2, the shown run" });
-    expect(back.getAttribute("href")).toBe("#/runs/r?case=a");
+    expect(back).toHaveAttribute("href", "#/runs/r?case=a");
     fireEvent.click(back);
     await waitFor(() => expect(screen.queryByRole("region", { name: /Viewing run/ })).toBeNull());
-    expect(screen.getByRole("heading", { name: "Field map" })).toBeTruthy();
+    screen.getByRole("heading", { name: "Field map" });
 
     // The browser's Back steps to run 3 again, and Back once more to the shown run.
     history.back();
-    expect(await screen.findByRole("region", { name: "Viewing run 3 of 3" })).toBeTruthy();
+    await screen.findByRole("region", { name: "Viewing run 3 of 3" });
     history.back();
     await waitFor(() => expect(screen.queryByRole("region", { name: /Viewing run/ })).toBeNull());
   });
@@ -157,7 +157,7 @@ describe("CaseReport, a document run several times", () => {
     vi.spyOn(api, "runCase").mockResolvedValue(makeRunCase());
     history.replaceState(null, "", "/#/runs/r?case=a&repeat=1");
     show(repeated());
-    expect(screen.getByRole("region", { name: "Viewing run 1 of 3" })).toBeTruthy();
+    screen.getByRole("region", { name: "Viewing run 1 of 3" });
     cleanup(); // the report above, before each of the ones below
     for (const repeat of ["4", "0", "2", "x"]) {
       history.replaceState(null, "", `/#/runs/r?case=a&repeat=${repeat}`);
@@ -185,10 +185,10 @@ describe("CaseReport opened on another run (?repeat=2)", () => {
     expect(viewing.textContent).toMatch(/The pages show what run 2 read/);
     expect(viewing.textContent).toMatch(/scored for the shown run only \(run 1, the worst\)/);
     const back = within(viewing).getByRole("link", { name: "Back to run 1, the shown run" });
-    expect(back.getAttribute("href")).toBe("#/runs/r?case=a&view=all");
+    expect(back).toHaveAttribute("href", "#/runs/r?case=a&view=all");
     expect(screen.queryByRole("heading", { name: "Field map" })).toBeNull();
     expect(screen.queryByRole("tablist")).toBeNull();
-    expect(await within(viewing).findByRole("heading", { name: /^Page \d+, run 2$/ })).toBeTruthy();
+    await within(viewing).findByRole("heading", { name: /^Page \d+, run 2$/ });
     expect(api.runCase).toHaveBeenCalledWith({ run: "r", caseId: base.id, repeat: 2 }, expect.anything());
   });
 });

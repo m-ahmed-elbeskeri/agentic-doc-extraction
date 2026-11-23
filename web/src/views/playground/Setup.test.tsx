@@ -22,7 +22,7 @@ describe("Setup, the document", () => {
     render(playgroundPage(meta, createJobs(), createPlaygroundStore()));
     expect(picker()).toBeTruthy();
     drop("mine.pdf");
-    expect(screen.getByRole("button", { name: "Remove mine.pdf and use the sample" })).toBeTruthy();
+    screen.getByRole("button", { name: "Remove mine.pdf and use the sample" });
   });
 
   it("shows no sample picker when the server has no samples, nor offers one back", () => {
@@ -31,7 +31,7 @@ describe("Setup, the document", () => {
     expect(screen.queryByText("or use a sample")).toBeNull();
     drop("mine.pdf");
     fireEvent.click(screen.getByRole("button", { name: "Remove mine.pdf" }));
-    expect(screen.getByText(/this server has no samples/)).toBeTruthy();
+    screen.getByText(/this server has no samples/);
   });
 
   it("asks for a PDF lost on reload without pointing at samples the server does not have", () => {

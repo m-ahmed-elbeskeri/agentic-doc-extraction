@@ -40,7 +40,7 @@ describe("suggestCaseId", () => {
 describe("SaveCase", () => {
   it("says the label is the extraction as it stands, and saves the run's document to the dataset chosen", async () => {
     open();
-    expect(screen.getByText(/this extraction's output as it stands/)).toBeTruthy();
+    screen.getByText(/this extraction's output as it stands/);
     const dataset = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Dataset" });
     // It starts on the app's own dataset, named explicitly and said to be ungated, never a gated one.
     expect(dataset.value).toBe("app-cases.yaml");
@@ -49,8 +49,8 @@ describe("SaveCase", () => {
     expect(
       screen.getByRole("combobox", { description: /thresholds entry to this case in evals\/app-cases\.yaml/ }),
     ).toBe(dataset);
-    expect(screen.getByText(/correct it in Datasets \(Edit label\)/)).toBeTruthy();
-    expect(screen.getByRole("option", { name: /app-cases.yaml, made on the first save/ })).toBeTruthy();
+    screen.getByText(/correct it in Datasets \(Edit label\)/);
+    screen.getByRole("option", { name: /app-cases.yaml, made on the first save/ });
     fireEvent.change(dataset, { target: { value: "scans.yaml" } });
     expect(field("Case id").value).toBe("donor-form-2");
     fireEvent.change(field("Case id"), { target: { value: "donor-2" } });
@@ -67,7 +67,7 @@ describe("SaveCase", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save case" }));
 
     const link = await screen.findByRole<HTMLAnchorElement>("link", { name: "Open the case in Datasets" });
-    expect(link.getAttribute("href")).toBe("#/datasets/scans.yaml?case=donor-2");
+    expect(link).toHaveAttribute("href", "#/datasets/scans.yaml?case=donor-2");
     expect(add).toHaveBeenCalledWith({
       document: result.document,
       dataset_file: "scans.yaml",
@@ -96,7 +96,7 @@ describe("SaveCase", () => {
       answer({ case_id: "donor-form-2", golden: "golden/x.golden.json", input: "x.pdf", dataset_file: "suite.yaml" }),
     );
     render(saveCase(store));
-    expect(screen.getByRole("link", { name: "Open the case in Datasets" })).toBeTruthy();
+    screen.getByRole("link", { name: "Open the case in Datasets" });
     expect(add).toHaveBeenCalledTimes(1);
   });
 
@@ -113,15 +113,32 @@ describe("SaveCase", () => {
     first.unmount(); // another page, and straight back, mid-request
     render(saveCase(store));
     const button = screen.getByRole("button", { name: "Saving" });
-    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button).toHaveAttribute("aria-disabled", "true");
     await user.click(button);
     expect(add).toHaveBeenCalledTimes(1); // no second save (the server would refuse it, 409)
     await act(async () =>
       answer({ case_id: "donor-form-2", golden: "golden/x.golden.json", input: "x.pdf", dataset_file: "suite.yaml" }),
     );
     // The save ends in the form shown now: closed, with what was saved.
-    expect(screen.getByRole("link", { name: "Open the case in Datasets" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save as a labelled case" }).getAttribute("aria-expanded")).toBe("false");
+    screen.getByRole("link", { name: "Open the case in Datasets" });
+    expect(screen.getByRole("button", { name: "Save as a labelled case" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows a refusal that came while the page was away, once it is shown again", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
+    let refuse!: (e: unknown) => void;
+    vi.spyOn(api, "addCase").mockImplementation(() => new Promise((_resolve, reject) => (refuse = reject)));
+    const store = createPlaygroundStore();
+    const first = render(saveCase(store));
+    await user.click(screen.getByRole("button", { name: "Save as a labelled case" }));
+    await screen.findByRole("option", { name: /Golden set/ });
+    await user.click(screen.getByRole("button", { name: "Save case" }));
+    first.unmount(); // another page, mid-request
+    await act(async () => refuse(new ApiError(409, "case id donor-form-2 is taken")));
+    render(saveCase(store));
+    screen.getByText("case id donor-form-2 is taken");
+    expect(screen.getByRole("button", { name: "Save case" }).getAttribute("aria-disabled")).not.toBe("true");
   });
 
   it("keeps what was typed, and that it was saved, when the page is left and shown again", async () => {
@@ -147,7 +164,7 @@ describe("SaveCase", () => {
     await screen.findByRole("link", { name: "Open the case in Datasets" });
     second.unmount();
     render(saveCase(store));
-    expect(screen.getByRole("link", { name: "Open the case in Datasets" })).toBeTruthy();
+    screen.getByRole("link", { name: "Open the case in Datasets" });
   });
 
   it("shows the server's objection in its own words: a taken or bad case id", async () => {
@@ -179,13 +196,13 @@ describe("SaveCase disclosure", () => {
     const user = userEvent.setup();
     render(saveCase());
     const toggle = screen.getByRole("button", { name: "Save as a labelled case" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("form", { name: "Save as a labelled case" })).toBeNull(); // hidden
     await user.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Dataset" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(document.activeElement).toBe(toggle);
   });
 });

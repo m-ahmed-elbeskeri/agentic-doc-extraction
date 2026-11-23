@@ -135,16 +135,20 @@ class AppContext:
     @property
     def index(self) -> DatasetIndex:
         """The datasets in the folder of ``$AGX_SUITE`` (server/dataset_index.py)."""
-        return DatasetIndex(self.suite_path(), self.form)
+        return DatasetIndex(self.suite_path(), self.form_of)
 
     # ------------------------------------------------------------------ settings
     def form(self, dataset_file: str | None = None) -> FormContract:
         """The output contract of a dataset's form (its ``template:``), else of the default
         profile's form."""
-        template = (
-            Suite.cached(self.index.suite_file(dataset_file)).template if dataset_file else None
+        return self.form_of(
+            Suite.cached(self.index.suite_file(dataset_file)) if dataset_file else None
         )
-        name = template or self._default_template()
+
+    def form_of(self, suite: Suite | None) -> FormContract:
+        """The output contract of ``suite``'s form, else of the default profile's form: for a
+        dataset already loaded, without looking it up again among the others."""
+        name = (suite.template if suite is not None else None) or self._default_template()
         return form_contract(load_template(name).id)  # a form not installed: the app's 400
 
     def _default_template(self) -> str:

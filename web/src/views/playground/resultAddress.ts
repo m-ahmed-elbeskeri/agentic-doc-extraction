@@ -29,6 +29,8 @@
  *     can never be followed again and again.
  *   - Otherwise: reading.
  */
+import { ApiError } from "@/api/client";
+import { jobGoneText } from "@/api/pollJob";
 import type { ExtractResponse, JobStatus } from "@/api/types";
 import { messageOf } from "@/lib/errors";
 
@@ -75,13 +77,11 @@ export const startState = (seen: string | null): ResultState => ({
   follow: null,
 });
 
-const isGone = (failure: unknown) =>
-  typeof failure === "object" && failure !== null && (failure as { status?: unknown }).status === 404;
+const isGone = (failure: unknown) => failure instanceof ApiError && failure.status === 404;
 
 /** What a settled read says of the job, unless it is still running. */
 function settled(job: string, status: JobStatus<ExtractResponse> | null, failure: unknown): ResultView | null {
-  if (isGone(failure))
-    return { kind: "ended", job, problem: `Job ${job} is no longer on the server (it was restarted).` };
+  if (isGone(failure)) return { kind: "ended", job, problem: jobGoneText(job) };
   if (failure) {
     const why = messageOf(failure);
     return { kind: "ended", job, problem: `Could not read job ${job}: ${why}` };
@@ -105,14 +105,18 @@ function settled(job: string, status: JobStatus<ExtractResponse> | null, failure
 function endedWhy(job: string, e: ResultFacts["task"]["ended"]): string {
   if (e.cancelled) return `Job ${job} was cancelled before it finished.`;
   if (e.lost) return `Lost track of job ${job}: it may still be running on the server.`;
-  if (e.errorCode === "job_gone") return `Job ${job} is no longer on the server (it was restarted).`;
+  if (e.errorCode === "job_gone") return jobGoneText(job);
   if (e.errorCode === "job_failed") return `Job ${job} failed: ${e.error ?? "no reason given"}.`;
   if (e.error) return `Could not follow job ${job}: ${e.error}`;
   return `Job ${job} ended without a result.`;
 }
 
-/** The next state for what the page now sees; calling it again with the same facts changes nothing. */
-export function step(s: ResultState, f: ResultFacts): ResultState {
+/** Everything `step` decides before it needs the URL's job read from the server: either the next
+ *  state, or the job to read and the state so far. */
+function beforeRead(
+  s: ResultState,
+  f: Omit<ResultFacts, "read">,
+): { next: ResultState } | { read: string; base: ResultState } {
   const { task } = f;
   const fresh = task.resultId !== null && task.resultId !== s.seen;
   const unchanged = f.urlJob === null || task.resultFrom === undefined || f.urlJob === task.resultFrom;
@@ -126,29 +130,50 @@ export function step(s: ResultState, f: ResultFacts): ResultState {
         : null;
   const base = { ...s, seen: fresh ? task.resultId : s.seen, write, follow: null };
   const url = write ?? f.urlJob;
-  if (url === null || url === task.resultId) return { ...base, view: { kind: "own" } };
+  if (url === null || url === task.resultId) return { next: { ...base, view: { kind: "own" } } };
 
   const was = s.view.kind !== "own" && s.view.job === url ? s.view : null;
-  const follow = (): ResultState =>
-    base.followed.includes(url)
-      ? { ...base, view: { kind: "ended", job: url, problem: `Job ${url} stopped being followed while it ran.` } }
-      : { ...base, view: { kind: "following", job: url }, follow: url, followed: [...base.followed, url] };
-
-  if (task.running && task.following === url) return { ...base, view: { kind: "following", job: url } };
+  if (task.running && task.following === url) return { next: { ...base, view: { kind: "following", job: url } } };
   // Handed to the task, which has not started following it yet: still on its way.
-  if (was?.kind === "following" && s.follow === url) return { ...base, view: was, follow: url };
+  if (was?.kind === "following" && s.follow === url) return { next: { ...base, view: was, follow: url } };
   if (was?.kind === "following")
-    return { ...base, view: { kind: "ended", job: url, problem: endedWhy(url, task.ended) } };
-  if (was?.kind === "linked" || was?.kind === "ended") return { ...base, view: was };
-  if (was?.kind === "waiting") return task.running ? { ...base, view: was } : follow();
+    return { next: { ...base, view: { kind: "ended", job: url, problem: endedWhy(url, task.ended) } } };
+  if (was?.kind === "linked" || was?.kind === "ended") return { next: { ...base, view: was } };
+  if (was?.kind === "waiting") return { next: task.running ? { ...base, view: was } : follow(base, url) };
+  return { read: url, base };
+}
 
+/** Hands the URL's job to the task, at most once per page view. */
+const follow = (base: ResultState, url: string): ResultState =>
+  base.followed.includes(url)
+    ? { ...base, view: { kind: "ended", job: url, problem: `Job ${url} stopped being followed while it ran.` } }
+    : { ...base, view: { kind: "following", job: url }, follow: url, followed: [...base.followed, url] };
+
+/** The job the page must read from the server to take its next step, if any. */
+export function readFor(s: ResultState, f: Omit<ResultFacts, "read">): string | null {
+  const before = beforeRead(s, f);
+  return "read" in before ? before.read : null;
+}
+
+/** The next state for what the page now sees; calling it again with the same facts changes nothing. */
+export function step(s: ResultState, f: ResultFacts): ResultState {
+  const before = beforeRead(s, f);
+  if ("next" in before) return before.next;
+  const { read: url, base } = before;
+  const { task } = f;
   const read = f.read?.job === url && !f.read.stale ? f.read : null;
   if (!read) return { ...base, view: { kind: "reading", job: url } };
   const done = settled(url, read.status, read.failure);
   if (done) return { ...base, view: done };
   if (!read.status) return { ...base, view: { kind: "reading", job: url } };
-  return task.running ? { ...base, view: { kind: "waiting", job: url } } : follow();
+  return task.running ? { ...base, view: { kind: "waiting", job: url } } : follow(base, url);
 }
+
+/** `step` as a reducer: the same state back when nothing changed, so React skips the render. */
+export const reduce = (s: ResultState, f: ResultFacts): ResultState => {
+  const next = step(s, f);
+  return changed(s, next) ? next : s;
+};
 
 /** Whether two states differ in anything the page or its effects use. */
 export function changed(a: ResultState, b: ResultState): boolean {

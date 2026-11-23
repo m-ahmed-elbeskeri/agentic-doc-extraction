@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { makeJob } from "@/test/fixtures";
 
-import { duration, queueLabel } from "./queueLabel";
+import { duration } from "./format";
+import { queueLabel } from "./queueLabel";
 
 describe("queueLabel", () => {
   it("says the place in the queue while the job waits, else what it is doing", () => {

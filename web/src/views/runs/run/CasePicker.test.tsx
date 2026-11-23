@@ -18,8 +18,8 @@ describe("CasePicker", () => {
     render(<CasePicker cases={CASES} active={CASES[0]!} onPick={onPick} />);
     const second = screen.getByRole("tab", { name: named("Second case, F1 90.0%, fails its gate") });
     expect(second.querySelector(".side-count.tone-bad")?.textContent).toContain("90.0%"); // a failed case's figure
-    expect(screen.getByRole("tab", { selected: true }).getAttribute("aria-controls")).toBe("case-first-case");
-    expect(second.getAttribute("aria-controls")).toBeNull(); // only the shown case's report exists
+    expect(screen.getByRole("tab", { selected: true })).toHaveAttribute("aria-controls", "case-first-case");
+    expect(second).not.toHaveAttribute("aria-controls"); // only the shown case's report exists
     fireEvent.click(second);
     expect(onPick).toHaveBeenCalledWith("second-case");
   });
@@ -35,7 +35,7 @@ describe("CasePicker", () => {
     expect(lists).toHaveLength(2);
     expect(lists[0]?.getAttribute("aria-labelledby")).not.toBe(lists[1]?.getAttribute("aria-labelledby"));
     // Named by what it shows, with the words a figure needs (no aria-label that says otherwise).
-    expect(screen.getAllByRole("tab", { selected: true })[0]?.getAttribute("aria-label")).toBeNull();
+    expect(screen.getAllByRole("tab", { selected: true })[0]).not.toHaveAttribute("aria-label");
     expect(screen.getAllByRole("tab", { name: named("Second case, F1 90.0%, fails its gate") })).toHaveLength(2);
   });
 });

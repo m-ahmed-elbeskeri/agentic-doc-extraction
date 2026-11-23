@@ -10,7 +10,6 @@ import { Alert } from "@/components/Alert";
 import { LiveNote } from "@/components/LiveNote";
 import { SafeButton } from "@/components/SafeButton";
 import { SchemaErrors } from "@/components/SchemaErrors";
-import { useAction } from "@/hooks/useAction";
 import { useFocusOnToggle } from "@/hooks/useFocusOnToggle";
 import { useFolders } from "@/hooks/useFolders";
 import { inFolder } from "@/lib/lookups";
@@ -52,27 +51,29 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
   const dataset = picked ?? APP_CASES;
   const appCasesListed = datasets?.some((d) => d.file === APP_CASES) ?? false;
 
-  const saving = useAction(async (into: string) => {
-    const body = {
-      document: result.document,
-      dataset_file: into,
-      case_id: caseId.trim(),
-      description: description.trim(),
-    };
-    store.setCaseSave(result.run_id, { pending: true, saved: null });
+  // The save's progress, outcome and refusal all go to the store, so a form shown again after the page
+  // was left mid-save shows how it ended.
+  const saveInto = async (into: string) => {
+    const runId = result.run_id;
+    store.setCaseSave(runId, { pending: true, saved: null, failure: null });
     try {
-      const done = await api.addCase({ ...body, run_id: result.run_id });
-      store.setCaseSave(result.run_id, { pending: false, saved: done });
+      const done = await api.addCase({
+        document: result.document,
+        dataset_file: into,
+        case_id: caseId.trim(),
+        description: description.trim(),
+        run_id: runId,
+      });
+      store.setCaseSave(runId, { pending: false, saved: done, failure: null });
       invalidateDatasets();
       show(false);
     } catch (e) {
-      store.setCaseSave(result.run_id, { pending: false, saved: null });
-      throw e;
+      store.setCaseSave(runId, { pending: false, saved: null, failure: e });
     }
-  });
+  };
   const save = (e: FormEvent) => {
     e.preventDefault();
-    void saving.run(dataset);
+    if (!caseSave.pending) void saveInto(dataset);
   };
 
   return (
@@ -146,10 +147,10 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
           </label>
         </div>
         {/* The server's refusal (400 bad id, 404 expired run, 409 id taken) or its 422 schema errors. */}
-        {saving.failure !== null && (
+        {caseSave.failure !== null && (
           <Alert>
             <SchemaErrors
-              failure={saving.failure}
+              failure={caseSave.failure}
               lead="The form's schema rejects this document, so it cannot be a label:"
             />
           </Alert>

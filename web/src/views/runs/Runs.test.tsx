@@ -56,7 +56,7 @@ describe("Runs dataset filter", () => {
     history.replaceState(null, "", "/#/runs?dataset_name=gone");
     vi.spyOn(api, "runs").mockResolvedValue(RUNS);
     render(<RunsPage name={null} />);
-    expect(await screen.findByText("No runs on this dataset")).toBeTruthy();
+    await screen.findByText("No runs on this dataset");
     expect(filter().value).toBe("gone");
     fireEvent.click(screen.getByRole("button", { name: "Show all datasets" }));
     expect(window.location.hash).toBe("#/runs");
@@ -69,9 +69,9 @@ describe("Runs dataset filter", () => {
     const tick = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Select second to compare" });
     fireEvent.click(tick);
     fireEvent.click(screen.getByRole("checkbox", { name: "Select third to compare" }));
-    expect(screen.getByRole("link", { name: "Compare" })).toBeTruthy();
+    screen.getByRole("link", { name: "Compare" });
     fireEvent.change(filter(), { target: { value: "smoke" } });
-    expect(screen.getByText("1 run selected. Tick one more to compare.")).toBeTruthy();
+    screen.getByText("1 run selected. Tick one more to compare.");
     fireEvent.change(filter(), { target: { value: "" } });
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Select second to compare" }).checked).toBe(false);
   });
@@ -81,7 +81,7 @@ describe("Runs, when the list cannot be loaded", () => {
   it("says why, and loads it again on Try again", async () => {
     const runs = vi.spyOn(api, "runs").mockRejectedValueOnce(new Error("502 Bad Gateway")).mockResolvedValue(RUNS);
     render(<RunsPage name={null} />);
-    expect(await screen.findByText("Could not load the runs: 502 Bad Gateway")).toBeTruthy();
+    await screen.findByText("Could not load the runs: 502 Bad Gateway");
     // The alert alone: no skeleton for good, and no "No runs" for a list that is not empty but unread.
     expect(screen.queryByText(/No evaluation runs|No runs yet/)).toBeNull();
     expect(document.querySelector(".skeleton")).toBeNull();

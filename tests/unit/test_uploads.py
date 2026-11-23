@@ -13,9 +13,9 @@ from agentic_extractor.server.uploads import PRUNE_EVERY_S, UploadStore
 
 def test_an_upload_is_kept_once_under_its_hash_and_a_safe_name(tmp_path: Path) -> None:
     store = UploadStore(tmp_path / "uploads", keep_days=7)
-    first = store.save(b"%PDF one", "some/folder/my scan?.PDF")
+    first = store.stage(b"%PDF one", "some/folder/my scan?.PDF").keep()
     assert first.name.endswith("-my_scan_.pdf") and first.read_bytes() == b"%PDF one"
-    assert store.save(b"%PDF one", "again.pdf").name.startswith(first.name[:12])
+    assert store.stage(b"%PDF one", "again.pdf").keep().name.startswith(first.name[:12])
     assert store.holds(first) and not store.holds(tmp_path / "elsewhere.pdf")
     assert UploadStore.own_name(first) == "my_scan_.pdf"
 
@@ -30,14 +30,14 @@ def test_pruning_runs_on_the_first_upload_then_at_most_once_an_interval(tmp_path
         os.utime(old, (now[0] - 2 * 86400, now[0] - 2 * 86400))
 
     stale()
-    store.save(b"%PDF a", "a.pdf")
+    store.stage(b"%PDF a", "a.pdf").keep()
     assert not old.exists()  # the first upload prunes
     stale()
     now[0] += 60
-    store.save(b"%PDF b", "b.pdf")
+    store.stage(b"%PDF b", "b.pdf").keep()
     assert old.exists()  # a minute later: not walked again
     now[0] += PRUNE_EVERY_S
-    store.save(b"%PDF c", "c.pdf")
+    store.stage(b"%PDF c", "c.pdf").keep()
     assert not old.exists()
 
 

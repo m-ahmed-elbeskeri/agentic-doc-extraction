@@ -115,31 +115,67 @@ def test_an_enabled_destination_builds_an_otlp_provider_once() -> None:
         tracing_module._providers.pop(tracing_module._key(cfg), None)
 
 
-def test_only_the_most_recently_used_destinations_keep_a_provider(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+class _Provider:
+    """A stand-in provider: records its shutdown and each flush's timeout."""
+
+    def __init__(self, name: str, shut: list[str], flushes: list[int]) -> None:
+        self.name, self.shut, self.flushes = name, shut, flushes
+
+    def get_tracer(self, *args: Any) -> Any:
+        from opentelemetry import trace
+
+        return trace.NoOpTracer()
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        self.flushes.append(timeout_millis)
+        return True
+
+    def shutdown(self) -> None:
+        self.shut.append(self.name)
+
+
+@pytest.fixture
+def fresh_providers(monkeypatch: pytest.MonkeyPatch) -> Any:
     from collections import OrderedDict
 
     from agentic_extractor import tracing as tracing_module
 
     monkeypatch.setattr(tracing_module, "_providers", OrderedDict())
+    monkeypatch.setattr(tracing_module, "_runs_using", {})
+    monkeypatch.setattr(tracing_module, "_retired", {})
+    return tracing_module
+
+
+def test_only_the_most_recently_used_destinations_keep_a_provider(fresh_providers: Any) -> None:
     shut: list[str] = []
-
-    class Provider:
-        def __init__(self, name: str) -> None:
-            self.name = name
-
-        def shutdown(self) -> None:
-            shut.append(self.name)
-
     configs = [
         TracingConfig(enabled=True, endpoint=f"memory://{i}")
-        for i in range(tracing_module.MAX_PROVIDERS + 1)
+        for i in range(fresh_providers.MAX_PROVIDERS + 1)
     ]
     for cfg in configs[:-1]:
-        register_provider(cfg, Provider(cfg.endpoint))  # type: ignore[arg-type]
-    assert tracing_module._provider_for(configs[0]).name == "memory://0"  # type: ignore[union-attr]
-    register_provider(configs[-1], Provider(configs[-1].endpoint))  # type: ignore[arg-type]
+        register_provider(cfg, _Provider(cfg.endpoint, shut, []))  # type: ignore[arg-type]
+    assert fresh_providers._provider_for(configs[0]).name == "memory://0"
+    register_provider(configs[-1], _Provider(configs[-1].endpoint, shut, []))  # type: ignore[arg-type]
     # The first was used again, so the second is the oldest: shut down, its spans flushed.
     assert shut == ["memory://1"]
-    assert len(tracing_module._providers) == tracing_module.MAX_PROVIDERS
+    assert len(fresh_providers._providers) == fresh_providers.MAX_PROVIDERS
+
+
+def test_a_provider_a_run_still_traces_to_is_shut_down_only_when_the_run_ends(
+    fresh_providers: Any,
+) -> None:
+    from agentic_extractor.tracing import tracing
+
+    shut: list[str] = []
+    flushes: list[int] = []
+    running = TracingConfig(enabled=True, endpoint="memory://running", flush_timeout_s=0.5)
+    register_provider(running, _Provider("running", shut, flushes))  # type: ignore[arg-type]
+    with tracing(running):
+        for i in range(fresh_providers.MAX_PROVIDERS):  # other destinations push it out
+            cfg = TracingConfig(enabled=True, endpoint=f"memory://{i}")
+            register_provider(cfg, _Provider(cfg.endpoint, shut, flushes))  # type: ignore[arg-type]
+        assert running.endpoint not in {k[0] for k in fresh_providers._providers}
+        assert shut == []  # dropped from the cache, still exporting this run's spans
+    assert shut == ["running"]
+    # The run's end waited for its spans only as long as the profile allows.
+    assert flushes == [500]

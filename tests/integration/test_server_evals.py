@@ -185,3 +185,16 @@ def test_repeats_that_read_the_same_share_one_file_and_each_is_still_served(
     for k in (None, 1, 2, 3):
         resp = client.get(url, params={} if k is None else {"repeat": k})
         assert resp.status_code == 200 and resp.json()["report"]["fields"], k
+
+
+@pytest.mark.parametrize("text", ["{half written", "[1, 2]"])
+def test_a_run_whose_results_cannot_be_read_is_a_404_not_a_500(
+    client: TestClient, project: Path, text: str
+) -> None:
+    run = evaluate(client, {"strategy": "rules", "cases": ["small-digital-form"]})
+    results = project / "evals" / "reports" / run["name"] / "eval_results.json"
+    results.write_text(text, encoding="utf-8")
+    assert client.get(f"/api/eval/runs/{run['name']}").status_code == 404
+    case = client.get(f"/api/eval/runs/{run['name']}/cases/small-digital-form")
+    assert case.status_code == 404
+    assert client.get("/api/eval/runs").status_code == 200  # the listing skips it

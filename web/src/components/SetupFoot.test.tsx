@@ -51,7 +51,7 @@ describe("SetupFoot", () => {
     const busy = screen.getByRole("button", { name: /Running/ });
     expect(screen.getByRole("timer", { name: "Time taken" }).textContent).toBe("3s"); // beside, not in, the name
     expect(document.activeElement).toBe(busy); // not dropped to the document body
-    expect(busy.getAttribute("aria-disabled")).toBe("true");
+    expect(busy).toHaveAttribute("aria-disabled", "true");
     await user.keyboard("{Enter}");
     expect(onRun).toHaveBeenCalledTimes(1);
   });
@@ -63,8 +63,8 @@ describe("SetupFoot", () => {
     const cancel = screen.getByRole("button", { name: "Cancel" });
     await user.click(cancel);
     expect(document.activeElement).toBe(cancel);
-    expect(cancel.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByRole("button", { name: /Stopping/ })).toBeTruthy();
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    screen.getByRole("button", { name: /Stopping/ });
     // The run ends while Cancel has focus (here, pressed from the keyboard elsewhere).
     cancel.focus();
     screen.getByRole("button", { name: "end the run" }).click();

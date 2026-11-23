@@ -97,8 +97,8 @@ describe("PipelinePicker", () => {
       "ocr.cross_check": true,
       "vlm.effort": "high",
     });
-    expect(screen.getByRole("option", { name: "High effort" })).toBeTruthy();
-    expect(screen.getByText("(3 changed)")).toBeTruthy();
+    screen.getByRole("option", { name: "High effort" });
+    screen.getByText("(3 changed)");
     // The model shown with the profile follows the setting.
     expect(screen.getAllByText("m2").length).toBeGreaterThan(0);
   });
@@ -119,9 +119,9 @@ describe("PipelinePicker", () => {
 
   it("hides the model settings for an offline profile, saying why", () => {
     render(<Picker />);
-    expect(screen.getByText(/offline pipelines make no model calls/)).toBeTruthy();
+    screen.getByText(/offline pipelines make no model calls/);
     expect(screen.queryByLabelText("Model")).toBeNull();
     expect(screen.queryByLabelText("Effort")).toBeNull();
-    expect(screen.getByLabelText("Cross-check")).toBeTruthy();
+    screen.getByLabelText("Cross-check");
   });
 });

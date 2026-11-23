@@ -11,6 +11,7 @@ GET  /api/eval/runs/{name}/cases/{id}  a run's extraction report for one case (b
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import uuid
 from datetime import datetime
@@ -29,6 +30,8 @@ from agentic_extractor.server.jobs import JobControl
 from agentic_extractor.server.models import CaseReport, EvalRun, EvalRunSummary, JobAccepted
 from agentic_extractor.server.queued import accepted, submit
 from agentic_extractor.server.schemas import EvalBody
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/eval")
 
@@ -108,8 +111,24 @@ def eval_run(name: str, ctx: Ctx) -> dict[str, Any]:
     path = find_run(ctx.reports_dir(), ctx.baselines_dir(), name)
     if path is None:
         raise HTTPException(404, f"unknown run {name!r}")
-    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    data = _results(path)
+    if data is None:
+        raise HTTPException(404, f"the results of run {name!r} cannot be read")
     return {"name": name, **data}
+
+
+def _results(path: Path) -> dict[str, Any] | None:
+    """A run's ``eval_results.json``; None (logged) when it cannot be read or is not a run's,
+    as the runs listing skips it."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        log.warning("eval results %s cannot be read: %s", path, exc)
+        return None
+    if not isinstance(data, dict):
+        log.warning("eval results %s is not a run's results", path)
+        return None
+    return data
 
 
 def _case_report_file(
@@ -149,7 +168,9 @@ def eval_run_case(
     if reports not in run_dir.parents or path.parent != run_dir / "outputs":
         raise HTTPException(404, f"unknown case {case_id!r}")
     results_file = run_dir / "eval_results.json"
-    results = json.loads(results_file.read_text(encoding="utf-8")) if results_file.exists() else {}
+    results = _results(results_file) if results_file.exists() else {}
+    if results is None:
+        raise HTTPException(404, f"the results of run {name!r} cannot be read")
     case = next((c for c in results.get("cases") or [] if c.get("id") == case_id), None)
     if repeat is not None and (case is None or repeat > int(case.get("repeats") or 1)):
         raise HTTPException(404, f"case {case_id!r} has no repeat {repeat} in this run")

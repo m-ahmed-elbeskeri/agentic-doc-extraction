@@ -81,7 +81,7 @@ describe("FieldList", () => {
 
   it("says so when nothing was read on the page", () => {
     list({ page: 3 });
-    expect(screen.getByText("No values were read on this page.")).toBeTruthy();
+    screen.getByText("No values were read on this page.");
     expect(rows()).toEqual([]);
   });
 
@@ -118,7 +118,7 @@ describe("FieldList", () => {
     list({ selected: "donor_details.surname" });
     expect(screen.queryByText("second check")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "and 1 more check" }));
-    expect(screen.getByText("second check")).toBeTruthy();
+    screen.getByText("second check");
     expect(screen.queryByRole("button", { name: "and 1 more check" })).toBeNull();
   });
 });

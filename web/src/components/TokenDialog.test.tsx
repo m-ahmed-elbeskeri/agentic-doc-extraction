@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -148,11 +148,15 @@ describe("TokenDialog while the token is checked", () => {
     await user.click(screen.getByRole("button", { name: "Send again with the token" }));
     // Checked: the same dialog, busy, its buttons off; it does not close and open again.
     const busy = screen.getByRole("button", { name: "Checking the token" });
-    expect(busy.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByRole("button", { name: "Cancel" }).getAttribute("aria-disabled")).toBe("true");
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
     expect(dialog.hasAttribute("open")).toBe(true);
+    // Escape while it is checked does nothing: the question is answered already.
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    screen.getByRole("button", { name: "Checking the token" });
     await act(async () => answerSession(false));
-    expect(await screen.findByText(/that token was refused/)).toBeTruthy();
+    await screen.findByText(/that token was refused/);
     expect(screen.getByRole("dialog", { name: "This server needs its API token" })).toBe(dialog);
     expect(screen.getByLabelText<HTMLInputElement>("API token").value).toBe(""); // a fresh box
     await user.type(screen.getByLabelText("API token"), "abc");

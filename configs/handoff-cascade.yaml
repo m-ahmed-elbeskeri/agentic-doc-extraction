@@ -5,7 +5,7 @@
 # score. Cost is estimated from tokens without thinking, so it is below what the same cascade
 # costs live (configs/hybrid-cascade.yaml); both are measured in README, Models and routes
 # compared.
-# Thresholds were picked on this scan (experiments 12-19). For Opus as the second opinion,
+# Thresholds were picked on this scan. For Opus as the second opinion,
 # without the cross-check (each model is priced at its list price from vlm/prices.py):
 #   --set vlm.escalate_model=claude-opus-5-5 --set ocr.cross_check=false
 profile:
@@ -16,7 +16,7 @@ profile:
   gate: cascade  # held to the suite's `cascade` gate: no silent errors
 ocr:
   # A second, independent OCR read of each handwritten answer; where it disagrees with the
-  # first, the field goes to review even if the first read was confident (experiment 13).
+  # first, the field goes to review even if the first read was confident.
   cross_check: true
 pipeline:
   strategy: hybrid

@@ -64,7 +64,7 @@ describe("ConfirmDelete, while it runs and after", () => {
       </ConfirmDelete>,
     );
     const confirm = screen.getByRole("button", { name: "Delete dataset" });
-    expect(confirm.getAttribute("aria-busy")).toBe("true");
+    expect(confirm).toHaveAttribute("aria-busy", "true");
     fireEvent.click(confirm);
     expect(onConfirm).not.toHaveBeenCalled();
     expect(screen.getByRole("alertdialog", { name: "Delete?" }).getAttribute("aria-describedby")).toBe(

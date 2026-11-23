@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cx } from "@/lib/format";
 
 import { Alert } from "./Alert";
-import styles from "./feedback.module.css";
+import styles from "./Feedback.module.css";
 import { PageTitle } from "./PageTitle";
 
 export function Spinner({ decorative = false }: { decorative?: boolean }) {

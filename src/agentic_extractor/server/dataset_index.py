@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
@@ -22,11 +23,13 @@ from agentic_extractor.evaluation import Suite
 from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.forms import FormContract
 
+log = logging.getLogger(__name__)
+
 
 class DatasetIndex:
-    def __init__(self, default: Path, form: Callable[[str], FormContract]) -> None:
+    def __init__(self, default: Path, form: Callable[[Suite], FormContract]) -> None:
         self.default = default  # $AGX_SUITE: the default dataset, listed first
-        self._form = form  # a dataset's form, by its file name
+        self._form = form  # a dataset's form
 
     def datasets(self) -> dict[str, tuple[Path, Suite]]:
         """Every suite file (*.yaml) in the default's folder, by file name, the default first.
@@ -70,18 +73,32 @@ class DatasetIndex:
         return case.input.resolve() if case is not None and case.input.is_file() else None
 
     def golden_for(self, pdf: Path) -> dict[str, Any] | None:
-        """Ground truth for a PDF, matched by content, from the first dataset that has it."""
+        """Ground truth for a PDF, matched by content, from the first dataset that has it. A
+        golden file that cannot be read is no ground truth (logged): the run is not scored,
+        and is not lost."""
         digest = _sha256(pdf)
         for path, suite in self.datasets().values():
             for case in suite.cases:
-                if case.input.exists() and _sha256(case.input) == digest:
-                    golden: dict[str, Any] = json.loads(case.golden.read_text(encoding="utf-8"))
-                    return {
-                        "case_id": case.id,
-                        "document": golden,
-                        "critical_fields": suite.critical_for(self._form(path.name)),
-                        "dataset": path.name,
-                    }
+                try:
+                    if not (case.input.exists() and _sha256(case.input) == digest):
+                        continue
+                    golden = json.loads(case.golden.read_text(encoding="utf-8"))
+                except (OSError, ValueError) as exc:
+                    log.warning("case %s of %s not used to score: %s", case.id, path.name, exc)
+                    continue
+                if not isinstance(golden, dict):
+                    log.warning(
+                        "case %s of %s not used to score: its golden file is not an object",
+                        case.id,
+                        path.name,
+                    )
+                    continue
+                return {
+                    "case_id": case.id,
+                    "document": golden,
+                    "critical_fields": suite.critical_for(self._form(suite)),
+                    "dataset": path.name,
+                }
         return None
 
 

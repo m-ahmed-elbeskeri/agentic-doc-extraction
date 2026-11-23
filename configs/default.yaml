@@ -139,3 +139,4 @@ tracing:                            # OpenTelemetry over OTLP/HTTP (pip install 
   trace_url: http://localhost:6006/redirects/traces/{trace_id}
   capture_content: false            # extracted values are personal data: off by default
   console: false                    # also print spans to stderr
+  flush_timeout_s: 2.0              # how long a run's end waits for its spans to be sent

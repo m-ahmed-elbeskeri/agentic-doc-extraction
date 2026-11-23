@@ -51,7 +51,7 @@ describe("CompareBar", () => {
   it("says when the compared run cannot be loaded, with a way to stop comparing", () => {
     render(<CompareBar run={result("a")} name="a" runs={runs} vs="gone" compare={null} error="unknown run 'gone'" />);
     expect(screen.getByRole("alert").textContent).toBe("Cannot compare with gone: unknown run 'gone'");
-    expect(screen.getByRole("link", { name: "Stop comparing" }).getAttribute("href")).toBe("#/runs/a?tab=fields");
+    expect(screen.getByRole("link", { name: "Stop comparing" })).toHaveAttribute("href", "#/runs/a?tab=fields");
     expect(screen.queryByRole("link", { name: "Swap A and B" })).toBeNull();
   });
 
@@ -98,8 +98,8 @@ describe("CompareBar choosing", () => {
     const info = document.querySelector("dl");
     expect(info?.textContent).toContain("BNight run (fails its gates)");
     expect(info?.textContent).toContain("modelm1 in A, m2 in B");
-    expect(screen.getByRole("link", { name: "Swap A and B" }).getAttribute("href")).toBe("#/runs/b?vs=a&tab=fields");
-    expect(screen.getByRole("link", { name: "Stop comparing" }).getAttribute("href")).toBe("#/runs/a?tab=fields");
+    expect(screen.getByRole("link", { name: "Swap A and B" })).toHaveAttribute("href", "#/runs/b?vs=a&tab=fields");
+    expect(screen.getByRole("link", { name: "Stop comparing" })).toHaveAttribute("href", "#/runs/a?tab=fields");
     expect(screen.queryByText(/Judged against different gates/)).toBeNull(); // the same pipeline: the same gates
   });
 
@@ -124,7 +124,7 @@ describe("CompareBar choosing", () => {
     const user = userEvent.setup();
     history.replaceState(null, "", "/#/runs/a?vs=old");
     render(<CompareBar run={result("a")} name="a" runs={runs} vs="old" compare={result("old")} />);
-    expect(screen.getByRole("link", { name: "Swap A and B" }).getAttribute("href")).toBe("#/runs/old?vs=a");
+    expect(screen.getByRole("link", { name: "Swap A and B" })).toHaveAttribute("href", "#/runs/old?vs=a");
     expect(picker().value).toBe("old"); // shown as chosen, not as "no other run"
     expect(picker().selectedOptions[0]?.textContent).toBe(runTitle(result("old")));
     await user.selectOptions(picker(), "b");

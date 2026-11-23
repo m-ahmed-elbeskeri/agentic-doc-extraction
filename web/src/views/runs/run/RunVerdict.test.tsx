@@ -47,14 +47,14 @@ describe("RunVerdict, how the run was made", () => {
       { ...run, config: { name: "Nightly", strategy: "hybrid", model: "m-1", effort: "high" } },
       { created: "today" },
     );
-    expect(screen.getByText("Nightly (Hybrid)")).toBeTruthy();
+    screen.getByText("Nightly (Hybrid)");
     expect(screen.getByText("m-1").parentElement!.textContent).toBe("Model m-1, effort high");
-    expect(screen.getByText("today")).toBeTruthy();
+    screen.getByText("today");
   });
 
   it("falls back to the run's own method when it recorded no config, and offers no config link", () => {
     show({ ...run, config: undefined });
-    expect(screen.getByText("Offline")).toBeTruthy(); // the name says the method: not said twice
+    screen.getByText("Offline"); // the name says the method: not said twice
     expect(screen.queryByText(/^Model/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Config/ })).toBeNull();
   });
@@ -67,8 +67,8 @@ describe("RunVerdict, how the run was made", () => {
 
   it("links to the overrides alone when the run names no profile file, and to the file alone without overrides", () => {
     show({ ...run, config: { overrides: { "ocr.dpi": 300 } } });
-    expect(screen.getByRole("button", { name: "Config + 1 override" })).toBeTruthy();
+    screen.getByRole("button", { name: "Config + 1 override" });
     show({ ...run, config: { file: "vlm.yaml", overrides: {} } });
-    expect(screen.getByRole("button", { name: "Config: vlm.yaml" })).toBeTruthy();
+    screen.getByRole("button", { name: "Config: vlm.yaml" });
   });
 });

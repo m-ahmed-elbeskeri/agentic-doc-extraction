@@ -7,7 +7,7 @@ import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { AppProviders } from "@/components/AppProviders";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { PageLoading } from "@/components/feedback";
+import { PageLoading } from "@/components/Feedback";
 import { Sidebar } from "@/components/Sidebar";
 import { TokenDialog } from "@/components/TokenDialog";
 import { focusPageTitle, useTitleFocus } from "@/hooks/titleFocus";

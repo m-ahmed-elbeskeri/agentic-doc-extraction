@@ -126,9 +126,6 @@ class VlmClient(ABC):
     def cache_identity(self) -> tuple[Any, ...]:
         return (self.provider, self.model)
 
-    def close(self) -> None:  # noqa: B027 - most clients hold nothing to close
-        """Let go of what the client holds (an SDK's connection pool); a no-op by default."""
-
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 

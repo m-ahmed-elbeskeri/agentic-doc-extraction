@@ -32,14 +32,14 @@ const scored: ExtractResponse = {
 describe("GoldenDiff", () => {
   it("says a file outside the dataset cannot be scored", () => {
     render(<GoldenDiff result={{ ...base, golden: null }} onSelect={() => {}} />);
-    expect(screen.getByText("No ground truth for this file")).toBeTruthy();
+    screen.getByText("No ground truth for this file");
   });
 
   it("lists the mistakes first, in the usual order of results, then the correct fields", () => {
     render(<GoldenDiff result={scored} onSelect={() => {}} />);
     const names = screen.getAllByRole("button").map((b) => b.textContent);
     expect(names).toEqual(["Donor details: Surnamecritical", "Donor details: Postcode", "Donor details: Title"]);
-    expect(screen.getByText("F1 50.0%")).toBeTruthy();
+    screen.getByText("F1 50.0%");
   });
 
   it("picks a field once from its name or anywhere on its row", () => {

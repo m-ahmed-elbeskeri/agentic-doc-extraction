@@ -31,3 +31,19 @@ export function readLabel(text: string): ReadLabel {
     return { label: null, problem: "A label is one JSON object ({ ... }), so nothing was sent." };
   return { label: value as Record<string, unknown>, problem: null };
 }
+
+/** Whether two lists of case ids hold the same cases, in any order (untick and tick again is no change). */
+export const sameCases = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && new Set(a).size === new Set([...a, ...b]).size;
+
+/** The cases ticked, in the dataset's own order: those it had first, as it had them, then new ones in
+ *  the order the labelled cases are listed (never the order they were ticked in). */
+export function orderedCases(ticked: readonly string[], had: readonly string[], listed: readonly string[]): string[] {
+  const on = new Set(ticked);
+  const kept = had.filter((id) => on.has(id));
+  const added = [
+    ...listed.filter((id) => on.has(id) && !had.includes(id)),
+    ...ticked.filter((id) => !had.includes(id) && !listed.includes(id)),
+  ];
+  return [...kept, ...new Set(added)];
+}

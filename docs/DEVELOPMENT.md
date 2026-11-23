@@ -6,6 +6,11 @@ A tour of the code for a developer about to change it, and how to extend it
 
 ## The Python package
 
+**Python 3.11 or 3.12 only.** The OCR engine, `rapidocr-onnxruntime` (pinned at 1.4.4), ships
+no wheels for Python 3.13, so `pyproject.toml` caps `requires-python` at `<3.13`. Lift the cap
+once a release of it (or its replacement, `rapidocr` with `onnxruntime`) installs on 3.13 and
+`make eval-gates` gives the same figures, since the OCR results are what the gates hold.
+
 ```
 src/agentic_extractor/
   pipeline.py        the orchestrator: plan (which agents a strategy runs, in order), the
@@ -185,6 +190,23 @@ every kept hand-off answer it is part of must be asked again.
 library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`). Every command
 below runs in `web/`.
 
+### The mental model
+
+The browser holds three kinds of state, and every page is built from them:
+
+1. **What the server said** lives in one cache, by key (`api/cache.ts`). A view asks with
+   `useApi(queries.something())`; every view asking the same key shares one request and one
+   answer. After a change, the view marks the keys it changed out of date and they load again.
+2. **Long work** (an extraction, an evaluation) is a job on the server's queue, followed by a
+   task that App holds (`session/`). Pages read the task; it goes on while they are away, and a
+   reload picks the job up again.
+3. **What a link should restore** (the run's tab, the case shown, the Playground's result) is in
+   the URL (`#/runs/<name>?case=…`). Pages read it with `useHashParams` and change it with
+   `writeParams`; Back and Forward then just work.
+
+Anything else is ordinary React state inside a component, or a small per-tab store (`session/`)
+for what must outlive a page being left (a form half filled, the Playground's setup).
+
 ### At a glance
 
 - **Five pages**, one folder each in `src/views/`: the **Playground** extracts one PDF and shows
@@ -323,7 +345,7 @@ names `views/`). The alias is set in
 `tsconfig.json` and `vite.config.ts`, which `vitest.config.ts` reuses. `eslint/layers.js`
 resolves both spellings and checks the layer each lands in, and it refuses a bare path that is
 not a package (`lib/format`), which only a misconfigured resolver would find.
-`src/test/layers.test.ts` proves it refuses each bypass. Imports are sorted
+`src/test/meta/layers.test.ts` proves it refuses each bypass. Imports are sorted
 (`simple-import-sort`, fixed by `npx eslint --fix`), one import per module but for a separate
 `import type` (`no-duplicate-imports`). A `.tsx` file exports components only
 (`react-refresh/only-export-components`, so hot reload can swap it in place). Pure code lives in
@@ -452,7 +474,8 @@ for an uploaded PDF, across a reload).
 The parts: the extraction task (`session/task.ts`, made in `session/jobs.ts`) runs or follows one
 job and keeps its last result with what that run was started with (`from`: the URL's job then);
 `views/playground/resultAddress.ts` decides what is shown and when the URL is written;
-`useResultAddress` feeds it each render and carries out what it asks; the playground store
+`useResultAddress` holds its state in a `useReducer` whose reducer is that same `step`, gives it
+each render's facts and carries out what it asks; the playground store
 keeps `seenResult` so a page shown again knows which result it has already dealt with.
 
 ```mermaid
@@ -478,9 +501,9 @@ To change it, change `step` in `resultAddress.ts` and its transition table in
 is pinned by `views/playground/PlaygroundState.test.tsx` (links, Back, reloads, a run going on,
 every way a linked job ends) and `Playground.fetch.test.tsx` (a reload mid-run, through fetch).
 A rewrite that reads the task's own result through the job's cached query too (so `?job=` alone
-decides what is shown) was weighed: it would drop the own/linked split, but the URL write, a link
-opened mid-run and Back after a write still need `from` and `seenResult`, so it would not be
-smaller.
+decides what is shown) was weighed twice: it would drop the own/linked split, but the URL write, a
+link opened mid-run and Back after a write still need `from` and `seenResult`, and the task's
+running state (progress, Cancel) is not in the cache, so it would not be smaller.
 
 #### State adjusted while rendering
 
@@ -556,7 +579,7 @@ The recipes for the common changes, in the order to do them.
   tests. `e2e/leave.mock.spec.ts` checks Back, stay and leave in a real browser, which matters:
   there React renders between two listeners of one event, which jsdom never shows.
 * **A style.** The app is for a laptop: there are no layouts for phone or tablet widths, and no
-  media query below 900px. Three rules. The CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
+  media query below 900px. Three rules. The CSS tests (`src/test/meta/cssModules.test.ts`, `globalCss.test.ts`)
   name the rule a class breaks and the file to move it to.
   1. **Beside its user.** A class one component uses goes in its own `Name.module.css`
      (`styles["x"]`). One that several components of a folder use goes in that folder's module,
@@ -584,7 +607,12 @@ How to run the tests, what the shared setup resets, and what the browser tests c
   (`lib/moduleState.ts`), which clears what every loaded module keeps for the page (the API
   cache and its timers, the API token, the leave guards, a page image's session renewal), then
   clears sessionStorage and localStorage, unmounts what the test drew, and restores mocks. A test that needs storage sets it itself. Keyboard and focus
-  tests use `@testing-library/user-event`; `src/App.axe.test.tsx` runs axe on each page.
+  tests use `@testing-library/user-event`; `src/App.axe.test.tsx` runs axe on each page. The
+  DOM matchers of `@testing-library/jest-dom` (`toHaveAttribute`, `toBeDisabled` ...) are set up
+  for every test; a query that finds the element is check enough (`screen.getByRole(...)` throws
+  when it is not there), so it needs no `expect(...).toBeTruthy()` around it. `src/test/meta/`
+  holds the tests on the code itself (the layers, the CSS rules); the App's own tests sit beside
+  `App.tsx`, as the layers keep `src/test/` from importing the app.
 * The `*.fetch.test.tsx` files render a page with only `fetch` stubbed, so the whole request
   stack runs (client, http, auth, cache, jobs): `views/runs/Runs.fetch.test.tsx` covers a failed
   list and Try again, a 401 that asks for the token and sends the request again, and a read
@@ -594,8 +622,9 @@ How to run the tests, what the shared setup resets, and what the browser tests c
   fails below the floor in `vitest.config.ts` (`coverage.thresholds`), set about two points
   under the current figures: raise it when coverage rises, and test new code rather than lower it.
   `npm run check`, `make test` and CI's web job all run it, so the floor holds everywhere.
-  It takes about a minute with coverage, less without (machine-dependent); the first test of
-  each file pays for importing the app (vmThreads, the fastest pool here).
+  On a recent laptop the whole run takes under a minute with coverage (30 to 50 s) and less without,
+  more on a slower or busy machine; the first test of each file pays for importing the app
+  (vmThreads, the fastest pool here).
 * `npm run e2e` runs the Playwright smoke test in `e2e/`: offline, it extracts the bundled
   small sample in the Playground, evaluates the smoke dataset, opens the run and the new-dataset
   form (as the browser lays it out, where a CSS Module's classes are renamed), checking each

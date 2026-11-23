@@ -33,7 +33,7 @@ const row = (props: Partial<Parameters<typeof CasePageRow>[0]> = {}) =>
 describe("CasePageRow", () => {
   it("says whether a check flagged a mistake", () => {
     row({ flagged: true });
-    expect(screen.getByText(/Flagged for review/)).toBeTruthy();
+    screen.getByText(/Flagged for review/);
     cleanup();
     row({ silent: true });
     expect(screen.getByText(/Not flagged for review/).className).toBe("tone-bad");
@@ -43,7 +43,7 @@ describe("CasePageRow", () => {
     const onFocus = vi.fn();
     row({ inB: { ...truth, predicted: "Smith", status: "correct" }, quarantined: true, onFocus });
     expect(screen.getByText(/^B:/).textContent).toBe("B: Smith (correct)");
-    expect(screen.getByText(/Confidence 0.81, not in output/)).toBeTruthy();
+    screen.getByText(/Confidence 0.81, not in output/);
     fireEvent.click(screen.getByRole("button"));
     expect(onFocus).toHaveBeenCalledWith("donor_details.surname");
   });
@@ -52,7 +52,7 @@ describe("CasePageRow", () => {
     const onFocus = vi.fn();
     row({ onFocus, selected: true });
     const button = screen.getByRole("button");
-    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button).toHaveAttribute("aria-pressed", "true");
     expect(button.className).toContain("is-selected");
     button.focus();
     await userEvent.keyboard("{Enter}");
@@ -61,7 +61,7 @@ describe("CasePageRow", () => {
     expect(onFocus).toHaveBeenCalledWith("donor_details.surname");
     cleanup();
     row();
-    expect(screen.getByRole("button").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("shows the expected value for a mistake no check looked at, with neither flag", () => {
@@ -71,20 +71,20 @@ describe("CasePageRow", () => {
 
   it("says a field has no label, with no expected value to show", () => {
     row({ truth: undefined });
-    expect(screen.getByText("no label")).toBeTruthy();
+    screen.getByText("no label");
     expect(screen.queryByText(/^Expected/)).toBeNull();
-    expect(screen.getByText(/^Smyth/)).toBeTruthy();
+    screen.getByText(/^Smyth/);
   });
 
   it("shows no expected value for a field read right", () => {
     row({ truth: { ...truth, status: "correct", expected: "Smyth" } });
     expect(screen.queryByText(/^Expected/)).toBeNull();
-    expect(screen.getByText("Confidence 0.81")).toBeTruthy();
+    screen.getByText("Confidence 0.81");
   });
 
   it("says nothing was read for a missing field, with no confidence", () => {
     row({ field: { ...field, missing: true, value: null }, truth: { ...truth, status: "missing", predicted: null } });
-    expect(screen.getByText("missing: nothing read")).toBeTruthy();
+    screen.getByText("missing: nothing read");
     expect(screen.queryByText(/^Confidence/)).toBeNull();
   });
 

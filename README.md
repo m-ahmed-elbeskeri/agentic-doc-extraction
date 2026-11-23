@@ -6,7 +6,7 @@ its page, its box and its history. An eval suite scores it; a web app runs both.
 
 It runs **offline** by default (OCR, layout rules, pixel checks). It can also call a
 **vision-language model**, to read every section or only to check the fields in doubt.
-Offline it gets 88% of the scan's fields exactly right and flags every one it gets wrong
+Offline it gets 40 of the scan's 47 fields exactly right and flags every one it gets wrong
 (with the cross-check). With models checking only the doubtful fields, the best setup got
 every field right in each of ten live runs against the Anthropic API, at about 5.6 cents a
 form. [Results](#results) has the numbers and what they can and cannot tell you;
@@ -371,7 +371,9 @@ them. After that, every idea was treated as an experiment:
    including the failures, is written down in the
    [experiment log](docs/EVALUATION.md#experiment-log) (29 entries).
 
-What follows is that log as a story, in the order it happened.
+What follows is that log as a story, in the order it happened. The figures in each step are
+the ones measured at that step; later changes (such as the stricter review threshold) moved
+some of them, and the current ones are in the [Results](#results) tables.
 
 **Step 1: get a working offline baseline.** The first version read each page with OCR and
 picked answers out of the boxes the form's template describes. Looking at its output showed

@@ -116,3 +116,33 @@ def test_the_normaliser_examples_in_the_docs_are_what_the_code_does(
     docs = README + (_ROOT / "docs" / "DEVELOPMENT.md").read_text(encoding="utf-8")
     assert f"`{written}`" in docs, f"{written!r} is no longer quoted in the docs: update DOCUMENTED"
     assert normalize(kind, written, NormalizationConfig()).value == becomes
+
+
+@pytest.mark.parametrize(
+    ("profile", "run"),
+    [("offline.yaml", "offline"), ("offline-crosscheck.yaml", "offline-crosscheck")],
+)
+def test_the_readme_gives_the_offline_figures_the_kept_run_measured(profile: str, run: str) -> None:
+    """The README's Results table, for the offline routes (deterministic, so one kept run is
+    their figure): F1, silent errors and the share of fields not flagged on the scan."""
+    import json
+
+    lines = (_ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+    header = next(line for line in lines if line.startswith("| Route |"))
+    columns = [c.strip() for c in header.strip("|").split("|")]
+
+    def column(prefix: str) -> int:
+        return next(i for i, name in enumerate(columns) if name.startswith(prefix))
+
+    [row] = [line for line in lines if line.startswith("|") and f"(`{profile}`)" in line]
+    cells = [c.strip().replace("*", "") for c in row.strip("|").split("|")]
+    results = json.loads(
+        (_ROOT / "evals" / "reports" / run / "eval_results.json").read_text(encoding="utf-8")
+    )
+    [scan] = [c for c in results["cases"] if c["id"] == "full-scanned-form"]
+    assert cells[column("F1")] == f"{scan['metrics']['f1']:.3f}"
+    silent = re.match(r"\d+", cells[column("Silent errors")])
+    assert silent and int(silent.group()) == scan["review_quality"]["silent_errors"]
+    shown = re.fullmatch(r"(\d+)%", cells[column("Fields not flagged")])
+    rate = 100 * scan["ops"]["review"]["not_flagged_rate"]
+    assert shown and abs(int(shown.group(1)) - rate) <= 0.5  # rounded to a whole percent

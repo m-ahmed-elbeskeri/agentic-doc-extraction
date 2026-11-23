@@ -2,7 +2,7 @@
 import { queries } from "@/api/queries";
 import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
-import { Empty } from "@/components/feedback";
+import { Empty } from "@/components/Feedback";
 import { PageHead } from "@/components/PageHead";
 import { RunsTable } from "@/components/RunsTable";
 import { useHashParams } from "@/hooks/useAddress";

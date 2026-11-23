@@ -50,12 +50,15 @@ _NO_OP = trace.NoOpTracer()
 
 # One provider per tracing destination, so runs with different tracing settings in one server
 # process each export where they asked to (and a run with tracing off exports nothing). The
-# global OpenTelemetry provider is never set. The MAX_PROVIDERS most recently used are kept;
-# the oldest is shut down (its spans flushed) when another is needed, so a server whose tracing
-# key or destination keeps changing does not keep an exporter thread for each.
+# global OpenTelemetry provider is never set. The MAX_PROVIDERS most recently used are kept,
+# so a server whose tracing key or destination keeps changing does not keep an exporter thread
+# for each: the oldest is shut down (its spans flushed) when another is needed, or, if a run is
+# still tracing to it, when the last such run ends.
 MAX_PROVIDERS = 8
 _providers: OrderedDict[tuple[Any, ...], TracerProvider] = OrderedDict()
-_providers_lock = threading.Lock()
+_providers_lock = threading.RLock()
+_runs_using: dict[int, int] = {}  # id(provider) -> runs tracing to it now
+_retired: dict[int, TracerProvider] = {}  # dropped while in use: shut down when its runs end
 # The tracer of the run in progress on this thread (or the worker threads it starts).
 _active: contextvars.ContextVar[trace.Tracer] = contextvars.ContextVar("agx_tracer", default=_NO_OP)
 
@@ -92,7 +95,31 @@ def _keep(key: tuple[Any, ...], provider: TracerProvider) -> None:
     _providers.move_to_end(key)
     while len(_providers) > MAX_PROVIDERS:
         _, oldest = _providers.popitem(last=False)
-        oldest.shutdown()
+        if _runs_using.get(id(oldest)):
+            _retired[id(oldest)] = oldest
+        else:
+            oldest.shutdown()
+
+
+def _lease(cfg: TracingConfig) -> TracerProvider | None:
+    """The provider for ``cfg``, counted as in use until :func:`_release`."""
+    with _providers_lock:
+        provider = _provider_for(cfg)
+        if provider is not None:
+            _runs_using[id(provider)] = _runs_using.get(id(provider), 0) + 1
+        return provider
+
+
+def _release(provider: TracerProvider) -> None:
+    with _providers_lock:
+        left = _runs_using.get(id(provider), 1) - 1
+        if left > 0:
+            _runs_using[id(provider)] = left
+            return
+        _runs_using.pop(id(provider), None)
+        retired = _retired.pop(id(provider), None)
+    if retired is not None:
+        retired.shutdown()
 
 
 def _provider_for(cfg: TracingConfig) -> TracerProvider | None:
@@ -141,7 +168,7 @@ def tracing(cfg: TracingConfig) -> Iterator[None]:
     """
     from agentic_extractor._version import __version__
 
-    provider = _provider_for(cfg)
+    provider = _lease(cfg)
     current = provider.get_tracer("agentic_extractor", __version__) if provider else _NO_OP
     token = _active.set(current)
     try:
@@ -149,7 +176,10 @@ def tracing(cfg: TracingConfig) -> Iterator[None]:
     finally:
         _active.reset(token)
         if provider is not None:
-            provider.force_flush()
+            # Bounded: a collector that is down must not hold the run up (the SDK waits 30 s).
+            # Spans not sent by then stay queued for the batch processor's next export.
+            provider.force_flush(timeout_millis=int(cfg.flush_timeout_s * 1000))
+            _release(provider)
 
 
 @contextmanager

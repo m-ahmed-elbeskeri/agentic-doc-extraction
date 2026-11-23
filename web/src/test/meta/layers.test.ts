@@ -7,7 +7,7 @@ import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
 
-import { layers } from "../../eslint/layers.js";
+import { layers } from "../../../eslint/layers.js";
 
 const web = process.cwd();
 const eslint = new ESLint({

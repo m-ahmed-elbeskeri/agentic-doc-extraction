@@ -1,8 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
+/** How a run ended: done, failed (see `failure`), or not started because one was under way. */
+export type ActionOutcome = "done" | "failed" | "busy";
+
 export interface Action<A extends unknown[]> {
-  /** No-op while under way (a second press or Enter); false when it failed or did not start. */
-  run: (...args: A) => Promise<boolean>;
+  /** Does nothing while a run is under way (a second press, or Enter), and says so ("busy"). */
+  run: (...args: A) => Promise<ActionOutcome>;
   pending: boolean;
   /** What the last run threw, until the next run or `reset`. */
   failure: unknown;
@@ -20,17 +23,17 @@ export function useAction<A extends unknown[]>(fn: (...args: A) => Promise<unkno
   useLayoutEffect(() => {
     latest.current = fn;
   });
-  const run = useCallback(async (...args: A) => {
-    if (busy.current) return false;
+  const run = useCallback(async (...args: A): Promise<ActionOutcome> => {
+    if (busy.current) return "busy";
     busy.current = true;
     setPending(true);
     setFailure(null);
     try {
       await latest.current(...args);
-      return true;
+      return "done";
     } catch (e) {
       setFailure(e ?? new Error("failed"));
-      return false;
+      return "failed";
     } finally {
       busy.current = false;
       setPending(false);

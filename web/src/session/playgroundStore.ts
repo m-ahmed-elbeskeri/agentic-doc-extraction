@@ -37,9 +37,11 @@ export interface CaseForm {
 export interface CaseSave {
   pending: boolean;
   saved: NewCaseResult | null;
+  /** Why the last save was refused (an ApiError), until the next try. */
+  failure: unknown;
 }
 
-const NOT_SAVED: CaseSave = { pending: false, saved: null };
+const NOT_SAVED: CaseSave = { pending: false, saved: null, failure: null };
 
 export interface PlaygroundStore {
   readSetup: () => (PlaygroundSetup & { lostFile: string | null }) | null;

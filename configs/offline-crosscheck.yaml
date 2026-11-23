@@ -1,6 +1,6 @@
 # Offline, plus a second, independent OCR read of each handwritten answer. Values are the same
 # as `offline`; what changes is what gets flagged: every field where the two reads disagree is
-# queued for a person, so on the golden set no wrong value goes unflagged (experiment 13).
+# queued for a person, so on the golden set no wrong value goes unflagged.
 profile:
   name: Offline + cross-check
   description: >-

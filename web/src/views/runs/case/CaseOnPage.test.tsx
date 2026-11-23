@@ -81,14 +81,14 @@ describe("CaseOnPage", () => {
 
   it("opens on the first page with a mistake", async () => {
     render(onPage(null));
-    expect(await screen.findByRole("heading", { name: "Page 1" })).toBeTruthy();
+    await screen.findByRole("heading", { name: "Page 1" });
   });
 
   it("follows the focused field to its page, once the positions have loaded", async () => {
     render(onPage("donor_details.dob")); // picked before the report arrives
-    expect(await screen.findByRole("heading", { name: "Page 2" })).toBeTruthy();
+    await screen.findByRole("heading", { name: "Page 2" });
     // A correct field is listed too: the list switches from "Not correct" to All.
-    expect(screen.getByRole("radio", { name: "All" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("moves to the page of a field picked later, but leaves a page turned by hand alone", async () => {
@@ -107,7 +107,7 @@ describe("CaseOnPage", () => {
     await screen.findByRole("heading", { name: "Page 1" });
     unmount();
     render(onPage(null));
-    expect(screen.getByRole("heading", { name: "Page 1" })).toBeTruthy(); // at once, from the cache
+    screen.getByRole("heading", { name: "Page 1" }); // at once, from the cache
     expect(api.runCase).toHaveBeenCalledTimes(1);
   });
 
@@ -115,7 +115,7 @@ describe("CaseOnPage", () => {
     render(
       <CaseOnPage run="r" evalCase={evalCase} repeat={3} order={[]} lens={lens()} choice={null} onChoose={() => {}} />,
     );
-    expect(await screen.findByRole("heading", { name: "Page 1, run 3" })).toBeTruthy();
+    await screen.findByRole("heading", { name: "Page 1, run 3" });
     expect(api.runCase).toHaveBeenCalledWith({ run: "r", caseId: "a", repeat: 3 }, expect.anything());
     // The shown run's results are not this run's: no mistake steps, no "Not correct" list, no status.
     expect(screen.queryByRole("button", { name: /mistake/ })).toBeNull();
@@ -129,7 +129,7 @@ describe("CaseOnPage", () => {
   it("says a run predates per-case reports by the server's code, not its wording", async () => {
     vi.spyOn(api, "runCase").mockRejectedValue(new ApiError(404, {}, CASE_REPORTS_NOT_KEPT, "gone"));
     render(onPage(null));
-    expect(await screen.findByText(/made before runs kept field positions/)).toBeTruthy();
+    await screen.findByText(/made before runs kept field positions/);
   });
 });
 
@@ -160,40 +160,40 @@ describe("CaseOnPage, stepping through mistakes", () => {
   it("steps with the buttons and with J and K, showing the field and what was expected", async () => {
     render(<Stepping />);
     await screen.findByRole("heading", { name: "Page 1" });
-    expect(screen.getByText("2 mistakes")).toBeTruthy();
+    screen.getByText("2 mistakes");
     fireEvent.click(screen.getByRole("button", { name: /Next mistake/ }));
-    expect(screen.getByText("Mistake 1 of 2")).toBeTruthy();
+    screen.getByText("Mistake 1 of 2");
     expect(pageHeading()).toBe("Page 1");
     // Only from inside the view: on the page body, J does nothing (WCAG 2.1.4).
     fireEvent.keyDown(document.body, { key: "j" });
-    expect(screen.getByText("Mistake 1 of 2")).toBeTruthy();
+    screen.getByText("Mistake 1 of 2");
     const next = screen.getByRole("button", { name: /Next mistake/ });
     fireEvent.keyDown(next, { key: "j" });
-    expect(screen.getByText("Mistake 2 of 2")).toBeTruthy();
+    screen.getByText("Mistake 2 of 2");
     expect(pageHeading()).toBe("Page 2");
-    expect(screen.getByText(/, expected/)).toBeTruthy();
+    screen.getByText(/, expected/);
     fireEvent.keyDown(next, { key: "k", ctrlKey: true }); // a modified key is the browser's
-    expect(screen.getByText("Mistake 2 of 2")).toBeTruthy();
+    screen.getByText("Mistake 2 of 2");
     fireEvent.keyDown(next, { key: "k" });
-    expect(screen.getByText("Mistake 1 of 2")).toBeTruthy();
+    screen.getByText("Mistake 1 of 2");
     fireEvent.click(screen.getByRole("button", { name: /Previous mistake/ }));
-    expect(screen.getByText(/Mistake \d of 2/)).toBeTruthy(); // stays at an end or wraps, never loses it
+    screen.getByText(/Mistake \d of 2/); // stays at an end or wraps, never loses it
   });
 
   it("turns the step buttons off when no mistake sits on a page, keeping them focusable", async () => {
     const allRight = makeEvalCase({ id: "a", fields: [result("donor_details.name", "correct")] });
     render(<Stepping evalCase={allRight} />);
-    expect(await screen.findByText("No mistakes on the pages")).toBeTruthy();
+    await screen.findByText("No mistakes on the pages");
     const next = screen.getByRole("button", { name: /Next mistake/ });
-    expect(next.getAttribute("aria-disabled")).toBe("true");
+    expect(next).toHaveAttribute("aria-disabled", "true");
     expect(next.hasAttribute("disabled")).toBe(false);
     fireEvent.click(next);
-    expect(screen.getByText("No mistakes on the pages")).toBeTruthy();
+    screen.getByText("No mistakes on the pages");
   });
 
   it("says why the report could not be loaded, in the server's words", async () => {
     vi.spyOn(api, "runCase").mockRejectedValue(new ApiError(500, "disk full"));
     render(<Stepping />);
-    expect(await screen.findByText(/disk full/)).toBeTruthy();
+    await screen.findByText(/disk full/);
   });
 });

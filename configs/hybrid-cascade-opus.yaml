@@ -13,7 +13,7 @@ profile:
   gate: cascade-live  # no silent errors; F1 at least 0.95
 ocr:
   # A second, independent OCR read of each handwritten answer; where it disagrees with the
-  # first, the field goes to review even if the first read was confident (experiment 13).
+  # first, the field goes to review even if the first read was confident.
   cross_check: true
 pipeline:
   strategy: hybrid

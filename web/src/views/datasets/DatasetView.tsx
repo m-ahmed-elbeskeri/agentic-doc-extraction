@@ -7,7 +7,7 @@ import type { Dataset } from "@/api/types";
 import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { Crumb } from "@/components/Crumb";
-import { PageLoading, Skeleton } from "@/components/feedback";
+import { PageLoading, Skeleton } from "@/components/Feedback";
 import { PageHead } from "@/components/PageHead";
 import { Tag } from "@/components/Tag";
 import { useAction } from "@/hooks/useAction";
@@ -61,7 +61,7 @@ export function DatasetView({ file }: { file: string }) {
 
   const remove = async () => {
     setTriedOn(dataset);
-    if (!(await removing.run())) setConfirmDelete(false); // failed: the page says why
+    if ((await removing.run()) === "failed") setConfirmDelete(false); // the page says why
   };
   // Picking another case or opening the form replaces the case shown, and a label being edited
   // with it: its leave guard is asked first, as a link would ask it.

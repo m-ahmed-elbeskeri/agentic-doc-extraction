@@ -43,6 +43,8 @@ export function ResultPanels({
   return (
     <section
       className={cx(pageStyles["split"], previous && pageStyles["is-previous"])}
+      // While a new run goes on, the previous result can be looked at but not used (Save case, tabs).
+      inert={previous}
       ref={sectionRef}
       aria-label="Result"
     >
@@ -73,9 +75,12 @@ export function ResultPanels({
             content: (
               <>
                 {TAB_LABEL[t]}
-                <span className="tab-count">
-                  {t === "fields" ? result.report.fields.length : t === "issues" ? result.report.issues.length : ""}
-                </span>
+                {/* A count only where there is one: JSON and Golden have none. */}
+                {(t === "fields" || t === "issues") && (
+                  <span className="tab-count">
+                    {t === "fields" ? result.report.fields.length : result.report.issues.length}
+                  </span>
+                )}
               </>
             ),
           }))}

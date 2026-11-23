@@ -46,7 +46,7 @@ describe("CaseDetail", () => {
 
   it("says when a page has no notes, and shows every note when asked", () => {
     renderDetail(1);
-    expect(screen.getByText("No notes for page 1.")).toBeTruthy();
+    screen.getByText("No notes for page 1.");
     fireEvent.click(screen.getByRole("checkbox", { name: "Show labelling notes for all pages" }));
     expect(notes()).toHaveLength(3);
   });
@@ -66,12 +66,16 @@ describe("CaseDetail", () => {
 
   it("lists the golden values that are set, and says when the page image fails", () => {
     renderDetail(2);
-    expect(screen.getByText("Doe")).toBeTruthy();
+    screen.getByText("Doe");
     expect(screen.queryByText("donor_details.forenames")).toBeNull(); // null: not labelled
     const img = screen.getByRole("img", { name: "small.pdf, page 2" });
     expect(img.className).toContain("is-loading");
     fireEvent.error(img);
-    expect(screen.getByRole("alert").textContent).toBe("Page 2 could not be loaded.");
+    expect(screen.getByRole("alert").textContent).toMatch(/^Page 2 could not be loaded./);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const again = screen.getByRole("img", { name: "small.pdf, page 2" });
+    expect(again.getAttribute("src")).toMatch(/retry=2$/);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 
@@ -133,7 +137,7 @@ describe("CaseDetail, Edit label", () => {
     const user = await edit('{"donor_details": ');
     await user.click(screen.getByRole("button", { name: "Save label" }));
     expect(screen.getByRole("alert").textContent).toMatch(/not valid JSON, so nothing was sent/);
-    expect(box().getAttribute("aria-invalid")).toBe("true");
+    expect(box()).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("textbox", { description: /not valid JSON/ })).toBe(box());
     await user.clear(box());
     await user.paste("[]");
@@ -183,7 +187,7 @@ describe("CaseDetail, Edit label", () => {
     confirm.mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("textbox", { name: "Golden label (JSON)" })).toBeNull();
-    expect(screen.getByText("Doe")).toBeTruthy(); // the label as it was
+    screen.getByText("Doe"); // the label as it was
     expect(document.activeElement).toBe(editButton());
   });
 

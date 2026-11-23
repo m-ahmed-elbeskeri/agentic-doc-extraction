@@ -10,7 +10,7 @@ import type { RunSortKey } from "@/lib/metrics/runColumns";
 import { RUN_METRICS, sortRuns } from "@/lib/metrics/runColumns";
 import { go, href } from "@/lib/routes";
 
-import { Empty, Skeleton } from "./feedback";
+import { Empty, Skeleton } from "./Feedback";
 import { NotRecorded } from "./RunMarks";
 import styles from "./RunsTable.module.css";
 import { SafeButton } from "./SafeButton";

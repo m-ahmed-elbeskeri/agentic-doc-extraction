@@ -41,7 +41,7 @@ describe("Summary", () => {
   it("counts every field sent for review, as the metrics do, most severe first", () => {
     const onLocate = vi.fn();
     render(<Summary result={result} ctx={contextOf(result)} onLocate={onLocate} onChecks={() => {}} />);
-    expect(screen.getByText("Needs review: 3 fields")).toBeTruthy();
+    screen.getByText("Needs review: 3 fields");
     const items = screen.getAllByRole("listitem").map((li) => within(li).getByRole("button"));
     expect(items.map((b) => b.textContent)).toEqual([
       expect.stringContaining("Donor details: Title"),
@@ -66,14 +66,14 @@ describe("Summary, the document as a whole", () => {
       render(<Summary result={r} ctx={contextOf(r)} onLocate={() => {}} onChecks={() => {}} />);
     };
     show(withSummary({ needs_human_review: true, blocking_issues: 2, advisory_issues: 1 }));
-    expect(screen.getByText("Needs a person: yes (2 blocking issues, 1 advisory)")).toBeTruthy();
+    screen.getByText("Needs a person: yes (2 blocking issues, 1 advisory)");
     // Advisory issues alone never make it yes.
     show(withSummary({ needs_human_review: false, blocking_issues: 0, advisory_issues: 1 }));
-    expect(screen.getByText("Needs a person: no (1 advisory)")).toBeTruthy();
-    expect(screen.getByText(/of fields not flagged/)).toBeTruthy();
+    screen.getByText("Needs a person: no (1 advisory)");
+    screen.getByText(/of fields not flagged/);
     // A run saved before the split says only yes or no.
     show(withSummary({ needs_human_review: false, blocking_issues: undefined, advisory_issues: undefined }));
-    expect(screen.getByText("Needs a person: no")).toBeTruthy();
+    screen.getByText("Needs a person: no");
   });
 });
 
@@ -97,8 +97,8 @@ describe("Summary, checks the review queue does not hold", () => {
       },
     };
     render(<Summary result={shown} ctx={contextOf(shown)} onLocate={() => {}} onChecks={() => {}} />);
-    expect(screen.getByText("Needs review: 1 field")).toBeTruthy();
-    expect(screen.getByText(/day and month could be swapped/)).toBeTruthy();
+    screen.getByText("Needs review: 1 field");
+    screen.getByText(/day and month could be swapped/);
     expect(screen.queryByText(/derived, low confidence/)).toBeNull();
   });
 });
@@ -153,9 +153,9 @@ describe("Summary, against ground truth", () => {
     const onLocate = vi.fn();
     const onChecks = vi.fn();
     render(<Summary result={graded} ctx={contextOf(graded)} onLocate={onLocate} onChecks={onChecks} />);
-    expect(screen.getByText("4 fields labelled in ground truth for this file")).toBeTruthy();
-    expect(screen.getByText("F1 50.0% on this file")).toBeTruthy();
-    expect(screen.getByText("Silent errors: 2 of 3 mistakes not flagged for review")).toBeTruthy();
+    screen.getByText("4 fields labelled in ground truth for this file");
+    screen.getByText("F1 50.0% on this file");
+    screen.getByText("Silent errors: 2 of 3 mistakes not flagged for review");
     const items = screen.getAllByRole("listitem").map((li) => within(li).getByRole("button"));
     expect(items.map((b) => b.textContent)).toEqual([
       expect.stringMatching(/^wrong.*Surname.*read Dee, expected Doe$/),
@@ -169,12 +169,12 @@ describe("Summary, against ground truth", () => {
 
   it("shows what the run did: schema errors, the strategy, the trace, estimated cost and its calls", () => {
     render(<Summary result={graded} ctx={contextOf(graded)} onLocate={() => {}} onChecks={() => {}} />);
-    expect(screen.getByText("Needs a person: yes (1 blocking issue)")).toBeTruthy(); // no advisory: not said
-    expect(screen.getByText("Schema errors")).toBeTruthy();
-    expect(screen.getByText(strategyLabel("rules"))).toBeTruthy(); // no pipeline name: the strategy's
-    expect(screen.getByRole("link", { name: "View trace" }).getAttribute("href")).toBe("https://trace.example/t1");
-    expect(screen.getByText(/^≈/)).toBeTruthy();
-    expect(screen.getByText("2 calls, 1,000 tokens")).toBeTruthy();
+    screen.getByText("Needs a person: yes (1 blocking issue)"); // no advisory: not said
+    screen.getByText("Schema errors");
+    screen.getByText(strategyLabel("rules")); // no pipeline name: the strategy's
+    expect(screen.getByRole("link", { name: "View trace" })).toHaveAttribute("href", "https://trace.example/t1");
+    screen.getByText(/^≈/);
+    screen.getByText("2 calls, 1,000 tokens");
     expect(screen.queryByText(/per page/)).toBeNull();
     expect(screen.queryByText(/of fields not flagged/)).toBeNull();
   });
@@ -189,9 +189,9 @@ describe("Summary, against ground truth", () => {
       },
     };
     render(<Summary result={clean} ctx={contextOf(clean)} onLocate={() => {}} onChecks={() => {}} />);
-    expect(screen.getByText("Needs a person: no")).toBeTruthy(); // no issues: no split to show
-    expect(screen.getByText("Nothing needs review")).toBeTruthy();
+    screen.getByText("Needs a person: no"); // no issues: no split to show
+    screen.getByText("Nothing needs review");
     expect(screen.queryByRole("button", { name: "Review in the Checks tab" })).toBeNull();
-    expect(screen.getByText("no model calls")).toBeTruthy();
+    screen.getByText("no model calls");
   });
 });

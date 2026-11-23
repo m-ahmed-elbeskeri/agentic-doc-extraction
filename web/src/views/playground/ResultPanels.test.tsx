@@ -70,11 +70,11 @@ describe("ResultPanels", () => {
     );
     const tabs = within(screen.getByRole("tablist", { name: "Result" })).getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["Fields2", "Checks1", "JSON", "Ground truth"]);
-    expect(tab(/^Fields/).getAttribute("aria-selected")).toBe("true");
+    expect(tab(/^Fields/)).toHaveAttribute("aria-selected", "true");
     // The panel is labelled by the tab it shows, and the tabs say they control it.
     expect(panel().getAttribute("aria-labelledby")).toBe(tab(/^Fields/).id);
     expect(tab(/^Checks/).getAttribute("aria-controls")).toBe(panel().id);
-    expect(within(panel()).getByRole("radiogroup", { name: "Which fields" })).toBeTruthy();
+    within(panel()).getByRole("radiogroup", { name: "Which fields" });
   });
 
   it("switches panels, the one shown following the tab picked", async () => {
@@ -82,14 +82,14 @@ describe("ResultPanels", () => {
     await user.click(tab(/^Checks/));
     expect(seen.view.tab).toBe("issues");
     expect(panel().getAttribute("aria-labelledby")).toBe(tab(/^Checks/).id);
-    expect(within(panel()).getByText("an odd name")).toBeTruthy();
+    within(panel()).getByText("an odd name");
     await user.click(tab(/^JSON/));
-    expect(within(panel()).getByRole("button", { name: "Copy" })).toBeTruthy();
+    within(panel()).getByRole("button", { name: "Copy" });
     await user.click(tab(/^Ground truth/));
-    expect(within(panel()).getByText("No ground truth for this file")).toBeTruthy();
-    expect(within(panel()).getByRole("button", { name: "Save as a labelled case" })).toBeTruthy();
+    within(panel()).getByText("No ground truth for this file");
+    within(panel()).getByRole("button", { name: "Save as a labelled case" });
     await user.click(tab(/^Fields/));
-    expect(within(panel()).getByRole("radiogroup", { name: "Which fields" })).toBeTruthy();
+    within(panel()).getByRole("radiogroup", { name: "Which fields" });
   });
 
   it("selects a check's field, keeping the Checks tab", async () => {

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
 import type { DatasetInfo, PoolCase } from "@/api/types";
 import { go } from "@/lib/routes";
-import { makeDataset, makeDatasetInfo } from "@/test/fixtures";
+import { makeDataset, makeDatasetCase, makeDatasetInfo } from "@/test/fixtures";
 
 import { DatasetForm } from "./DatasetForm";
 import { slug } from "./helpers";
@@ -63,7 +63,7 @@ describe("DatasetForm", () => {
     const create = vi.spyOn(api, "createDataset").mockResolvedValue({ file: "scans.yaml" } as DatasetInfo);
     render(<DatasetForm />);
     fireEvent.change(screen.getByPlaceholderText("e.g. Scanned forms only"), { target: { value: "Scans" } });
-    expect(screen.getByText("evals/scans.yaml")).toBeTruthy();
+    screen.getByText("evals/scans.yaml");
     fireEvent.click(await screen.findByRole("checkbox", { name: "Include b" }));
     await waitFor(() =>
       expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Critical fields/ }).value).toBe("*.surname"),
@@ -188,7 +188,7 @@ describe("DatasetForm", () => {
     await user.type(screen.getByPlaceholderText("e.g. Scanned forms only"), "Scans");
     await user.click(screen.getByRole("button", { name: "Create dataset" }));
     const saving = screen.getByRole("button", { name: "Saving" });
-    expect(saving.getAttribute("aria-disabled")).toBe("true");
+    expect(saving).toHaveAttribute("aria-disabled", "true");
     expect(document.activeElement).toBe(saving);
     await user.click(saving);
     await user.type(screen.getByPlaceholderText("e.g. Scanned forms only"), "{Enter}");
@@ -205,5 +205,44 @@ describe("DatasetForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create dataset" }));
     await waitFor(() => expect(screen.getByText("scans.yaml already exists")).toBeTruthy());
     expect(window.location.hash).toBe("#/datasets/new");
+  });
+});
+
+describe("DatasetForm, the cases of a dataset edited", () => {
+  const editing = () =>
+    makeDataset({
+      file: "scans.yaml",
+      name: "Scans",
+      cases: ["c", "a"].map((id) => makeDatasetCase({ id })),
+    });
+
+  it("counts a case unticked and ticked again as no change", async () => {
+    vi.spyOn(api, "datasetCases").mockResolvedValue(["a", "b", "c"].map(poolCase));
+    render(
+      <>
+        <a href="#/runs">Runs</a>
+        <DatasetForm initial={editing()} onDone={() => {}} />
+      </>,
+    );
+    const a = await screen.findByRole("checkbox", { name: "Include a" });
+    fireEvent.click(a);
+    fireEvent.click(a);
+    const confirm = vi.spyOn(window, "confirm");
+    fireEvent.click(screen.getByRole("link", { name: "Runs" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/runs"));
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("saves the cases in the dataset's own order, new ones after in the listed order", async () => {
+    vi.spyOn(api, "datasetCases").mockResolvedValue(["a", "b", "c", "d"].map(poolCase));
+    const edit = vi.spyOn(api, "editDataset").mockResolvedValue({ file: "scans.yaml" } as DatasetInfo);
+    render(<DatasetForm initial={editing()} onDone={() => {}} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Include d" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include b" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include a" })); // untick
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include a" })); // and tick again
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(edit).toHaveBeenCalled());
+    expect(edit.mock.calls[0]?.[1]).toMatchObject({ cases: ["c", "a", "b", "d"] });
   });
 });

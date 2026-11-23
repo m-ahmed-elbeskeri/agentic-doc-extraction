@@ -4,7 +4,7 @@ import { queries } from "@/api/queries";
 import type { Meta } from "@/api/types";
 import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
-import { Skeleton } from "@/components/feedback";
+import { Skeleton } from "@/components/Feedback";
 import { JobProblem } from "@/components/JobProblem";
 import { LiveNote } from "@/components/LiveNote";
 import { PageHead } from "@/components/PageHead";

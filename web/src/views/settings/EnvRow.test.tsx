@@ -56,16 +56,16 @@ describe("EnvRow", () => {
     await user.type(input(), "sk-2");
     await user.click(screen.getByRole("button", { name: "Save for this session" }));
     const saving = screen.getByRole<HTMLButtonElement>("button", { name: "Saving" });
-    expect(saving.getAttribute("aria-disabled")).toBe("true");
+    expect(saving).toHaveAttribute("aria-disabled", "true");
     expect(document.activeElement).toBe(saving); // off, but still focused
-    expect(screen.getByRole("button", { name: "Clear" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: "Clear" })).toHaveAttribute("aria-disabled", "true");
     await user.click(saving);
     await user.click(screen.getByRole("button", { name: "Clear" }));
     fireEvent.submit(saving.closest("form")!); // Enter in the box, mid-save
     expect(onSave).toHaveBeenCalledTimes(1);
     answer();
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Set for this server session."));
-    expect(screen.getByRole("button", { name: "Clear" }).getAttribute("aria-disabled")).toBeNull();
+    expect(screen.getByRole("button", { name: "Clear" })).not.toHaveAttribute("aria-disabled");
     // The Save button went with the value it saved: focus is in the box, not on the page.
     expect(screen.queryByRole("button", { name: /Save/ })).toBeNull();
     expect(document.activeElement).toBe(input());
@@ -82,7 +82,7 @@ describe("EnvRow", () => {
         profiles={[]}
       />,
     );
-    expect(screen.getByText("sk-1...23, from .env")).toBeTruthy();
+    screen.getByText("sk-1...23, from .env");
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     const question = screen.getByRole("alertdialog", { name: "Remove OPENAI_API_KEY from .env?" });
     expect(question.textContent).toMatch(/deletes OPENAI_API_KEY from the .env file on disk/);
@@ -181,7 +181,7 @@ describe("Settings and the API token", () => {
       source: "environment",
     });
     render(<EnvRow v={v} editable dotenv=".env" onSave={() => Promise.resolve()} profiles={[]} />);
-    expect(screen.getByText("set")).toBeTruthy();
+    screen.getByText("set");
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByLabelText("AGX_API_TOKEN value")).toBeNull();
     expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();

@@ -40,7 +40,9 @@ def session_value(token: str, issued: int) -> str:
 def session_valid(cookie: str, token: str, max_age_s: float, now: float) -> bool:
     """Whether ``cookie`` is a session for ``token`` issued in the last ``max_age_s``."""
     issued, _, _ = cookie.partition(".")
-    if not issued.isdigit() or not 0 <= now - int(issued) <= max_age_s:
+    # ASCII digits only: a cookie is read as Latin-1, and a superscript two (byte 0xB2) is a
+    # digit to str.isdigit() that int() refuses.
+    if not (issued.isascii() and issued.isdigit()) or not 0 <= now - int(issued) <= max_age_s:
         return False
     return hmac.compare_digest(cookie.encode(), session_value(token, int(issued)).encode())
 

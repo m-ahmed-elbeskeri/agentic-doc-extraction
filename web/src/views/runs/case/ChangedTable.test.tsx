@@ -27,7 +27,7 @@ const added = makeFieldResult({
 describe("ChangedTable", () => {
   it("says so when no field changed result", () => {
     render(<ChangedTable changed={[]} titles={null} onPage={() => {}} />);
-    expect(screen.getByText("No field changed result against B.")).toBeTruthy();
+    screen.getByText("No field changed result against B.");
     expect(screen.queryByRole("table")).toBeNull();
   });
 
@@ -42,7 +42,7 @@ describe("ChangedTable", () => {
     const heads = screen.getAllByRole("columnheader").map((h) => (h.querySelector("button") ?? h).textContent);
     expect(heads.slice(0, 4)).toEqual(["Field", "Expected", "Run A", "Run B"]);
     const [first, second] = screen.getAllByRole("row").slice(1);
-    expect(within(first!).getByText("Smyth")).toBeTruthy(); // B's wrong read
+    within(first!).getByText("Smyth"); // B's wrong read
     expect(first!.textContent).toContain("Smith");
     expect(second!.querySelectorAll("td")[3]?.textContent).toBe("—"); // B has no result for it
   });

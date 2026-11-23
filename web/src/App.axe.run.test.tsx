@@ -35,7 +35,7 @@ describe("a run's page, by axe", () => {
     render(<App />);
     const guide = await screen.findByRole("button", { name: "What the columns mean" });
     fireEvent.click(guide);
-    expect(guide.getAttribute("aria-expanded")).toBe("true");
+    expect(guide).toHaveAttribute("aria-expanded", "true");
     expect(await violations()).toEqual([]);
   });
 });

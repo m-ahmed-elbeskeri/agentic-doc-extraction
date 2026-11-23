@@ -24,8 +24,8 @@ describe("DatasetsPage", () => {
   it("lists the datasets when no dataset is named", async () => {
     render(<DatasetsPage name={null} />);
     expect(heading().textContent).toBe("Datasets");
-    expect(await screen.findByRole("link", { name: "Scans" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Golden set" })).toBeTruthy();
+    await screen.findByRole("link", { name: "Scans" });
+    screen.getByRole("link", { name: "Golden set" });
     expect(api.dataset).not.toHaveBeenCalled();
   });
 
