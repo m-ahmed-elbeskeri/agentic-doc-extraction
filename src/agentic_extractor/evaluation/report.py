@@ -9,6 +9,7 @@ from typing import Any
 from agentic_extractor.evaluation.compare import Status
 from agentic_extractor.evaluation.runner import CaseResult, SuiteResult, repeat_summary
 from agentic_extractor.files import write_text_atomic
+from agentic_extractor.metrics import not_flagged_rate
 
 _LABEL = {
     Status.CORRECT: "correct",
@@ -136,7 +137,7 @@ def _ops_row(case: CaseResult) -> str:
         f"| `{case.case.id}` | {lat['total_s']:.1f}s | {lat['per_page_s'] or 0:.1f}s | "
         f"{_fmt_usd(cost['usd'], estimated, '.4f')} | "
         f"{_fmt_usd(per_thousand, estimated, ',.2f')} | "
-        f"{(rev['straight_through_rate'] or 0):.0%} | "
+        f"{(not_flagged_rate(rev) or 0):.0%} | "
         f"{'yes' if rev.get('needs_person') else 'no'} | "
         f"{rq['errors_flagged']} / {rq['errors']} | {rq['silent_errors']} | "
         f"{'n/a' if rq['flag_precision'] is None else format(rq['flag_precision'], '.0%')} |"

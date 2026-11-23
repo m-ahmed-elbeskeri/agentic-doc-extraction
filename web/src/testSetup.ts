@@ -1,20 +1,15 @@
 /** Runs before every test file; vitest.config.ts also restores mocks and unstubs globals after each test. */
 import { afterEach } from "vitest";
 
-import { resetAuthForTests } from "@/api/auth";
-import { clearApiCache } from "@/api/cache";
-import { resetImageStatusForTests } from "@/hooks/useImageStatus";
-import { installLeaveGuards, resetGuardsForTests } from "@/lib/leaveGuards";
+import { installLeaveGuards } from "@/lib/leaveGuards";
+import { resetModuleState } from "@/lib/moduleState";
 
 // As main.tsx does when it loads, before createRoot; tests render pages without main.tsx.
 installLeaveGuards();
 
 // Clear module state and storage after each test, so nothing reaches the next.
 afterEach(() => {
-  clearApiCache();
-  resetAuthForTests();
-  resetImageStatusForTests();
-  if (typeof window !== "undefined") resetGuardsForTests();
+  resetModuleState(); // the API cache, the token, the leave guards...: each module registers its own
   if (typeof sessionStorage !== "undefined") sessionStorage.clear();
   if (typeof localStorage !== "undefined") localStorage.clear();
 });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { Meta, TunableValues } from "@/api/types";
+import type { Meta, Strategy, TunableValues } from "@/api/types";
 import { profileOf } from "@/lib/lookups";
 
 /** Fallback when AGX_CONFIG is unset: needs no API key. */
@@ -19,9 +19,24 @@ export const startProfile = (meta: Meta): string =>
   meta.profiles.find((p) => !p.tracing)?.file ??
   OFFLINE;
 
+/** The pipeline picked: a profile and its setting changes, with what the page shows of it. */
+export interface PipelineChoice {
+  profile: string; // the profile file
+  setProfile: (file: string) => void;
+  overrides: TunableValues; // the setting changes, made against `profile`
+  setOverrides: (values: TunableValues) => void;
+  chosen: Meta["profiles"][number] | undefined; // the profile as meta lists it
+  name: string;
+  strategy: Strategy;
+  blocked: boolean; // the profile needs an API key that is not set
+}
+
 /** Choosing another profile drops the setting changes, made against the old one's values. `initial` is
  *  restored unless the server no longer offers its profile. */
-export function usePipelineChoice(meta: Meta, initial?: { profile: string; overrides: TunableValues } | null) {
+export function usePipelineChoice(
+  meta: Meta,
+  initial?: { profile: string; overrides: TunableValues } | null,
+): PipelineChoice {
   const [choice, choose] = useState<string | null>(initial?.profile ?? null);
   // Setting changes belong to the profile they were made against.
   const [tuned, setTuned] = useState(() => ({ for: initial?.profile ?? null, values: initial?.overrides ?? {} }));
@@ -42,6 +57,6 @@ export function usePipelineChoice(meta: Meta, initial?: { profile: string; overr
     chosen,
     name: chosen?.name ?? profile,
     strategy: chosen?.strategy ?? "rules",
-    blocked: chosen?.ready === false, // the profile needs an API key that is not set
+    blocked: chosen?.ready === false,
   };
 }

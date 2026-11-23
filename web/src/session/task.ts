@@ -1,14 +1,15 @@
 import { useSyncExternalStore } from "react";
 
-import { ApiError } from "@/api/http";
+import { ApiError } from "@/api/client";
 import { lostJob, wasCancelled } from "@/api/pollJob";
 import { messageOf } from "@/lib/errors";
 
-/** `result` and `resultId` survive later runs; the rest describes the current or last run. */
+/** `result`, `resultId` and `resultArgs` survive later runs; the rest describes the current or last run. */
 export interface TaskState<A, P, R = unknown> {
   running: boolean;
   since: number | null; // Date.now() when it started, while it runs
   args: A | null; // what it was started with, while it runs
+  jobId: string | null; // the job it follows, once the work names it, while it runs
   progress: P | null;
   stopping: boolean; // Cancel was pressed: still running until the server says it stopped
   error: string | null;
@@ -17,6 +18,7 @@ export interface TaskState<A, P, R = unknown> {
   lost: string | null; // the job the last run lost track of (it may still be running), until cancelled
   result: R | null; // the last run's result, kept while the next one runs
   resultId: string | null; // the id the work gave the run that made it (its job)
+  resultArgs: A | null; // what that run was started with
 }
 
 export interface TaskIO<P> {
@@ -50,6 +52,7 @@ const IDLE = {
   running: false,
   since: null,
   args: null,
+  jobId: null,
   progress: null,
   stopping: false,
   error: null,
@@ -62,7 +65,7 @@ const IDLE = {
 const alreadyFinished = (e: unknown) => e instanceof ApiError && e.status === 409;
 
 export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>): Task<A, P, R> {
-  let state: TaskState<A, P, R> = { ...IDLE, result: null, resultId: null };
+  let state: TaskState<A, P, R> = { ...IDLE, result: null, resultId: null, resultArgs: null };
   let current: Run | null = null;
   let lostCancel: (() => Promise<unknown>) | null = null;
   let started = 0; // runs begun so far: an answer about an older run must not touch a newer one
@@ -108,11 +111,12 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
         resume,
         identify: (id) => {
           thisRun.id = id;
+          if (current === thisRun && state.jobId !== id) set({ jobId: id });
         },
         startedAt: (when) => current === thisRun && set({ since: when }),
       });
       if (current !== thisRun) return; // abandoned meanwhile
-      set({ result, resultId: thisRun.id });
+      set({ result, resultId: thisRun.id, resultArgs: args });
       // Result first, so no listener sees an idle task without it; a throwing listener becomes the error.
       for (const finish of finishers) {
         try {

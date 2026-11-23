@@ -25,7 +25,7 @@ const run = (name: string, created: string, silent: number | null, f1 = 0.9): Ru
       usd: 0,
       silent_errors: silent,
       trace_url: null,
-      straight_through: 0.8,
+      not_flagged: 0.8,
       errors: 1,
       errors_flagged: 1,
     },

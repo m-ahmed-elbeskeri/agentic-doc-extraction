@@ -3,6 +3,9 @@ import type { Issue, Strategy } from "@/api/types";
 
 import { humanize } from "./format";
 
+/** The app's name: the sidebar's brand and the browser tab title's suffix ("Runs · Agentic Extractor"). */
+export const APP_NAME = "Agentic Extractor";
+
 /** The form's naming from /api/meta; a "" label hides that path part. Without it, keys are humanized. */
 export interface Vocabulary {
   groups?: Record<string, string>;

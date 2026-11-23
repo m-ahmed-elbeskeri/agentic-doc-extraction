@@ -30,8 +30,8 @@ def _tesseract(config: OcrConfig) -> OcrEngine:
     return TesseractEngine(config)
 
 
-# `ocr.engine` names one of these. The built-ins are registered like any other engine, so
-# registering under their name replaces them.
+# `ocr.engine` names one of these. The built-ins are registered like any other engine: one may
+# be replaced only on purpose, with register(name, replace=True).
 _REGISTRY: dict[str, EngineFactory] = {"rapidocr": _rapidocr, "tesseract": _tesseract}
 
 

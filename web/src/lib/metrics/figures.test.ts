@@ -37,8 +37,8 @@ describe("run figures", () => {
   });
 
   it("reports review load and silent errors only when every case recorded them", () => {
-    expect(meanReview(summary([{ straight_through: 0.8 }, { straight_through: 0.6 }]))).toBeCloseTo(0.7);
-    expect(meanReview(summary([{ straight_through: 0.8 }, {}]))).toBeNull();
+    expect(meanReview(summary([{ not_flagged: 0.8 }, { not_flagged: 0.6 }]))).toBeCloseTo(0.7);
+    expect(meanReview(summary([{ not_flagged: 0.8 }, {}]))).toBeNull();
     expect(silentOf(summary([{ silent_errors: 1 }, { silent_errors: 0 }]))).toBe(1);
     expect(silentOf(summary([{ silent_errors: 1 }, { silent_errors: null }]))).toBeNull();
   });
@@ -79,7 +79,7 @@ describe("totals", () => {
         expected_fields: 10,
       },
       elapsed_s: 2,
-      ops: makeRunMetrics({ review: { straight_through_rate: review }, cost: { usd, estimated: true } }),
+      ops: makeRunMetrics({ review: { not_flagged_rate: review }, cost: { usd, estimated: true } }),
       review_quality: { errors_flagged: 1, errors: 1 + silent, silent_errors: silent },
     });
 
@@ -128,7 +128,7 @@ describe("totals", () => {
     const listed = summary(
       cases.map((c) => ({
         f1: c.metrics.f1,
-        straight_through: c.ops!.review.straight_through_rate,
+        not_flagged: c.ops!.review.not_flagged_rate,
         silent_errors: c.review_quality!.silent_errors,
       })),
     );

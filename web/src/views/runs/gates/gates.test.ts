@@ -35,7 +35,7 @@ describe("a case's recorded gate", () => {
     const flagged = (rate: number) =>
       kase({
         thresholds: { ...LIMITS, min_not_flagged: 0.7 },
-        ops: makeRunMetrics({ review: { straight_through_rate: rate } }),
+        ops: makeRunMetrics({ review: { not_flagged_rate: rate } }),
       });
     const notFlagged = (rate: number) => gateChecks(flagged(rate)).find((c) => c.name === "fields not flagged");
     expect(notFlagged(0.65)).toMatchObject({ limit: 0.7, value: 0.65, most: false, ok: false });

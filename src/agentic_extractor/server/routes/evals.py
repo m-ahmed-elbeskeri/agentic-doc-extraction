@@ -23,6 +23,7 @@ from agentic_extractor.config import MAX_EVAL_REPEATS, OcrConfig, Settings
 from agentic_extractor.evaluation import Suite, run_suite, write_reports
 from agentic_extractor.evaluation.history import find_run, list_runs, prune_runs
 from agentic_extractor.loading import ConfigError
+from agentic_extractor.metrics import upgrade_review_keys
 from agentic_extractor.pipeline import require_credentials
 from agentic_extractor.reading.pdf import PdfDocument, usable_text_layer
 from agentic_extractor.server.context import Ctx, user_mistake
@@ -116,7 +117,7 @@ def eval_run(name: str, ctx: Ctx) -> dict[str, Any]:
     path = find_run(ctx.reports_dir(), ctx.baselines_dir(), name)
     if path is None:
         raise HTTPException(404, f"unknown run {name!r}")
-    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    data: dict[str, Any] = upgrade_review_keys(json.loads(path.read_text(encoding="utf-8")))
     return {"name": name, **data}
 
 
@@ -150,13 +151,21 @@ def eval_run_case(
             404,
             {"code": "case_reports_not_kept", "message": "this run did not keep per-case reports"},
         )
-    report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        report = upgrade_review_keys(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(404, f"the report of case {case_id!r} cannot be read") from exc
+    if not isinstance(report, dict):
+        raise HTTPException(404, f"the report of case {case_id!r} is not a case report")
     # The case's PDF through the run's own dataset (where the case says it is), else by name.
     # A run still going has case reports but no results file yet.
     dataset_file = (results.get("config") or {}).get("dataset_file")
-    pdf = (ctx.index.case_pdf(dataset_file, case_id) if dataset_file else None) or ctx.data_file(
-        report["source"]
-    )
+    source = report.get("source")
+    pdf = ctx.index.case_pdf(dataset_file, case_id) if dataset_file else None
+    if pdf is None:
+        if not isinstance(source, str):  # an old or partial report names no document
+            raise HTTPException(404, f"the report of case {case_id!r} names no document")
+        pdf = ctx.data_file(source)
     # The run's own rule for a digital page (its ocr settings), as the OCR agent applied it.
     saved = (report.get("config") or {}).get("ocr") or {}  # its keys may differ: read two
     ocr = OcrConfig.model_validate(

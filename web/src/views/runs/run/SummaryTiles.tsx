@@ -51,10 +51,9 @@ export function SummaryTiles({
   const worstCritInB = inB(worstCrit);
   // The case with the least share of fields not flagged, among those that recorded it.
   const lowestNotFlagged = run.cases
-    .filter((c) => typeof c.ops?.review.straight_through_rate === "number")
+    .filter((c) => typeof c.ops?.review.not_flagged_rate === "number")
     .reduce<EvalCase | null>(
-      (low, c) =>
-        !low || (c.ops?.review.straight_through_rate ?? 1) < (low.ops?.review.straight_through_rate ?? 1) ? c : low,
+      (low, c) => (!low || (c.ops?.review.not_flagged_rate ?? 1) < (low.ops?.review.not_flagged_rate ?? 1) ? c : low),
       null,
     );
   const where = (gate: string, c: EvalCase) => [gate, several ? caseName(c.id) : ""].filter(Boolean).join(" · ");

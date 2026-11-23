@@ -1,27 +1,11 @@
-"""An optional API token for the whole API: the runs, datasets and jobs hold personal data.
+"""An optional API token (``AGX_API_TOKEN``): the runs, datasets and jobs hold personal data.
 
-With ``AGX_API_TOKEN`` set (in the environment or the project's ``.env``), every ``/api``
-request must carry the token, ``/api/meta`` and the API docs (``/api/docs``,
-``/api/openapi.json``) included. Only ``POST``/``DELETE /api/session``, ``GET /api/health``
-and the built web app's own files (not under ``/api``) are open. A request carries the token either
-
-* as ``Authorization: Bearer <token>`` (scripts, and the web app's own fetches), or
-* in the ``agx_session`` cookie, which ``POST /api/session`` sets when called with the bearer
-  token, so that page images loaded by ``<img src>`` (which cannot send a header) work too.
-
-Without it a request is refused with 401. Unset (or empty), nothing is checked. The app cannot
-change the token (``server/env.py`` READ_ONLY).
-
-The cookie holds when it was issued and an HMAC of that time under the token, not the token:
-it opens this API only (HttpOnly, SameSite=Strict, Path=/api), never shows the token itself to
-anything that sees the cookie, expires after ``AGX_SESSION_HOURS`` (default 12; the browser
-drops it then too, Max-Age) and stops working as soon as the token changes. It is marked
-Secure when the request came over https, or always with ``AGX_COOKIE_SECURE=1`` (behind a
-proxy that ends TLS, where the server itself sees http); ``AGX_COOKIE_SECURE=0`` never. Every
-comparison is constant-time.
-
-:data:`REQUIRE_TOKEN` is applied once, where the routers are included (``server/app.py``);
-:data:`router` is ``/api/session``, which checks the bearer token itself.
+Set, every ``/api`` request needs it, as ``Authorization: Bearer <token>`` or in the
+``agx_session`` cookie that ``POST /api/session`` sets (page images, loaded by ``<img src>``,
+cannot send a header); only ``/api/session``, ``/api/health`` and the web app's files are open.
+Unset, nothing is checked. The cookie holds the time it was issued and an HMAC of it under the
+token, never the token: it expires after ``AGX_SESSION_HOURS`` and stops working when the token
+changes. docs/DEPLOYMENT.md#authentication has the details.
 """
 
 from __future__ import annotations

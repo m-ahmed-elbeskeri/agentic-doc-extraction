@@ -384,7 +384,7 @@ def _span_attributes(metrics: RunMetrics) -> dict[str, Any]:
         "agx.pages": metrics["pages"]["total"],
         "agx.fields_extracted": metrics["review"]["fields_extracted"],
         "agx.fields_flagged": metrics["review"]["fields_flagged"],
-        "agx.straight_through_rate": metrics["review"]["straight_through_rate"],
+        "agx.not_flagged_rate": metrics["review"]["not_flagged_rate"],
         "agx.cost_usd": metrics["cost"]["usd"],
         "gen_ai.usage.input_tokens": metrics["cost"]["input_tokens"],
         "gen_ai.usage.output_tokens": metrics["cost"]["output_tokens"],

@@ -68,7 +68,7 @@ class ReviewLoad(TypedDict):
     needs_person: bool  # the document as a whole: is a blocking issue left?
     fields_extracted: int
     fields_flagged: int
-    straight_through_rate: float | None
+    not_flagged_rate: float | None  # the share of extracted fields with no flag
     mean_confidence: float | None
     repaired_fields: int
     flagged_paths: list[str]

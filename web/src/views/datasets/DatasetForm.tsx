@@ -7,6 +7,7 @@ import { invalidateDatasets, queries } from "@/api/queries";
 import type { Dataset as DatasetT } from "@/api/types";
 import { listOf, useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
+import { Crumb } from "@/components/Crumb";
 import { Skeleton } from "@/components/feedback";
 import { PageHead } from "@/components/PageHead";
 import { SafeButton } from "@/components/SafeButton";
@@ -86,16 +87,15 @@ export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; on
 
   return (
     <div className="view">
-      <a
+      <Crumb
         href={initial ? href.dataset(initial.file) : href.datasets()}
-        className="crumb"
         onClick={(e) => {
           e.preventDefault();
           cancel();
         }}
       >
-        ← {initial ? initial.name : "All datasets"}
-      </a>
+        {initial ? initial.name : "All datasets"}
+      </Crumb>
       <PageHead
         title={initial ? `Edit ${initial.name}` : "New dataset"}
         intro={

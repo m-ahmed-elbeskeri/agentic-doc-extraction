@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from agentic_extractor.files import FileVersion, file_version
+from agentic_extractor.metrics import not_flagged_rate
 
 log = logging.getLogger(__name__)
 
@@ -170,7 +171,7 @@ def summarize_case(case: dict[str, Any]) -> dict[str, Any]:
         "usd_total": _case_usd_total(case),
         "silent_errors": quality.get("silent_errors"),
         "trace_url": (case.get("trace") or {}).get("url"),
-        "straight_through": (case.get("ops") or {}).get("review", {}).get("straight_through_rate"),
+        "not_flagged": not_flagged_rate((case.get("ops") or {}).get("review") or {}),
         # Whether the document still needs a person at all (None for runs before it was kept).
         "needs_person": (case.get("ops") or {}).get("review", {}).get("needs_person"),
         "errors": quality.get("errors"),

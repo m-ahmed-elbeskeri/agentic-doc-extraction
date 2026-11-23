@@ -1,76 +1,48 @@
 /**
- * What the Playground does about the result's job in the URL (`#/playground?job=<id>`): a pure decision,
- * applied by useResultAddress, whose header table lists the rules.
+ * Which result the Playground shows, and when it writes the URL. `?job=<id>` is the one record of the
+ * result shown, so a link, Back and a reload all work through it.
  *
- * What the decision remembers beyond the URL, and the tests that fail without it
- * (views/playground/PlaygroundState.test.tsx unless named otherwise):
+ *   the URL names                                  the page shows
+ *   no job, the task's result's job, or the job    the task's result (a run started or resumed in
+ *   the task is following                          this tab), or its progress while it runs
+ *   any other job                                  that job as the server has it (a cached query);
+ *                                                  a job still running is handed to the task
  *
- *   kept                       where                        needed by
- *   writtenJob: the job this   memory, for the page load    "follows the address: a link or Back to another
- *   page last put in the URL   (it starts from the URL's    job's result fetches that one"; "follows a link back
- *   or adopted from it         own job)                     to a job it fetched before, once another result was
- *                                                           shown"; "opens another result with no field or agent
- *                                                           left selected, by a link and by Back"; "says which
- *                                                           job is gone, …"
- *   the jobs known gone        sessionStorage agx.goneJobs  "says which job is gone, keeps the link's URL, and
- *   (isGone)                   (for the tab)                never asks for it again in this tab" (it reloads)
- *   asked: this mount's last   a ref in useResultAddress    resultAddress.test.ts "keys a fetch by the URL's job
- *   fetch                                                   and the result held" (one fetch per job and result)
- *
- * writtenJob was once kept in sessionStorage too (agx.resultJob), for a link pasted mid-run followed
- * by a reload. No test showed a need a user would meet, so a reload now starts from the URL's job.
+ * The one write puts the task's result's job in the URL (replacing the entry), so a reload or a copied
+ * link keeps it. It happens when the URL names no job (the page opened from the sidebar), and when the
+ * result is new to the page and the URL is the one its run started from. A link opened mid-run is the
+ * user's choice, so it stays; a run that ends while the page is away still replaces the URL it started
+ * from when the page comes back by Back.
  */
 
 export interface AddressState {
-  /** The extraction task runs: a run never touches the URL. */
-  running: boolean;
-  /** The job the live URL names, if any. */
+  /** The job the URL names, if any. */
   urlJob: string | null;
-  /** The job that made the result held (the task's resultId), if any. */
-  heldId: string | null;
-  /** The job this tab last put in the URL or adopted from a link (the store's writtenJob). */
-  written: string | null;
-  /** The URL's job is known gone from the server (the store's isGone). */
-  gone: boolean;
-  /** The last fetch this mount asked for, as askKey(job, held) made it; null before any. */
-  asked: string | null;
-  /** The last run's failure code ("job_gone", ...), if it failed. */
-  errorCode: string | null;
+  /** The job the extraction task is following, while it runs. */
+  following: string | null;
+  /** The job that made the task's last result, and the job the URL named when that run started
+   *  (undefined when not known: a run kept for a reload by an older version of the app). */
+  resultId: string | null;
+  resultFrom: string | null | undefined;
+  /** The last result the page has dealt with (the playground store's seenResult). */
+  seen: string | null;
 }
 
-/** Each field, when set, names the job to act on. */
-export interface AddressAction {
-  /** Remember this job gone, for the tab. */
-  markGone?: string;
-  /** Record this job as the one the URL names (store.markWritten). */
-  markWritten?: string;
-  /** Put this job in the URL (replacing the entry, not pushing one). */
-  write?: string;
-  /** Fetch this job's result (extraction.resume); record askKey(fetch, heldId) as asked. */
-  fetch?: string;
+export interface AddressPlan {
+  /** Put this job in the URL. */
+  write: string | null;
+  /** Record this result as dealt with. */
+  seen: string | null;
+  /** The job to read from the server and show; null to show the task's result. */
+  show: string | null;
 }
 
-/** One fetch per (URL job, result held) pair per mount: a key for that pair. */
-export const askKey = (job: string | null, held: string | null): string => `${job}|${held}`;
-
-export function decide(s: AddressState): AddressAction {
-  const { urlJob: job, heldId: id } = s;
-  if (s.running) return {};
-  const action: AddressAction = {};
-  const ask = askKey(job, id);
-  // The fetch asked for this (job, held) failed with job_gone: the job is gone.
-  const failed = job !== null && job !== id && s.asked === ask && s.errorCode === "job_gone";
-  if (failed) action.markGone = job;
-  const gone = s.gone || failed;
-  let written = s.written;
-  if (id && id === job && written !== id) {
-    action.markWritten = written = id; // a link's result, adopted
-  }
-  // "Linked": the URL names a job other than the one this tab last wrote, and not one known gone.
-  const linked = job !== null && job !== written && !gone;
-  // A new result, or a held one the URL has lost (the page reopened at a plain #/playground):
-  // the URL names it, so a reload or a copied link keeps it.
-  if (id && (job === null || (id !== written && !linked))) return { ...action, markWritten: id, write: id };
-  if (job && job !== id && !gone && s.asked !== ask) action.fetch = job;
-  return action;
+export function planAddress(s: AddressState): AddressPlan {
+  const fresh = s.resultId !== null && s.resultId !== s.seen;
+  const unchanged = s.urlJob === null || s.resultFrom === undefined || s.urlJob === s.resultFrom;
+  const write =
+    s.resultId !== null && (s.urlJob === null || (fresh && unchanged && s.urlJob !== s.resultId)) ? s.resultId : null;
+  const url = write ?? s.urlJob;
+  const own = url === null || url === s.resultId || url === s.following;
+  return { write, seen: fresh ? s.resultId : null, show: own ? null : url };
 }

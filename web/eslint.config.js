@@ -94,6 +94,17 @@ export default defineConfig(
       "simple-import-sort/exports": "error",
     },
   },
+  // The API's public face is api/client (and the cache's modules): ApiError and the calls come from there.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/api/**", "src/lib/**"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        { paths: [{ name: "@/api/http", message: "Import ApiError and the calls from @/api/client." }] },
+      ],
+    },
+  },
   // lib is plain functions: React may be named there only for its types (an event handler's).
   {
     files: ["src/lib/**/*.{ts,tsx}"],

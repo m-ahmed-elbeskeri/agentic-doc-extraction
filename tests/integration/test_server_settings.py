@@ -262,3 +262,29 @@ def test_a_cascade_profile_is_ready_only_with_both_models_credentials(settings: 
     assert stronger.price_input_per_mtok == 7.0 and main.price_input_per_mtok is None
     settings.pipeline.strategy = "vlm"  # only a hybrid run escalates
     assert len(settings.model_configs()) == 1
+
+
+def test_the_default_form_is_found_by_many_requests_at_once(
+    client: TestClient, project: Path
+) -> None:
+    """The default profile's template is cached; requests racing to fill it never see it half
+    made (a KeyError, a 500)."""
+    import threading
+
+    ctx = client.app.state.context  # type: ignore[attr-defined]
+    errors: list[BaseException] = []
+
+    def ask() -> None:
+        try:
+            for n in range(50):
+                server_env(client).set("AGX_SOMETHING", str(n))  # a new key: the cache refills
+                ctx.form()
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=ask) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []

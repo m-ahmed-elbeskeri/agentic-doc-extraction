@@ -1,9 +1,5 @@
-"""Atomic file writes for the on-disk caches.
-
-The web app runs extractions on several worker threads, and two of them can fill the same cache
-entry at once. Writing in place would let a reader see a half-written file; writing to a
-temporary file in the same folder and renaming it over the target never does.
-"""
+"""Atomic writes (a reader sees the old file or the new one, never half of one: several
+worker threads may fill the same cache entry at once) and the files' own cache keys."""
 
 from __future__ import annotations
 

@@ -2,15 +2,16 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as auth from "@/api/auth";
+import { resetModuleState } from "@/lib/moduleState";
 
-import { resetImageStatusForTests, useImageStatus } from "./useImageStatus";
+import { useImageStatus } from "./useImageStatus";
 
 const URL = "/api/documents/a.pdf/pages/1";
 
 beforeEach(() => auth.setApiToken("t0ken"));
 afterEach(() => {
   vi.restoreAllMocks();
-  auth.resetAuthForTests();
+  resetModuleState();
 });
 
 describe("useImageStatus", () => {
@@ -71,7 +72,7 @@ describe("useImageStatus", () => {
     act(() => one.result.current.onError());
     act(() => two.result.current.onError());
     expect(renew).toHaveBeenCalledTimes(1);
-    resetImageStatusForTests(); // as testSetup does after each test
+    resetModuleState(); // as testSetup does after each test
     const three = renderHook(() => useImageStatus("/r"));
     act(() => three.result.current.onError());
     expect(renew).toHaveBeenCalledTimes(2);

@@ -43,10 +43,12 @@ def busy(exc: QueueFull) -> JSONResponse:
     )
 
 
-def submit(jobs: JobQueue, work: Work, meta: dict[str, Any]) -> Job | JSONResponse:
-    """Queue ``work``; the job, or a 429 answer when the queue is full."""
+def submit(
+    jobs: JobQueue, work: Work, meta: dict[str, Any], cleanup: Callable[[], None] | None = None
+) -> Job | JSONResponse:
+    """Queue ``work``; the job, or a 429 answer when the queue is full (``cleanup`` called)."""
     try:
-        return jobs.submit(work, meta)
+        return jobs.submit(work, meta, cleanup)
     except QueueFull as exc:
         return busy(exc)
 
@@ -57,6 +59,7 @@ async def run_queued(
     meta: dict[str, Any],
     disconnected: Callable[[], Awaitable[bool]] | None = None,
     poll_s: float = 0.5,
+    cleanup: Callable[[], None] | None = None,
 ) -> Any:
     """Queue ``work`` and wait for it. Returns its result, or an error response: 429 when the
     queue is full, 409 when the job was cancelled (``DELETE /api/jobs/{id}``), 503 when the
@@ -67,7 +70,7 @@ async def run_queued(
     cancelled, and a disconnected client is detected by polling ``disconnected``
     (``Request.is_disconnected``) every ``poll_s`` seconds (499, which no one receives).
     """
-    job = submit(jobs, work, meta)
+    job = submit(jobs, work, meta, cleanup)
     if isinstance(job, JSONResponse):
         return job
     waiting = asyncio.wrap_future(job.outcome)

@@ -29,7 +29,7 @@ const evalCase = (id: string, statuses: FieldResult["status"][], passed: boolean
     regressions: [],
     metrics: { f1: passed ? 1 : 0.5, critical_accuracy: 1, correct: 1, wrong: 1, missing: 0, unexpected: 0 },
     fields: statuses.map((s, i) => field(`donor_details.f${i}`, s)),
-    ops: makeRunMetrics({ review: { straight_through_rate: 0.5, flagged_paths: [] }, cost: { usd: 0 } }),
+    ops: makeRunMetrics({ review: { not_flagged_rate: 0.5, flagged_paths: [] }, cost: { usd: 0 } }),
     review_quality: { errors: 1, errors_flagged: 0, silent_errors: 1, silent_error_paths: [] },
   });
 

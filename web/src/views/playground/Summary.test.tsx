@@ -144,7 +144,7 @@ describe("Summary, against ground truth", () => {
           input_tokens: 900,
           output_tokens: 100,
         },
-        review: { ...base.report.metrics.review, flagged_paths: ["donor_details.title"], straight_through_rate: null },
+        review: { ...base.report.metrics.review, flagged_paths: ["donor_details.title"], not_flagged_rate: null },
       },
     },
   };

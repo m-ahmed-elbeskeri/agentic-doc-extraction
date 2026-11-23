@@ -38,7 +38,7 @@ class OcrAgent(Agent):
         state.document_id = file_hash
         pages: list[Page] = []
         needs_ocr: list[Page] = []
-        with PdfDocument(data) as doc:
+        with PdfDocument(data, name=state.source.name) as doc:
             for index in range(1, doc.page_count + 1):
                 state.check_stop()  # a cancelled run stops between pages, not after them all
                 page = Page(number=index, image=doc.render(index, self.config.dpi))

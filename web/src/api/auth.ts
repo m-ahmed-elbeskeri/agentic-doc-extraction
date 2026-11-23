@@ -1,6 +1,7 @@
 /** Optional API token (server/auth.py), sent as a bearer header; `POST /api/session` also sets a cookie
  *  for <img>, which cannot send headers. Concurrent 401s share one prompt; only accepted tokens are stored. */
 
+import { onResetModuleState } from "@/lib/moduleState";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
 import { fetchWithin, netFetch, READ_TIMEOUT_MS } from "./timeout";
@@ -14,13 +15,15 @@ const stored = (): string | null => {
     return null; // storage blocked: the token lasts for this page only
   }
 };
-let token: string | null = stored();
+/** The token, read from storage on first use (undefined until then), not when the module loads. */
+let kept: string | null | undefined;
+const current = (): string | null => (kept === undefined ? (kept = stored()) : kept);
 
 /** Whether a token is known (so a session cookie can be renewed). */
-export const hasApiToken = (): boolean => token !== null;
+export const hasApiToken = (): boolean => current() !== null;
 
 export function setApiToken(next: string | null): void {
-  token = next;
+  kept = next;
   try {
     if (next) sessionStorage.setItem(KEY, next);
     else sessionStorage.removeItem(KEY);
@@ -40,25 +43,28 @@ export function setTokenPrompt(next: Prompt | null): void {
   asking = null;
 }
 
-export function resetAuthForTests(): void {
-  token = null;
+onResetModuleState(() => {
+  kept = undefined;
   prompt = null;
   asking = null;
-}
+});
 
 const bearer = (init: RequestInit | undefined, value: string): RequestInit => {
   const headers = new Headers(init?.headers);
   headers.set("Authorization", `Bearer ${value}`);
   return { ...init, headers };
 };
-const withToken = (init: RequestInit | undefined): RequestInit => (token ? bearer(init, token) : (init ?? {}));
+const withToken = (init: RequestInit | undefined): RequestInit => {
+  const token = current();
+  return token ? bearer(init, token) : (init ?? {});
+};
 
 /** What `POST /api/session` said of a token: accepted (the image cookie is set), refused (a 401), or
  *  unreachable (a network failure or timeout: the token is neither good nor bad, only unchecked). */
 export type SessionOutcome = "accepted" | "refused" | "unreachable";
 
 /** Sets the image cookie for a token, and says whether the server took it. */
-export async function startSession(value: string | null = token): Promise<SessionOutcome> {
+export async function startSession(value: string | null = current()): Promise<SessionOutcome> {
   if (!value) return "refused";
   try {
     // Timed: the token prompt waits on this answer.
@@ -71,8 +77,8 @@ export async function startSession(value: string | null = token): Promise<Sessio
 
 /** A token kept from earlier in this tab: dropped only if the server now refuses it. */
 export async function resumeSession(): Promise<void> {
-  const kept = token;
-  if (kept && (await startSession(kept)) === "refused" && token === kept) setApiToken(null);
+  const was = current();
+  if (was && (await startSession(was)) === "refused" && current() === was) setApiToken(null);
 }
 
 /** The prompt's reasons after a first try: the token was refused, or could not be checked. */
@@ -117,11 +123,12 @@ function askOnce(reason: string): Promise<string | null> {
 export async function apiFetch(url: string, init?: RequestInit, { timeoutMs }: { timeoutMs?: number } = {}) {
   // Each attempt is timed on its own, so the time spent answering the token prompt never counts.
   const attempt = (i: RequestInit) => (timeoutMs ? fetchWithin(url, i, timeoutMs) : netFetch(url, i));
-  const sent = token;
+  const sent = current();
   const res = await attempt(withToken(init));
   if (res.status !== 401) return res;
   // Another request already got a new token: retry with it, no prompt.
-  if (token && token !== sent) return attempt(bearer(init, token));
+  const now = current();
+  if (now && now !== sent) return attempt(bearer(init, now));
   const given = await askOnce(await reasonOf(res));
   if (!given) return res; // declined: the 401 stands, and says why
   return attempt(bearer(init, given));

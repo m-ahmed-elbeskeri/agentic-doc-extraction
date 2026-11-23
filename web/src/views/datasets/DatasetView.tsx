@@ -6,6 +6,7 @@ import { forgetDataset, queries } from "@/api/queries";
 import type { Dataset } from "@/api/types";
 import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
+import { Crumb } from "@/components/Crumb";
 import { PageLoading, Skeleton } from "@/components/feedback";
 import { PageHead } from "@/components/PageHead";
 import { Tag } from "@/components/Tag";
@@ -70,11 +71,7 @@ export function DatasetView({ file }: { file: string }) {
     openEditor();
   };
 
-  const back = (
-    <a href={href.datasets()} className="crumb">
-      ← All datasets
-    </a>
-  );
+  const back = <Crumb href={href.datasets()}>All datasets</Crumb>;
   if (!dataset) return <PageLoading crumb={back} title="Dataset" error={loaded.error} onRetry={loaded.reload} />;
   // A save invalidates the datasets (DatasetForm), so this page loads the edited one again.
   if (editing) return <DatasetForm initial={dataset} onDone={closeEditor} />;

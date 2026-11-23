@@ -13,7 +13,7 @@
     "needs_human_review": true,
     "blocking_issues": 44,
     "advisory_issues": 2,
-    "elapsed_s": 1.01
+    "elapsed_s": 1.36
   },
   "issues": [
     {
@@ -1732,23 +1732,23 @@
     }
   ],
   "timings_s": {
-    "ocr": 0.941,
+    "ocr": 1.291,
     "layout": 0.01,
-    "rules_extractor": 0.041,
-    "normalizer": 0.001,
+    "rules_extractor": 0.048,
+    "normalizer": 0.002,
     "reconciler": 0.0,
-    "validation": 0.008,
-    "synthesizer": 0.002
+    "validation": 0.01,
+    "synthesizer": 0.003
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 1.01,
-      "per_page_s": 0.13,
-      "pages_per_minute": 477.2,
+      "total_s": 1.36,
+      "per_page_s": 0.17,
+      "pages_per_minute": 351.9,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 0.94
+        "s": 1.29
       }
     },
     "pages": {
@@ -1770,7 +1770,7 @@
       "needs_person": true,
       "fields_extracted": 46,
       "fields_flagged": 26,
-      "straight_through_rate": 0.435,
+      "not_flagged_rate": 0.435,
       "mean_confidence": 0.847,
       "repaired_fields": 7,
       "flagged_paths": [

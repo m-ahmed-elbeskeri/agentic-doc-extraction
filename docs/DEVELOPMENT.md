@@ -176,6 +176,19 @@ every kept hand-off answer it is part of must be asked again.
 library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`). Every command
 below runs in `web/`.
 
+### At a glance
+
+- **Five pages**, one folder each in `src/views/`: the **Playground** extracts one PDF and shows
+  what it read; **Evaluate** runs a pipeline over a dataset; **Runs** lists the evaluations and
+  opens one, down to a case on its pages; **Datasets** holds the hand-labelled cases; **Settings**
+  shows the pipelines and the server's settings.
+- **Five primitives** carry the rest (each has its section below): the cache and `useApi` for
+  reading the API, tasks and jobs for long work, the address (state in the URL), leave guards
+  for unsaved changes, and state adjusted while rendering.
+- **Where to start**: run `npm run dev:mock` and click through the pages (First hour, step 2),
+  then open the page's folder in `src/views/` and its `index.tsx`. The Glossary has the app's
+  own words; "How to add ..." has the recipes for the common changes.
+
 ### First hour
 
 A path through the app for a newcomer, in order: run it, test it, then make the two most common changes.
@@ -232,10 +245,11 @@ The app's own words, as the code and this guide use them.
   request that loads it. Views asking for one key share one request and one answer.
 - **Leave guard.** A question ("discard your changes?") a page with unsaved changes registers,
   asked before the app leaves it.
-- **Written job, linked, gone job** (the Playground's `?job=`). The written job is the one the
-  page last put in the URL. The URL is **linked** when it names another job (a link pasted, or
-  Back), which the page then fetches. A **gone job** is one the server no longer has (it
-  restarted): its link stays in the URL, but it is not asked for again in that tab.
+- **Own result, linked job, gone job** (the Playground's `?job=`). The own result is the one the
+  extraction task made, in this tab. A **linked job** is another job the URL names (a link
+  pasted, or Back): the page reads it from the server and shows it, running nothing. A **gone
+  job** is one the server no longer has (it restarted): its link stays in the URL, and the page
+  says so.
 
 ### The five primitives
 
@@ -268,20 +282,23 @@ list (`eslint/layers.js` checks it).
 
 - `lib/`: pure helpers with no React code. The URL (`routes`, `address`), the leave guards,
   formatting and display names (`format`, `labels`, `errors`), fields and their confidence
-  bands, keyboard helpers (`a11y`), run and case figures (`metrics/`), and `storageKeys`, the
-  one list of everything the app keeps in browser storage.
+  bands, keyboard helpers (`a11y`), run and case figures (`metrics/`), `storageKeys`, the
+  one list of everything the app keeps in browser storage, and `moduleState`, where each module
+  that keeps state for the whole page registers how to clear it (for the tests).
 - `api/`: the server's API. `client.ts` has every call, `http.ts` the JSON requests and
   `ApiError`, `timeout.ts` the read and write timeouts, `auth.ts` the optional API token,
   `pollJob.ts` following a queued job, `types.ts` the API's JSON (typed by hand, see Data flow),
   and the cache (`cache.ts`, `queries.ts`, `useApi.ts`).
 - `hooks/`: React hooks and contexts several pages share: the address as state
   (`useAddress`), `useUrlBackedReducer`, keyboard shortcuts (`useKeys`), a save in progress
-  (`useAction`), title focus (`titleFocus`), labels and folders.
+  (`useAction`), focus after a disclosure opens or closes (`useFocusOnToggle`), title focus
+  (`titleFocus`), labels and folders.
 - `session/`: what App holds for the whole visit: the tasks and jobs, and the Playground's and
   Evaluate's kept state (`playgroundStore`, `evaluateStore`, built with `sessionStore`).
 - `components/`: UI several pages share, such as `AppProviders` (the stores every page uses),
-  `PageHead`, `PageTitle`, `Alert`, `SafeButton`, `Sidebar`, `RunsTable`, `PageViewer`, `Tip`
-  and `ColumnGuide`, `ModalDialog` and `TokenDialog`.
+  `PageHead`, `PageTitle`, `Crumb` (the way back above a title), `Alert`, `LiveNote` (a status
+  note always in the page, so it is announced), `SafeButton`, `Sidebar`, `RunsTable`,
+  `PageViewer`, `Tip` and `ColumnGuide`, `ModalDialog` and `TokenDialog`.
 - `views/<page>/`: one folder per page; `index.tsx` is its entry (exporting `<Name>Page`).
   The pages are `playground/` (extract one PDF), `evaluate/` (run a pipeline over a dataset),
   `runs/` (the list, one run in `run/`, one case in `case/`, the recorded gates in `gates/`),
@@ -309,7 +326,7 @@ not a package (`lib/format`), which only a misconfigured resolver would find.
 (`react-refresh/only-export-components`, so hot reload can swap it in place). Pure code lives in
 `.ts` files beside the components that use it, one file per topic (`evaluate/estimate.ts`,
 `run/caseColumns.ts`, `runs/runFilter.ts`). Small helpers with no topic of their own go in the
-folder's `helpers.ts` (`SaveCase.tsx` takes `suggestCaseId` from `playground/helpers.ts`). A
+folder's `helpers.ts` (`LabelEditor.tsx` takes `readLabel` from `datasets/helpers.ts`). A
 context goes in a `.ts` file of its topic (`run/deltaOptions.ts`), or in `hooks/` when several
 pages use it.
 
@@ -336,7 +353,9 @@ flowchart LR
   a delete, a cancel) gets 60 s. Uploads and long jobs are not timed: a job is queued at once
   and followed by polling, each poll a timed read. A
   failed load says so in an `Alert` with "Try again" (`reload`); App also retries meta by
-  itself, after 1, 2, 4 ... seconds (at most 30), the wait growing until meta loads.
+  itself, after 1, 2, 4 ... seconds (at most 30), the wait growing until meta loads. A failed
+  load is tried again when a view next shows its key, but for a 404: that is the server's
+  answer, kept until invalidated or tried again by hand.
 * **Changing.** A view calls `api/client` itself, then invalidates what it changed:
   `invalidateDatasets()` after a dataset is saved or a case added, and `writeQuery` and
   `invalidateAll()` after a setting. A deleted dataset is `forgetDataset(file)`: its own
@@ -399,14 +418,12 @@ flowchart LR
   so Back skips the tabs passed), case, view, field and the run compared with (`vs=`); the runs'
   dataset filter; the case open in a dataset and whether the dataset is being edited
   (`edit=1`; closing the form replaces that entry rather than stepping Back); and the job
-  behind the Playground's result (`job=`). The rules for that one are at the top of
-  `views/playground/useResultAddress.ts`: a run in progress never touches the URL, a new
-  result is written there, and a job there whose result is not held (a link, Back, a reload)
-  is fetched while the server holds it; one the server no longer has is remembered for the
-  tab, its link kept in the URL and not asked for again. The job last written is kept in memory
-  for the page load (a reload starts from the URL's job); `views/playground/resultAddress.ts`
-  names the tests that need each thing kept. The Playground's setup is kept in its store (and,
-  but for an uploaded PDF, across a reload).
+  behind the Playground's result (`job=`), the one record of which result is shown. Its rules
+  (which result shows, and the one time the page writes the URL) are at the top of
+  `views/playground/resultAddress.ts`. In short, a job the URL names that the extraction task
+  did not make is read from the server as a cached query and shown, running nothing; only a job
+  still running is handed to the task, so its progress and Cancel show. The Playground's setup
+  is kept in its store (and, but for an uploaded PDF, across a reload).
 * **State adjusted while rendering.** Where a prop change must reset state the user changed, the
   component sets it during render, not in an effect, so no frame shows the stale state. React
   calls this "adjusting some state when a prop changes"
@@ -469,17 +486,12 @@ The recipes for the common changes, in the order to do them.
   test the round trip (a link opening on it, Back and Forward) in the view's test. A dataset
   is named by its file (`dataset_file`, as `#/datasets/<file>` does) or by its name
   (`dataset_name`, the runs' filter), as the server names them, never a bare `dataset`. A form
-  with unsaved changes asks before the app leaves it, through `leaveGuards` in `lib/leaveGuards.ts`
-  (its table of events is at the top of the module). `leaveGuards.add(stay)` registers the
-  question. Links and `go()` ask before they go. Back and Forward ask once they have moved, and
-  put the form's URL back on a "stay" as a new history entry (the move's direction is unknown
-  there). Each guard is asked once per navigation. A form leaving on purpose (saved, or its own
-  Cancel asked) calls `leaveGuards.allowNext()` first. Closing the tab gets the browser's own
-  question. `main.tsx` calls `installLeaveGuards()` when it loads, before `createRoot`, so the
-  guards hear a history move before any of the app's own URL listeners; importing the module does
-  nothing by itself (`testSetup.ts` calls it for the tests, which render without `main.tsx`).
-  `e2e/leave.mock.spec.ts` checks Back, stay and leave in a real browser, which matters: there
-  React renders between two listeners of one event, which jsdom never shows.
+  with unsaved changes registers its question with `leaveGuards.add(stay)`
+  (`lib/leaveGuards.ts`, whose header has the table of what asks when), and calls
+  `leaveGuards.allowNext()` before leaving on purpose (saved, or its own Cancel asked).
+  `main.tsx` installs the guards when it loads, before `createRoot`, and `testSetup.ts` for the
+  tests. `e2e/leave.mock.spec.ts` checks Back, stay and leave in a real browser, which matters:
+  there React renders between two listeners of one event, which jsdom never shows.
 * **A style.** Three rules. The CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
   name the rule a class breaks and the file to move it to.
   1. **Beside its user.** A class one component uses goes in its own `Name.module.css`
@@ -504,10 +516,16 @@ How to run the tests, what the shared setup resets, and what the browser tests c
 
 * `npm test` runs Vitest once; `npx vitest` watches and runs again on each change, and `npx
   vitest run src/views/runs` (or a file, or `-t "part of a test's name"`) runs only those.
-  After each test, the shared setup (`src/testSetup.ts`) clears the API cache (and its pending
-  timers), the API token's state, a page image's pending session renewal, sessionStorage and
-  localStorage, unmounts what the test drew, and restores mocks. A test that needs storage sets it itself. Keyboard and focus
+  After each test, the shared setup (`src/testSetup.ts`) calls `resetModuleState()`
+  (`lib/moduleState.ts`), which clears what every loaded module keeps for the page (the API
+  cache and its timers, the API token, the leave guards, a page image's session renewal), then
+  clears sessionStorage and localStorage, unmounts what the test drew, and restores mocks. A test that needs storage sets it itself. Keyboard and focus
   tests use `@testing-library/user-event`; `src/App.axe.test.tsx` runs axe on each page.
+* The `*.fetch.test.tsx` files render a page with only `fetch` stubbed, so the whole request
+  stack runs (client, http, auth, cache, jobs): `views/runs/Runs.fetch.test.tsx` covers a failed
+  list and Try again, a 401 that asks for the token and sends the request again, and a read
+  that times out; `views/playground/Playground.fetch.test.tsx` follows an extraction a reload
+  interrupted to its result.
 * `npm run coverage` runs the tests and writes a coverage report (`coverage/index.html`). It
   fails below the floor in `vitest.config.ts` (`coverage.thresholds`), set about two points
   under the current figures: raise it when coverage rises, and test new code rather than lower it.
@@ -517,7 +535,9 @@ How to run the tests, what the shared setup resets, and what the browser tests c
 * `npm run e2e` runs the Playwright smoke test in `e2e/`: offline, it extracts the bundled
   small sample in the Playground, evaluates the smoke dataset, opens the run and the new-dataset
   form (as the browser lays it out, where a CSS Module's classes are renamed), checking each
-  page with axe (serious and critical violations fail) and walking one path by keyboard alone.
+  page with axe (serious and critical violations fail). One stretch is by keyboard alone: after a
+  reload, Tab to the skip link and Enter, Tab on to the result's tabs, the arrow keys along
+  them, and Tab into the selected tab's panel.
   It does not start a server: start one first (`make web && uv run agx serve`, which serves the
   app as built), then run it, against `AGX_URL` if that is not `http://127.0.0.1:8000` (and
   `AGX_API_TOKEN` if it needs one). It saves an "e2e smoke" run in the server's reports folder

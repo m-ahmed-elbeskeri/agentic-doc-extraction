@@ -15,13 +15,38 @@ import os
 import re
 import threading
 import time
+import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from agentic_extractor.files import write_bytes_atomic
 
 PRUNE_EVERY_S = 3600.0
+STAGED_SUFFIX = ".part"  # a staged upload's file: not a PDF to pruning or to the data folder
 _SAFE_STEM = re.compile(r"[^\w.\-]+")
+
+
+@dataclass(frozen=True)
+class Staged:
+    """An upload written to disk, waiting for its job (see :meth:`UploadStore.stage`)."""
+
+    part: Path  # where it is now
+    final: Path  # the upload it becomes
+
+    def keep(self) -> Path:
+        """It becomes the upload (the same file uploaded before: that one, its age refreshed);
+        the upload's path."""
+        if self.final.exists():
+            os.utime(self.final)
+            self.part.unlink(missing_ok=True)
+        else:
+            self.part.replace(self.final)
+        return self.final
+
+    def discard(self) -> None:
+        """Delete it: its job was refused, cancelled or failed before it ran."""
+        self.part.unlink(missing_ok=True)
 
 
 class UploadStore:
@@ -37,17 +62,22 @@ class UploadStore:
     def save(self, data: bytes, filename: str) -> Path:
         """Keep ``data`` (a PDF's bytes) as an upload; its path. The same file again is not
         rewritten (a job may be reading it): only its age is refreshed."""
+        staged = self.stage(data, filename)
+        return staged.keep()
+
+    def stage(self, data: bytes, filename: str) -> Staged:
+        """Write ``data`` to a file of its own, not yet an upload: a request's PDF waiting for
+        its job, so the queue holds a path, not the bytes. :meth:`Staged.keep` makes it the
+        upload when the job runs; :meth:`Staged.discard` deletes it if the job never does."""
         self.folder.mkdir(parents=True, exist_ok=True)
         self.prune_if_due()
         # Always ``.pdf``: pruning finds it, and a case saved from it is served as a PDF. A ':'
         # or '?' in the client's name is not a file name on Windows.
         stem = _SAFE_STEM.sub("_", Path(Path(filename).name).stem)[:80] or "upload"
-        pdf = self.folder / f"{hashlib.sha256(data).hexdigest()[:12]}-{stem}.pdf"
-        if pdf.exists():
-            os.utime(pdf)
-        else:
-            write_bytes_atomic(pdf, data)
-        return pdf
+        final = self.folder / f"{hashlib.sha256(data).hexdigest()[:12]}-{stem}.pdf"
+        part = self.folder / f".{uuid.uuid4().hex}{STAGED_SUFFIX}"
+        write_bytes_atomic(part, data)
+        return Staged(part, final)
 
     def holds(self, pdf: Path) -> bool:
         """Whether ``pdf`` is one of the uploads (not a PDF of the data folder)."""
@@ -68,9 +98,10 @@ class UploadStore:
         self.prune(now)
 
     def prune(self, now: float | None = None) -> None:
-        """Delete the uploads older than ``keep_days``."""
+        """Delete the uploads older than ``keep_days`` (and staged files left that old by a
+        server that stopped before their job ran)."""
         cutoff = (self._clock() if now is None else now) - self.keep_days * 86400
-        for old in self.folder.glob("*.pdf"):
+        for old in [*self.folder.glob("*.pdf"), *self.folder.glob(f".*{STAGED_SUFFIX}")]:
             try:
                 if old.stat().st_mtime < cutoff:
                     old.unlink()

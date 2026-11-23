@@ -7,7 +7,7 @@ import { makeEvalCase, makeEvalResult, makeRunMetrics } from "@/test/fixtures";
 import { SummaryTiles } from "./SummaryTiles";
 
 const ops = makeRunMetrics({
-  review: { straight_through_rate: 0.8, flagged_paths: [] },
+  review: { not_flagged_rate: 0.8, flagged_paths: [] },
   cost: { usd: 0.01, estimated: false },
 });
 /** A case with review and cost figures; `old` drops them, as runs recorded before them have none. */

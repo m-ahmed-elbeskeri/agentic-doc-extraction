@@ -23,7 +23,7 @@ export function gateChecks(c: EvalCase): GateCheck[] {
     { name: "F1", value: c.metrics.f1, limit: t.min_f1, most: false },
     { name: "critical fields", value: c.metrics.critical_accuracy, limit: t.min_critical_accuracy, most: false },
   ];
-  const notFlagged = c.ops?.review.straight_through_rate;
+  const notFlagged = c.ops?.review.not_flagged_rate;
   if (t.min_not_flagged !== undefined && typeof notFlagged === "number")
     checks.push({ name: "fields not flagged", value: notFlagged, limit: t.min_not_flagged, most: false });
   const silent = c.review_quality?.silent_errors;

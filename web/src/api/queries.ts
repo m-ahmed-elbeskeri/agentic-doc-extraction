@@ -29,6 +29,8 @@ export const queries = {
   datasetCase: (at: { datasetFile: string; caseId: string }) =>
     query(["dataset", at.datasetFile, "case", at.caseId], (signal) => api.datasetCase(at, { signal })),
   casePool: () => query(["case-pool"], (signal) => api.datasetCases({ signal })),
+  /** An extraction job's status and result, as the Playground's `?job=` names it. */
+  extractionJob: (id: string) => query(["job", id], (signal) => api.extractionJob(id, { signal })),
 };
 
 /** Forgets the dataset and its cases (a reload would 404); the list and case pool reload. */

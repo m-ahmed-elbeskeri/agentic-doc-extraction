@@ -1,9 +1,10 @@
 /** The sidebar, or when closed a slim rail with its open button. A laptop tool: no narrow-screen drawer. */
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 import type { Meta } from "@/api/types";
-import { APP_NAME } from "@/lib/appName";
+import { useFocusOnToggle } from "@/hooks/useFocusOnToggle";
 import { cx } from "@/lib/format";
+import { APP_NAME } from "@/lib/labels";
 import type { View } from "@/lib/routes";
 import { href, pageHref, ROUTES } from "@/lib/routes";
 import { useJobs } from "@/session/jobs";
@@ -30,17 +31,8 @@ export function Sidebar({
   };
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
-  // After a toggle the control that now does the opposite takes focus, once it renders.
-  const refocus = useRef(false);
-  useEffect(() => {
-    if (!refocus.current) return;
-    refocus.current = false;
-    (open ? closer.current : opener.current)?.focus();
-  }, [open]);
-  const toggle = (next: boolean) => {
-    refocus.current = true;
-    onOpen(next);
-  };
+  // After a toggle the control that now does the opposite takes focus.
+  const toggle = useFocusOnToggle(open, onOpen, (now) => (now ? closer.current : opener.current));
 
   if (!open)
     return (

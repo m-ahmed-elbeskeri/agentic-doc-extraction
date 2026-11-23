@@ -348,3 +348,31 @@ def test_a_refused_upload_leaves_no_file_behind(client: TestClient, project: Pat
         "/api/extract", files={"file": ("mine.pdf", pdf)}, data={"profile": "offline.yaml"}
     )
     assert ok.status_code == 200 and len(list(uploads.iterdir())) == 1
+
+
+def test_a_queued_upload_waits_on_disk_and_goes_if_its_job_never_runs(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While queued, an upload is a staged file (the queue holds its path, not the bytes);
+    cancelled before it runs, or refused by a full queue, it is deleted; run, it becomes the
+    upload."""
+    monkeypatch.setenv("AGX__OCR__CACHE_DIR", str(project / ".cache" / "ocr"))
+    monkeypatch.setenv("AGX_JOB_QUEUE", "1")
+    app = create_app(project, job_workers=1)
+    gate = threading.Event()
+    app.state.context.jobs.submit(lambda _: (gate.wait(10), {})[1], {})
+    uploads = project / ".cache" / "uploads"
+    pdf = (project / "data" / "DataExtractionSmallForTest.pdf").read_bytes()
+    form = {"profile": "offline.yaml"}
+    with TestClient(app) as client:
+        queued = client.post("/api/jobs", files={"file": ("mine.pdf", pdf)}, data=form).json()
+        staged = list(uploads.glob(".*.part"))
+        assert len(staged) == 1 and not list(uploads.glob("*.pdf"))
+        full = client.post("/api/jobs", files={"file": ("two.pdf", pdf + b"%2")}, data=form)
+        assert full.status_code == 429 and len(list(uploads.glob(".*.part"))) == 1
+        assert client.delete(f"/api/jobs/{queued['id']}").status_code == 202
+        assert not list(uploads.glob(".*.part"))  # cancelled before it ran: gone
+        gate.set()
+        ran = client.post("/api/jobs", files={"file": ("mine.pdf", pdf)}, data=form).json()
+        assert finished(client, ran)["status"] == "done"
+        assert not list(uploads.glob(".*.part")) and len(list(uploads.glob("*-mine.pdf"))) == 1

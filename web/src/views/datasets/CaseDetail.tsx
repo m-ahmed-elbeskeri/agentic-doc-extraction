@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { urls } from "@/api/client";
 import { invalidateDatasets } from "@/api/queries";
@@ -6,6 +6,7 @@ import type { DatasetCase, DatasetDetail } from "@/api/types";
 import { Alert } from "@/components/Alert";
 import { JsonView } from "@/components/JsonView";
 import { Pager } from "@/components/Pager";
+import { useFocusOnToggle } from "@/hooks/useFocusOnToggle";
 import { useImageStatus } from "@/hooks/useImageStatus";
 import { useLabels } from "@/hooks/useLabels";
 import { flatten } from "@/lib/fields";
@@ -39,16 +40,12 @@ export function CaseDetail({
   const shownNotes = allNotes ? notes : notes.filter(([, a]) => notePage(a.page) === page);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState<string | null>(null); // the golden file the last edit wrote
-  // Focus back to Edit label when the editor closes (the editor takes it on open), not on first render.
+  // Focus back to Edit label when the editor closes (the editor takes it on open).
   const editButton = useRef<HTMLButtonElement>(null);
-  const moved = useRef(false);
-  useEffect(() => {
-    if (moved.current && !editing) editButton.current?.focus();
-  }, [editing]);
+  const toggleEditor = useFocusOnToggle(editing, setEditing, (now) => (now ? null : editButton.current));
   const openEditor = () => {
-    moved.current = true;
     setSaved(null);
-    setEditing(true);
+    toggleEditor(true);
   };
   const closeEditor = (file: string | null) => {
     if (file !== null) {
@@ -56,7 +53,7 @@ export function CaseDetail({
       // The case's values and its field counts (in every dataset that has it) load again.
       invalidateDatasets();
     }
-    setEditing(false);
+    toggleEditor(false);
   };
   return (
     <section className="card">

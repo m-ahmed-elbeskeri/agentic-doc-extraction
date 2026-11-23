@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 
 import type { ExtractResponse, JobStatus, Meta, Strategy } from "@/api/types";
 import { useElapsed } from "@/hooks/useElapsed";
+import type { PipelineChoice } from "@/hooks/usePipelineChoice";
 import { usePipelineChoice } from "@/hooks/usePipelineChoice";
+import { hashParams } from "@/lib/address";
 import { profileOf } from "@/lib/lookups";
 import type { ExtractionArgs } from "@/session/jobs";
 import { useJobs } from "@/session/jobs";
@@ -22,7 +24,7 @@ export interface Extraction {
     sample: string; // the server's sample used when no file is chosen
     setSample: (sample: string) => void;
     lostFile: string | null; // a PDF chosen before a reload, which the browser does not keep
-    pipeline: ReturnType<typeof usePipelineChoice>;
+    pipeline: PipelineChoice;
   };
   /** The extraction job (App's, from useJobs): running, its progress, error and last result. */
   task: TaskState<ExtractionArgs, JobStatus, ExtractResponse>;
@@ -34,7 +36,7 @@ export interface Extraction {
   elapsed: number;
   /** Starts an extraction with the setup shown. */
   run: () => void;
-  /** Refetch an earlier job's result with its own settings, not the setup shown. */
+  /** Follow a job still running on the server (a link to it) with its own settings, not the setup shown. */
   resume: (id: string) => void;
   cancel: () => void;
   /** Cancels a job the last run lost track of. */
@@ -63,6 +65,7 @@ export function useExtraction(meta: Meta): Extraction {
   const args = () => ({
     opts: { file: file ?? undefined, sample: file ? undefined : sample, profile, overrides },
     strategy: pipeline.strategy,
+    from: hashParams().get("job"), // the result shown as it starts (resultAddress)
   });
 
   return {
@@ -85,7 +88,7 @@ export function useExtraction(meta: Meta): Extraction {
     runningProfile: job.args?.opts.profile ?? job.progress?.profile ?? profile,
     elapsed,
     run: () => task.start(args()),
-    resume: (id: string) => task.resume({ opts: {}, strategy: null }, id),
+    resume: (id: string) => task.resume({ opts: {}, strategy: null, from: id }, id),
     cancel: task.cancel,
     cancelLost: task.cancelLost,
   };

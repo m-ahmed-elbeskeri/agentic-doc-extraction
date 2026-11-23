@@ -13,6 +13,7 @@ GET  /api/datasets/cases               every case in any dataset (to build datas
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,7 @@ from agentic_extractor.server.datasets import (
     entries_for,
     find_case,
     keep_in_data_dir,
+    keep_previous,
     move_to_trash,
     relative_to,
 )
@@ -54,6 +56,7 @@ from agentic_extractor.server.models import (
 from agentic_extractor.server.pages import DATASET_DPI, page_response
 from agentic_extractor.server.schemas import DatasetBody, DatasetMeta
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
 
 
@@ -81,17 +84,29 @@ def annotations_file(golden: Path) -> Path:
 @router.get("/dataset/{case_id}", response_model=LabelledCase)
 def dataset_case(case_id: str, ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
     case = find_case(ctx, dataset_file, case_id)
-    notes_file = annotations_file(case.golden)
-    annotations = (
-        yaml.safe_load(notes_file.read_text(encoding="utf-8")) if notes_file.exists() else {}
-    )
     return {
         "id": case.id,
         "description": case.description,
         "input": case.input.name,
         "document": json.loads(case.golden.read_text(encoding="utf-8")),
-        "annotations": annotations or {},
+        "annotations": read_annotations(annotations_file(case.golden)),
     }
+
+
+def read_annotations(path: Path) -> dict[str, Any]:
+    """A case's labelling notes (a mapping); none when the file is missing, or is not YAML or
+    not a mapping (logged: notes are a help for a person, never a reason to fail the page)."""
+    if not path.exists():
+        return {}
+    try:
+        notes = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+        log.warning("labelling notes %s cannot be read, shown as none: %s", path.name, exc)
+        return {}
+    if notes is not None and not isinstance(notes, dict):
+        log.warning("labelling notes %s are not a mapping, shown as none", path.name)
+        return {}
+    return notes or {}
 
 
 @router.put("/dataset/{case_id}", response_model=CaseSaved)
@@ -100,6 +115,7 @@ def update_case(case_id: str, body: DatasetBody, ctx: Ctx) -> dict[str, Any]:
     report = validation_report(body.document, ctx.form(body.dataset_file))
     if not report["valid"]:
         raise HTTPException(422, report)
+    keep_previous(case.golden)  # the label it replaces, in golden/.history/
     write_text_atomic(case.golden, json.dumps(body.document, indent=2) + "\n")
     return {"saved": case.golden.name}
 

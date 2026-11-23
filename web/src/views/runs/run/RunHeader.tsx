@@ -1,12 +1,13 @@
 /** The top of a run page on every tab: back link, title and gate verdict (RunVerdict explains it). */
 import type { EvalResult } from "@/api/types";
+import { Crumb } from "@/components/Crumb";
 import { PageTitle } from "@/components/PageTitle";
 import { Tag } from "@/components/Tag";
 import { plural } from "@/lib/format";
 import { runStrategyLabel, runTitle, strategyLabel } from "@/lib/labels";
+import { href } from "@/lib/routes";
 import { verdictOf, verdictTone } from "@/lib/verdict";
 
-import { BackToRuns } from "./BackToRuns";
 import styles from "./RunHeader.module.css";
 
 export function RunHeader({ run, silent }: { run: EvalResult; silent: number | null }) {
@@ -19,7 +20,7 @@ export function RunHeader({ run, silent }: { run: EvalResult; silent: number | n
   return (
     <header className={styles["run-header"]}>
       <div className={styles["run-header-main"]}>
-        <BackToRuns />
+        <Crumb href={href.runs()}>All runs</Crumb>
         <div className="run-head">
           <PageTitle>{runTitle(run)}</PageTitle>
           {verdict === "not gated" ? (

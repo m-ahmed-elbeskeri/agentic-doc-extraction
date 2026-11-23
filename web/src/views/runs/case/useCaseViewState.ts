@@ -4,9 +4,9 @@
 import type { EvalCase } from "@/api/types";
 import { useUrlBackedReducer } from "@/hooks/useUrlBackedReducer";
 
+import type { CaseView } from "./caseViews";
 import type { CaseViewAction, CaseViewState } from "./caseViewState";
 import { caseViewReducer, INITIAL_LOCAL, shownView, stateFrom, toAddress } from "./caseViewState";
-import type { CaseView } from "./helpers";
 
 const localOf = ({ filter, pulse, pageChoice }: CaseViewState) => ({ filter, pulse, pageChoice });
 

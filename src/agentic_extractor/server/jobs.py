@@ -96,6 +96,9 @@ class Job:
     outcome: Future[dict[str, Any]] = field(default_factory=Future, repr=False)
     stop: threading.Event = field(default_factory=threading.Event, repr=False)
     _task: Future[None] | None = field(default=None, repr=False)  # the worker's run of it
+    # Called once if the job ends any way but done (refused, cancelled, failed): what it holds
+    # on disk for its work, a staged upload say, is let go.
+    cleanup: Callable[[], None] | None = field(default=None, repr=False)
 
     def summary(self, position: int | None) -> dict[str, Any]:
         """Everything but the result, which can be large."""
@@ -133,12 +136,17 @@ class JobQueue:
         self._jobs: OrderedDict[str, Job] = OrderedDict()
         self._lock = threading.Lock()
 
-    def submit(self, work: Work, meta: dict[str, Any]) -> Job:
-        """Queue ``work``. After :meth:`shutdown` the job is recorded as failed at once."""
+    def submit(
+        self, work: Work, meta: dict[str, Any], cleanup: Callable[[], None] | None = None
+    ) -> Job:
+        """Queue ``work``. After :meth:`shutdown` the job is recorded as failed at once.
+        ``cleanup`` is called if the job ends any way but done, and if the queue refuses it."""
         with self._lock:
             if self._queued() >= self.max_queued:
+                if cleanup is not None:
+                    cleanup()
                 raise QueueFull(f"{self.max_queued} jobs are already waiting")
-            job = Job(id=uuid.uuid4().hex[:16], meta=meta)
+            job = Job(id=uuid.uuid4().hex[:16], meta=meta, cleanup=cleanup)
             self._jobs[job.id] = job
             self._trim()
         try:
@@ -242,6 +250,12 @@ class JobQueue:
     ) -> None:
         """Record how ``job`` ended and settle its outcome. Called with the lock held."""
         job.status, job.finished, job.error = status, time.time(), error
+        if status != "done" and job.cleanup is not None:
+            try:
+                job.cleanup()
+            except Exception:  # a file already gone, say: the job's ending still stands
+                log.exception("cleaning up job %s", job.id)
+            job.cleanup = None
         if status == "done":
             assert job.result is not None
             job.outcome.set_result(job.result)

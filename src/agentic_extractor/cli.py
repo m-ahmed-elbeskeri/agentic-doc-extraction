@@ -101,14 +101,19 @@ def _common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-v", "--verbose", action="count", default=0)
 
 
+def _check_destination(path: str | None) -> None:
+    """:class:`MissingFile` if ``path`` (a file to write) is in a folder that is not there."""
+    if path not in (None, "-", os.devnull) and not Path(str(path)).parent.is_dir():
+        raise MissingFile(f"folder not found: {Path(str(path)).parent}")
+
+
 def _write_json(path: str | None, data: Any, indent: int) -> None:
     text = json.dumps(data, indent=indent, ensure_ascii=False, default=str)
     if path in (None, "-"):
         sys.stdout.write(text + "\n")
     else:
-        if path != os.devnull and not Path(path).parent.is_dir():
-            raise MissingFile(f"folder not found: {Path(path).parent}")
-        write_text_atomic(Path(path), text + "\n")
+        _check_destination(path)
+        write_text_atomic(Path(str(path)), text + "\n")
 
 
 # --------------------------------------------------------------------------- commands
@@ -119,6 +124,8 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
     settings = _settings(args)
     _configure_logging(settings, args.verbose)
+    for destination in (args.output, args.report):  # both, before anything runs or is written
+        _check_destination(destination)
     result = ExtractionPipeline(settings).run(args.input)
     _write_json(args.output, result.document, settings.output.indent)
     report = result.report()

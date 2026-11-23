@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Field, Meta } from "@/api/types";
-import { Empty } from "@/components/feedback";
+import { Empty, Skeleton } from "@/components/feedback";
 import { JobProblem } from "@/components/JobProblem";
+import { LiveNote } from "@/components/LiveNote";
 import { PageHead } from "@/components/PageHead";
 import { usePageKeys } from "@/hooks/useKeys";
 import { withGaps } from "@/lib/fields";
@@ -26,8 +27,10 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
   const [agent, setAgent] = useState<AgentId | null>(null);
   const split = useRef<HTMLElement>(null);
   const extraction = useExtraction(meta);
-  const { goneJob } = useResultAddress(extraction);
-  const { result } = extraction.task;
+  // The result shown is the task's own, or a job a link names (resultAddress has the rules).
+  const { result, own, linked } = useResultAddress(extraction);
+  // The task's run is what the page shows only while the result shown is the task's.
+  const running = own && extraction.task.running;
 
   // A result that has not been opened yet opens on its first page. A new result has to reset panel
   // and agent choices the user made, which no value derived from props can do, so the reset happens
@@ -75,8 +78,7 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
     [pageKeys],
   );
 
-  const showGone = Boolean(goneJob) && extraction.task.errorCode !== "job_gone";
-  const showPrevious = result !== null && extraction.task.running;
+  const showPrevious = result !== null && running;
 
   return (
     <div className="view">
@@ -84,21 +86,18 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
 
       <Setup meta={meta} extraction={extraction} onRun={extract} />
       <JobProblem error={extraction.task.error} lost={extraction.task.lost} onCancelLost={extraction.cancelLost} />
-      {/* The notes below are live regions always in the page, so a note is announced when it appears;
-          sr-only keeps an empty one out of the layout. */}
-      {/* Known gone from an earlier visit or a reload: said here, as the task's own error is gone. */}
-      <p className={showGone ? "small muted" : "sr-only"} role="status">
-        {showGone && (
-          <>
-            Job <span className="mono">{goneJob}</span> is no longer on the server (it was restarted).
-          </>
-        )}
-      </p>
-      <p className={extraction.task.cancelled ? "small muted" : "sr-only"} role="status">
-        {extraction.task.cancelled && "Cancelled: the extraction stopped before it finished."}
-      </p>
+      <LiveNote show={Boolean(linked?.problem)}>{linked?.problem}</LiveNote>
+      <LiveNote show={own && extraction.task.cancelled}>Cancelled: the extraction stopped before it finished.</LiveNote>
+      {linked && !linked.problem && (
+        <section className="card" aria-busy="true">
+          <p className="small muted">
+            Reading job <span className="mono">{linked.job}</span> from the server.
+          </p>
+          <Skeleton rows={3} />
+        </section>
+      )}
 
-      {result && !extraction.task.running && (
+      {result && !running && (
         <Summary
           result={result}
           ctx={ctx}
@@ -110,23 +109,19 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
         />
       )}
 
-      {!result && !extraction.task.running && (
+      {!result && !running && !linked && (
         <Empty title="No extraction yet">Choose a document and a pipeline, then press Extract.</Empty>
       )}
 
       {/* The last result stays, dimmed and labelled, while a new one runs, so it is not read as new. */}
-      <p className={showPrevious ? cx(styles["previous-note"], "small") : "sr-only"} role="status">
-        {showPrevious && (
-          <>
-            Below is the previous result, for <span className="mono">{result.filename}</span>, until this extraction
-            finishes.
-          </>
-        )}
-      </p>
+      <LiveNote show={showPrevious} tone="plain" className={cx(styles["previous-note"], "small")}>
+        Below is the previous result, for <span className="mono">{result?.filename}</span>, until this extraction
+        finishes.
+      </LiveNote>
       {result && (
         <ResultPanels
           result={result}
-          previous={extraction.task.running}
+          previous={running}
           view={view}
           setView={setView}
           fields={fieldsWithGaps}
@@ -147,11 +142,11 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
           )}
         </div>
         <PipelineDiagram
-          strategy={result && !extraction.task.running ? result.report.strategy : extraction.strategy}
-          plan={planOf(result && !extraction.task.running ? result.config.file : extraction.runningProfile)}
-          trace={extraction.task.running ? undefined : result?.report.agent_trace}
-          timings={extraction.task.running ? undefined : result?.report.timings_s}
-          running={extraction.task.running}
+          strategy={result && !running ? result.report.strategy : extraction.strategy}
+          plan={planOf(result && !running ? result.config.file : extraction.runningProfile)}
+          trace={running ? undefined : result?.report.agent_trace}
+          timings={running ? undefined : result?.report.timings_s}
+          running={running}
           runKey={result?.run_id}
           selected={agent}
           onSelect={setAgent}

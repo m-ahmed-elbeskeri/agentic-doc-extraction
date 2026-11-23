@@ -1,5 +1,6 @@
 // One offline pass against a real server: extract a sample, evaluate the smoke dataset, open its run and the dataset
-// form. Every page gets axe (serious/critical fail); one path is keyboard-only. Adds an "e2e smoke" run to reports.
+// form. Every page gets axe (serious/critical fail); one path is by keyboard alone: the skip link, the result's
+// tabs (arrows along, Tab into the panel). Adds an "e2e smoke" run to reports.
 import { expect, test } from "@playwright/test";
 
 import { expectAccessible } from "./axe";
@@ -38,6 +39,14 @@ test("extract a sample, evaluate the smoke dataset, open the run", async ({ page
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: /^Checks/ })).toBeFocused();
     await expect(page.getByRole("tab", { name: /^Checks/ })).toHaveAttribute("aria-selected", "true");
+    // Back to Fields, then Tab leaves the tabs (one Tab stop) for what the panel holds.
+    await page.keyboard.press("ArrowLeft");
+    await expect(fieldsTab).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Tab");
+    const inPanel = await page.evaluate(
+      () => document.activeElement?.closest("[role=tabpanel]") !== null && document.activeElement !== document.body,
+    );
+    expect(inPanel, "Tab from the selected tab goes into its panel").toBe(true);
   });
 
   await test.step("Evaluate: the smoke dataset, to its run", async () => {

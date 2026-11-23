@@ -54,7 +54,7 @@ def test_summary_adds_up_cases() -> None:
         "usd_total": 0.01,
         "silent_errors": 1,
         "trace_url": "http://trace/1",
-        "straight_through": 0.8,
+        "not_flagged": 0.8,  # from the old key, as runs saved before the rename have it
         "needs_person": None,  # a run from before the figure was kept
         "errors": 3,
         "errors_flagged": 2,
@@ -70,7 +70,7 @@ def test_a_run_with_an_unpriced_case_is_unpriced() -> None:
 def test_summary_of_a_case_without_ops() -> None:
     bare = {"id": "a", "metrics": {"f1": 0.0, "critical_accuracy": 0.0}}
     summary = summarize_run("r", results(bare), "t")
-    assert summary["usd"] is None and summary["cases"][0]["straight_through"] is None
+    assert summary["usd"] is None and summary["cases"][0]["not_flagged"] is None
 
 
 def test_runs_and_baselines_are_listed_newest_first_and_found(tmp_path: Path) -> None:

@@ -7,15 +7,17 @@ import { invalidateDatasets, queries } from "@/api/queries";
 import type { ExtractResponse, NewCaseResult } from "@/api/types";
 import { listOf, useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
+import { LiveNote } from "@/components/LiveNote";
 import { SafeButton } from "@/components/SafeButton";
 import { SchemaErrors } from "@/components/SchemaErrors";
 import { useAction } from "@/hooks/useAction";
+import { useFocusOnToggle } from "@/hooks/useFocusOnToggle";
 import { useFolders } from "@/hooks/useFolders";
 import { inFolder } from "@/lib/lookups";
 import { href } from "@/lib/routes";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 
-import { APP_CASES, suggestCaseId } from "./helpers";
+import { APP_CASES, suggestCaseId } from "./newCase";
 import styles from "./SaveCase.module.css";
 
 export function SaveCase({ result }: { result: ExtractResponse }) {
@@ -29,16 +31,8 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
   const store = usePlaygroundStore();
   const [kept] = useState(() => store.caseForm(result.run_id));
   const [open, setOpen] = useState(kept?.open ?? false);
-  // Focus follows the disclosure: into the form on open, back to its button on close (not on first render).
-  const moved = useRef(false);
-  useEffect(() => {
-    if (!moved.current) return;
-    (open ? firstField.current : toggle.current)?.focus();
-  }, [open]);
-  const show = (next: boolean) => {
-    moved.current = true;
-    setOpen(next);
-  };
+  // Focus follows the disclosure: into the form on open, back to its button on close.
+  const show = useFocusOnToggle(open, setOpen, (now) => (now ? firstField.current : toggle.current));
   const [picked, setPicked] = useState<string | null>(kept?.picked ?? null);
   const [caseId, setCaseId] = useState(() => kept?.caseId ?? suggestCaseId(result.filename));
   const [description, setDescription] = useState(kept?.description ?? "");
@@ -73,9 +67,8 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
       <button ref={toggle} type="button" aria-expanded={open} aria-controls={formId} onClick={() => show(!open)}>
         Save as a labelled case
       </button>
-      {/* Always there, so the save is announced; out of the layout (sr-only) while empty. */}
-      <div role="status" className={saved && !open ? undefined : "sr-only"}>
-        {saved && !open && (
+      <LiveNote show={Boolean(saved) && !open} tone="plain" as="div">
+        {saved && (
           <>
             Saved <b className="mono">{saved.case_id}</b> to <span className="mono">{saved.dataset_file}</span>, with
             its label in <span className="mono">{saved.golden}</span>. That label is this run&apos;s output as it
@@ -83,7 +76,7 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
             <a href={href.dataset(saved.dataset_file, saved.case_id)}>Open the case in Datasets</a>
           </>
         )}
-      </div>
+      </LiveNote>
       <form id={formId} hidden={!open} aria-label="Save as a labelled case" onSubmit={save}>
         <p className="small">
           Adds this PDF to a dataset as a new case. Its label is <b>this extraction&apos;s output as it stands</b>,

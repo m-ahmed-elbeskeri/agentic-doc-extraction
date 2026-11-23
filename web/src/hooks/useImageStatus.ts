@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { hasApiToken, startSession } from "@/api/auth";
+import { onResetModuleState } from "@/lib/moduleState";
 
 export interface ImageStatus {
   src: string; // for the <img>: the URL, or once retried a cache-busted copy of it
@@ -23,10 +24,9 @@ const renewSession = (): Promise<boolean> =>
       renewing = null;
     }));
 
-/** For testSetup: no renewal carries over from one test to the next. */
-export function resetImageStatusForTests(): void {
+onResetModuleState(() => {
   renewing = null;
-}
+});
 
 interface Shown {
   url: string;

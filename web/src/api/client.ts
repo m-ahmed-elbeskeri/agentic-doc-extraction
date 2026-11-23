@@ -106,6 +106,10 @@ export const api = {
       document,
       dataset_file: datasetFile,
     } satisfies Pick<NewCase, "document" | "dataset_file">),
+  /** An extraction job as the server has it now: its status, and its result once done. 404 once the
+   *  server no longer has it (it restarted). One read, not followed: followExtractJob follows. */
+  extractionJob: (id: string, { signal }: ReadOptions = {}) =>
+    get<JobStatus<ExtractResponse>>(`/api/jobs/${encodeURIComponent(id)}`, signal),
   /** Resume following a job a reload interrupted. */
   followExtractJob: (id: string, onUpdate?: (job: JobStatus) => void, poll: PollOptions = {}) =>
     followJob<ExtractResponse>(id, onUpdate, { timeoutMs: EXTRACT_TIMEOUT_MS, ...poll }),

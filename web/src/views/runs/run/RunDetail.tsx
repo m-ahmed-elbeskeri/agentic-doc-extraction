@@ -6,6 +6,7 @@ import { queries } from "@/api/queries";
 import type { RunSummary } from "@/api/types";
 import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
+import { Crumb } from "@/components/Crumb";
 import { Empty, PageLoading } from "@/components/feedback";
 import { PageTitle } from "@/components/PageTitle";
 import { Tabs } from "@/components/Tabs";
@@ -18,7 +19,6 @@ import { totals } from "@/lib/metrics/figures";
 import { href } from "@/lib/routes";
 
 import { CaseReport } from "../case/CaseReport";
-import { BackToRuns } from "./BackToRuns";
 import { CasePicker } from "./CasePicker";
 import { CompareBar } from "./CompareBar";
 import { ConfigPanel } from "./ConfigPanel";
@@ -75,7 +75,7 @@ export function RunDetail({
       true,
     );
 
-  const back = <BackToRuns />;
+  const back = <Crumb href={href.runs()}>All runs</Crumb>;
   if (!run)
     return <PageLoading crumb={back} title="Run" error={error} onRetry={reload} className={styles["run-view"]} />;
   const [first] = run.cases;

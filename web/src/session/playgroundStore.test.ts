@@ -26,22 +26,18 @@ describe("playgroundStore", () => {
 
   it("drops a kept setup that is not as this app keeps it, instead of using it", () => {
     sessionStorage.setItem("agx.playground", JSON.stringify({ version: 1, value: { sample: 3, profile: "p" } }));
-    sessionStorage.setItem("agx.goneJobs", JSON.stringify({ version: 1, value: [7] }));
     const store = createPlaygroundStore();
     expect(store.readSetup()).toBeNull();
-    expect(store.isGone("7")).toBe(false);
     expect(sessionStorage.length).toBe(0);
   });
 
-  it("starts from the URL's own job, then keeps the one it last put there for this page load", () => {
-    history.replaceState(null, "", "/#/playground?job=from-link");
+  it("remembers the last result dealt with for the page load only", () => {
     const store = createPlaygroundStore();
-    expect(store.writtenJob()).toBe("from-link");
-    store.markWritten("mine");
-    expect(store.writtenJob()).toBe("mine");
-    expect(createPlaygroundStore().writtenJob()).toBe("from-link"); // a reload starts from the URL again
+    expect(store.seenResult()).toBeNull();
+    store.markSeen("job-1");
+    expect(store.seenResult()).toBe("job-1");
+    expect(createPlaygroundStore().seenResult()).toBeNull(); // a reload starts afresh
     expect(sessionStorage.length).toBe(0); // nothing kept for it
-    history.replaceState(null, "", "/#/");
   });
 
   it("keeps the save-as-case form for one result only", () => {

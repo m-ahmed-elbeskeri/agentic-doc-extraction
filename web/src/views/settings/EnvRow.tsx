@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 
 import type { EnvVar } from "@/api/types";
+import { LiveNote } from "@/components/LiveNote";
 import { ModalDialog } from "@/components/ModalDialog";
 import { SafeButton } from "@/components/SafeButton";
 import { Tag } from "@/components/Tag";
@@ -40,6 +41,9 @@ export function EnvRow({
   const [done, setDone] = useState<string | null>(null);
   // A save removes the Save button and a clear removes Clear: focus on either moves here, not to the page.
   const field = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
+  const setField = (el: HTMLInputElement | HTMLSelectElement | null) => {
+    field.current = el;
+  };
   const form = useRef<HTMLFormElement>(null);
   const keepFocus = () => {
     const on = document.activeElement;
@@ -115,9 +119,7 @@ export function EnvRow({
         >
           {v.name === PROFILE_VAR ? (
             <select
-              ref={(el) => {
-                field.current = el;
-              }}
+              ref={setField}
               value={value}
               onChange={(e) => change(e.target.value)}
               aria-label={`${v.name} value`}
@@ -132,9 +134,7 @@ export function EnvRow({
             </select>
           ) : (
             <input
-              ref={(el) => {
-                field.current = el;
-              }}
+              ref={setField}
               type={v.secret ? "password" : "text"}
               placeholder={envPlaceholder(v)}
               value={value}
@@ -164,10 +164,9 @@ export function EnvRow({
               {v.kind ? "Use default" : "Clear"}
             </SafeButton>
           )}
-          {/* Always there, empty when there is nothing to say, so the text is announced when it comes. */}
-          <span className={status ? (status.ok ? "small muted" : "small tone-bad") : "sr-only"} role="status">
+          <LiveNote show={status !== null} tone={status?.ok === false ? "bad" : "muted"} as="span">
             {status?.text}
-          </span>
+          </LiveNote>
         </form>
       )}
       {asking && (

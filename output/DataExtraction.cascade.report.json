@@ -13,7 +13,7 @@
     "needs_human_review": true,
     "blocking_issues": 8,
     "advisory_issues": 2,
-    "elapsed_s": 1.31
+    "elapsed_s": 1.79
   },
   "issues": [
     {
@@ -1696,16 +1696,16 @@
     }
   ],
   "timings_s": {
-    "ocr": 0.952,
-    "layout": 0.01,
-    "rules_extractor": 0.04,
+    "ocr": 1.285,
+    "layout": 0.011,
+    "rules_extractor": 0.054,
     "normalizer": 0.002,
     "reconciler": 0.0,
-    "ocr_cross_check": 0.045,
-    "validation": 0.009,
-    "vlm_reviewer": 0.192,
-    "vlm_escalation": 0.063,
-    "synthesizer": 0.001
+    "ocr_cross_check": 0.063,
+    "validation": 0.013,
+    "vlm_reviewer": 0.279,
+    "vlm_escalation": 0.083,
+    "synthesizer": 0.002
   },
   "vlm_usage": {
     "vlm_reviewer": {
@@ -1735,12 +1735,12 @@
   },
   "metrics": {
     "latency": {
-      "total_s": 1.31,
-      "per_page_s": 0.16,
-      "pages_per_minute": 365.2,
+      "total_s": 1.79,
+      "per_page_s": 0.22,
+      "pages_per_minute": 267.9,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 0.95
+        "s": 1.28
       }
     },
     "pages": {
@@ -1762,7 +1762,7 @@
       "needs_person": true,
       "fields_extracted": 47,
       "fields_flagged": 7,
-      "straight_through_rate": 0.851,
+      "not_flagged_rate": 0.851,
       "mean_confidence": 0.934,
       "repaired_fields": 8,
       "flagged_paths": [

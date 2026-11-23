@@ -200,11 +200,11 @@ def test_flagging_everything_does_not_pass_a_gate() -> None:
     doc = {"a": {"x": "1"}}
     res = CaseResult(case, "rules", compare_documents(doc, doc, kinds={}), [], 0.1, {}, doc)
     res.review_quality = {"silent_errors": 0}
-    res.ops = {"review": {"straight_through_rate": 0.0}}
+    res.ops = {"review": {"not_flagged_rate": 0.0}}
     _apply_gates(res, case, "rules", None)
     assert res.failures == ["fields not flagged 0.000 < min_not_flagged 0.40"]
     res.failures.clear()
-    res.ops = {"review": {"straight_through_rate": 0.5}}
+    res.ops = {"review": {"not_flagged_rate": 0.5}}
     _apply_gates(res, case, "rules", None)
     assert res.failures == [] and res.passed
 

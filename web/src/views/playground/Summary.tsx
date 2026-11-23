@@ -76,7 +76,7 @@ export function Summary({
   const mistakes = [...ctx.truth.values()].filter((f) => f.status !== "correct");
   const silent = mistakes.filter((f) => !ctx.flagged.has(f.path));
   const g = result.golden?.metrics;
-  const stp = m.review.straight_through_rate;
+  const notFlagged = m.review.not_flagged_rate;
   return (
     <section className={cx(pageStyles["summary"], "card")}>
       <div className="summary-main">
@@ -117,7 +117,7 @@ export function Summary({
             {
               label: "Needs review",
               value: String(queue.length),
-              sub: stp === null ? undefined : `${pct(stp, 0)} of fields not flagged`,
+              sub: notFlagged === null ? undefined : `${pct(notFlagged, 0)} of fields not flagged`,
               title: "Fields with an error, a warning or low confidence.",
               tone: queue.length ? "warn" : "good",
             },

@@ -1,23 +1,6 @@
-"""FastAPI backend for the web app: ``create_app`` wires the pieces together.
-
-server/
-  context.py    AppContext: project root, folders, settings, datasets, runs and jobs
-  auth.py       the optional API token (AGX_API_TOKEN) for every /api route (open: only
-                /api/session and /api/health), as a bearer header or the session cookie
-  routes/       one APIRouter per area (see each module's docstring for its endpoints)
-    meta.py       /api/meta, /api/profiles/{name}
-    extract.py    /api/extract, /api/jobs, /api/runs/{id}/pages/{n}, /api/validate
-    datasets.py   /api/dataset*, /api/datasets*, /api/documents/{name}/pages/{n}
-    evals.py      /api/eval, /api/eval/runs*
-    env.py        /api/env
-  schemas.py    request bodies
-  tunables.py   the settings the app offers as controls
-  env.py        environment variables the Settings page can show and set
-  jobs.py       the in-process job queue (extractions and evals), with cancelling
-  queued.py     running a job from a route and waiting for it
-  static.py     the built React app at /
-  guards.py     the host names answered, and no cross-site writes (DNS rebinding, CSRF)
-"""
+"""The web app's backend: :func:`create_app` builds the stores (jobs, runs, page images, the
+server's variables), adds the guards and mounts the routers (``server/routes/``, one per area).
+docs/DEVELOPMENT.md maps the rest of ``server/``."""
 
 from __future__ import annotations
 

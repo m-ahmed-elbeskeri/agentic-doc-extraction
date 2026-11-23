@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { isCaseView } from "./helpers";
+import { isCaseView } from "./caseViews";
 
 describe("isCaseView", () => {
   it("knows a case's views and nothing else", () => {

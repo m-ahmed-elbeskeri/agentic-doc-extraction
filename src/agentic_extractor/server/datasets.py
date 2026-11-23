@@ -7,6 +7,7 @@ import contextlib
 import hashlib
 import json
 import os
+import shutil
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -181,6 +182,27 @@ def move_to_trash(path: Path) -> Path:
         n += 1
         target = trash / f"{path.stem}.{n}{path.suffix}"
     path.replace(target)
+    return target
+
+
+HISTORY = ".history"
+
+
+def keep_previous(path: Path) -> Path | None:
+    """Copy ``path`` (a golden file about to be overwritten) into the ``.history`` folder beside
+    it, named with the time (``x.golden.20261123-101500.json``); the copy, or None if there was
+    no file. A label changed in the app can be put back by hand."""
+    if not path.is_file():
+        return None
+    history = path.parent / HISTORY
+    history.mkdir(exist_ok=True)
+    stem, suffix = path.name.removesuffix(".json"), ".json"
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    target, n = history / f"{stem}.{stamp}{suffix}", 1
+    while target.exists():  # two saves in one second
+        n += 1
+        target = history / f"{stem}.{stamp}-{n}{suffix}"
+    shutil.copy2(path, target)
     return target
 
 

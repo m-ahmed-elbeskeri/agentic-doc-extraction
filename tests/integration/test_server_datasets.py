@@ -388,3 +388,31 @@ def test_a_cases_labelling_notes_are_found_beside_its_golden_file(golden: str, n
     from agentic_extractor.server.routes.datasets import annotations_file
 
     assert annotations_file(Path("evals/golden") / golden) == Path("evals/golden") / notes
+
+
+@pytest.mark.parametrize("text", ["key: [unclosed", "- a list\n- not a mapping"])
+def test_labelling_notes_that_cannot_be_read_show_as_none(
+    client: TestClient, project: Path, text: str
+) -> None:
+    notes = project / "evals" / "golden" / "DataExtraction.annotations.yaml"
+    notes.write_text(text, encoding="utf-8")
+    resp = client.get("/api/dataset/full-scanned-form")
+    assert resp.status_code == 200 and resp.json()["annotations"] == {}
+
+
+def test_saving_a_label_keeps_the_one_it_replaces(client: TestClient, project: Path) -> None:
+    """The golden file is overwritten in place, so the previous label is copied first into
+    golden/.history/ (named with the time), to be put back by hand."""
+    golden = project / "evals" / "golden" / "DataExtractionSmallForTest.golden.json"
+    before = golden.read_text(encoding="utf-8")
+    document = json.loads(before)
+    document["donor_details"]["surname"] = "Changed"
+    for _ in range(2):  # two saves in the same second keep two copies
+        saved = client.put(
+            "/api/dataset/small-digital-form",
+            json={"document": document, "dataset_file": "suite.yaml"},
+        )
+        assert saved.status_code == 200, saved.text
+    kept = sorted((golden.parent / ".history").glob("DataExtractionSmallForTest.golden.*.json"))
+    assert len(kept) == 2 and before in {k.read_text(encoding="utf-8") for k in kept}
+    assert json.loads(golden.read_text(encoding="utf-8"))["donor_details"]["surname"] == "Changed"

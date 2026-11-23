@@ -84,7 +84,8 @@ class AppContext:
     pages: PageCache = field(default_factory=lambda: PageCache(Limits().page_cache_mb * 2**20))
     # The server's variables, from the environment when it started (server/env.py).
     env: EnvStore = field(default_factory=lambda: EnvStore(dict(os.environ)))
-    _templates: dict[str, Any] = field(default_factory=dict, repr=False)  # _default_template
+    # _default_template's (key, template), replaced whole when the key changes.
+    _template: tuple[Any, str] | None = field(default=None, repr=False)
     # The uploaded PDFs (server/uploads.py): one store per app, made with it (not lazily, which
     # two request threads could do at once), so its pruning is throttled across requests.
     uploads: UploadStore = field(init=False, repr=False)
@@ -161,13 +162,11 @@ class AppContext:
         path = resolve(self.root, named) if named else None
         stamp = path.stat().st_mtime_ns if path is not None and path.is_file() else None
         key = (tuple(sorted(self.env.snapshot().items())), stamp)
-        if self._templates.get("key") != key:
-            self._templates.clear()
-            self._templates.update(
-                key=key, template=self.settings_for(None, None).pipeline.template
-            )
-        template: str = self._templates["template"]
-        return template
+        cached = self._template  # read once: another request may replace it meanwhile
+        if cached is None or cached[0] != key:
+            cached = (key, self.settings_for(None, None).pipeline.template)
+            self._template = cached  # one assignment: never seen half made
+        return cached[1]
 
     def settings_for(
         self,

@@ -18,6 +18,7 @@ htmlcov/
 .agx_handoff/
 evals/.ocr-new/
 evals/.deleted/
+evals/**/.history/
 # Runs are ignored, except the reference runs committed for everyone to see (README, Results):
 # the offline and held-out runs and the live API comparison runs.
 evals/reports/*

@@ -10,7 +10,7 @@ import type { PlaygroundStore } from "@/session/playgroundStore";
 import { createPlaygroundStore } from "@/session/playgroundStore";
 import { makeExtract, makeJob, makeMeta } from "@/test/fixtures";
 
-import { finishWith, playgroundPage } from "./playground.test-utils";
+import { finishWith, jobAnswer, playgroundPage } from "./playground.test-utils";
 
 beforeEach(() => {
   history.replaceState(null, "", "/#/playground");
@@ -21,6 +21,15 @@ const meta = makeMeta();
 const page = (jobs: Jobs, store: PlaygroundStore = createPlaygroundStore()) => playgroundPage(meta, jobs, store);
 const sample = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "or use a sample" });
 const profile = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Pipeline profile" });
+/** The run whose result is shown, from its page image's address (/api/runs/<run>/pages/<n>). */
+const shownRun = () =>
+  /\/api\/runs\/([^/]+)\/pages\//.exec(document.querySelector("img")?.getAttribute("src") ?? "")?.[1] ?? null;
+/** A link to a job, or Back to one: the URL changes and popstate follows. */
+const openLink = (job: string) =>
+  act(() => {
+    history.pushState(null, "", `/#/playground?job=${job}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
 
 describe("Playground state", () => {
   it("shows the setup it was left with when it comes back", async () => {
@@ -65,38 +74,45 @@ describe("Playground state", () => {
     expect(screen.getByText("Drop a PDF here or click to choose")).toBeTruthy();
   });
 
-  it("puts the result's job in the address, and fetches that result again after a reload", async () => {
+  it("puts the result's job in the address, and a reload shows that result without running anything", async () => {
     const jobs = createJobs();
     const shown = render(page(jobs));
     await finishWith(jobs, makeExtract({ run_id: "r1" }), "job-7");
     await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-7"));
     shown.unmount();
 
-    const follow = vi.spyOn(api, "followExtractJob").mockResolvedValue(makeExtract({ run_id: "r1" }));
+    const read = vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-7", makeExtract({ run_id: "r1" })));
+    const follow = vi.spyOn(api, "followExtractJob");
+    follow.mockClear();
     const reloaded = createJobs(); // a reload: no result held, the URL names its job
     render(page(reloaded));
-    expect(follow.mock.calls[0]?.[0]).toBe("job-7");
-    await waitFor(() => expect(reloaded.extraction.getState()).toMatchObject({ resultId: "job-7" }));
-    expect(reloaded.extraction.getState().result?.run_id).toBe("r1");
+    await waitFor(() => expect(shownRun()).toBe("r1"));
+    expect(read.mock.calls[0]?.[0]).toBe("job-7");
+    // Shown, not run again: no extraction running, nothing to cancel, Extract free for a new one.
+    expect(follow).not.toHaveBeenCalled();
+    expect(reloaded.extraction.getState().running).toBe(false);
+    expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Extract" })).toBeTruthy();
   });
 
-  it("follows the address: a link or Back to another job's result fetches that one", async () => {
+  it("follows the address: a link or Back to another job's result shows that one", async () => {
     const jobs = createJobs();
     render(page(jobs));
     await finishWith(jobs, makeExtract({ run_id: "r1" }), "job-1");
     await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-1"));
-    const follow = vi.spyOn(api, "followExtractJob").mockResolvedValue(makeExtract({ run_id: "r2" }));
-    act(() => {
-      history.pushState(null, "", "/#/playground?job=job-2");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    });
-    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("r2"));
-    expect(follow.mock.lastCall?.[0]).toBe("job-2");
+    const read = vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-2", makeExtract({ run_id: "r2" })));
+    openLink("job-2");
+    await waitFor(() => expect(shownRun()).toBe("r2"));
+    expect(read.mock.lastCall?.[0]).toBe("job-2");
     expect(window.location.hash).toBe("#/playground?job=job-2"); // not written back to job-1
+    openLink("job-1"); // Back: the task's own result again
+    await waitFor(() => expect(shownRun()).toBe("r1"));
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it("reopens a job from the address with its own settings, leaving the setup shown as it is", async () => {
+  it("follows a linked job still running, with its own settings, leaving the setup shown as it is", async () => {
     history.replaceState(null, "", "/#/playground?job=job-9");
+    vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-9", undefined, "running"));
     vi.spyOn(api, "followExtractJob").mockImplementation((_id, onUpdate) => {
       onUpdate?.(makeJob({ id: "job-9", status: "running", profile: "offline.yaml" }));
       return new Promise(() => {});
@@ -104,7 +120,9 @@ describe("Playground state", () => {
     const jobs = createJobs();
     const user = userEvent.setup();
     render(page(jobs));
-    expect(jobs.extraction.getState().args).toEqual({ opts: {}, strategy: null }); // not the setup's
+    await waitFor(() => expect(jobs.extraction.getState().running).toBe(true));
+    expect(jobs.extraction.getState().args).toEqual({ opts: {}, strategy: null, from: "job-9" }); // not the setup's
+    expect(screen.getByRole("button", { name: /Cancel/ })).toBeTruthy(); // its progress and Cancel show
     // The job kept for a reload holds none of the setup either.
     const kept = JSON.parse(sessionStorage.getItem("agx.jobs") ?? "{}") as {
       value?: { extraction?: { args: { opts: object } } };
@@ -129,78 +147,16 @@ describe("Playground result URL, coming back by the sidebar", () => {
     render(page(jobs, store));
     await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-7"));
     cleanup();
-    // A reload: no result held, the URL names its job, so it is fetched again.
-    const follow = vi.spyOn(api, "followExtractJob").mockResolvedValue(makeExtract({ run_id: "r1" }));
+    // A reload: no result held, the URL names its job, so it is read again.
+    const read = vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-7", makeExtract({ run_id: "r1" })));
     render(page(createJobs(), createPlaygroundStore()));
-    await waitFor(() => expect(follow).toHaveBeenCalledWith("job-7", expect.anything(), expect.anything()));
+    await waitFor(() => expect(shownRun()).toBe("r1"));
+    expect(read.mock.calls[0]?.[0]).toBe("job-7");
   });
 });
 
 describe("Playground result URL, with a run going on", () => {
-  const openLink = (job: string) =>
-    act(() => {
-      history.pushState(null, "", `/#/playground?job=${job}`);
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    });
-
-  it("fetches a job a link names mid-run once the run ends, keeping the link's job in the URL", async () => {
-    let finish!: () => void;
-    vi.spyOn(api, "extractJob").mockImplementation(
-      () => new Promise((resolve) => (finish = () => resolve(makeExtract({ run_id: "mine" })))),
-    );
-    const follow = vi.spyOn(api, "followExtractJob").mockResolvedValue(makeExtract({ run_id: "theirs" }));
-    const jobs = createJobs();
-    render(page(jobs));
-    act(() => jobs.extraction.start({ opts: { sample: "a.pdf" }, strategy: "rules" }));
-    openLink("job-x");
-    expect(follow).not.toHaveBeenCalled(); // one run at a time: it waits
-    await act(async () => finish());
-    await waitFor(() => expect(follow.mock.lastCall?.[0]).toBe("job-x"));
-    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("theirs"));
-    expect(window.location.hash).toBe("#/playground?job=job-x");
-  });
-
-  it("follows a link back to a job it fetched before, once another result was shown", async () => {
-    const follow = vi.spyOn(api, "followExtractJob").mockResolvedValue(makeExtract({ run_id: "x" }));
-    vi.spyOn(api, "extractJob").mockImplementation(async (_opts, onUpdate) => {
-      onUpdate?.(makeJob({ id: "job-y", status: "running" }));
-      return makeExtract({ run_id: "y" });
-    });
-    const jobs = createJobs();
-    render(page(jobs));
-    openLink("job-x");
-    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("x"));
-    await act(async () => jobs.extraction.start({ opts: { sample: "a.pdf" }, strategy: "rules" }));
-    await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-y"));
-    openLink("job-x"); // back to the first result
-    await waitFor(() => expect(follow).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("x"));
-  });
-
-  it("says which job is gone, keeps the link's URL, and never asks for it again in this tab", async () => {
-    const jobs = createJobs();
-    const store = createPlaygroundStore();
-    const first = render(page(jobs, store));
-    await finishWith(jobs, makeExtract({ run_id: "r1" }), "job-held"); // a result held
-    await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-held"));
-    const follow = vi.spyOn(api, "followExtractJob").mockRejectedValue(new ApiError(404, "unknown job"));
-    follow.mockClear(); // finishWith's own call
-    openLink("job-gone");
-    expect(await screen.findByText(/Job job-gone is no longer on the server/)).toBeTruthy();
-    await act(async () => {});
-    expect(follow).toHaveBeenCalledTimes(1);
-    expect(window.location.hash).toBe("#/playground?job=job-gone"); // not rewritten to the held result
-    first.unmount(); // another page, and back: not asked again, still said
-    const second = render(page(jobs, store));
-    expect(screen.getByText(/Job job-gone is no longer on the server/)).toBeTruthy();
-    second.unmount();
-    render(page(createJobs(), createPlaygroundStore())); // a reload: the store remembers it for the tab
-    expect(await screen.findByText(/is no longer on the server/)).toBeTruthy();
-    await act(async () => {});
-    expect(follow).toHaveBeenCalledTimes(1);
-  });
-
-  /** A run the page started, still going; `finish` ends it with result `runId`. */
+  /** A run started from the page, still going; `finish` ends it with result `runId`. */
   function runGoingOn(jobs: Jobs, id: string, runId: string): { finish: () => Promise<void> } {
     let end!: () => void;
     vi.spyOn(api, "extractJob").mockImplementation(
@@ -210,12 +166,68 @@ describe("Playground result URL, with a run going on", () => {
           end = () => resolve(makeExtract({ run_id: runId }));
         }),
     );
-    act(() => jobs.extraction.start({ opts: { sample: "a.pdf" }, strategy: "rules" }));
+    const from = new URLSearchParams(window.location.hash.split("?")[1]).get("job");
+    act(() => jobs.extraction.start({ opts: { sample: "a.pdf" }, strategy: "rules", from }));
     return { finish: () => act(async () => end()) };
   }
 
+  it("shows a job a link names mid-run at once, and keeps it in the URL when the run ends", async () => {
+    vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-x", makeExtract({ run_id: "theirs" })));
+    const jobs = createJobs();
+    render(page(jobs));
+    const run = runGoingOn(jobs, "job-mine", "mine");
+    openLink("job-x");
+    await waitFor(() => expect(shownRun()).toBe("theirs")); // not held back by the run
+    await run.finish();
+    expect(jobs.extraction.getState().result?.run_id).toBe("mine");
+    await act(async () => {});
+    expect(window.location.hash).toBe("#/playground?job=job-x");
+    expect(shownRun()).toBe("theirs");
+  });
+
+  it("shows a job a link named before from what it read, once another result was shown", async () => {
+    const read = vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-x", makeExtract({ run_id: "x" })));
+    const jobs = createJobs();
+    render(page(jobs));
+    openLink("job-x");
+    await waitFor(() => expect(shownRun()).toBe("x"));
+    const run = runGoingOn(jobs, "job-y", "y");
+    await run.finish();
+    await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-y"));
+    await waitFor(() => expect(shownRun()).toBe("y"));
+    openLink("job-x"); // back to the first result
+    await waitFor(() => expect(shownRun()).toBe("x"));
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("says which job is gone, keeps the link's URL, and does not ask again while the page is open", async () => {
+    const jobs = createJobs();
+    const store = createPlaygroundStore();
+    const first = render(page(jobs, store));
+    await finishWith(jobs, makeExtract({ run_id: "r1" }), "job-held"); // a result held
+    await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-held"));
+    const read = vi.spyOn(api, "extractionJob").mockRejectedValue(new ApiError(404, "unknown job"));
+    openLink("job-gone");
+    expect(await screen.findByText(/Job job-gone is no longer on the server/)).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe("#/playground?job=job-gone"); // not rewritten to the held result
+    expect(jobs.extraction.getState().running).toBe(false); // nothing run for it
+    first.unmount(); // another page, and back: not asked again, still said
+    render(page(jobs, store));
+    expect(screen.getByText(/Job job-gone is no longer on the server/)).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why a linked job that failed has no result", async () => {
+    vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-f", undefined, "failed"));
+    history.replaceState(null, "", "/#/playground?job=job-f");
+    render(page(createJobs()));
+    expect(await screen.findByText("Job job-f failed: the OCR engine crashed.")).toBeTruthy();
+  });
+
   it("keeps the run's own result after a reload mid-run, not the previous one the URL named", async () => {
     const follow = vi.spyOn(api, "followExtractJob");
+    vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-x", makeExtract({ run_id: "X" })));
     const jobs = createJobs();
     const first = render(page(jobs));
     await finishWith(jobs, makeExtract({ run_id: "X" }), "job-x");
@@ -228,43 +240,40 @@ describe("Playground result URL, with a run going on", () => {
     let finishY!: () => void;
     follow.mockImplementation((id, onUpdate) => {
       onUpdate?.(makeJob({ id, status: "running" }));
-      return id === "job-y"
-        ? new Promise((resolve) => (finishY = () => resolve(makeExtract({ run_id: "Y" }))))
-        : Promise.resolve(makeExtract({ run_id: "X" }));
+      return new Promise((resolve) => (finishY = () => resolve(makeExtract({ run_id: "Y" }))));
     });
     const reloaded = createJobs();
     reloaded.resumeFollowed();
     render(page(reloaded, createPlaygroundStore()));
     await act(async () => finishY());
     await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-y"));
-    expect(reloaded.extraction.getState().result?.run_id).toBe("Y");
+    await waitFor(() => expect(shownRun()).toBe("Y"));
     expect(follow.mock.calls.map((c) => c[0])).toEqual(["job-x", "job-y"]); // job-x: finishWith's
   });
 
-  it("keeps the run's own result after a reload mid-run with nothing kept of the URL (an older tab)", async () => {
+  it("keeps the run's own result after a reload mid-run kept by an older version (its start unknown)", async () => {
     history.replaceState(null, "", "/#/playground?job=job-x");
     sessionStorage.setItem(
       "agx.jobs",
       JSON.stringify({ version: 1, value: { extraction: { id: "job-y", args: { opts: {}, strategy: "rules" } } } }),
     );
+    vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-x", makeExtract({ run_id: "X" })));
     let finishY!: () => void;
     const follow = vi.spyOn(api, "followExtractJob").mockImplementation((id, onUpdate) => {
       onUpdate?.(makeJob({ id, status: "running" }));
-      return id === "job-y"
-        ? new Promise((resolve) => (finishY = () => resolve(makeExtract({ run_id: "Y" }))))
-        : Promise.resolve(makeExtract({ run_id: "X" }));
+      return new Promise((resolve) => (finishY = () => resolve(makeExtract({ run_id: "Y" }))));
     });
     const jobs = createJobs();
     jobs.resumeFollowed(); // App's effect, before the page mounts
     render(page(jobs, createPlaygroundStore()));
     await act(async () => finishY());
     await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-y"));
-    expect(jobs.extraction.getState().result?.run_id).toBe("Y");
+    await waitFor(() => expect(shownRun()).toBe("Y"));
     expect(follow.mock.calls.map((c) => c[0])).toEqual(["job-y"]);
   });
 
   it("keeps the run's own result after leaving mid-run and coming Back to the previous result's URL", async () => {
-    const follow = vi.spyOn(api, "followExtractJob");
+    const read = vi.spyOn(api, "extractionJob");
     const jobs = createJobs();
     const store = createPlaygroundStore();
     const first = render(page(jobs, store));
@@ -277,8 +286,8 @@ describe("Playground result URL, with a run going on", () => {
     history.pushState(null, "", "/#/playground?job=job-x"); // Back
     render(page(jobs, store));
     await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-y"));
-    expect(jobs.extraction.getState().result?.run_id).toBe("Y");
-    expect(follow).toHaveBeenCalledTimes(1); // finishWith's: job-x is not fetched again
+    await waitFor(() => expect(shownRun()).toBe("Y"));
+    expect(read).not.toHaveBeenCalled(); // job-x is not read again
   });
 });
 
@@ -306,29 +315,23 @@ describe("Playground result reopened from the address", () => {
     expect(row().getAttribute("aria-expanded")).toBe("true");
     expect(agentPressed()).not.toBeNull();
   };
-  const go = (job: string) =>
-    act(() => {
-      history.pushState(null, "", `/#/playground?job=${job}`);
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    });
 
   it("opens another result with no field or agent left selected, by a link and by Back", async () => {
-    const follow = vi
-      .spyOn(api, "followExtractJob")
-      .mockImplementation(async (id) => withField(id === "job-1" ? "r1" : "r2"));
-    const jobs = createJobs();
-    render(page(jobs));
-    go("job-1");
-    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("r1"));
+    const read = vi
+      .spyOn(api, "extractionJob")
+      .mockImplementation(async (id) => jobAnswer(id, withField(id === "job-1" ? "r1" : "r2")));
+    render(page(createJobs()));
+    openLink("job-1");
+    await waitFor(() => expect(shownRun()).toBe("r1"));
     chooseBoth();
-    go("job-2"); // a link to another result
-    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("r2"));
+    openLink("job-2"); // a link to another result
+    await waitFor(() => expect(shownRun()).toBe("r2"));
     expect(row().getAttribute("aria-expanded")).toBe("false");
     expect(agentPressed()).toBeNull();
     chooseBoth();
-    go("job-1"); // Back to the first one
-    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("r1"));
-    expect(follow.mock.lastCall?.[0]).toBe("job-1");
+    openLink("job-1"); // Back to the first one
+    await waitFor(() => expect(shownRun()).toBe("r1"));
+    expect(read).toHaveBeenCalledTimes(2); // the first one from what was read
     expect(row().getAttribute("aria-expanded")).toBe("false");
     expect(agentPressed()).toBeNull();
   });

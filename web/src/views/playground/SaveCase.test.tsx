@@ -8,7 +8,7 @@ import type { NewCaseResult } from "@/api/types";
 import { createPlaygroundStore, PlaygroundStoreContext } from "@/session/playgroundStore";
 import { makeDatasetInfo, makeExtract } from "@/test/fixtures";
 
-import { suggestCaseId } from "./helpers";
+import { suggestCaseId } from "./newCase";
 import { SaveCase } from "./SaveCase";
 
 const DATASETS = [

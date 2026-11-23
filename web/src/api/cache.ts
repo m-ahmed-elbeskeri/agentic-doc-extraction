@@ -1,5 +1,8 @@
 /** API responses by query key, shared by every useApi call: one request per key, kept until invalidated. */
 import { messageOf } from "@/lib/errors";
+import { onResetModuleState } from "@/lib/moduleState";
+
+import { ApiError } from "./http";
 
 export interface Query<T> {
   readonly key: string;
@@ -73,8 +76,9 @@ function fetchNow(key: string, entry: Entry): void {
     (failure: unknown) => {
       if (!latest()) return;
       done();
-      // Keep the data shown; mark stale so the next view retries.
-      entry.stale = true;
+      // Keep the data shown; mark stale so the next view retries. A 404 is the server's answer, not a
+      // hiccup: it is kept, so a view coming back says so again without asking (its Try again still asks).
+      entry.stale = !(failure instanceof ApiError && failure.status === 404);
       set(entry, { failure, error: messageOf(failure), settled: true, fetching: false });
     },
   );
@@ -176,6 +180,8 @@ function markStale(key: string, entry: Entry): void {
   if (entry.listeners.size) fetchNow(key, entry);
   else entry.stale = true;
 }
+
+onResetModuleState(() => clearApiCache());
 
 export function clearApiCache(): void {
   for (const timer of pendingDrops) clearTimeout(timer);

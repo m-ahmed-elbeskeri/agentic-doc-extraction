@@ -27,7 +27,7 @@ from typing import Any
 def one_level(
     pdfs: list[Path], level: int, dpi: int, workers: int, threads: int | None
 ) -> dict[str, Any]:
-    import psutil  # type: ignore[import-untyped]  # a benchmark-only dependency
+    import psutil  # type: ignore[import-untyped]  # a dev dependency (pyproject.toml)
 
     if threads:
         # ONNX Runtime reads these at session creation; set before the engine loads.

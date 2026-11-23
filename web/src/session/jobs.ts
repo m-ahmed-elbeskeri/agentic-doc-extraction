@@ -16,6 +16,9 @@ export interface ExtractionArgs {
   opts: ExtractOptions;
   /** null for a job reopened by its id from the URL: its updates name its own profile. */
   strategy: Strategy | null;
+  /** The job the Playground's URL named when this one started. When it ends, its result goes in the
+   *  URL only if the URL still names that job: a link opened meanwhile is the user's choice. */
+  from?: string | null;
 }
 
 type Kind = "extraction" | "evaluation";
@@ -30,7 +33,11 @@ interface FollowedJobs {
 // Args are only displayed (a resumed job uses its own settings), so guards check only what is read.
 const maybe = (v: unknown, type: "string" | "object") => v === undefined || v === null || typeof v === type;
 const isExtractionArgs = (v: unknown): v is ExtractionArgs =>
-  isRecord(v) && isRecord(v.opts) && maybe(v.opts.profile, "string") && maybe(v.strategy, "string");
+  isRecord(v) &&
+  isRecord(v.opts) &&
+  maybe(v.opts.profile, "string") &&
+  maybe(v.strategy, "string") &&
+  maybe(v.from, "string");
 const isEvalRequest = (v: unknown): v is EvalRequest =>
   isRecord(v) && maybe(v.dataset_file, "string") && maybe(v.profile, "string") && maybe(v.label, "string");
 const isFollowed = (v: unknown, isArgs: (args: unknown) => boolean) =>
@@ -108,23 +115,32 @@ function following<R>(
   );
 }
 
-const keptArgs = ({ opts, strategy }: ExtractionArgs): ExtractionArgs => ({
+const keptArgs = ({ opts, strategy, from }: ExtractionArgs): ExtractionArgs => ({
   opts: { ...opts, file: undefined },
   strategy,
+  from,
 });
 
 export function createJobs(): Jobs {
   const followed = followedJobs();
-  const extraction = createTask<ExtractionArgs, JobStatus, ExtractResponse>((args, io) =>
-    following(
+  const extraction = createTask<ExtractionArgs, JobStatus, ExtractResponse>((args, io) => {
+    let job: string | null = null;
+    const identify = (id: string) => {
+      job = id;
+      io.identify(id);
+    };
+    return following(
       followed,
       "extraction",
       keptArgs(args),
-      io,
+      { ...io, identify },
       (onUpdate) => api.extractJob(args.opts, onUpdate, { signal: io.signal }),
       (id, onUpdate, signal) => api.followExtractJob(id, onUpdate, { signal }),
-    ),
-  );
+    ).finally(() => {
+      // The Playground may hold this job's status from a link, read while it ran: read it afresh.
+      if (job) invalidate(queries.extractionJob(job).key);
+    });
+  });
   const evaluation = createTask<EvalRequest, JobStatus, EvalResult>((body, io) =>
     following(
       followed,

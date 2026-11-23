@@ -1,8 +1,7 @@
 /** Playground state while the page is hidden: its setup (kept across reloads too, minus an uploaded PDF),
- *  the last opened result, its save-as-case form, the job last put in the URL (for this page load) and
- *  the jobs known gone (for the tab). */
+ *  the last opened result, its save-as-case form, and the last extraction result the page has put in
+ *  the URL or let a link override. */
 import type { NewCaseResult, TunableValues } from "@/api/types";
-import { hashParams } from "@/lib/address";
 import { isRecord } from "@/lib/storage";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
@@ -25,10 +24,6 @@ const isKeptSetup = (v: unknown): v is KeptSetup =>
   isRecord(v.overrides) &&
   (v.fileName === null || typeof v.fileName === "string");
 
-const GONE = STORAGE_KEYS.goneJobs;
-const GONE_VERSION = 1;
-const isJobList = (v: unknown): v is string[] => Array.isArray(v) && v.every((j) => typeof j === "string");
-
 export interface CaseForm {
   open: boolean;
   picked: string | null; // the dataset chosen, if not the default
@@ -46,21 +41,18 @@ export interface PlaygroundStore {
   keepCaseForm: (runId: string, form: CaseForm) => void;
   /** Record a save into the kept form, so it survives the page unmounting mid-request. */
   markCaseSaved: (runId: string, saved: NewCaseResult) => void;
-  /** The job this page last put in the URL or adopted from it; at first (a new tab, a reload), the URL's own. */
-  writtenJob: () => string | null;
-  markWritten: (job: string) => void;
-  /** Jobs the server no longer has (it restarted): a URL naming one is not asked for again. */
-  isGone: (job: string) => boolean;
-  markGone: (job: string) => void;
+  /** The task's last result (its job) the page has dealt with: put in the URL, or left out because
+   *  a link opened meanwhile named another job. A newer result is still to be dealt with. */
+  seenResult: () => string | null;
+  markSeen: (job: string) => void;
 }
 
 export function createPlaygroundStore(): PlaygroundStore {
   let setup: PlaygroundSetup | null = null;
   const keptSetup = sessionValue(SETUP, SETUP_VERSION, isKeptSetup);
-  const keptGone = sessionValue(GONE, GONE_VERSION, isJobList);
   let opened: string | null = null;
   let form: { runId: string; form: CaseForm } | null = null;
-  let written = hashParams().get("job");
+  let seen: string | null = null;
   return {
     readSetup: () => {
       if (setup) return { ...setup, lostFile: null };
@@ -86,14 +78,9 @@ export function createPlaygroundStore(): PlaygroundStore {
       const kept = form?.runId === runId ? form.form : { picked: null, caseId: "", description: "" };
       form = { runId, form: { ...kept, open: false, saved } };
     },
-    writtenJob: () => written,
-    markWritten: (job) => {
-      written = job;
-    },
-    isGone: (job) => (keptGone.read() ?? []).includes(job),
-    markGone: (job) => {
-      const gone = keptGone.read() ?? [];
-      if (!gone.includes(job)) keptGone.write([...gone, job].slice(-20)); // ids are not reused
+    seenResult: () => seen,
+    markSeen: (job) => {
+      seen = job;
     },
   };
 }

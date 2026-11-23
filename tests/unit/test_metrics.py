@@ -60,7 +60,7 @@ def test_offline_run_costs_nothing() -> None:
     review = m["review"]
     assert review["fields_extracted"] == 3
     assert review["fields_flagged"] == 1  # a.z is flagged but has no value
-    assert review["straight_through_rate"] == 0.667
+    assert review["not_flagged_rate"] == 0.667
     assert review["repaired_fields"] == 1  # a.w has an evidence note, not a repair
 
 

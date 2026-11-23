@@ -166,7 +166,7 @@ export interface RunMetrics {
   review: {
     fields_extracted: number;
     fields_flagged: number;
-    straight_through_rate: number | null; // the share of fields no check flagged
+    not_flagged_rate: number | null; // the share of fields no check flagged
     needs_person?: boolean; // a blocking issue is left (advisory ones do not count)
     mean_confidence: number | null;
     repaired_fields: number;
@@ -365,7 +365,7 @@ export interface RunSummary {
     usd_total?: number | null;
     silent_errors: number | null;
     trace_url: string | null;
-    straight_through?: number | null;
+    not_flagged?: number | null;
     needs_person?: boolean | null; // null: an older run, which did not record it
     errors?: number | null;
     errors_flagged?: number | null;

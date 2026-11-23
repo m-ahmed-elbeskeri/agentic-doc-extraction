@@ -1,4 +1,5 @@
 import { WRITE_EVENT } from "./address";
+import { onResetModuleState } from "./moduleState";
 
 /**
  * Leave guards: a page with unsaved changes asks before the app leaves it. All their state is in `leave`:
@@ -24,12 +25,12 @@ const leave = {
 const guards = leave.stays;
 
 /** Tests: drop every guard and its listeners, as a fresh page. */
-export function resetGuardsForTests(): void {
+onResetModuleState(() => {
   leave.stays.clear();
   leave.granted = null;
   leave.keptUrl = "";
-  detach();
-}
+  if (typeof window !== "undefined") detach();
+});
 
 /** Leaving on purpose (saved, or discarded after its own prompt): the next navigation skips the guards. */
 function allowLeaving(): void {

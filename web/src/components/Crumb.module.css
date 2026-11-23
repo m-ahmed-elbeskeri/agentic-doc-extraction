@@ -1,0 +1,10 @@
+/* components/Crumb: the way back above a page's title. */
+.crumb {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-decoration: none;
+}
+.crumb:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}

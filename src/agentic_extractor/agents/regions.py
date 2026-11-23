@@ -79,7 +79,7 @@ class AnswerRegionReader:
         self.labels = list(labels)
         data = source.read_bytes()
         self.file_hash = hashlib.sha256(data).hexdigest()
-        self._doc = PdfDocument(data)
+        self._doc = PdfDocument(data, name=source.name)
         self._pages: dict[int, RGBImage] = {}
         # Each page is rendered once, however many threads want it at the same time. (PyMuPDF
         # itself is not thread-safe at all; pdf.py serialises every call into it, process-wide.)

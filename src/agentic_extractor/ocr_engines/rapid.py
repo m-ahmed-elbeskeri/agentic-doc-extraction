@@ -64,9 +64,12 @@ class RapidOcrEngine(OcrEngine):
 
 
 def physical_cores() -> int:
+    """The machine's physical cores, which ONNX Runtime threads are sized by. psutil (installed
+    with PyMuPDF) counts them; without it, the logical CPUs halved, as most x86 machines run two
+    threads a core: on one that does not, ``ocr.threads_per_worker`` sets the count outright."""
     try:
         import psutil  # type: ignore[import-untyped,unused-ignore]
 
         return int(psutil.cpu_count(logical=False) or os.cpu_count() or 1)
-    except ImportError:  # psutil is optional: assume two logical CPUs per core
+    except ImportError:
         return max(1, (os.cpu_count() or 2) // 2)

@@ -379,3 +379,38 @@ def test_pages_that_are_not_the_form_fail_the_extract_without_asking(
     args = ["extract", str(other), *offline(tmp_path), "-o", str(tmp_path / "o.json")]
     assert main(args) == 3
     assert "TEMPLATE_MISMATCH" in capsys.readouterr().err
+
+
+def _encrypted_pdf(path: Path) -> Path:
+    import pymupdf
+
+    new_pdf: Any = pymupdf.open  # PyMuPDF is untyped
+    doc = new_pdf()
+    doc.new_page()
+    path.write_bytes(doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="u", owner_pw="o"))
+    return path
+
+
+def test_a_damaged_or_encrypted_pdf_is_a_usage_mistake_not_a_crash(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    damaged = tmp_path / "damaged.pdf"
+    damaged.write_bytes(b"%PDF-1.4 garbage")
+    for pdf, why in (
+        (damaged, "damaged, encrypted or not a PDF"),
+        (_encrypted_pdf(tmp_path / "locked.pdf"), "encrypted"),
+    ):
+        assert main(["extract", str(pdf), *offline(tmp_path), "-o", str(tmp_path / "o.json")]) == 2
+        err = capsys.readouterr().err
+        assert f"{pdf.name} cannot be read" in err and why in err and "Traceback" not in err
+
+
+def test_a_missing_report_folder_is_named_before_anything_is_written(
+    tmp_path: Path, small_pdf: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out.json"
+    report = tmp_path / "no-such-folder" / "out.report.json"
+    args = ["extract", str(small_pdf), *offline(tmp_path), "-o", str(out), "-r", str(report)]
+    assert main(args) == 2
+    assert "folder not found" in capsys.readouterr().err
+    assert not out.exists()  # -o is not written when -r cannot be

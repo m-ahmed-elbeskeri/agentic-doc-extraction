@@ -26,6 +26,7 @@ from agentic_extractor.evaluation.suite import Case, Suite, Thresholds
 from agentic_extractor.files import write_json_atomic
 from agentic_extractor.forms import form_contract, load_template
 from agentic_extractor.loading import ConfigError, MissingFile
+from agentic_extractor.metrics import not_flagged_rate
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
 from agentic_extractor.tracing import span, tracing
 
@@ -166,7 +167,7 @@ def repeat_summary(runs: list[CaseResult]) -> dict[str, Any]:
         "silent_critical_errors": _spread(
             [r.review_quality.get("silent_critical_errors") for r in runs]
         ),
-        "not_flagged": _spread([v.get("straight_through_rate") for v in review]),
+        "not_flagged": _spread([not_flagged_rate(v) for v in review]),
         "usd": _spread([c.get("usd") for c in cost]),
         "elapsed_s": _spread([r.elapsed_s for r in runs]),
         "all_critical_right": sum(1 for r in runs if r.score.critical_accuracy == 1.0),
@@ -490,7 +491,7 @@ def _apply_gates(result: CaseResult, case: Case, strategy: str, profile_gate: st
             f"silent errors in critical fields {silent_critical} > max_silent_critical "
             f"{gate.max_silent_critical}"
         )
-    not_flagged = (result.ops.get("review") or {}).get("straight_through_rate")
+    not_flagged = not_flagged_rate(result.ops.get("review") or {})
     if (
         gate.min_not_flagged is not None
         and not_flagged is not None

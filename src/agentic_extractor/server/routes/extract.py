@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -27,9 +27,10 @@ from agentic_extractor.config import Settings
 from agentic_extractor.core.schema import validation_report
 from agentic_extractor.core.state import RunStopped
 from agentic_extractor.evaluation import compare_documents, field_kinds
+from agentic_extractor.loading import UnreadablePdf
 from agentic_extractor.mistakes import USER_MISTAKES
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult, require_credentials
-from agentic_extractor.reading.pdf import PDF_READ_ERRORS, PdfDocument
+from agentic_extractor.reading.pdf import PdfDocument
 from agentic_extractor.server.context import AppContext, Ctx, user_mistake
 from agentic_extractor.server.jobs import Job
 from agentic_extractor.server.limits import Limits, image_mb
@@ -44,6 +45,7 @@ from agentic_extractor.server.models import (
 from agentic_extractor.server.pages import VIEWER_DPI, page_response
 from agentic_extractor.server.queued import accepted, run_queued, submit
 from agentic_extractor.server.schemas import ValidateBody
+from agentic_extractor.server.uploads import Staged
 from agentic_extractor.vlm import VlmConfigError
 
 router = APIRouter(prefix="/api")
@@ -68,14 +70,15 @@ async def extract(
     """Synchronous: fine for digital PDFs and scripts. Scanned PDFs take about 90 s, so
     clients behind a proxy with a shorter timeout should use /api/jobs. It runs on the job
     queue too, and waits for it without holding a request thread (see `server/queued.py`)."""
-    pdf, name, settings = await run_in_threadpool(
+    source, name, settings = await run_in_threadpool(
         take_input, ctx, file, sample, profile, strategy, model, overrides
     )
     return await run_queued(
         ctx.jobs,
-        lambda control: run_extraction(ctx, pdf(), name, settings, profile, control.stop),
+        lambda control: run_extraction(ctx, source.path(), name, settings, profile, control.stop),
         {"filename": name, "profile": profile, "kind": "extract"},
         disconnected=request.is_disconnected,  # a client that leaves stops the job
+        cleanup=source.discard,
     )
 
 
@@ -91,11 +94,12 @@ def submit_job(
     overrides: FormText = None,
 ) -> Any:
     """Queue an extraction and return at once; poll the status URL for the result."""
-    pdf, name, settings = take_input(ctx, file, sample, profile, strategy, model, overrides)
+    source, name, settings = take_input(ctx, file, sample, profile, strategy, model, overrides)
     job = submit(
         ctx.jobs,
-        lambda control: run_extraction(ctx, pdf(), name, settings, profile, control.stop),
+        lambda control: run_extraction(ctx, source.path(), name, settings, profile, control.stop),
         {"filename": name, "profile": profile, "kind": "extract"},
+        cleanup=source.discard,
     )
     return accepted(request, ctx.jobs, job)
 
@@ -153,28 +157,22 @@ def take_input(
     strategy: str | None,
     model: str | None,
     overrides: str | None,
-) -> tuple[Callable[[], Path], str, Settings]:
+) -> tuple[Source, str, Settings]:
     """Check the request's PDF and settings before any work is queued: the PDF (its pages and
-    their image budget), the settings, the model's credentials. The first item gives the PDF
-    to run on: an upload is saved only when the job runs, so a request refused here, or by a
-    full queue, leaves no file behind."""
+    their image budget), the settings, the model's credentials. Only then is an upload written
+    to disk, staged (so the queue holds a path, not the bytes): a request refused here leaves
+    no file, and the staged one becomes the upload when its job runs or is deleted if the job
+    is refused, cancelled or fails before it runs."""
+    data: bytes | None = None
     if file is not None and file.filename:
         data = _read_upload(file, ctx.limits)
         if not data.startswith(b"%PDF"):
             raise HTTPException(400, "the upload is not a PDF")
         sizes = _check_pages(data, ctx.limits)
         name = Path(file.filename).name
-
-        def pdf() -> Path:
-            return ctx.uploads.save(data, name)
-
     elif sample:
         sample_pdf, name = ctx.data_file(sample), sample
         sizes = _check_pages(sample_pdf, ctx.limits)
-
-        def pdf() -> Path:
-            return sample_pdf
-
     else:
         raise HTTPException(400, "send a PDF `file` or a `sample` name")
     try:
@@ -194,7 +192,29 @@ def take_input(
         require_credentials(settings)
     except VlmConfigError as exc:
         raise user_mistake(exc) from exc
-    return pdf, name, settings
+    if data is None:
+        return Source(sample=sample_pdf), name, settings
+    return Source(staged=ctx.uploads.stage(data, name)), name, settings
+
+
+@dataclass(frozen=True)
+class Source:
+    """The PDF a queued extraction runs on: a sample of the data folder, or a staged upload."""
+
+    sample: Path | None = None
+    staged: Staged | None = None
+
+    def path(self) -> Path:
+        """The PDF's path when the job runs (a staged upload becomes the upload then)."""
+        if self.staged is not None:
+            return self.staged.keep()
+        assert self.sample is not None
+        return self.sample
+
+    def discard(self) -> None:
+        """Let a staged upload go: its job never ran."""
+        if self.staged is not None:
+            self.staged.discard()
 
 
 UNREADABLE_PDF = "the PDF cannot be read: it is damaged, encrypted or not a PDF"
@@ -205,8 +225,8 @@ def _check_pages(source: Path | bytes, limits: Limits) -> list[tuple[float, floa
     try:
         with PdfDocument(source) as doc:
             sizes = [doc.page_size(n) for n in range(1, doc.page_count + 1)]
-    except PDF_READ_ERRORS as exc:  # the library's message stays in the log, not the answer
-        log.info("unreadable PDF: %s: %s", type(exc).__name__, exc)
+    except UnreadablePdf as exc:  # the library's own words stay in the log
+        log.info("unreadable PDF: %r", exc.__cause__ or exc)
         raise HTTPException(400, UNREADABLE_PDF) from exc
     if len(sizes) > limits.max_pages:
         raise HTTPException(

@@ -28,7 +28,7 @@ const kase = (id: string, f1: number, old = false) =>
       ? { ops: undefined, review_quality: undefined }
       : {
           ops: makeRunMetrics({
-            review: { straight_through_rate: 0.8, flagged_paths: [] },
+            review: { not_flagged_rate: 0.8, flagged_paths: [] },
             cost: { usd: 0.01, estimated: false },
           }),
           review_quality: { errors: 1, errors_flagged: 1, silent_errors: 0, silent_error_paths: [] },

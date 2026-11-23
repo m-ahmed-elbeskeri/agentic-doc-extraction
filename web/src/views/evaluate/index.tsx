@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useState } from "react";
 
 import { queries } from "@/api/queries";
 import type { Meta } from "@/api/types";
@@ -6,6 +6,7 @@ import { useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { Skeleton } from "@/components/feedback";
 import { JobProblem } from "@/components/JobProblem";
+import { LiveNote } from "@/components/LiveNote";
 import { PageHead } from "@/components/PageHead";
 import { PipelinePicker } from "@/components/PipelinePicker";
 import { RunsTable } from "@/components/RunsTable";
@@ -36,6 +37,8 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
   const loadedRuns = useApi(queries.runs(), { refetchOnMount: true });
   const runs = loadedRuns.data;
   const runsFailed = loadedRuns.error !== null && runs === null;
+  // The same array while the list is unchanged, so the table's sorting and ticks are not redone each render.
+  const recent = useMemo(() => runs?.slice(0, 3) ?? null, [runs]);
   const {
     data: dataset,
     error: datasetError,
@@ -178,10 +181,7 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
       {datasetChoice.error && <Alert>Could not load the datasets: {datasetChoice.error}</Alert>}
       {datasetError && <Alert onRetry={reloadDataset}>Could not load the dataset: {datasetError}</Alert>}
       <JobProblem error={error} lost={lost} onCancelLost={task.cancelLost} />
-      {/* Always there, so the note is announced when it appears; sr-only keeps it out of the layout while empty. */}
-      <p className={cancelled ? "small muted" : "sr-only"} role="status">
-        {cancelled && "Cancelled: the evaluation stopped, and no run was saved."}
-      </p>
+      <LiveNote show={cancelled}>Cancelled: the evaluation stopped, and no run was saved.</LiveNote>
 
       <section className="card">
         <div className="card-head">
@@ -193,7 +193,7 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
         {runsFailed ? (
           <Alert onRetry={loadedRuns.reload}>Could not load the runs: {loadedRuns.error}</Alert>
         ) : (
-          <RunsTable runs={runs && runs.slice(0, 3)} empty="Run an evaluation above to see it here." compact />
+          <RunsTable runs={recent} empty="Run an evaluation above to see it here." compact />
         )}
       </section>
     </div>
