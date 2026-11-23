@@ -1,18 +1,19 @@
 /** Create a dataset (no `initial`) or edit one: name, description, cases and critical fields. */
 import type { FormEvent } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { api } from "@/api/client";
 import { invalidateDatasets, queries } from "@/api/queries";
 import type { Dataset as DatasetT } from "@/api/types";
 import { listOf, useApi } from "@/api/useApi";
-import { Alert } from "@/components/Alert";
-import { Crumb } from "@/components/Crumb";
-import { Skeleton } from "@/components/Feedback";
-import { PageHead } from "@/components/PageHead";
-import { SafeButton } from "@/components/SafeButton";
+import { Alert } from "@/components/ui/Alert";
+import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
+import { Crumb } from "@/components/ui/Crumb";
+import { Skeleton } from "@/components/ui/Feedback";
+import { PageHead } from "@/components/ui/PageHead";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { messageOf } from "@/lib/errors";
 import { cx, plural } from "@/lib/format";
 import { leaveGuards } from "@/lib/leaveGuards";
@@ -50,13 +51,9 @@ export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; on
     description !== (initial?.description ?? "") ||
     (typed !== null && typed !== (initial ?? defaults)?.critical_fields.join("\n")) ||
     !sameCases(cases, initialCases);
-  useEffect(() => {
-    if (!dirty) return;
-    return leaveGuards.add(() => !window.confirm(DISCARD.dataset));
-  }, [dirty]);
+  const confirmCancel = useLeaveGuard(dirty, DISCARD.dataset);
   const cancel = () => {
-    if (dirty && !window.confirm(DISCARD.dataset)) return;
-    leaveGuards.allowNext();
+    if (!confirmCancel()) return;
     if (onDone) onDone(false);
     else go(href.datasets());
   };
@@ -203,9 +200,9 @@ export function DatasetForm({ initial: given, onDone }: { initial?: DatasetT; on
           <button type="button" onClick={cancel}>
             Cancel
           </button>
-          <SafeButton type="submit" className="primary" off={saving.pending}>
+          <AriaDisabledButton type="submit" className="primary" inactive={saving.pending}>
             {saving.pending ? "Saving" : initial ? "Save changes" : "Create dataset"}
-          </SafeButton>
+          </AriaDisabledButton>
         </div>
       </form>
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { ExtractResponse } from "@/api/types";
-import { JsonView } from "@/components/JsonView";
+import { JsonView } from "@/components/domain/JsonView";
 import { messageOf } from "@/lib/errors";
 import { cx } from "@/lib/format";
 

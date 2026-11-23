@@ -18,8 +18,10 @@ import yaml
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
+from agentic_extractor.environment import project_root
 from agentic_extractor.evaluation.suite import Suite
 from agentic_extractor.files import write_text_atomic
+from agentic_extractor.folders import shown_path
 
 _locks: dict[Path, threading.Lock] = {}
 _locks_guard = threading.Lock()
@@ -123,12 +125,14 @@ def new_suite(
 ) -> None:
     head = (
         "# Dataset created in the web app. Paths are relative to this file.\n"
-        f"#   agx eval --suite evals/{path.name} --strategy rules\n\n"
+        f"#   agx eval --suite {shown_path(path, project_root())} --strategy rules\n\n"
         'name: ""\ndescription: ""\n\ncases: []\n'
     )
-    if path.exists():
-        raise ValueError(f"{path.name} already exists")
-    _checked_write(path, head)
+    try:  # created only if it is not there: two requests for one name never both write it
+        with path.open("x", encoding="utf-8", newline="\n") as created:
+            created.write(head)
+    except FileExistsError:
+        raise ValueError(f"{path.name} already exists") from None
     try:
         edit_suite(
             path, name=name, description=description, critical_fields=critical_fields, add=cases

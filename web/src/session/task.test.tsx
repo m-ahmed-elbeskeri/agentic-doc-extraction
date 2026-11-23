@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/api/client";
-import { JOB_LOST } from "@/api/pollJob";
+import { JOB_CANCELLED, JOB_LOST } from "@/api/pollJob";
 
 import type { Task } from "./task";
 import { createTask, useTask } from "./task";
@@ -170,18 +170,42 @@ describe("createTask, a lost job", () => {
 });
 
 describe("createTask, Cancel before the server has named a job", () => {
-  it("stops a request still being sent (an upload) and ends cancelled, not stopping for good", async () => {
+  it("stops an upload still being sent and ends cancelled, not stopping for good", async () => {
     // The work never answers on its own: only the abort ends it, as a fetch does.
-    const task = createTask<string, number, string>(
-      (_args, io) =>
-        new Promise<string>((_resolve, reject) =>
-          io.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
-        ),
-    );
+    const task = createTask<string, number, string>((_args, io) => {
+      io.uploading(true);
+      return new Promise<string>((_resolve, reject) =>
+        io.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))),
+      );
+    });
     task.start("big.pdf");
     task.cancel();
     expect(task.getState().stopping).toBe(true);
     await act(async () => {});
     expect(task.getState()).toMatchObject({ running: false, stopping: false, cancelled: true, error: null });
+  });
+});
+
+describe("createTask, Cancel before the server answers a submit that is not an upload", () => {
+  it("lets the answer arrive and cancels the job it names, never dropping it", async () => {
+    let name!: (id: string) => void;
+    const cancelled = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve());
+    let signal!: AbortSignal;
+    const task = createTask<string, number, string>((_args, io) => {
+      signal = io.signal;
+      return new Promise<string>((_resolve, reject) => {
+        name = (id) => {
+          io.identify(id);
+          io.cancelWith(() => cancelled(id));
+          reject(new ApiError(200, null, JOB_CANCELLED, "cancelled"));
+        };
+      });
+    });
+    task.start("eval");
+    task.cancel();
+    expect(signal.aborted).toBe(false); // the request goes on
+    await act(async () => name("e1"));
+    expect(cancelled).toHaveBeenCalledWith("e1");
+    expect(task.getState()).toMatchObject({ running: false, cancelled: true });
   });
 });

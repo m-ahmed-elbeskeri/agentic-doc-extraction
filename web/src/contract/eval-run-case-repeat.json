@@ -532,7 +532,8 @@
       "profile": {
         "name": "Offline",
         "description": "OCR, template rules and pixel checks. Deterministic, free, no API key. What CI runs.",
-        "gate": null
+        "gate": null,
+        "order": 1
       },
       "pipeline": {
         "strategy": "rules",

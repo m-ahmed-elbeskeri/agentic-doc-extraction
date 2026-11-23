@@ -41,7 +41,7 @@ from agentic_extractor.core.template import FormTemplate, parse_template
 from agentic_extractor.errors import ConfigError, MissingFile, UnknownForm
 from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.loading import validation_summary
-from agentic_extractor.plugins import load_plugins
+from agentic_extractor.plugins import Registry
 from agentic_extractor.reading.derived_rules import derived_rule, derived_rules
 from agentic_extractor.reading.kinds import field_kind, field_kinds_registered
 from agentic_extractor.reading.normalize import NORMALIZERS  # noqa: F401  (registers the built-in kinds)
@@ -93,7 +93,7 @@ class FormSettings(BaseModel):
         """This form's settings from the ``validation`` section (which holds every form's, each
         under its template id): those of the first registered form whose settings these are."""
         given = config.model_extra or {}
-        for contract in _FORMS.values():
+        for contract in FORMS.items():
             if contract.settings is cls and isinstance(given.get(contract.template_id), dict):
                 return cls.model_validate(given[contract.template_id])
         return cls()
@@ -142,14 +142,14 @@ class FormContract:
         return schema
 
 
-_FORMS: dict[str, FormContract] = {}
+FORMS: Registry[FormContract] = Registry("a form")
 
 
 def register_form(contract: FormContract, *, replace: bool = False) -> None:
     """Make ``contract`` the output contract of its template. A template id already taken is
     an error (a copied form package that kept its id would silently replace the original)
     unless ``replace`` is set."""
-    if contract.template_id in _FORMS and not replace:
+    if FORMS.taken(contract.template_id) and not replace:
         raise ValueError(
             f"a form with template id {contract.template_id!r} is already registered: give the "
             "new form its own id (and package name), or pass replace=True"
@@ -164,12 +164,11 @@ def register_form(contract: FormContract, *, replace: bool = False) -> None:
     unknown = sorted(contract.advisory - {c.value for c in contract.codes or ()})
     if unknown:
         raise ValueError(f"{contract.template_id}: advisory codes {unknown} are not its codes")
-    _FORMS[contract.template_id] = contract
+    FORMS.register(contract.template_id, contract, replace=True)  # (taken: checked above)
 
 
 def form_contract(template_id: str) -> FormContract:
-    load_plugins()
-    found = _FORMS.get(template_id)
+    found = FORMS.get(template_id)
     if found is None:
         raise UnknownForm(
             f"no output contract for template {template_id!r}; see forms.register_form"
@@ -179,13 +178,11 @@ def form_contract(template_id: str) -> FormContract:
 
 def forms() -> list[FormContract]:
     """Every registered contract (plug-ins loaded first)."""
-    load_plugins()
-    return list(_FORMS.values())
+    return FORMS.items()
 
 
 def _forms_with_settings() -> dict[str, type[FormSettings]]:
-    load_plugins()
-    return {c.template_id: c.settings for c in _FORMS.values() if c.settings.model_fields}
+    return {c.template_id: c.settings for c in FORMS.items() if c.settings.model_fields}
 
 
 def validation_settings(given: Mapping[str, Any]) -> dict[str, Any]:

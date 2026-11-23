@@ -22,6 +22,7 @@ import logging
 import math
 import shutil
 import struct
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,10 @@ log = logging.getLogger(__name__)
 
 REQUEST = "request.json"
 ANSWER = "answer.json"
+# In the hand-off folder: each kept answer a run read, one key a line, so `agx handoff
+# --unused` can list the kept answers no question asks any more.
+USED = "answers-used.txt"
+_USED_LOCK = threading.Lock()
 
 
 class VlmPending(VlmError):
@@ -71,6 +76,8 @@ class HandoffVlm(VlmClient):
             folder / ANSWER,
         )
         if answer.exists():
+            if answer.parent.parent != self.root:
+                _note_used(self.root, key)
             text = answer.read_text(encoding="utf-8")
             data = parse_json_object(text)
             log.debug("handoff answer %s", folder.name)
@@ -79,6 +86,32 @@ class HandoffVlm(VlmClient):
             write_request(folder, request, self.model)
             log.info("handoff request written to %s", folder)
         raise VlmPending(f"waiting for an answer in {folder}")
+
+
+def _note_used(root: Path, key: str) -> None:
+    """Record that a kept answer was read (see :func:`unused_answers`)."""
+    with _USED_LOCK:
+        root.mkdir(parents=True, exist_ok=True)
+        with (root / USED).open("a", encoding="utf-8", newline="\n") as log_file:
+            log_file.write(key + "\n")
+
+
+def unused_answers(root: str | Path, kept: list[str] | list[Path]) -> list[Path]:
+    """The kept answers (folders under ``kept``) that no run read since the record in ``root``
+    was last cleared (:func:`forget_used`): run the hand-off evals in between."""
+    record = Path(root).expanduser() / USED
+    used = set(record.read_text(encoding="utf-8").split()) if record.exists() else set()
+    return sorted(
+        answer.parent
+        for folder in kept
+        for answer in Path(folder).expanduser().glob(f"*/{ANSWER}")
+        if answer.parent.name not in used
+    )
+
+
+def forget_used(root: str | Path) -> None:
+    """Start the record of kept answers read afresh."""
+    (Path(root).expanduser() / USED).unlink(missing_ok=True)
 
 
 def write_request(folder: Path, request: VlmRequest, model: str = "") -> None:

@@ -1,11 +1,11 @@
 /** Every dataset with its counts; a row opens it. */
 import { queries } from "@/api/queries";
 import { useApi } from "@/api/useApi";
-import { Alert } from "@/components/Alert";
-import { ExpandText } from "@/components/ExpandText";
-import { Empty, Skeleton } from "@/components/Feedback";
-import { PageHead } from "@/components/PageHead";
-import { Tag } from "@/components/Tag";
+import { Alert } from "@/components/ui/Alert";
+import { ExpandText } from "@/components/ui/ExpandText";
+import { Empty, Skeleton } from "@/components/ui/Feedback";
+import { PageHead } from "@/components/ui/PageHead";
+import { Tag } from "@/components/ui/Tag";
 import { useFolders } from "@/hooks/useFolders";
 import { rowPick } from "@/lib/a11y";
 import { cx, fmtDate } from "@/lib/format";

@@ -458,3 +458,20 @@ def test_a_pdf_whose_header_follows_a_few_stray_bytes_is_still_a_pdf(
     shifted.write_bytes(b"\xef\xbb\xbf  \r\n" + small_pdf.read_bytes())
     assert looks_like_pdf(shifted.read_bytes()) and not looks_like_pdf(b" " * 1024 + b"%PDF-1.7")
     assert main(["extract", str(shifted), *offline(tmp_path), "-o", str(tmp_path / "o.json")]) == 0
+
+
+def test_auto_with_a_key_says_on_stderr_that_the_run_is_paid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A key in the project's .env turns `auto` into a model run: one line says so, not only a
+    log line a quiet CLI hides."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-not-a-real-key")
+    auto = ["--set", "pipeline.strategy=auto", "--set", "vlm.model=claude-haiku-5-5"]
+    assert main(["extract", str(tmp_path / "missing.pdf"), *auto]) == 2  # stops before a call
+    err = capsys.readouterr().err
+    assert "paid run" in err and "anthropic (claude-haiku-5-5)" in err
+    for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)  # no `ant auth login` profile either
+    assert main(["extract", str(tmp_path / "missing.pdf"), *auto]) == 2
+    assert "paid run" not in capsys.readouterr().err

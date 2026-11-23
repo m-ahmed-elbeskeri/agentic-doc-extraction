@@ -3,8 +3,6 @@
 /* ---- the page column every view sits in: padding, width, head, title ---- */
 .main {
   padding: 24px 28px 64px;
-  /* Pages lay out by the room the main column has, not the window (runs.css). */
-  container: main / inline-size;
 }
 .view {
   display: flex;
@@ -187,6 +185,12 @@
 }
 
 /* ---- skip link and focused titles (App.tsx) ---- */
+/* Out of the shell's grid: it takes no room until its link is focused. */
+.skip-nav {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
 .skip-link {
   position: absolute;
   top: 8px;

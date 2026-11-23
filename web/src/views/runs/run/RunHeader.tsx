@@ -1,8 +1,8 @@
 /** The top of a run page on every tab: back link, title and gate verdict (RunVerdict explains it). */
 import type { EvalResult } from "@/api/types";
-import { Crumb } from "@/components/Crumb";
-import { PageTitle } from "@/components/PageTitle";
-import { Tag } from "@/components/Tag";
+import { Crumb } from "@/components/ui/Crumb";
+import { PageTitle } from "@/components/ui/PageTitle";
+import { Tag } from "@/components/ui/Tag";
 import { plural } from "@/lib/format";
 import { runStrategyLabel, runTitle, strategyLabel } from "@/lib/labels";
 import { href } from "@/lib/routes";

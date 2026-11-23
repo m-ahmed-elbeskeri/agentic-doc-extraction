@@ -3,10 +3,10 @@ import { api } from "@/api/client";
 import { queries } from "@/api/queries";
 import type { Meta } from "@/api/types";
 import { useApi } from "@/api/useApi";
-import { Alert } from "@/components/Alert";
-import { Skeleton } from "@/components/Feedback";
-import { PageHead } from "@/components/PageHead";
-import { Tag } from "@/components/Tag";
+import { Alert } from "@/components/ui/Alert";
+import { Skeleton } from "@/components/ui/Feedback";
+import { PageHead } from "@/components/ui/PageHead";
+import { Tag } from "@/components/ui/Tag";
 import { cx } from "@/lib/format";
 import { strategyRank } from "@/lib/labels";
 

@@ -27,7 +27,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agentic_extractor.server import create_app
-from agentic_extractor.server.env import ALLOWED
+from agentic_extractor.server.env import allowed
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "web" / "src" / "contract"
@@ -70,7 +70,7 @@ def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClien
     monkeypatch.setenv("AGX__OCR__CACHE_DIR", str(project / ".cache" / "ocr"))
     monkeypatch.setenv("AGX__VLM__CACHE_DIR", "")
     # The Settings listing shows which variables are set: none, on every machine.
-    for name in {*ALLOWED, "AGX__VLM__HANDOFF_DIR", "AGX_ENV_EDIT"}:
+    for name in {*allowed(), "AGX__VLM__HANDOFF_DIR", "AGX_ENV_EDIT"}:
         monkeypatch.delenv(name, raising=False)
     with TestClient(create_app(project, job_workers=1)) as running:
         yield running

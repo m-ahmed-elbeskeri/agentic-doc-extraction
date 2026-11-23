@@ -345,3 +345,17 @@ def test_a_text_layer_value_is_formatted_but_never_glyph_repaired() -> None:
     assert country.formatted  # logged, as the field's history shows it
     nino = normalize("nino", "N1324567A", CFG, ocr=False)
     assert not nino.ok and nino.value == "N1324567A"
+
+
+def test_a_bracketed_trunk_zero_after_a_country_code_is_dropped() -> None:
+    assert normalize("phone", "+44 (0)20 7946 0958", CFG).value == "+442079460958"
+    assert normalize("phone", "(0)20 7946 0958", CFG).value == "02079460958"  # no code: kept
+
+
+@pytest.mark.parametrize("written", ["1980-01-02", "1980/01/02", "1980.01.02", "1980/1/2"])
+def test_a_four_digit_first_part_is_the_year(written: str) -> None:
+    assert normalize("date", written, CFG).value == "1980-01-02"
+
+
+def test_mixed_separators_are_not_read_year_first() -> None:
+    assert normalize("date", "1980/01-02", CFG).value != "1980-01-02"

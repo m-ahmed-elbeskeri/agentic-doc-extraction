@@ -70,7 +70,8 @@ passed to the process environment, where the model SDKs read them.
 ## Profiles
 
 Each profile in [`configs/`](../configs/) is a named pipeline with a `profile:` block (name,
-description, and optionally the eval `gate` it is held to), which the web app lists:
+description, and optionally the eval `gate` it is held to and its `order`: the profiles that
+give one are listed first in their strategy's group, lowest first), which the web app lists:
 
 | Group | Profiles |
 |---|---|
@@ -136,6 +137,19 @@ Unit tests keep the Pydantic model, the JSON Schema and the BAML types structura
 
 Responses are cached on disk by request fingerprint, so re-running an eval never pays twice.
 
+**Kept answers no question asks any more.** A run records each kept answer it reads in
+`vlm.handoff_dir/answers-used.txt`. To find the kept answers nothing uses (left behind when a
+prompt or threshold changed what is asked), clear the record, run every hand-off eval, then
+list the rest:
+
+```sh
+uv run agx handoff -c configs/handoff-cascade.yaml --forget-used
+# run the hand-off evals (each profile, each model the published figures use)
+uv run agx handoff -c configs/handoff-cascade.yaml --unused      # add --check to exit 1
+```
+
+They are listed, never deleted: remove them by hand once you are sure.
+
 **What each Claude model accepts.** The Anthropic adapter sends the server-side refusal
 fallback (`vlm.refusal_fallbacks`, `fallbacks: "default"`) only to models that have it:
 Claude Fable 5.x, Opus 5.5, Opus 5 and Sonnet 5.5, not Haiku 5.5 (it has no server-side
@@ -160,7 +174,11 @@ names); an OAuth profile folder (`~/.config/anthropic`) alone is not enough, tho
 that names the provider still uses it. If the model then refuses the request (a stale key, no
 access to the model), the run ends as a rules run: the offline result stands, the flagged
 fields keep their flags, and a `VLM_REVIEW_FAILED` warning says why nothing was reviewed. A
-profile that asks for `hybrid` by name stops with the error instead.
+profile that asks for `hybrid` by name stops with the error instead. Every command reads the
+project's `.env`, so a key kept there makes `auto` a paid run: `agx extract` and `agx eval`
+then print one line on stderr naming the provider and model (`notice: strategy auto found
+credentials, so this is a paid run: ...`); `--strategy rules` keeps the run offline.
+
 **LiteLLM and BAML are experimental.** Their providers and profiles (`litellm-*.yaml`,
 `baml-*.yaml`) were tested only against fake clients, never against a live provider, so no
 measured figure comes from them. The Anthropic provider is the one run live (README, Models

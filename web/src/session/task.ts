@@ -32,6 +32,9 @@ export interface TaskIO<P> {
   identify: (id: string) => void;
   /** Server-reported start (epoch ms), so a resumed job's elapsed time counts from queueing. */
   startedAt: (when: number) => void;
+  /** Says a file upload is being sent (true) or done (false). Only then may Cancel stop the request
+   *  itself; any other submit is let through, and its job cancelled by id once the server names it. */
+  uploading: (on: boolean) => void;
 }
 
 export interface Task<A, P, R> {
@@ -83,6 +86,7 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
     abort: AbortController;
     cancelRequest: (() => Promise<unknown>) | null;
     cancelPressed: boolean; // Cancel was pressed
+    uploading: boolean; // a file is being sent, before the server has named a job
     cancelSent: boolean; // the cancel request went out
   }
 
@@ -116,6 +120,9 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
           if (current === thisRun && state.jobId !== id) set({ jobId: id });
         },
         startedAt: (when) => current === thisRun && set({ since: when }),
+        uploading: (on) => {
+          thisRun.uploading = on;
+        },
       });
       if (current !== thisRun) return; // abandoned meanwhile
       set({ result, resultId: thisRun.id, resultArgs: args });
@@ -152,6 +159,7 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
       cancelRequest: null,
       cancelPressed: false,
       cancelSent: false,
+      uploading: false,
       id: null,
     };
     current = thisRun;
@@ -177,9 +185,12 @@ export function createTask<A, P, R>(work: (args: A, io: TaskIO<P>) => Promise<R>
       if (!current || current.cancelPressed) return;
       current.cancelPressed = true;
       set({ stopping: true, error: null });
-      // Still being sent (an upload): the server has named no job yet, so there is nothing to cancel
-      // there. The request itself is stopped instead. Once it has a job, the server is asked.
-      if (!current.cancelRequest) current.abort.abort();
+      // A file still being uploaded is stopped where it is: the server has named no job, so there is
+      // nothing to cancel there. (Should the server have queued it just as the upload ended, its answer
+      // is lost with the request and that job runs on: a window of a few milliseconds.) Anything else is
+      // let through, and the job cancelled by its id once the server names it (cancelWith), so a paid
+      // evaluation is never left running behind a "cancelled".
+      if (!current.cancelRequest && current.uploading) current.abort.abort();
       else sendCancel(current);
     },
     cancelLost: () => {

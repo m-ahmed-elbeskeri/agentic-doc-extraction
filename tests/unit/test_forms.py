@@ -73,14 +73,14 @@ def test_a_form_bundles_its_layout_and_load_template_finds_it(
     other = tmp_path / "layout.yaml"
     other.write_text(yaml.safe_dump({**layout, "id": "other_form"}), encoding="utf-8")
     monkeypatch.setitem(
-        contract._FORMS,
+        contract.FORMS._items,
         "other_form",
         replace(form, template_id="other_form", template_resource=other),
     )
     assert load_template("other_form").id == "other_form"
     with pytest.raises(FileNotFoundError, match="no bundled template 'no_such_form'"):
         load_template("no_such_form")
-    monkeypatch.setitem(contract._FORMS, "no_layout", replace(form, template_resource=None))
+    monkeypatch.setitem(contract.FORMS._items, "no_layout", replace(form, template_resource=None))
     with pytest.raises(FileNotFoundError, match="no bundled template 'no_layout'"):
         load_template("no_layout")
 
@@ -126,7 +126,7 @@ def test_two_forms_may_use_one_setting_name_each_in_its_own_namespace(
         trustee_min_age: int = 30
 
     other = replace(form_contract("aj_bell_bare_trust"), template_id="other_form")
-    monkeypatch.setitem(contract._FORMS, "other_form", replace(other, settings=OtherSettings))
+    monkeypatch.setitem(contract.FORMS._items, "other_form", replace(other, settings=OtherSettings))
     settings = check_settings(
         load_settings(overrides=["validation.other_form.trustee_min_age=40"], environ={})
     )
@@ -147,12 +147,16 @@ def test_a_form_can_register_a_derived_rule() -> None:
     spec = next(f for f in state.template.fields if f.kind == "derived")
     original = derived_rule(spec.rule or "")
     assert original is not None
-    register_derived_rule(spec.rule or "", lambda spec, state: Derived(True, 0.5, "from the form"))
+    with pytest.raises(ValueError, match="already registered"):  # a taken name, by mistake
+        register_derived_rule(spec.rule or "", original)
+    register_derived_rule(
+        spec.rule or "", lambda spec, state: Derived(True, 0.5, "from the form"), replace=True
+    )
     try:
         assert RulesExtractionAgent()._derive(spec, state)
         assert state.candidates[spec.primary_path].notes == ["from the form"]
     finally:
-        register_derived_rule(spec.rule or "", original)
+        register_derived_rule(spec.rule or "", original, replace=True)
 
 
 def test_a_taken_template_id_is_refused_unless_replacing() -> None:

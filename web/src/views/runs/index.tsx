@@ -1,10 +1,11 @@
 /** The Runs pages: the list of evaluation runs (filtered by dataset), or one run in detail. */
 import { queries } from "@/api/queries";
+import type { RunSummary } from "@/api/types";
 import { useApi } from "@/api/useApi";
-import { Alert } from "@/components/Alert";
-import { Empty } from "@/components/Feedback";
-import { PageHead } from "@/components/PageHead";
-import { RunsTable } from "@/components/RunsTable";
+import { RunsTable } from "@/components/domain/RunsTable";
+import { Alert } from "@/components/ui/Alert";
+import { Empty } from "@/components/ui/Feedback";
+import { PageHead } from "@/components/ui/PageHead";
 import { useHashParams } from "@/hooks/useAddress";
 import { writeParams } from "@/lib/address";
 import { cx } from "@/lib/format";
@@ -13,6 +14,9 @@ import { DATASET_NAME } from "@/lib/routes";
 import { RunDetail } from "./run/RunDetail";
 import { runDatasets, runsOn } from "./runFilter";
 import styles from "./runs.module.css";
+
+/** One empty list for every render while the runs load, so the run page sees no change in it. */
+const NO_RUNS: RunSummary[] = [];
 
 export function RunsPage({ name }: { name: string | null }) {
   // Refetched per visit (to list CLI runs) while the held list shows, so switching runs stays steady.
@@ -25,7 +29,7 @@ export function RunsPage({ name }: { name: string | null }) {
   const vs = params.get("vs");
 
   // Keyed by run: every view, filter and open disclosure starts fresh on another run.
-  if (name) return <RunDetail key={name} name={name} vs={vs} runs={runs ?? []} runsError={error} />;
+  if (name) return <RunDetail key={name} name={name} vs={vs} runs={runs ?? NO_RUNS} runsError={error} />;
   const shown = runs && runsOn(runs, dataset);
   const choose = (next: string) => writeParams({ [DATASET_NAME]: next || null }, true);
   return (

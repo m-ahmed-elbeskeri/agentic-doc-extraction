@@ -1,9 +1,9 @@
 /** Every metric, case by case, with totals and changes against B; columns come from CASE_METRICS. */
 import type { CaseThresholds, EvalResult } from "@/api/types";
-import { NotRecorded, TraceLinkView } from "@/components/RunMarks";
-import { PassTag, Tag, VerdictTag } from "@/components/Tag";
-import type { ColumnNote } from "@/components/Tip";
-import { ColumnGuide, Th } from "@/components/Tip";
+import { NotRecorded, TraceLinkView } from "@/components/domain/RunMarks";
+import { PassTag, Tag, VerdictTag } from "@/components/ui/Tag";
+import type { ColumnNote } from "@/components/ui/Tip";
+import { ColumnGuide, Th } from "@/components/ui/Tip";
 import { rowPick } from "@/lib/a11y";
 import { cx } from "@/lib/format";
 import { gateWords } from "@/lib/gateWords";

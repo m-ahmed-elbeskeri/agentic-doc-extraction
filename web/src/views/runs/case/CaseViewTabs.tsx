@@ -2,7 +2,7 @@
 import { useId } from "react";
 import { createPortal } from "react-dom";
 
-import { Tabs } from "@/components/Tabs";
+import { Tabs } from "@/components/ui/Tabs";
 import { cx, plural } from "@/lib/format";
 
 import pageStyles from "../runs.module.css";

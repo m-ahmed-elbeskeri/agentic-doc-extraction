@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from agentic_extractor.evaluation.compare import Status
-from agentic_extractor.evaluation.runner import CaseResult, SuiteResult, repeat_summary
+from agentic_extractor.evaluation.repeats import repeat_summary
+from agentic_extractor.evaluation.results import CaseResult, SuiteResult
 from agentic_extractor.files import write_text_atomic
 from agentic_extractor.metrics import not_flagged_rate
 
@@ -185,6 +186,7 @@ def write_reports(result: SuiteResult, out_dir: Path) -> tuple[Path, Path]:
     json_path = out_dir / "eval_results.json"
     md_path = out_dir / "eval_report.md"
     # Whole or not at all, and LF on every OS (the reference runs are committed).
-    write_text_atomic(json_path, json.dumps(result.to_dict(), indent=2, default=str))
+    results = result.results().model_dump(mode="json")
+    write_text_atomic(json_path, json.dumps(results, indent=2))
     write_text_atomic(md_path, to_markdown(result))
     return json_path, md_path

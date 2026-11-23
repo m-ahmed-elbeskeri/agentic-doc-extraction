@@ -27,7 +27,7 @@ describe("each page, by axe", () => {
     ["#/runs", "Runs"],
     ["#/datasets", "Datasets"],
     ["#/settings", "Settings"],
-  ])("%s has no serious or critical violation", async (hash, title) => {
+  ])("%s has no moderate, serious or critical violation", async (hash, title) => {
     history.replaceState(null, "", `/${hash}`);
     render(<App />);
     await screen.findByRole("heading", { level: 1, name: title });

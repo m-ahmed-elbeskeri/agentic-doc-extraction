@@ -162,9 +162,16 @@ def norm_country(raw: str, cfg: NormalizationConfig) -> Normalized:
     return Normalized(smart_title(value), ok=bool(value))
 
 
+# "+44 (0)20 ...": the bracketed trunk 0 is dialled only from inside the country, never after
+# its code.
+_TRUNK_ZERO = re.compile(r"\(\s*0\s*\)")
+
+
 def norm_phone(raw: str, _cfg: NormalizationConfig) -> Normalized:
     text = raw.strip()
     plus = text.startswith("+")
+    if plus:
+        text = _TRUNK_ZERO.sub("", text)
     repaired = "".join(TO_DIGIT.get(c, c) for c in text if c.isalnum())
     digits = re.sub(r"\D", "", repaired)
     repairs = (

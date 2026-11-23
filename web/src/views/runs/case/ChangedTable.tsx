@@ -1,7 +1,7 @@
 /** When comparing: the fields whose result differs between this run (A) and B. */
-import { StatusValue } from "@/components/FieldValue";
-import type { ColumnNote } from "@/components/Tip";
-import { ColumnGuide, Th } from "@/components/Tip";
+import { StatusValue } from "@/components/domain/FieldValue";
+import type { ColumnNote } from "@/components/ui/Tip";
+import { ColumnGuide, Th } from "@/components/ui/Tip";
 import { useLabels } from "@/hooks/useLabels";
 import { cx, fmtValue } from "@/lib/format";
 

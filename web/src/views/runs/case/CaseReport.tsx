@@ -2,8 +2,8 @@
 import { useEffect, useId, useMemo, useRef } from "react";
 
 import type { EvalCase, FieldResult } from "@/api/types";
-import { Alert } from "@/components/Alert";
-import { NeedsPerson, TraceLinkView } from "@/components/RunMarks";
+import { NeedsPerson, TraceLinkView } from "@/components/domain/RunMarks";
+import { Alert } from "@/components/ui/Alert";
 import { useHashParams } from "@/hooks/useAddress";
 import { useLabels } from "@/hooks/useLabels";
 import { flashRow, rowFor } from "@/lib/a11y";

@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { Field, FieldResult, PageInfo } from "@/api/types";
+import { Pager } from "@/components/ui/Pager";
+import { Segmented } from "@/components/ui/Segmented";
 import { useImageStatus } from "@/hooks/useImageStatus";
 import { usePageKeys } from "@/hooks/useKeys";
 import { useLabels } from "@/hooks/useLabels";
@@ -8,9 +10,7 @@ import { activate, rovingKeys, rowFor } from "@/lib/a11y";
 import { boxLook, isMistake } from "@/lib/fields";
 import { cx, fmtValue, plural } from "@/lib/format";
 
-import { Pager } from "./Pager";
 import styles from "./PageViewer.module.css";
-import { Segmented } from "./Segmented";
 import { ViewerLegend } from "./ViewerLegend";
 
 type Placed = Field & { bbox: NonNullable<Field["bbox"]> };

@@ -1,6 +1,6 @@
 /** The Summary tab's six tiles, each with its change against B; silent errors and review load open Fields. */
 import type { EvalCase, EvalResult } from "@/api/types";
-import { MetricStrip } from "@/components/MetricStrip";
+import { MetricStrip } from "@/components/domain/MetricStrip";
 import { cx, pct, plural, secs, usd } from "@/lib/format";
 import { caseName } from "@/lib/labels";
 import { allRunsLine, TIPS } from "@/lib/metrics/copy";

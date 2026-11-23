@@ -172,10 +172,13 @@ def fake_vlm_factory() -> Callable[[Callable[[VlmRequest], dict[str, Any]]], Fak
     return FakeVlm
 
 
-# What a server test may change is copied into its project; what none writes (the PDFs, the
-# kept OCR results and hand-off answers, the live record) is hard-linked, so a test's project
-# costs a few dozen small files, not ~20 MB.
-_LINKED = ("evals/ocr", "evals/handoff", "data/heldout")
+# What a server test may change is copied into its project; what none writes is linked, so a
+# test's project costs a few dozen small files, not ~20 MB. The kept OCR results and hand-off
+# answers are only ever read: each folder is one link to the repository's (a junction on
+# Windows), not hundreds of file links. The held-out PDFs' folder gets files of its own, as a
+# test adds a PDF to it.
+_LINKED_FOLDERS = ("evals/ocr", "evals/handoff")
+_LINKED = ("data/heldout",)
 
 
 def _link_or_copy(source: Path, target: Path) -> None:
@@ -186,12 +189,31 @@ def _link_or_copy(source: Path, target: Path) -> None:
         shutil.copy2(source, target)
 
 
+def _link_folder(source: Path, target: Path) -> None:
+    """``target`` as a link to the folder ``source``; its files one by one where no folder
+    link can be made."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(str(source), str(target))  # no privilege needed
+        else:
+            target.symlink_to(source, target_is_directory=True)
+    except OSError:
+        for file in source.rglob("*"):
+            if file.is_file():
+                _link_or_copy(file, target / file.relative_to(source))
+
+
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
     """A throwaway project (configs, datasets, PDFs) so a test's writes never touch the repo."""
     shutil.copytree(ROOT / "configs", tmp_path / "configs")
     skip = shutil.ignore_patterns("reports", "ocr", "handoff", "live")
     shutil.copytree(ROOT / "evals", tmp_path / "evals", ignore=skip)
+    for folder in _LINKED_FOLDERS:
+        _link_folder(ROOT / folder, tmp_path / folder)
     for folder in _LINKED:
         for source in (ROOT / folder).rglob("*"):
             if source.is_file():

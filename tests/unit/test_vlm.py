@@ -334,7 +334,7 @@ def test_two_forms_naming_different_baml_functions_for_one_request_is_an_error(
     other = dataclasses.replace(
         original, template_id="other_form", baml_functions={"extract_donor_details": "Other"}
     )
-    monkeypatch.setitem(contract._FORMS, "other_form", other)
+    monkeypatch.setitem(contract.FORMS._items, "other_form", other)
     with pytest.raises(VlmError, match="different BAML functions"):
         baml_function("extract_donor_details")
 
@@ -360,7 +360,7 @@ def test_a_registered_provider_is_used_and_an_unknown_one_refused() -> None:
             "echo": REQUEST.schema_name
         }
     finally:
-        vlm._PROVIDERS.pop("echo")
+        vlm.PROVIDERS._items.pop("echo")
     from agentic_extractor.config import Settings
     from agentic_extractor.errors import ConfigError
     from agentic_extractor.registries import check_settings
@@ -445,7 +445,7 @@ def test_a_lazy_client_builds_the_registered_provider_once_on_first_use(tmp_path
         assert len(built) == 1 and Stub.calls == 1 and again.cached
         assert list((tmp_path / "cache").rglob("*.json"))
     finally:
-        vlm._PROVIDERS.pop("stub")
+        vlm.PROVIDERS._items.pop("stub")
 
 
 def test_litellm_is_imported_without_loading_a_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:

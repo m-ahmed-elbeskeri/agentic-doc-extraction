@@ -2,10 +2,9 @@
 import type { ErrorInfo, ReactNode } from "react";
 import { Component } from "react";
 
+import { PageHead } from "@/components/ui/PageHead";
 import { messageOf } from "@/lib/errors";
 import { pageHref, ROUTES } from "@/lib/routes";
-
-import { PageHead } from "./PageHead";
 
 interface Props {
   /** Names the page shown: a new value (another URL) clears the error and renders it again. */

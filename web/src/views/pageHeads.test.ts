@@ -1,5 +1,5 @@
 // @vitest-environment node
-/** Every page lays out its head one way, through components/PageHead: a page (or a component
+/** Every page lays out its head one way, through components/ui/PageHead: a page (or a component
  *  that draws one, like the error page) that builds its own `page-head`, or a CSS Module that
  *  restyles it, is how one page's head came to differ. */
 import { readdirSync, readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const src = join(process.cwd(), "src");
-const HEAD = join("components", "PageHead"); // the one that builds it
+const HEAD = join("components", "ui", "PageHead"); // the one that builds it
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)],

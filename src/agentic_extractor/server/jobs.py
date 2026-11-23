@@ -134,6 +134,8 @@ class JobQueue:
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="job")
         self._jobs: OrderedDict[str, Job] = OrderedDict()
         self._lock = threading.Lock()
+        # Cleanups of jobs that ended without finishing, run once the lock is let go.
+        self._cleanups: list[tuple[str, Callable[[], None]]] = []
 
     def submit(
         self, work: Work, meta: dict[str, Any], cleanup: Callable[[], None] | None = None
@@ -141,13 +143,15 @@ class JobQueue:
         """Queue ``work``. After :meth:`shutdown` the job is recorded as failed at once.
         ``cleanup`` is called if the job ends any way but done, and if the queue refuses it."""
         with self._lock:
-            if self._queued() >= self.max_queued:
-                if cleanup is not None:
-                    cleanup()
-                raise QueueFull(f"{self.max_queued} jobs are already waiting")
-            job = Job(id=uuid.uuid4().hex[:16], meta=meta, cleanup=cleanup)
-            self._jobs[job.id] = job
-            self._trim()
+            full = self._queued() >= self.max_queued
+            if not full:
+                job = Job(id=uuid.uuid4().hex[:16], meta=meta, cleanup=cleanup)
+                self._jobs[job.id] = job
+                self._trim()
+        if full:  # the staged file goes outside the lock: deleting it can be slow
+            if cleanup is not None:
+                cleanup()
+            raise QueueFull(f"{self.max_queued} jobs are already waiting")
         try:
             job._task = self._pool.submit(self._run, job, work)
         except RuntimeError:  # the pool was shut down: never leave the job queued for ever
@@ -155,6 +159,7 @@ class JobQueue:
                 if job.status == "queued":  # (unless shutdown has failed it already)
                     stopping = ServerStopping("the server is stopping")
                     self._finish(job, "failed", error=str(stopping), exception=stopping)
+            self._clean_up()
         return job
 
     def get(self, job_id: str) -> Job | None:
@@ -173,6 +178,7 @@ class JobQueue:
             job.stop.set()
             if job.status == "queued" and job._task is not None and job._task.cancel():
                 self._finish(job, "cancelled", error="cancelled before it ran")
+        self._clean_up()
         return True
 
     def position(self, job: Job) -> int | None:
@@ -208,16 +214,21 @@ class JobQueue:
                     self._finish(job, "failed", error=str(stopping), exception=stopping)
                 elif job.status == "running":
                     job.stop.set()
+        self._clean_up()
 
     # ------------------------------------------------------------------ internals
     def _run(self, job: Job, work: Work) -> None:
         with self._lock:  # a job's status changes under the lock its readers take
             if job.status != "queued":  # failed by a shutdown while the worker picked it up
                 return
-            if job.stop.is_set():  # cancelled as the worker picked it up: never start it
+            cancelled = job.stop.is_set()  # as the worker picked it up: never start it
+            if cancelled:
                 self._finish(job, "cancelled", error="cancelled before it ran")
-                return
-            job.status, job.started = "running", time.time()
+            else:
+                job.status, job.started = "running", time.time()
+        if cancelled:
+            self._clean_up()
+            return
 
         def report(text: str) -> None:
             with self._lock:
@@ -228,10 +239,12 @@ class JobQueue:
         except RunStopped:
             with self._lock:
                 self._finish(job, "cancelled", error="cancelled while it ran")
+            self._clean_up()
         except Exception as exc:  # reported to the client, not raised in a worker thread
             log.exception("job %s failed", job.id)
             with self._lock:
                 self._finish(job, "failed", error=self.describe_failure(exc), exception=exc)
+            self._clean_up()
         else:
             size = len(json.dumps(result, default=str))  # outside the lock: it can be large
             with self._lock:
@@ -247,19 +260,28 @@ class JobQueue:
         error: str | None = None,
         exception: BaseException | None = None,
     ) -> None:
-        """Record how ``job`` ended and settle its outcome. Called with the lock held."""
+        """Record how ``job`` ended and settle its outcome. Called with the lock held; a job that
+        did not finish leaves its ``cleanup`` for :meth:`_clean_up`, after the lock is let go
+        (deleting a staged upload must not hold every other request to the queue)."""
         job.status, job.finished, job.error = status, time.time(), error
         if status != "done" and job.cleanup is not None:
-            try:
-                job.cleanup()
-            except Exception:  # a file already gone, say: the job's ending still stands
-                log.exception("cleaning up job %s", job.id)
+            self._cleanups.append((job.id, job.cleanup))
             job.cleanup = None
         if status == "done":
             assert job.result is not None
             job.outcome.set_result(job.result)
         else:
             job.outcome.set_exception(exception or JobCancelled(error or status))
+
+    def _clean_up(self) -> None:
+        """Run the cleanups of the jobs that ended without finishing. Called without the lock."""
+        with self._lock:
+            due, self._cleanups = self._cleanups, []
+        for job_id, cleanup in due:
+            try:
+                cleanup()
+            except Exception:  # a file already gone, say: the job's ending still stands
+                log.exception("cleaning up job %s", job_id)
 
     def _queued(self) -> int:
         return sum(1 for j in self._jobs.values() if j.status == "queued")

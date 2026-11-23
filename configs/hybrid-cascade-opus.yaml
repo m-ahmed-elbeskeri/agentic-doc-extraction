@@ -11,6 +11,7 @@ profile:
     Offline first; Haiku rechecks flagged fields as image crops and passes the answers it is
     unsure of to Opus. Every critical field right in 10 of 10 live runs.
   gate: cascade-live  # no silent errors; F1 at least 0.95
+  order: 2
 ocr:
   # A second, independent OCR read of each handwritten answer; where it disagrees with the
   # first, the field goes to review even if the first read was confident.

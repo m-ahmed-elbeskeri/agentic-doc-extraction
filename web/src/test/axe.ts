@@ -1,4 +1,5 @@
-/** axe as the App tests run it: serious and critical violations, plus WCAG 2.5.3 (label in name). */
+/** axe as the App tests run it: moderate, serious and critical violations, plus WCAG 2.5.3 (label in
+ *  name). Minor ones are left out: they are advice (an empty table header in a decorative column, say). */
 import axe from "axe-core";
 
 /** WCAG 2.5.3 (label in name), which axe checks only with layout (in the browser test): a
@@ -35,11 +36,14 @@ export async function violations(): Promise<string[]> {
     resultTypes: ["violations"],
     rules: {
       "color-contrast": { enabled: false }, // needs layout: the browser test checks it
+      // "All content in landmarks" is about a whole page; a test that draws one component has none.
+      // The browser test checks it on every real page.
+      region: { enabled: false },
     },
   });
   return [
     ...result.violations
-      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .filter((v) => v.impact === "moderate" || v.impact === "serious" || v.impact === "critical")
       .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
     ...namesHidingText(),
   ];

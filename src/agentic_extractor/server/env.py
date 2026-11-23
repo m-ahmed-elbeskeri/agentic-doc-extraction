@@ -2,7 +2,7 @@
 
 The server reads its variables from an :class:`EnvStore`, taken from the environment when the
 app starts (after the project's ``.env``) and changed only by the Settings page, never from
-``os.environ`` as it stands later. Only names on :data:`ENV_VARS` can be read or written
+``os.environ`` as it stands later. Only names :func:`env_vars` lists can be read or written
 through the API, values are never sent back (only a masked preview), and writes are accepted
 from the local machine only unless ``AGX_ENV_EDIT=1``. A value can be kept for this server
 process or saved to the project's ``.env`` (git-ignored) as well. Names on :data:`READ_ONLY`
@@ -19,26 +19,11 @@ from typing import Any
 from agentic_extractor.environment import DOTENV_LINE, read_dotenv
 from agentic_extractor.files import write_text_atomic
 from agentic_extractor.folders import shown_path
+from agentic_extractor.vlm import provider_key_vars
 
-ENV_VARS: list[dict[str, Any]] = [
-    {
-        "name": "ANTHROPIC_API_KEY",
-        "group": "Model providers",
-        "secret": True,
-        "help": "Claude: the default vision model (provider anthropic, or BAML with anthropic).",
-    },
-    {
-        "name": "OPENAI_API_KEY",
-        "group": "Model providers",
-        "secret": True,
-        "help": "OpenAI models through LiteLLM or BAML.",
-    },
-    {
-        "name": "GEMINI_API_KEY",
-        "group": "Model providers",
-        "secret": True,
-        "help": "Gemini models through LiteLLM.",
-    },
+# The model providers' keys are not listed here: each provider declares its own
+# (``Provider.key_vars``), so a plug-in provider's key can be set on the Settings page too.
+OTHER_VARS: list[dict[str, Any]] = [
     {
         "name": "LANGSMITH_API_KEY",
         "group": "Tracing",
@@ -118,10 +103,26 @@ PATH_VARS: list[dict[str, Any]] = [
         "help": "Hand-off profiles: model requests are written here and answers read back.",
     },
 ]
-ENV_VARS += [{**v, "group": "Paths", "secret": False} for v in PATH_VARS]
 # Shown but never written through the API: the API token guards the API itself.
 READ_ONLY = frozenset({"AGX_API_TOKEN"})
-ALLOWED = {v["name"] for v in ENV_VARS} - READ_ONLY
+
+
+def env_vars() -> list[dict[str, Any]]:
+    """Every variable the Settings page lists: the registered providers' keys, then the
+    others, then the folders."""
+    keys = [
+        {"name": name, "group": "Model providers", "secret": True, "help": help_text}
+        for name, help_text in provider_key_vars()
+    ]
+    paths = [{**v, "group": "Paths", "secret": False} for v in PATH_VARS]
+    return [*keys, *OTHER_VARS, *paths]
+
+
+def allowed() -> set[str]:
+    """The variables the Settings page may change."""
+    return {v["name"] for v in env_vars()} - READ_ONLY
+
+
 _DOTENV_LOCK = threading.Lock()
 PATH_DEFAULTS: dict[str, str] = {v["name"]: v["default"] for v in PATH_VARS}
 # Set where the server starts (never from the app): lets Settings point a folder outside the
@@ -213,11 +214,11 @@ def check_path(root: Path, name: str, value: str, env: EnvStore) -> str | None:
 def describe(
     dotenv: Path, env: EnvStore, root: Path | None = None, *, editable: bool = True
 ) -> list[dict[str, Any]]:
-    """Every variable on :data:`ENV_VARS`, masked; ``editable`` says whether this request may
+    """Every variable :func:`env_vars` lists, masked; ``editable`` says whether this request may
     change it (never a :data:`READ_ONLY` one; none when the request may not edit at all)."""
     saved = read_dotenv(dotenv)
     out = []
-    for var in ENV_VARS:
+    for var in env_vars():
         value = env.get(var["name"])
         source = None
         if value is not None:
@@ -247,7 +248,7 @@ def _preview(var: dict[str, Any], value: str | None) -> str | None:
 
 def write(env: EnvStore, dotenv: Path, name: str, value: str | None, *, persist: bool) -> None:
     """Set (or with ``None`` unset) a variable for this server and optionally in ``.env``."""
-    if name not in ALLOWED:
+    if name not in allowed():
         raise KeyError(name)
     env.set(name, value)
     if not persist:
@@ -260,4 +261,4 @@ def write(env: EnvStore, dotenv: Path, name: str, value: str | None, *, persist:
         write_text_atomic(dotenv, "\n".join(kept) + "\n")
 
 
-__all__ = ["ALLOWED", "ENV_VARS", "EnvStore", "describe", "write"]
+__all__ = ["EnvStore", "allowed", "describe", "env_vars", "write"]

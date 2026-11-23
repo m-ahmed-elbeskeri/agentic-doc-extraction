@@ -1,5 +1,5 @@
 /** Why a run failed. A job the app lost track of may still run on the server, so it can be cancelled. */
-import { Alert } from "./Alert";
+import { Alert } from "@/components/ui/Alert";
 
 export function JobProblem({
   error,

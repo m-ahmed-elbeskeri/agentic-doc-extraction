@@ -291,6 +291,11 @@ class ProfileConfig(_Section):
         description="The eval suite's quality gate for this profile (a key of a case's "
         "thresholds); null: the gate of its strategy.",
     )
+    order: int | None = Field(
+        None,
+        description="Where the web app's pipeline picker lists this profile in its strategy's "
+        "group, lowest first, before the profiles that give none (null).",
+    )
 
 
 class TracingConfig(_Section):

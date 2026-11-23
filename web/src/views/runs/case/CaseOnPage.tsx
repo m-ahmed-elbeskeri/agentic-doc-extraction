@@ -4,11 +4,11 @@ import { predatesCaseReports, urls } from "@/api/client";
 import { queries } from "@/api/queries";
 import type { EvalCase } from "@/api/types";
 import { useApi } from "@/api/useApi";
-import { Skeleton } from "@/components/Feedback";
-import { DiffValue } from "@/components/FieldMarks";
-import { PageViewer } from "@/components/PageViewer";
-import { SafeButton } from "@/components/SafeButton";
-import { Segmented } from "@/components/Segmented";
+import { DiffValue } from "@/components/domain/FieldMarks";
+import { PageViewer } from "@/components/domain/PageViewer";
+import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
+import { Skeleton } from "@/components/ui/Feedback";
+import { Segmented } from "@/components/ui/Segmented";
 import { useKeysWithin } from "@/hooks/useKeys";
 import { useLabels } from "@/hooks/useLabels";
 import { flashRow, rowFor } from "@/lib/a11y";
@@ -107,9 +107,9 @@ export function CaseOnPage({
       <div className={styles["case-page-steps"]}>
         {scored && (
           <>
-            <SafeButton type="button" onClick={() => step(-1)} off={!located.length}>
+            <AriaDisabledButton type="button" onClick={() => step(-1)} inactive={!located.length}>
               ← Previous mistake
-            </SafeButton>
+            </AriaDisabledButton>
             <span className={cx(styles["step-status"], "small muted")} aria-live="polite">
               {located.length
                 ? at >= 0
@@ -117,9 +117,9 @@ export function CaseOnPage({
                   : plural(located.length, "mistake")
                 : "No mistakes on the pages"}
             </span>
-            <SafeButton type="button" onClick={() => step(1)} off={!located.length}>
+            <AriaDisabledButton type="button" onClick={() => step(1)} inactive={!located.length}>
               Next mistake →
-            </SafeButton>
+            </AriaDisabledButton>
             <span className="small faint">J and K step too, from inside this view</span>
           </>
         )}

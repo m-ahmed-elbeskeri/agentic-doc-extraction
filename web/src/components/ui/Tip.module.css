@@ -2,7 +2,7 @@
 :global(.table) th button:global(.sort).has-tip {
   cursor: pointer;
 }
-/* ---- header tooltips (components/Tip.tsx: Tip, Th) ---- */
+/* ---- header tooltips (components/ui/Tip.tsx: Tip, Th) ---- */
 .has-tip {
   text-decoration: underline dotted var(--faint);
   text-underline-offset: 3px;
@@ -51,7 +51,7 @@ button.tip-trigger:hover {
   background: none;
 }
 
-/* ---- a table's column explanations (components/Tip.tsx: ColumnGuide) ---- */
+/* ---- a table's column explanations (components/ui/Tip.tsx: ColumnGuide) ---- */
 .guide {
   margin-bottom: 6px;
 }

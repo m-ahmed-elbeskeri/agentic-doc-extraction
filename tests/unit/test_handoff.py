@@ -138,7 +138,8 @@ def test_kept_answers_are_read_but_new_requests_go_to_the_working_folder(tmp_pat
 
     (work / client.key(other) / "answer.json").write_text('{"reviews": []}', encoding="utf-8")
     assert keep_answered(work, kept) == [client.key(other)]
-    assert (kept / client.key(other) / "answer.json").exists() and not list(work.iterdir())
+    assert (kept / client.key(other) / "answer.json").exists()
+    assert not [p for p in work.iterdir() if p.is_dir()]  # no request left waiting
 
 
 def test_a_damaged_request_file_is_named_not_a_crash(tmp_path: Path) -> None:
@@ -149,3 +150,40 @@ def test_a_damaged_request_file_is_named_not_a_crash(tmp_path: Path) -> None:
     (tmp_path / "abc123" / "request.json").write_text('{"model": "x"}', encoding="utf-8")
     with pytest.raises(ConfigError, match="abc123"):
         pending(tmp_path)
+
+
+def test_kept_answers_no_run_reads_are_listed_as_unused(tmp_path: Path) -> None:
+    from agentic_extractor.vlm.handoff import forget_used, unused_answers
+
+    kept, work = tmp_path / "kept", tmp_path / "work"
+    config = VlmConfig(
+        provider="handoff", model="m", handoff_dir=str(work), handoff_answers=[str(kept)]
+    )
+    client = HandoffVlm(config)
+    asked = VlmRequest("s", "p", (), {"type": "object"}, "review", ("review", "t", ()))
+    for key in (client.key(asked), "0123456789abcdef"):  # the second: no question asks it
+        (kept / key).mkdir(parents=True)
+        (kept / key / "answer.json").write_text('{"reviews": []}', encoding="utf-8")
+    assert len(unused_answers(work, [kept])) == 2  # nothing read yet
+    client.complete_json(asked)
+    assert unused_answers(work, [kept]) == [kept / "0123456789abcdef"]
+    forget_used(work)
+    assert len(unused_answers(work, [kept])) == 2
+
+
+def test_agx_handoff_unused_lists_them_and_check_fails(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agentic_extractor.cli import main
+
+    kept, work = tmp_path / "kept", tmp_path / "work"
+    (kept / "0123456789abcdef").mkdir(parents=True)
+    (kept / "0123456789abcdef" / "answer.json").write_text("{}", encoding="utf-8")
+    common = [
+        "--set", "vlm.provider=handoff", "--set", f"vlm.handoff_dir={work}",
+        "--set", f"vlm.handoff_answers=[{json.dumps(str(kept))}]",
+    ]  # fmt: skip
+    assert main(["handoff", "--unused", *common]) == 0
+    assert "0123456789abcdef" in capsys.readouterr().out
+    assert main(["handoff", "--unused", "--check", *common]) == 1
+    assert main(["handoff", "--forget-used", *common]) == 0

@@ -128,7 +128,12 @@ INNER: dict[str, list[list[str]]] = {
         ["base", "models", "prices", "baml_client"],  # baml_client: generated, used by baml_adapter
         ["cache", "traced", "handoff", "anthropic_client", "litellm_client", "baml_adapter"],
     ],
-    "evaluation": [["suite", "compare"], ["suite_edit", "runner", "history"], ["report"]],
+    "evaluation": [
+        ["suite", "compare"],
+        ["repeats", "outputs", "gates", "results"],
+        ["suite_edit", "runner", "history"],
+        ["report"],
+    ],
     "agents": [
         ["base", "model_io", "regions", "rules_marks"],
         ["review", "layout", "ocr", "rules_extractor", "normalizer", "reconciler"],

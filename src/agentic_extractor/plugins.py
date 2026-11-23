@@ -16,6 +16,7 @@ from __future__ import annotations
 import importlib.metadata
 import logging
 import threading
+from typing import Generic, TypeVar
 
 log = logging.getLogger(__name__)
 
@@ -43,3 +44,50 @@ def load_plugins() -> list[str]:
         if imported:
             log.info("loaded plug-ins: %s", ", ".join(imported))
         return imported
+
+
+T = TypeVar("T")
+
+
+class Registry(Generic[T]):
+    """Things registered by name that a setting or a template names: the OCR engines, the model
+    providers, the forms, the field kinds, the derived rules. Built-ins register like any
+    plug-in; a name already taken is an error unless ``replace`` is set (a copied plug-in that
+    kept a name would otherwise replace the original without a word). Looking one up loads the
+    plug-ins first (``plugins=False``: a registry plug-ins fill while they load)."""
+
+    def __init__(self, what: str, *, plugins: bool = True) -> None:
+        self.what = what  # "an OCR engine": for the messages
+        self._plugins = plugins
+        self._items: dict[str, T] = {}
+
+    def register(self, name: str, item: T, *, replace: bool = False) -> T:
+        if name in self._items and not replace:
+            raise ValueError(
+                f"{self.what} named {name!r} is already registered: give yours its own name, "
+                "or pass replace=True"
+            )
+        self._items[name] = item
+        return item
+
+    def taken(self, name: str) -> bool:
+        """Whether ``name`` is registered already (no plug-in is loaded to tell)."""
+        return name in self._items
+
+    def get(self, name: str) -> T | None:
+        """The item registered as ``name``, or None."""
+        self._load()
+        return self._items.get(name)
+
+    def names(self) -> list[str]:
+        """Every registered name, in the order they were registered."""
+        self._load()
+        return list(self._items)
+
+    def items(self) -> list[T]:
+        self._load()
+        return list(self._items.values())
+
+    def _load(self) -> None:
+        if self._plugins:
+            load_plugins()

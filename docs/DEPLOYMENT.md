@@ -227,7 +227,10 @@ Two guards hold with or without a token (`server/guards.py`):
   any page the user opens could otherwise queue paid extractions (`POST /api/jobs` is a
   multipart form). A request other than a GET, HEAD or OPTIONS is refused with `403` when the
   browser marks it `Sec-Fetch-Site: cross-site`, or when its `Origin` is not the server's own
-  (the `Host` it was sent to). Scripts and curl send neither header and are not affected. A
+  (the `Host` it was sent to). With `AGX_ALLOWED_HOSTS` set, a write marked `same-site` is
+  refused too: under a real domain that is any other page of it (`blog.example.com` for
+  `extract.example.com`), so only `same-origin` and `none` pass. Scripts and curl send neither
+  header and are not affected. A
   reverse proxy must pass the original `Host` on (`proxy_set_header Host $host` in nginx), or
   the app's own writes look cross-site.
 - **Never framed, never sniffed.** Every response, the refusals above and the web app's own

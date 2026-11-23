@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 
 import type { Meta } from "@/api/types";
-import { PageHead } from "@/components/PageHead";
+import { PageHead } from "@/components/ui/PageHead";
 import type { Route, View } from "@/lib/routes";
 import { pageHref, ROUTES } from "@/lib/routes";
 import { DatasetsPage } from "@/views/datasets";

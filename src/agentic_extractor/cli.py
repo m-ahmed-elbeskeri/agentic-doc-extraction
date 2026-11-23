@@ -122,11 +122,32 @@ def _write_json(path: str | None, data: Any, indent: int) -> None:
 # --------------------------------------------------------------------------- commands
 
 
+def paid_run_notice(settings: Settings) -> str | None:
+    """The line to print when ``strategy: auto`` will call a model (credentials were found, the
+    project's .env included), so a run that costs money never looks like an offline one."""
+    from agentic_extractor.vlm import credentials_available
+
+    if settings.pipeline.strategy != "auto" or not credentials_available(settings.vlm):
+        return None
+    vlm = settings.vlm
+    second = f", then {vlm.escalate_model}" if vlm.escalate_model else ""
+    return (
+        f"notice: strategy auto found credentials, so this is a paid run: crops of the flagged "
+        f"fields go to {vlm.provider} ({vlm.model}{second}); --strategy rules keeps it offline"
+    )
+
+
+def _print_notice(settings: Settings) -> None:
+    if (notice := paid_run_notice(settings)) is not None:
+        print(notice, file=sys.stderr)
+
+
 def cmd_extract(args: argparse.Namespace) -> int:
     from agentic_extractor.pipeline import ExtractionPipeline
 
     settings = _settings(args)
     _configure_logging(settings, args.verbose)
+    _print_notice(settings)
     for destination in (args.output, args.report):  # both, before anything runs or is written
         _check_destination(destination)
     result = ExtractionPipeline(settings).run(args.input)
@@ -168,6 +189,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
     settings = _settings(args)
     _configure_logging(settings, args.verbose)
     require_credentials(settings)  # not case after case: exit 2 now
+    _print_notice(settings)
     if args.update_baseline and args.case and not args.force:
         # A baseline from some cases would stop CI comparing the others.
         print(
@@ -257,10 +279,24 @@ def _waiting_message(waiting: list[dict[str, Any]], kept: list[str]) -> str:
 
 
 def cmd_handoff(args: argparse.Namespace) -> int:
-    from agentic_extractor.vlm.handoff import keep_answered, pending
+    from agentic_extractor.vlm.handoff import forget_used, keep_answered, pending, unused_answers
 
     vlm = _settings(args).vlm
     root = args.dir or vlm.handoff_dir
+    if args.forget_used:
+        forget_used(root)
+        print("record of kept answers read cleared: run the hand-off evals, then --unused",
+              file=sys.stderr)  # fmt: skip
+        return EXIT_OK
+    if args.unused:
+        unused = unused_answers(root, vlm.handoff_answers)
+        for folder in unused:
+            print(folder)
+        print(
+            f"{len(unused)} kept answer(s) no run read since the record was cleared",
+            file=sys.stderr,
+        )
+        return EXIT_FAILED if args.check and unused else EXIT_OK
     if args.keep:
         if not vlm.handoff_answers:
             print(
@@ -395,6 +431,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep",
         action="store_true",
         help="move answered requests into the first vlm.handoff_answers folder",
+    )
+    p.add_argument(
+        "--unused",
+        action="store_true",
+        help="list the kept answers no run read since --forget-used (with --check: exit 1 "
+        "if there are any)",
+    )
+    p.add_argument(
+        "--forget-used",
+        action="store_true",
+        help="clear the record of kept answers read, before running the hand-off evals",
     )
     _common(p)
     p.set_defaults(func=cmd_handoff)

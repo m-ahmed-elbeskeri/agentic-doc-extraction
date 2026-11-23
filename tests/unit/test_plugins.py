@@ -53,8 +53,8 @@ def installed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[
 
     monkeypatch.setattr(importlib.metadata, "entry_points", entry_points)
     monkeypatch.setattr(plugins, "_loaded", False)
-    monkeypatch.setattr(vlm, "_PROVIDERS", dict(vlm._PROVIDERS))
-    monkeypatch.setattr(ocr_engines, "_REGISTRY", dict(ocr_engines._REGISTRY))
+    monkeypatch.setattr(vlm.PROVIDERS, "_items", dict(vlm.PROVIDERS._items))
+    monkeypatch.setattr(ocr_engines.ENGINES, "_items", dict(ocr_engines.ENGINES._items))
     yield asked
     sys.modules.pop("fake_agx_plugin", None)
 
@@ -94,4 +94,23 @@ def test_plugins_load_once_and_a_broken_one_is_skipped_with_its_name(
 def test_each_registry_loads_plugins_at_its_first_lookup(installed: list[Any], lookup: Any) -> None:
     with contextlib.suppress(RuntimeError):  # the plug-in's engine, built
         lookup()
-    assert installed and "fake-plugin-vlm" in vlm._PROVIDERS
+    assert installed and "fake-plugin-vlm" in vlm.PROVIDERS._items
+
+
+def test_one_registry_type_backs_every_registry() -> None:
+    """The OCR engines, providers, forms, field kinds and derived rules: register, look up,
+    list, and refuse a taken name unless replacing."""
+    from agentic_extractor.forms import contract
+    from agentic_extractor.plugins import Registry
+    from agentic_extractor.reading import derived_rules, kinds
+
+    for registry in (
+        ocr_engines.ENGINES, vlm.PROVIDERS, contract.FORMS, kinds.KINDS, derived_rules.RULES,
+    ):  # fmt: skip
+        assert isinstance(registry, Registry) and registry.names()
+    things: Registry[int] = Registry("a thing", plugins=False)
+    things.register("one", 1)
+    with pytest.raises(ValueError, match="a thing named 'one' is already registered"):
+        things.register("one", 2)
+    things.register("one", 3, replace=True)
+    assert (things.get("one"), things.get("two"), things.names()) == (3, None, ["one"])

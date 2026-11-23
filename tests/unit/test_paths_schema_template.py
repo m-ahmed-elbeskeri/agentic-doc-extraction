@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,6 +15,8 @@ from agentic_extractor.core.schema import (
 )
 from agentic_extractor.core.template import FormTemplate
 from agentic_extractor.forms import form_contract, load_template
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_schema() -> dict[str, Any]:
@@ -160,3 +164,56 @@ def test_template_validation_catches_mistakes() -> None:
         FormTemplate.model_validate(
             {**base, "fields": [{"path": "p", "section": "a", "kind": "text"}]}
         )
+
+
+def _supplied_blocks() -> dict[str, dict[str, set[str]]]:
+    """data/JSONSchema.txt as supplied: one JSON block per section, some not valid JSON (a
+    ";" for ":", a missing comma, a block cut short), so read by pattern, not parsed. Each
+    section's title, and every property named in it with its type(s)."""
+    import re
+
+    text = (ROOT / "data" / "JSONSchema.txt").read_text(encoding="utf-8")
+    sections: dict[str, dict[str, set[str]]] = {}
+    for block in re.findall(r"```json\s*(.*?)```", text, re.S):
+        title = re.search(r'"title":\s*"(\w+)"', block)
+        assert title, block[:80]
+        found: dict[str, set[str]] = {}
+        for name, typ in re.findall(r'"(\w+)"\s*[:;]\s*\{\s*"type"?\s*:\s*"(\w+)"', block):
+            found.setdefault(name, set()).add(typ)
+        sections[title.group(1)] = found
+    return sections
+
+
+def _output_types(schema: dict[str, Any], node: Any, out: dict[str, set[str]]) -> None:
+    """Every property under ``node`` (refs followed), with the types it may have."""
+    if isinstance(node, dict):
+        if "$ref" in node:
+            _output_types(schema, schema["definitions"][node["$ref"].rsplit("/", 1)[-1]], out)
+        for name, prop in (node.get("properties") or {}).items():
+            resolved = prop
+            while isinstance(resolved, dict) and "$ref" in resolved:
+                resolved = schema["definitions"][resolved["$ref"].rsplit("/", 1)[-1]]
+            types = resolved.get("type", [])
+            out.setdefault(name, set()).update([types] if isinstance(types, str) else types)
+            _output_types(schema, prop, out)
+        _output_types(schema, node.get("items"), out)
+
+
+def test_the_output_schema_keeps_the_supplied_schemas_names_and_types() -> None:
+    """Every property the supplied JSON Schema names is in the output schema, in its section,
+    with its type (the supplied "Date" is a string with a date format)."""
+    schema = json.loads(
+        (ROOT / "src/agentic_extractor/forms/aj_bell_bare_trust/output.schema.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    supplied = _supplied_blocks()
+    assert len(supplied) == 7 and sum(len(p) for p in supplied.values()) == 66  # all read
+    for title, properties in supplied.items():
+        assert title in schema["definitions"], title
+        ours: dict[str, set[str]] = {}
+        _output_types(schema, schema["definitions"][title], ours)
+        for name, types in properties.items():
+            assert name in ours, f"{title}.{name} is not in the output schema"
+            wanted = {"string" if t == "Date" else t for t in types}
+            assert wanted <= ours[name], f"{title}.{name}: {wanted} supplied, {ours[name]} ours"

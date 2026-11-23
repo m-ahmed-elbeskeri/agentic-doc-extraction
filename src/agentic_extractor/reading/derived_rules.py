@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from agentic_extractor.core.confidence import ATTACHMENT_CONFIDENCE, DECLARATION_CONFIDENCE
 from agentic_extractor.core.template import FieldSpec
-from agentic_extractor.plugins import load_plugins
+from agentic_extractor.plugins import Registry
 
 if TYPE_CHECKING:  # the state imports the forms, which may register rules here
     from agentic_extractor.core.state import DocumentState
@@ -32,30 +32,25 @@ class Derived:
 # A rule reads the state (pages, other fields) and derives the field, or None: nothing to say.
 DerivedRule = Callable[[FieldSpec, "DocumentState"], Derived | None]
 
-_RULES: dict[str, DerivedRule] = {}
+# Plug-ins register their rules when loaded. (A form registers its own when the forms package
+# is imported, which ``forms.load_template`` has done before it checks rule names.)
+RULES: Registry[DerivedRule] = Registry("a derived rule")
 
 
-def register_derived_rule(name: str, rule: DerivedRule) -> None:
-    """Make ``rule`` the one a template field with ``rule: <name>`` is derived by."""
-    _RULES[name] = rule
+def register_derived_rule(name: str, rule: DerivedRule, *, replace: bool = False) -> None:
+    """Make ``rule`` the one a template field with ``rule: <name>`` is derived by. A name
+    already taken is an error unless ``replace`` is set, as for ``register_form``."""
+    RULES.register(name, rule, replace=replace)
 
 
 def derived_rule(name: str) -> DerivedRule | None:
     """The rule registered as ``name`` (the forms and plug-ins registered first), or None."""
-    _load_registrars()
-    return _RULES.get(name)
+    return RULES.get(name)
 
 
 def derived_rules() -> list[str]:
     """Every registered rule's name."""
-    _load_registrars()
-    return sorted(_RULES)
-
-
-def _load_registrars() -> None:
-    """Plug-ins register their rules when loaded. (A form registers its own when the forms
-    package is imported, which ``forms.load_template`` has done before it checks rule names.)"""
-    load_plugins()
+    return sorted(RULES.names())
 
 
 def attachment_present(spec: FieldSpec, state: DocumentState) -> Derived:

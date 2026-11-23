@@ -32,27 +32,6 @@ from agentic_extractor.vlm import credentials_available
 
 router = APIRouter(prefix="/api")
 
-# The recommended profiles: the pipeline picker lists these first in their strategy's group,
-# in this order (the most accurate cascade before the cheaper one).
-RECOMMENDED_PROFILES = (
-    "offline.yaml",
-    "hybrid-cascade-opus.yaml",
-    "hybrid-cascade.yaml",
-    "vlm-claude.yaml",
-    "default.yaml",
-)
-
-# Settings that only matter when a model is called: the picker hides them for offline profiles.
-MODEL_ONLY = frozenset(
-    {
-        "vlm.model",
-        "vlm.provider",
-        "vlm.effort",
-        "pipeline.review_confidence_threshold",
-        "pipeline.max_review_rounds",
-    }
-)
-
 # "Section C - First individual trustee" -> "First individual trustee"
 _TITLE_PREFIX = re.compile(r"^(section\s+[a-z]+\s*[-\u2013]\s*)?(details\s+of\s+)?", re.IGNORECASE)
 _GROUP = re.compile(r"\w+(\[\d+\])?")
@@ -70,13 +49,13 @@ def meta(ctx: Ctx) -> dict[str, Any]:
         "profiles": [
             profile_summary(p, ctx.env.snapshot()) for p in sorted(ctx.configs_dir().glob("*.yaml"))
         ],
-        "profile_order": [f for f in RECOMMENDED_PROFILES if (ctx.configs_dir() / f).exists()],
+        "profile_order": profile_order(ctx),
         "default_profile": default_profile(ctx),
         "tunables": [
             {
                 **t,
                 **({"options": tracing_destinations(ctx)} if t["key"] == TRACING else {}),
-                "model_only": t["key"] in MODEL_ONLY,
+                "model_only": bool(t.get("model_only")),
             }
             for t in tunables()
         ],
@@ -104,6 +83,20 @@ def meta(ctx: Ctx) -> dict[str, Any]:
         },
         "folders": folders(ctx),
     }
+
+
+def profile_order(ctx: AppContext) -> list[str]:
+    """The profiles the pipeline picker lists first in their strategy's group: those that give
+    a ``profile.order``, lowest first (then by file name)."""
+    ordered: list[tuple[int, str]] = []
+    for path in sorted(ctx.configs_dir().glob("*.yaml")):
+        try:
+            order = load_profile(path, ctx.env.snapshot()).profile.order
+        except ConfigError:  # listed as invalid by profile_summary
+            continue
+        if order is not None:
+            ordered.append((order, path.name))
+    return [name for _, name in sorted(ordered)]
 
 
 def default_sample(ctx: AppContext, samples: list[str]) -> str | None:

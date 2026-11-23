@@ -69,12 +69,23 @@ async function fetchJobStatus<R>(id: string, deadline: number, signal?: AbortSig
   }
 }
 
+/** How long to wait before the next status read. Quick at first (a short job ends in a second or
+ *  two), once a second for the first minute, then every 5 s, as a long job gains nothing from being
+ *  asked more often. In a tab out of sight, at least 10 s: nobody is watching its progress. */
+export function pollDelay(polls: number, followingMs: number, hidden: boolean): number {
+  const delay = polls < 4 ? 300 : followingMs < 60_000 ? 1000 : 5000;
+  return hidden ? Math.max(delay, 10_000) : delay;
+}
+
+const tabHidden = () => typeof document !== "undefined" && document.hidden;
+
 async function follow<R>(
   first: JobAnswer<R>,
   onUpdate: ((job: JobStatus<R>) => void) | undefined,
   { timeoutMs = EXTRACT_TIMEOUT_MS, signal }: PollOptions,
 ): Promise<R> {
   let { job, status } = first;
+  const since = Date.now();
   for (let i = 0; ; i++) {
     // From the job's run time on the server, not clock comparison, so a resumed job gets no second
     // full wait; a queued job's clock has not started, so its wait bounds only reaching the server.
@@ -101,7 +112,7 @@ async function follow<R>(
         job.id,
         `stopped following job ${job.id} after ${span(timeoutMs)} of running; it may still be running`,
       );
-    await pause(i < 4 ? 300 : 1000, signal);
+    await pause(pollDelay(i, Date.now() - since, tabHidden()), signal);
     ({ job, status } = await fetchJobStatus<R>(job.id, deadline, signal));
   }
 }

@@ -320,3 +320,26 @@ def test_finished_results_are_kept_within_a_byte_budget_oldest_forgotten_first()
         assert finished(big, 5) and queue.get(big.id) is not None  # the newest always stays
     finally:
         queue.shutdown()
+
+
+def test_a_cancelled_jobs_cleanup_runs_after_the_queue_lock_is_let_go() -> None:
+    """Deleting a staged upload must not hold every other request to the queue."""
+    queue = JobQueue(workers=1, max_queued=1)
+    release = threading.Event()
+    busy = queue.submit(lambda _: {"held": release.wait(5)}, {})  # keeps the one worker busy
+    deadline = time.time() + 5
+    while busy.status != "running" and time.time() < deadline:
+        time.sleep(0.01)
+    held_lock: list[bool] = []
+
+    def cleanup() -> None:
+        held_lock.append(queue._lock.locked())
+
+    waiting = queue.submit(numbered(1), {}, cleanup=cleanup)
+    assert queue.cancel(waiting) and held_lock == [False]
+    queue.submit(numbered(2), {}, cleanup=cleanup)  # takes the one place in the queue
+    with pytest.raises(QueueFull):  # a refused job's file goes too, outside the lock
+        queue.submit(numbered(3), {}, cleanup=cleanup)
+    assert held_lock == [False, False]
+    release.set()
+    queue.shutdown()

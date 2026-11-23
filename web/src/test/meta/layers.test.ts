@@ -72,7 +72,7 @@ describe("the layers rule", () => {
     ["api/cache.ts", "../lib/format"],
     ["App.tsx", "./views/runs"],
     ["lib/fields.test.ts", "../test/fixtures"],
-    ["views/runs/run/RunDetail.tsx", "@/components/Tag"],
+    ["views/runs/run/RunDetail.tsx", "@/components/ui/Tag"],
     ["views/runs/run/RunDetail.tsx", "@/lib/format"],
     ["components/RunsTable.tsx", "@/lib/format"],
     ["App.tsx", "@/views/runs"],

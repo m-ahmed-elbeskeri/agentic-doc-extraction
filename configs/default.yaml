@@ -7,6 +7,7 @@ profile:
   name: Defaults             # shown in the web app
   description: >-
     Every setting at its default: the offline rules strategy (no model, nothing leaves the machine).
+  order: 5
 
 pipeline:
   # rules  - offline: OCR + template layout rules + pixel checks (no API key needed)

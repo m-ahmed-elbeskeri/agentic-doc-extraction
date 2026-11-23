@@ -4,12 +4,12 @@ import { ApiError } from "@/api/client";
 import { metaProblem } from "@/api/metaProblem";
 import { queries } from "@/api/queries";
 import { useApi } from "@/api/useApi";
-import { Alert } from "@/components/Alert";
-import { AppProviders } from "@/components/AppProviders";
-import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { PageLoading } from "@/components/Feedback";
-import { Sidebar } from "@/components/Sidebar";
-import { TokenDialog } from "@/components/TokenDialog";
+import { AppProviders } from "@/components/shell/AppProviders";
+import { ErrorBoundary } from "@/components/shell/ErrorBoundary";
+import { Sidebar } from "@/components/shell/Sidebar";
+import { TokenDialog } from "@/components/shell/TokenDialog";
+import { Alert } from "@/components/ui/Alert";
+import { PageLoading } from "@/components/ui/Feedback";
 import { focusPageTitle, useTitleFocus } from "@/hooks/titleFocus";
 import { useAddress, useRoute } from "@/hooks/useAddress";
 import { useRetry } from "@/hooks/useRetry";
@@ -48,17 +48,20 @@ export function App() {
 
   return (
     <div className={cx("shell", sidebarOpen ? "has-sidebar" : "has-rail")}>
-      {/* First in the tab order. The address stays as it is (a "#main" link would be a route). */}
-      <a
-        className="skip-link"
-        href={address}
-        onClick={(e) => {
-          e.preventDefault();
-          focusPageTitle(main.current);
-        }}
-      >
-        Skip to content
-      </a>
+      {/* First in the tab order. Its address is the page's own (a "#main" link would be a route). It sits
+          in a small landmark of its own, so all of the page is inside one, as screen readers list them. */}
+      <nav className="skip-nav" aria-label="Skip link">
+        <a
+          className="skip-link"
+          href={address}
+          onClick={(e) => {
+            e.preventDefault();
+            focusPageTitle(main.current);
+          }}
+        >
+          Skip to content
+        </a>
+      </nav>
       <TokenDialog />
       {/* Inside the providers, as its links show which jobs are running. */}
       <AppProviders meta={meta} titleFocus={titleFocus}>

@@ -4,8 +4,8 @@ import { useId } from "react";
 
 import { urls } from "@/api/client";
 import type { ExtractResponse, Field } from "@/api/types";
-import { PageViewer } from "@/components/PageViewer";
-import { Tabs } from "@/components/Tabs";
+import { PageViewer } from "@/components/domain/PageViewer";
+import { Tabs } from "@/components/ui/Tabs";
 import { cx } from "@/lib/format";
 
 import { FieldList } from "./FieldList";
@@ -78,7 +78,7 @@ export function ResultPanels({
                 {/* A count only where there is one: JSON and Golden have none. */}
                 {(t === "fields" || t === "issues") && (
                   <span className="tab-count">
-                    {t === "fields" ? result.report.fields.length : result.report.issues.length}
+                    {t === "fields" ? fieldsWithGaps.length : result.report.issues.length}
                   </span>
                 )}
               </>

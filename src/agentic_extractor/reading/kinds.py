@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agentic_extractor.config import NormalizationConfig
+from agentic_extractor.plugins import Registry
 from agentic_extractor.reading.glyphs import Normalized
 
 Normalizer = Callable[[Any, NormalizationConfig], Normalized]
@@ -29,7 +30,8 @@ class FieldKind:
     canonical: Canonical | None = None  # None: compared as text
 
 
-_KINDS: dict[str, FieldKind] = {}
+# Looked up for every value read, and filled by plug-ins as they load: no plug-in loading here.
+KINDS: Registry[FieldKind] = Registry("a field kind", plugins=False)
 
 
 def register_kind(
@@ -37,21 +39,14 @@ def register_kind(
 ) -> FieldKind:
     """Make ``name`` a field kind a template may name. A name already taken is an error unless
     ``replace`` is set, as for ``register_form``."""
-    if name in _KINDS and not replace:
-        raise ValueError(
-            f"a field kind named {name!r} is already registered: give yours its own name, or "
-            "pass replace=True"
-        )
-    kind = FieldKind(name, normalize, canonical)
-    _KINDS[name] = kind
-    return kind
+    return KINDS.register(name, FieldKind(name, normalize, canonical), replace=replace)
 
 
 def field_kind(name: str) -> FieldKind | None:
     """The kind registered as ``name``, if one is."""
-    return _KINDS.get(name)
+    return KINDS.get(name)
 
 
 def field_kinds_registered() -> list[str]:
     """Every registered kind's name, sorted."""
-    return sorted(_KINDS)
+    return sorted(KINDS.names())

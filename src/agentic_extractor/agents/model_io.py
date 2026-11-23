@@ -11,7 +11,7 @@ from agentic_extractor.core.schema import type_at
 from agentic_extractor.core.shapes import ModelUsage
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.vlm import VlmResponse
-from agentic_extractor.vlm.prices import Prices
+from agentic_extractor.vlm.prices import Prices, prices_for
 
 __all__ = ["Prices", "kind_for", "prompt", "record_usage"]
 
@@ -33,8 +33,24 @@ def kind_for(path: str, state: DocumentState) -> Kind:
     return "bool" if type_at(path, state.form.schema) == "boolean" else "text"
 
 
+def answered_by_another(asked: str, answered: str) -> bool:
+    """Whether a response came from another model than the one asked, one with list prices
+    of its own (the provider's server-side refusal fallback answered). A provider prefix or a
+    suffix the API adds (``handoff:``, a dated id) is the same model, and so is a name the
+    price table does not know (a deployment's own name): it is priced as the model asked."""
+    name = asked.rsplit("/", 1)[-1]
+    if not (name and answered) or name in answered:
+        return False
+    return prices_for(answered).input_per_mtok is not None
+
+
 def record_usage(state: DocumentState, agent: str, response: VlmResponse, prices: Prices) -> None:
-    """Count one response against ``agent``, at the prices of the model it asked."""
+    """Count one response against ``agent``, at the prices of the model it asked; a response
+    another model gave (a refusal fallback) is counted on its own, ``"<agent> (<model>)"``, at
+    that model's listed prices."""
+    if answered_by_another(prices.model, response.model):
+        agent = f"{agent} ({response.model})"
+        prices = prices_for(response.model)
     usage = state.usage.setdefault(
         agent,
         ModelUsage(

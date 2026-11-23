@@ -97,3 +97,28 @@ describe("createJobs", () => {
     expect(jobs.evaluation.getState().running).toBe(false);
   });
 });
+
+describe("createJobs, Cancel before the server has answered an evaluation", () => {
+  it("lets the 202 arrive and cancels the queued job by its id, so no paid evaluation runs on", async () => {
+    let accept!: () => void;
+    let sent!: AbortSignal;
+    vi.spyOn(api, "evaluateJob").mockImplementation(
+      (_body, onUpdate, poll) =>
+        new Promise((_resolve, reject) => {
+          sent = poll!.signal!;
+          accept = () => {
+            onUpdate?.(makeJob({ id: "e1", kind: "eval", status: "queued" }));
+            reject(new ApiError(200, null, JOB_CANCELLED, "cancelled before it ran"));
+          };
+        }),
+    );
+    const cancel = vi.spyOn(api, "cancelJob").mockResolvedValue(makeJob({ id: "e1", status: "cancelled" }));
+    const jobs = createJobs();
+    jobs.evaluation.start({ dataset_file: "smoke.yaml" });
+    jobs.evaluation.cancel(); // before the server has named the job
+    expect(sent.aborted).toBe(false); // the request is let through
+    accept();
+    await vi.waitFor(() => expect(jobs.evaluation.getState()).toMatchObject({ running: false, cancelled: true }));
+    expect(cancel).toHaveBeenCalledWith("e1");
+  });
+});

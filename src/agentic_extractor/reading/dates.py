@@ -60,15 +60,18 @@ def _named_month(text: str, today: date) -> Normalized | None:
 def norm_date(raw: str, cfg: NormalizationConfig, today: date | None = None) -> Normalized:
     """Parse a handwritten date into ISO-8601, day first unless ``day_first_dates`` is off.
 
-    Handles ``1/1/1980``, ``01.01.1980``, ``1980-01-01``, a month by name (``12 Mar 1985``)
+    Handles ``1/1/1980``, ``01.01.1980``, ``1980-01-01`` (or ``1980/01/01``), a month by name
+    (``12 Mar 1985``)
     and the common OCR failure where each "/" is read as "1" (``11111980`` == ``1/1/1980``).
     Two-digit years are read against ``today`` (the run's date; the clock's when not given).
     """
     today = today or date.today()
     text = raw.strip()
-    iso = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", text)
+    # Year first when the first part has four digits, with any one separator used twice:
+    # 1980-01-02, 1980/01/02, 1980.01.02.
+    iso = re.match(r"^(\d{4})([-/.])(\d{1,2})\2(\d{1,2})$", text)
     if iso:
-        return _mk_date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)), [], collapse(text))
+        return _mk_date(int(iso.group(1)), int(iso.group(3)), int(iso.group(4)), [], collapse(text))
     if (named := _named_month(text, today)) is not None:
         return named
     cleaned = "".join(TO_DIGIT.get(c, c) if c.isalpha() else c for c in text)

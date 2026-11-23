@@ -4,11 +4,11 @@ import type { FormEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "@/api/client";
-import { Alert } from "@/components/Alert";
-import { SafeButton } from "@/components/SafeButton";
-import { SchemaErrors } from "@/components/SchemaErrors";
+import { SchemaErrors } from "@/components/domain/SchemaErrors";
+import { Alert } from "@/components/ui/Alert";
+import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
 import { useAction } from "@/hooks/useAction";
-import { leaveGuards } from "@/lib/leaveGuards";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 
 import { DISCARD, readLabel } from "./helpers";
 import styles from "./LabelEditor.module.css";
@@ -32,11 +32,7 @@ export function LabelEditor({
 
   // Into the editor on open (CaseDetail gives focus back to its Edit button on close).
   useEffect(() => box.current?.focus(), []);
-  // Unsaved changes are confirmed before in-app navigation, Back/Forward or closing the tab.
-  useEffect(() => {
-    if (!dirty) return;
-    return leaveGuards.add(() => !window.confirm(DISCARD.label));
-  }, [dirty]);
+  const confirmCancel = useLeaveGuard(dirty, DISCARD.label);
 
   const saving = useAction(async (label: Record<string, unknown>) => {
     const { saved } = await api.updateCase(at, label);
@@ -50,8 +46,7 @@ export function LabelEditor({
     else saving.reset();
   };
   const cancel = () => {
-    if (dirty && !window.confirm(DISCARD.label)) return;
-    onDone(null);
+    if (confirmCancel()) onDone(null);
   };
 
   const problem =
@@ -88,9 +83,9 @@ export function LabelEditor({
         <button type="button" onClick={cancel}>
           Cancel
         </button>
-        <SafeButton type="submit" className="primary" off={saving.pending}>
+        <AriaDisabledButton type="submit" className="primary" inactive={saving.pending}>
           {saving.pending ? "Saving" : "Save label"}
-        </SafeButton>
+        </AriaDisabledButton>
       </div>
     </form>
   );

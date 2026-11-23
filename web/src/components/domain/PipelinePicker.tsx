@@ -1,13 +1,13 @@
 import { useId } from "react";
 
 import type { Meta, Tunable, TunableValues } from "@/api/types";
+import { DraftInput } from "@/components/ui/DraftInput";
 import { useFolders } from "@/hooks/useFolders";
 import { cx } from "@/lib/format";
 import { strategyLabel } from "@/lib/labels";
 import { inFolder, profileOf } from "@/lib/lookups";
 import { knownModels, profileGroups, shownTunables, withOverride } from "@/lib/pickerRules";
 
-import { DraftInput } from "./DraftInput";
 import styles from "./PipelinePicker.module.css";
 
 // The one text setting with suggestions: the models the profiles use.

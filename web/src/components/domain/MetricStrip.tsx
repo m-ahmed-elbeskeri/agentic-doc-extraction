@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 
+import { Tip } from "@/components/ui/Tip";
 import { cx } from "@/lib/format";
-
-import { Tip } from "./Tip";
 
 export interface MetricItem {
   label: string;

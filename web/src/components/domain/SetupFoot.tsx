@@ -2,11 +2,10 @@
 import type { ReactNode, RefObject } from "react";
 import { useLayoutEffect, useRef } from "react";
 
+import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
+import { Spinner } from "@/components/ui/Feedback";
 import { duration } from "@/lib/format";
 import { href } from "@/lib/routes";
-
-import { Spinner } from "./Feedback";
-import { SafeButton } from "./SafeButton";
 
 /** Why the button is disabled when the chosen profile needs a key that is not set. */
 export function NoKeyHint({ className }: { className?: string }) {
@@ -43,12 +42,12 @@ export function SetupFoot({
     <div className="setup-foot">
       {children}
       {/* Never disabled outright: whoever pressed it keeps focus on it while it runs. */}
-      <SafeButton
+      <AriaDisabledButton
         ref={primary}
         type="button"
         className="primary"
         onClick={onRun}
-        off={running || disabled}
+        inactive={running || disabled}
         aria-busy={running}
       >
         {running ? (
@@ -58,7 +57,7 @@ export function SetupFoot({
         ) : (
           label
         )}
-      </SafeButton>
+      </AriaDisabledButton>
       {/* role=timer is aria-live=off: the ticks are not announced and the button's name stays put. */}
       {running && (
         <span className="small muted" role="timer" aria-label="Time taken">
@@ -89,8 +88,8 @@ function CancelButton({
     };
   }, [back]);
   return (
-    <SafeButton ref={self} type="button" className="small" onClick={onCancel} off={stopping}>
+    <AriaDisabledButton ref={self} type="button" className="small" onClick={onCancel} inactive={stopping}>
       Cancel
-    </SafeButton>
+    </AriaDisabledButton>
   );
 }

@@ -2,8 +2,8 @@
 import type { ReactNode } from "react";
 import { useId, useRef } from "react";
 
-import { ModalDialog } from "@/components/ModalDialog";
-import { SafeButton } from "@/components/SafeButton";
+import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import { cx } from "@/lib/format";
 
 import styles from "./ConfirmDelete.module.css";
@@ -36,9 +36,15 @@ export function ConfirmDelete({
     >
       <span id={describedBy}>{children}</span>
       <span className="row gap">
-        <SafeButton type="button" className={styles["danger"]} onClick={onConfirm} off={busy} aria-busy={busy}>
+        <AriaDisabledButton
+          type="button"
+          className={styles["danger"]}
+          onClick={onConfirm}
+          inactive={busy}
+          aria-busy={busy}
+        >
           {confirm}
-        </SafeButton>
+        </AriaDisabledButton>
         <button type="button" ref={cancel} onClick={onCancel}>
           Cancel
         </button>

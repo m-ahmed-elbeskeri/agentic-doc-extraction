@@ -12,7 +12,7 @@ from typing import Any
 
 from agentic_extractor.config import VlmConfig
 from agentic_extractor.errors import VlmConfigError
-from agentic_extractor.plugins import load_plugins
+from agentic_extractor.plugins import Registry
 from agentic_extractor.vlm.anthropic_client import anthropic_missing_credentials, anthropic_ready
 from agentic_extractor.vlm.base import (
     VlmClient,
@@ -39,6 +39,7 @@ __all__ = [
     "create_vlm_client",
     "credentials_available",
     "missing_credentials",
+    "provider_key_vars",
     "providers",
     "register_provider",
     "shared_vlm_client",
@@ -83,31 +84,37 @@ class Provider:
     has_credentials: Callable[[VlmConfig], bool]
     cached: bool = True
     missing_credentials: Callable[[VlmConfig], str | None] | None = None
+    # The environment variables its keys are read from, each with what it is for: the web
+    # app's Settings page lists them so they can be set there (a plug-in's too).
+    key_vars: tuple[tuple[str, str], ...] = ()
 
 
-_PROVIDERS: dict[str, Provider] = {}
+PROVIDERS: Registry[Provider] = Registry("a VLM provider")
 
 
 def register_provider(name: str, provider: Provider, *, replace: bool = False) -> None:
     """Make ``vlm.provider: <name>`` use ``provider``. A name already taken (a built-in, or
     another plug-in's) is an error unless ``replace`` is set, as for ``register_form``."""
-    if name in _PROVIDERS and not replace:
-        raise ValueError(
-            f"a VLM provider named {name!r} is already registered: give yours its own name, "
-            "or pass replace=True"
-        )
-    _PROVIDERS[name] = provider
+    PROVIDERS.register(name, provider, replace=replace)
+
+
+def provider_key_vars() -> list[tuple[str, str]]:
+    """Every registered provider's key variables (name, what it is for), each name once, in
+    the order the providers were registered."""
+    seen: dict[str, str] = {}
+    for provider in PROVIDERS.items():
+        for name, help_text in provider.key_vars:
+            seen.setdefault(name, help_text)
+    return list(seen.items())
 
 
 def providers() -> list[str]:
     """Every registered provider name, for config validation and the web app's choices."""
-    load_plugins()
-    return list(_PROVIDERS)
+    return PROVIDERS.names()
 
 
 def _provider(config: VlmConfig) -> Provider:
-    load_plugins()
-    found = _PROVIDERS.get(config.provider)
+    found = PROVIDERS.get(config.provider)
     if found is None:
         raise ValueError(f"unknown VLM provider {config.provider!r}; registered: {providers()}")
     return found
@@ -241,9 +248,39 @@ def _handoff(config: VlmConfig) -> VlmClient:
 
 register_provider(
     "anthropic",
-    Provider(_anthropic, anthropic_ready, missing_credentials=anthropic_missing_credentials),
+    Provider(
+        _anthropic,
+        anthropic_ready,
+        missing_credentials=anthropic_missing_credentials,
+        key_vars=(
+            (
+                "ANTHROPIC_API_KEY",
+                "Claude: the default vision model (provider anthropic, or BAML with anthropic).",
+            ),
+        ),
+    ),
 )
-register_provider("litellm", Provider(_litellm, _litellm_ready))
-register_provider("baml", Provider(_baml, _baml_ready))
+register_provider(
+    "litellm",
+    Provider(
+        _litellm,
+        _litellm_ready,
+        key_vars=(
+            ("OPENAI_API_KEY", "OpenAI models through LiteLLM or BAML."),
+            ("GEMINI_API_KEY", "Gemini models through LiteLLM."),
+        ),
+    ),
+)
+register_provider(
+    "baml",
+    Provider(
+        _baml,
+        _baml_ready,
+        key_vars=(
+            ("ANTHROPIC_API_KEY", "Claude through BAML."),
+            ("OPENAI_API_KEY", "OpenAI models through BAML."),
+        ),
+    ),
+)
 # Answers come from files, so there is nothing to bill and nothing to cache.
 register_provider("handoff", Provider(_handoff, lambda config: True, cached=False))

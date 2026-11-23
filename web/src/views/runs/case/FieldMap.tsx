@@ -2,7 +2,7 @@
 import { useId, useState } from "react";
 
 import type { EvalCase, FieldResult } from "@/api/types";
-import { StatusPill } from "@/components/FieldMarks";
+import { StatusPill } from "@/components/domain/FieldMarks";
 import { useLabels } from "@/hooks/useLabels";
 import { rovingKeys } from "@/lib/a11y";
 import { STATUSES } from "@/lib/fields";

@@ -14,18 +14,51 @@ from agentic_extractor.evaluation import history
 from agentic_extractor.evaluation.history import find_run, list_runs, summarize_run
 
 
-def case(case_id: str, usd: float | None, *, estimated: bool = False) -> dict[str, Any]:
+def spread(value: float | None) -> dict[str, float] | None:
+    return None if value is None else {"mean": value, "min": value, "max": value}
+
+
+def case(
+    case_id: str, usd: float | None, *, estimated: bool = False, ops: bool = True
+) -> dict[str, Any]:
+    """A saved case of one repeat, as a run writes it."""
+    quality = {"silent_errors": 1, "errors": 3, "errors_flagged": 2}
+    cost = {"usd": usd, "estimated": estimated}
     return {
         "id": case_id,
+        "input": "a.pdf",
+        "strategy": "hybrid",
+        "passed": True,
+        "gate": "hybrid",
+        "thresholds": None,
+        "failures": [],
+        "regressions": [],
         "metrics": {"f1": 0.9, "critical_accuracy": 1.0},
+        "schema_valid": True,
+        "schema_errors": [],
+        "issue_counts": {},
         "elapsed_s": 1.25,
-        "ops": {
-            "cost": {"usd": usd, "estimated": estimated},
-            "review": {"not_flagged_rate": 0.8},
-        },
-        "review_quality": {"silent_errors": 1, "errors": 3, "errors_flagged": 2},
+        "vlm_usage": {},
+        "ops": {"cost": cost, "review": {"not_flagged_rate": 0.8}} if ops else {},
+        "review_quality": quality,
         "trace": {"url": "http://trace/1"},
-    }
+        "fields": [],
+        "repeats": 1,
+        "shown_repeat": 1,
+        "per_repeat": [
+            {
+                "repeat": 1, "passed": True, "failures": [], "regressions": [],
+                "metrics": {"f1": 0.9, "critical_accuracy": 1.0}, "review_quality": quality,
+                "cost": cost if ops else {}, "elapsed_s": 1.25, "outputs": {},
+            }
+        ],
+        "summary": {
+            "f1": spread(0.9), "critical_accuracy": spread(1.0), "silent_errors": spread(1),
+            "silent_critical_errors": None, "not_flagged": spread(0.8 if ops else None),
+            "usd": spread(usd if ops else None), "elapsed_s": spread(1.25),
+            "all_critical_right": 1, "passed": 1, "identical": True,
+        },
+    }  # fmt: skip
 
 
 def results(*cases: dict[str, Any]) -> dict[str, Any]:
@@ -33,7 +66,8 @@ def results(*cases: dict[str, Any]) -> dict[str, Any]:
         "dataset_name": "s",
         "strategy": "hybrid",
         "passed": True,
-        "config": None,
+        "gated": True,
+        "config": {},
         "cases": list(cases),
     }
 
@@ -54,12 +88,12 @@ def test_summary_adds_up_cases() -> None:
         "usd_total": 0.01,
         "silent_errors": 1,
         "trace_url": "http://trace/1",
-        "not_flagged": 0.8,  # from the old key, as runs saved before the rename have it
-        "needs_person": None,  # a run from before the figure was kept
+        "not_flagged": 0.8,
+        "needs_person": None,  # not in this run's review figures
         "errors": 3,
         "errors_flagged": 2,
-        "repeats": 1,  # a run from before repeats: one each
-        "all_critical_right": 1,  # its critical accuracy was 1.0
+        "repeats": 1,
+        "all_critical_right": 1,
     }
 
 
@@ -68,8 +102,8 @@ def test_a_run_with_an_unpriced_case_is_unpriced() -> None:
 
 
 def test_summary_of_a_case_without_ops() -> None:
-    bare = {"id": "a", "metrics": {"f1": 0.0, "critical_accuracy": 0.0}}
-    summary = summarize_run("r", results(bare), "t")
+    """A case whose extraction failed has no operational figures."""
+    summary = summarize_run("r", results(case("a", None, ops=False)), "t")
     assert summary["usd"] is None and summary["cases"][0]["not_flagged"] is None
 
 
@@ -125,7 +159,7 @@ def test_each_summary_is_read_once_until_its_file_changes(
     reads: list[str] = []
     real = history.summarize_run
 
-    def counted(name: str, data: dict[str, Any], created: str) -> dict[str, Any]:
+    def counted(name: str, data: Any, created: str) -> dict[str, Any]:
         reads.append(name)
         return real(name, data, created)
 

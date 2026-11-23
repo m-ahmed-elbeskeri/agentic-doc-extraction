@@ -175,3 +175,21 @@ def test_every_saved_run_names_the_not_flagged_share_as_the_code_reads_it() -> N
         if '"straight_through_rate"' in p.read_text(encoding="utf-8")
     ]
     assert old == []
+
+
+def test_a_response_another_model_gave_is_priced_at_that_models_prices() -> None:
+    """A refusal fallback answers with another model: its tokens are that model's to price."""
+    from agentic_extractor.agents.model_io import record_usage
+    from agentic_extractor.vlm import VlmResponse
+    from tests.conftest import make_state
+
+    state = make_state({})
+    opus = prices_for("claude-opus-5-5")
+    tokens = {"input_tokens": 1_000_000, "output_tokens": 0}
+    record_usage(state, "reviewer", VlmResponse({}, "claude-opus-5-5", tokens), opus)
+    record_usage(state, "reviewer", VlmResponse({}, "claude-sonnet-5-5", tokens), opus)
+    record_usage(state, "reviewer", VlmResponse({}, "handoff:claude-opus-5-5", tokens), opus)
+    assert set(state.usage) == {"reviewer", "reviewer (claude-sonnet-5-5)"}
+    assert state.usage["reviewer"]["requests"] == 2
+    fallback = state.usage["reviewer (claude-sonnet-5-5)"]
+    assert (fallback["model"], fallback["price_input_per_mtok"]) == ("claude-sonnet-5-5", 2.0)

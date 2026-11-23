@@ -162,8 +162,8 @@ def club_form(tmp_path: Path) -> Iterator[Path]:
         )
     )
     yield template
-    contracts._FORMS.pop(FORM_ID, None)
-    kinds._KINDS.pop(MEMBER_NUMBER, None)
+    contracts.FORMS._items.pop(FORM_ID, None)
+    kinds.KINDS._items.pop(MEMBER_NUMBER, None)
 
 
 @pytest.fixture

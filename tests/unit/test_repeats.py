@@ -133,7 +133,7 @@ def test_offline_repeats_are_identical_and_the_report_says_so(settings: Settings
     [case] = result.cases
     assert case.passed and case.to_dict()["summary"]["identical"]
     assert "All repeats of `small-digital-form` gave the same output" in to_markdown(result)
-    summary = summarize_run("r", result.to_dict(), "2026-01-01T00:00:00")
+    summary = summarize_run("r", result.results(), "2026-01-01T00:00:00")
     assert summary["repeats"] == 2 and summary["all_critical_right"] == {"right": 2, "of": 2}
     assert summary["critical_accuracy"] == 1.0
 
@@ -147,20 +147,6 @@ def test_one_run_keeps_its_shape_with_one_repeat(settings: Settings) -> None:
     assert not case.repeat_results and case.failures == []
 
 
-def test_a_run_saved_before_repeats_is_summarised_as_one_repeat() -> None:
-    old = {
-        "strategy": "rules",
-        "passed": True,
-        "cases": [
-            {"id": "a", "metrics": {"f1": 1.0, "critical_accuracy": 1.0}},
-            {"id": "b", "metrics": {"f1": 0.9, "critical_accuracy": 0.889}},
-        ],
-    }
-    summary = summarize_run("old", old, "2026-01-01T00:00:00")
-    assert summary["repeats"] == 1 and summary["critical_accuracy"] == 0.889
-    assert summary["all_critical_right"] == {"right": 0, "of": 1}
-
-
 @pytest.mark.parametrize("n", [0, 21])
 def test_the_number_of_repeats_is_bounded(settings: Settings, n: int) -> None:
     with pytest.raises(ValueError, match="repeats must be 1 to 20"):
@@ -169,23 +155,20 @@ def test_the_number_of_repeats_is_bounded(settings: Settings, n: int) -> None:
 
 def test_a_repeated_runs_cost_and_time_are_one_pass_on_average_and_a_total() -> None:
     """Not the shown repeat's: each case's mean over its repeats, and every repeat added up."""
-    case = {
-        "id": "a",
-        "metrics": {"f1": 1.0, "critical_accuracy": 1.0},
-        "elapsed_s": 9.0,  # the shown repeat's
-        "ops": {"cost": {"usd": 0.05}},
-        "repeats": 2,
-        "per_repeat": [
-            {"cost": {"usd": 0.05}, "elapsed_s": 9.0},
-            {"cost": {"usd": 0.03}, "elapsed_s": 5.0},
-        ],
-        "summary": {
-            "usd": {"mean": 0.04, "min": 0.03, "max": 0.05},
-            "elapsed_s": {"mean": 7.0, "min": 5.0, "max": 9.0},
-            "all_critical_right": 2,
-        },
+    from tests.unit.test_history import case as saved_case
+    from tests.unit.test_history import results
+
+    case = saved_case("a", 0.05)
+    case["elapsed_s"] = 9.0  # the shown repeat's
+    first = case["per_repeat"][0] | {"cost": {"usd": 0.05}, "elapsed_s": 9.0}
+    case["per_repeat"] = [first, first | {"repeat": 2, "cost": {"usd": 0.03}, "elapsed_s": 5.0}]
+    case["repeats"] = 2
+    case["summary"] |= {
+        "usd": {"mean": 0.04, "min": 0.03, "max": 0.05},
+        "elapsed_s": {"mean": 7.0, "min": 5.0, "max": 9.0},
+        "all_critical_right": 2,
     }
-    run = summarize_run("r", {"strategy": "hybrid", "passed": True, "cases": [case]}, "t")
+    run = summarize_run("r", results(case), "t")
     assert (run["usd"], run["usd_total"]) == (0.04, 0.08)
     assert (run["elapsed_s"], run["elapsed_total_s"]) == (7.0, 14.0)
     assert (run["cases"][0]["usd"], run["cases"][0]["usd_total"]) == (0.04, 0.08)

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Field, Meta } from "@/api/types";
-import { Empty, Skeleton } from "@/components/Feedback";
-import { JobProblem } from "@/components/JobProblem";
-import { LiveNote } from "@/components/LiveNote";
-import { PageHead } from "@/components/PageHead";
+import { JobProblem } from "@/components/domain/JobProblem";
+import { Empty, Skeleton } from "@/components/ui/Feedback";
+import { LiveNote } from "@/components/ui/LiveNote";
+import { PageHead } from "@/components/ui/PageHead";
 import { usePageKeys } from "@/hooks/useKeys";
 import { withGaps } from "@/lib/fields";
 import { cx, plural, secs } from "@/lib/format";
@@ -29,10 +29,9 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
   const extraction = useExtraction(meta);
   // The result shown is the task's own, or a job a link names (resultAddress has the rules).
   const shown = useResultAddress(extraction);
-  const { result } = shown;
-  const linked = shown.view.kind === "own" ? null : shown.view;
+  const result = shown.kind === "problem" ? null : shown.result;
   // The task's run is what the page shows only while the result shown is the task's.
-  const running = shown.taskShown && extraction.task.running;
+  const running = shown.kind === "own" && extraction.task.running;
 
   // A result that has not been opened yet opens on its first page. A new result has to reset panel
   // and agent choices the user made, which no value derived from props can do, so the reset happens
@@ -88,21 +87,21 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
 
       <Setup meta={meta} extraction={extraction} onRun={extract} />
       {/* The task's own outcome; a linked job's ending is said below in its own words. */}
-      {!linked && (
+      {shown.kind === "own" && (
         <JobProblem error={extraction.task.error} lost={extraction.task.lost} onCancelLost={extraction.cancelLost} />
       )}
-      <LiveNote show={linked?.kind === "ended"}>{linked?.kind === "ended" && linked.problem}</LiveNote>
-      <LiveNote show={!linked && extraction.task.cancelled}>
+      <LiveNote show={shown.kind === "problem"}>{shown.kind === "problem" && shown.text}</LiveNote>
+      <LiveNote show={shown.kind === "own" && extraction.task.cancelled}>
         Cancelled: the extraction stopped before it finished.
       </LiveNote>
-      <LiveNote show={linked?.kind === "waiting"}>
-        Job <span className="mono">{linked?.job}</span> is still running on the server. It will be followed here when
-        the current extraction ends.
+      <LiveNote show={shown.kind === "linked" && shown.waiting}>
+        Job <span className="mono">{shown.kind === "linked" && shown.job}</span> is still running on the server. It will
+        be followed here when the current extraction ends.
       </LiveNote>
-      {linked?.kind === "reading" && (
+      {shown.kind === "linked" && !shown.result && !shown.waiting && (
         <section className="card" aria-busy="true">
           <p className="small muted">
-            Reading job <span className="mono">{linked.job}</span> from the server.
+            Reading job <span className="mono">{shown.job}</span> from the server.
           </p>
           <Skeleton rows={3} />
         </section>
@@ -120,7 +119,7 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
         />
       )}
 
-      {!result && !running && !linked && (
+      {!result && !running && shown.kind === "own" && (
         <Empty title="No extraction yet">Choose a document and a pipeline, then press Extract.</Empty>
       )}
 

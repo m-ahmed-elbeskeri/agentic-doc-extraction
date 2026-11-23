@@ -1,8 +1,8 @@
 import type { KeyboardEvent } from "react";
 
 import type { Field, FieldResult, Issue } from "@/api/types";
-import { ConfidenceBar, DiffValue } from "@/components/FieldMarks";
-import { Tag } from "@/components/Tag";
+import { ConfidenceBar, DiffValue } from "@/components/domain/FieldMarks";
+import { Tag } from "@/components/ui/Tag";
 import { useLabels } from "@/hooks/useLabels";
 import { activate } from "@/lib/a11y";
 import { CONFIDENCE, issueKey } from "@/lib/fields";

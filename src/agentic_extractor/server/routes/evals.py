@@ -21,8 +21,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from agentic_extractor.config import MAX_EVAL_REPEATS, OcrConfig, Settings
+from agentic_extractor.errors import ConfigError
 from agentic_extractor.evaluation import Suite, run_suite, write_reports
 from agentic_extractor.evaluation.history import find_run, list_runs, prune_runs
+from agentic_extractor.evaluation.results import EvalResults, SavedCase, load_results, served
 from agentic_extractor.pipeline import require_credentials
 from agentic_extractor.reading.pdf import PdfDocument, usable_text_layer
 from agentic_extractor.server.context import Ctx
@@ -111,40 +113,34 @@ def eval_run(name: str, ctx: Ctx) -> dict[str, Any]:
     path = find_run(ctx.reports_dir(), ctx.baselines_dir(), name)
     if path is None:
         raise HTTPException(404, f"unknown run {name!r}")
-    data = _results(path)
-    if data is None:
+    results = _results(path)
+    if results is None:
         raise HTTPException(404, f"the results of run {name!r} cannot be read")
-    return {"name": name, **data}
+    return {"name": name, **served(results)}
 
 
-def _results(path: Path) -> dict[str, Any] | None:
+def _results(path: Path) -> EvalResults | None:
     """A run's ``eval_results.json``; None (logged) when it cannot be read or is not a run's,
     as the runs listing skips it."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+        return load_results(path)
+    except ConfigError as exc:
         log.warning("eval results %s cannot be read: %s", path, exc)
         return None
-    if not isinstance(data, dict):
-        log.warning("eval results %s is not a run's results", path)
-        return None
-    return data
 
 
 def _case_report_file(
-    run_dir: Path, case_id: str, case: dict[str, Any] | None, repeat: int | None
-) -> Path:
+    run_dir: Path, case_id: str, case: SavedCase | None, repeat: int | None
+) -> Path | None:
     """Where a case's report is: the file ``per_repeat`` names for the repeat asked for, else
-    for the repeat shown (repeats that read the same share one file). A run saved before that,
-    or still going: ``<case>.report.json``, else ``<case>.r<k>.report.json``."""
+    for the repeat shown (repeats that read the same share one file). A run still going has no
+    results yet: then ``<case>.report.json``, else ``<case>.r<k>.report.json``."""
     outputs = run_dir / "outputs"
-    if case is not None and case.get("per_repeat"):
-        number = repeat or int(case.get("shown_repeat") or 1)
-        named = (case["per_repeat"][number - 1].get("outputs") or {}).get("report")
-        if named:
-            path = (run_dir / str(named)).resolve()
-            if path.parent == outputs.resolve():
-                return path
+    if case is not None:
+        record = case.per_repeat[(repeat or case.shown_repeat) - 1]
+        named = record.outputs.get("report")
+        path = (run_dir / named).resolve() if named else None
+        return path if path is not None and path.parent == outputs.resolve() else None
     plain = outputs / f"{case_id}.report.json"
     if repeat is None and plain.exists():
         return plain
@@ -168,28 +164,29 @@ def eval_run_case(
     if reports not in run_dir.parents or path.parent != run_dir / "outputs":
         raise HTTPException(404, f"unknown case {case_id!r}")
     results_file = run_dir / "eval_results.json"
-    results = _results(results_file) if results_file.exists() else {}
-    if results is None:
+    results = _results(results_file) if results_file.exists() else None
+    if results is None and results_file.exists():
         raise HTTPException(404, f"the results of run {name!r} cannot be read")
-    case = next((c for c in results.get("cases") or [] if c.get("id") == case_id), None)
-    if repeat is not None and (case is None or repeat > int(case.get("repeats") or 1)):
+    cases = results.cases if results is not None else []
+    case = next((c for c in cases if c.id == case_id), None)
+    if repeat is not None and (case is None or repeat > case.repeats):
         raise HTTPException(404, f"case {case_id!r} has no repeat {repeat} in this run")
-    path = _case_report_file(run_dir, case_id, case, repeat)
-    if not path.exists():
+    report_file = _case_report_file(run_dir, case_id, case, repeat)
+    if report_file is None or not report_file.exists():
         # A code as well as words: the web app tells this 404 from an unknown case by the code.
         raise HTTPException(
             404,
             {"code": "case_reports_not_kept", "message": "this run did not keep per-case reports"},
         )
     try:
-        report = json.loads(path.read_text(encoding="utf-8"))
+        report = json.loads(report_file.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise HTTPException(404, f"the report of case {case_id!r} cannot be read") from exc
     if not isinstance(report, dict):
         raise HTTPException(404, f"the report of case {case_id!r} is not a case report")
     # The case's PDF through the run's own dataset (where the case says it is), else by name.
     # A run still going has case reports but no results file yet.
-    dataset_file = (results.get("config") or {}).get("dataset_file")
+    dataset_file = results.config.get("dataset_file") if results is not None else None
     source = report.get("source")
     pdf = ctx.index.case_pdf(dataset_file, case_id) if dataset_file else None
     if pdf is None:

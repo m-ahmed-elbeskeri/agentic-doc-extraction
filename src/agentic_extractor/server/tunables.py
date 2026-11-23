@@ -8,14 +8,17 @@ from agentic_extractor.config import EFFORTS, Settings
 from agentic_extractor.errors import ConfigError
 from agentic_extractor.vlm import providers
 
+# ``model_only``: the control matters only when a model is called, so the pipeline picker hides
+# it for offline profiles.
 TUNABLES: list[dict[str, Any]] = [
-    {"key": "vlm.model", "label": "Model", "type": "text", "group": "Model"},
+    {"key": "vlm.model", "label": "Model", "type": "text", "group": "Model", "model_only": True},
     {
         "key": "vlm.provider",
         "label": "Provider",
         "type": "select",
         "options": [],  # the providers registered when asked (tunables())
         "group": "Model",
+        "model_only": True,
     },
     {
         "key": "vlm.effort",
@@ -24,6 +27,7 @@ TUNABLES: list[dict[str, Any]] = [
         "options": list(EFFORTS),
         "group": "Model",
         "help": "Claude only: how much the model reasons before answering.",
+        "model_only": True,
     },
     {
         "key": "pipeline.review_confidence_threshold",
@@ -34,6 +38,7 @@ TUNABLES: list[dict[str, Any]] = [
         "step": 0.05,
         "group": "Pipeline",
         "help": "Hybrid: fields under this confidence get a second look from the model.",
+        "model_only": True,
     },
     {
         "key": "pipeline.max_review_rounds",
@@ -43,6 +48,7 @@ TUNABLES: list[dict[str, Any]] = [
         "max": 5,
         "step": 1,
         "group": "Pipeline",
+        "model_only": True,
     },
     {
         "key": "ocr.dpi",

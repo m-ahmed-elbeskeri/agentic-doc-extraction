@@ -3,5 +3,6 @@ profile:
   name: Offline
   description: >-
     OCR, template rules and pixel checks. Deterministic, free, no API key. What CI runs.
+  order: 1  # first in its group in the web app's picker
 pipeline:
   strategy: rules

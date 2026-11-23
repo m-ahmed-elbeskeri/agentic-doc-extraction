@@ -103,3 +103,23 @@ def test_every_answer_carries_the_security_headers(project: Path, method: str, p
     assert resp.headers["x-frame-options"] == "DENY"
     assert resp.headers["content-security-policy"] == "frame-ancestors 'none'"
     assert resp.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize(("fetch_site", "refused"), [
+    ("same-site", True), ("cross-site", True), ("same-origin", False), ("none", False),
+])  # fmt: skip
+def test_a_named_server_refuses_writes_from_another_page_of_its_site(
+    project: Path, monkeypatch: pytest.MonkeyPatch, fetch_site: str, refused: bool
+) -> None:
+    """With AGX_ALLOWED_HOSTS set, a page on another name of the same domain is same-site to
+    the browser: not this app, so its writes are refused too."""
+    monkeypatch.setenv("AGX_ALLOWED_HOSTS", "extract.example.com")
+    client = local(project, "http://extract.example.com")
+    resp = client.post("/api/datasets", json=NEW_DATASET, headers={"Sec-Fetch-Site": fetch_site})
+    assert (resp.status_code == 403) is refused
+    assert (project / "evals" / "guarded.yaml").exists() is not refused
+
+
+def test_a_local_server_still_takes_same_site_writes_it_checks_by_origin() -> None:
+    assert cross_site_reason("POST", {"sec-fetch-site": "same-site"}) is None
+    assert cross_site_reason("POST", {"sec-fetch-site": "same-site"}, named=True) is not None

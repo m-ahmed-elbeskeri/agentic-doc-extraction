@@ -19,7 +19,12 @@ from agentic_extractor.errors import SERVER_ERRORS, USER_MISTAKES, http_status, 
 from agentic_extractor.server import auth
 from agentic_extractor.server.context import AppContext, RunStore
 from agentic_extractor.server.env import EnvStore
-from agentic_extractor.server.guards import CrossSiteGuard, SecurityHeaders, allowed_hosts
+from agentic_extractor.server.guards import (
+    HOSTS_VAR,
+    CrossSiteGuard,
+    SecurityHeaders,
+    allowed_hosts,
+)
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import BodyLimit, Limits
 from agentic_extractor.server.pages import PageCache
@@ -73,7 +78,7 @@ def create_app(
         app.add_exception_handler(mistake, _user_mistake)
     # Middleware runs last-added first: the security headers (on every answer, refusals too),
     # the host check, then the body size, then cross-site.
-    app.add_middleware(CrossSiteGuard)
+    app.add_middleware(CrossSiteGuard, named=bool((env.get(HOSTS_VAR) or "").strip()))
     app.add_middleware(BodyLimit, max_bytes=limits.max_upload_bytes)
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=allowed_hosts(env.snapshot()), www_redirect=False

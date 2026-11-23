@@ -1,10 +1,10 @@
 import { useId, useRef, useState } from "react";
 
 import type { EnvVar } from "@/api/types";
-import { LiveNote } from "@/components/LiveNote";
-import { ModalDialog } from "@/components/ModalDialog";
-import { SafeButton } from "@/components/SafeButton";
-import { Tag } from "@/components/Tag";
+import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
+import { LiveNote } from "@/components/ui/LiveNote";
+import { ModalDialog } from "@/components/ui/ModalDialog";
+import { Tag } from "@/components/ui/Tag";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
 import { messageOf } from "@/lib/errors";
@@ -156,14 +156,14 @@ export function EnvRow({
             </label>
           )}
           {value && (
-            <SafeButton type="submit" off={saving.pending}>
+            <AriaDisabledButton type="submit" inactive={saving.pending}>
               {saving.pending ? "Saving" : persist ? `Save and write to ${dotenv}` : "Save for this session"}
-            </SafeButton>
+            </AriaDisabledButton>
           )}
           {v.set && (
-            <SafeButton type="button" className="link" off={saving.pending} onClick={clear}>
+            <AriaDisabledButton type="button" className="link" inactive={saving.pending} onClick={clear}>
               {v.kind ? "Use default" : "Clear"}
-            </SafeButton>
+            </AriaDisabledButton>
           )}
           <LiveNote show={status !== null} tone={status?.ok === false ? "bad" : "muted"} as="span">
             {status?.text}

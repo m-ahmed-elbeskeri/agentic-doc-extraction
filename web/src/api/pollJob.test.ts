@@ -5,7 +5,7 @@ import { makeExtract, makeJob, makeJobAccepted } from "@/test/fixtures";
 
 import { api } from "./client";
 import { isUnreachable } from "./http";
-import { JOB_LOST, lostJob } from "./pollJob";
+import { JOB_LOST, lostJob, pollDelay } from "./pollJob";
 import { NetworkError } from "./timeout";
 
 afterEach(() => {
@@ -120,5 +120,47 @@ describe("following a job through a bad connection", () => {
   it("counts only fetch's own failures as unreachable", () => {
     expect(isUnreachable(new TypeError("x is not a function"))).toBe(false);
     expect(isUnreachable(new NetworkError(new TypeError("Failed to fetch")))).toBe(true);
+  });
+});
+
+describe("how often a job is asked about", () => {
+  it("asks quickly at first, once a second for a minute, then every 5 s, and seldom in a hidden tab", () => {
+    expect([0, 3].map((n) => pollDelay(n, 0, false))).toEqual([300, 300]);
+    expect(pollDelay(4, 10_000, false)).toBe(1000);
+    expect(pollDelay(60, 60_000, false)).toBe(5000);
+    expect(pollDelay(0, 0, true)).toBe(10_000);
+    expect(pollDelay(60, 120_000, true)).toBe(10_000);
+  });
+
+  it("spaces its reads out as a long job goes on", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((url: string) =>
+      ok(
+        url === "/api/jobs" ? makeJobAccepted({ id: "j", status: "running" }) : makeJob({ id: "j", status: "running" }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    void api.extractJob({ sample: "a.pdf" }, undefined, { timeoutMs: 10 * 60_000 }).catch(() => {});
+    await vi.advanceTimersByTimeAsync(60_000); // the first minute: 4 quick reads, then one a second
+    const inFirstMinute = fetchMock.mock.calls.length;
+    expect(inFirstMinute).toBeGreaterThan(55);
+    await vi.advanceTimersByTimeAsync(60_000); // the next minute: one every 5 s
+    const inSecondMinute = fetchMock.mock.calls.length - inFirstMinute;
+    expect(inSecondMinute).toBeGreaterThanOrEqual(11);
+    expect(inSecondMinute).toBeLessThanOrEqual(13);
+  });
+
+  it("asks only every 10 s while the tab is hidden", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", { hidden: true }); // a tab out of sight
+    const fetchMock = vi.fn((url: string) =>
+      ok(
+        url === "/api/jobs" ? makeJobAccepted({ id: "j", status: "running" }) : makeJob({ id: "j", status: "running" }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    void api.extractJob({ sample: "a.pdf" }, undefined, { timeoutMs: 10 * 60_000 }).catch(() => {});
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(8); // the submit, then a read every 10 s
   });
 });

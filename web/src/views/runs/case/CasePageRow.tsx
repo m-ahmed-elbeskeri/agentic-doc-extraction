@@ -1,8 +1,8 @@
 /** A field in the list beside a case's page: name, result, read vs expected, flag, and B's value.
  *  Unscored (another run of a document evaluated several times): name, value read and the label, no result. */
 import type { Field, FieldResult } from "@/api/types";
-import { StatusPill } from "@/components/FieldMarks";
-import { ReadValue } from "@/components/FieldValue";
+import { StatusPill } from "@/components/domain/FieldMarks";
+import { ReadValue } from "@/components/domain/FieldValue";
 import { activate } from "@/lib/a11y";
 import { isMistake } from "@/lib/fields";
 import { cx, fmtValue } from "@/lib/format";

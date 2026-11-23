@@ -2,7 +2,7 @@
 import { useId } from "react";
 
 import type { EvalCase } from "@/api/types";
-import { Tabs } from "@/components/Tabs";
+import { Tabs } from "@/components/ui/Tabs";
 import { cx, pct } from "@/lib/format";
 import { caseName } from "@/lib/labels";
 

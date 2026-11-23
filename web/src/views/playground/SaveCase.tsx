@@ -6,10 +6,10 @@ import { api } from "@/api/client";
 import { invalidateDatasets, queries } from "@/api/queries";
 import type { ExtractResponse } from "@/api/types";
 import { listOf, useApi } from "@/api/useApi";
-import { Alert } from "@/components/Alert";
-import { LiveNote } from "@/components/LiveNote";
-import { SafeButton } from "@/components/SafeButton";
-import { SchemaErrors } from "@/components/SchemaErrors";
+import { SchemaErrors } from "@/components/domain/SchemaErrors";
+import { Alert } from "@/components/ui/Alert";
+import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
+import { LiveNote } from "@/components/ui/LiveNote";
 import { useFocusOnToggle } from "@/hooks/useFocusOnToggle";
 import { useFolders } from "@/hooks/useFolders";
 import { inFolder } from "@/lib/lookups";
@@ -159,9 +159,9 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
           <button type="button" onClick={() => show(false)}>
             Cancel
           </button>
-          <SafeButton type="submit" className="primary" off={caseSave.pending}>
+          <AriaDisabledButton type="submit" className="primary" inactive={caseSave.pending}>
             {caseSave.pending ? "Saving" : "Save case"}
-          </SafeButton>
+          </AriaDisabledButton>
         </div>
       </form>
     </div>

@@ -65,7 +65,7 @@ export interface Jobs {
   extraction: Task<ExtractionArgs, JobStatus, ExtractResponse>;
   evaluation: Task<EvalRequest, JobStatus, EvalResult>;
   resumeFollowed: () => void;
-  /** Stops following both jobs, for the app's teardown. The jobs themselves run on on the server. */
+  /** Stops following both jobs, for the app's teardown. The jobs themselves keep running on the server. */
   dispose: () => void;
 }
 
@@ -83,6 +83,7 @@ function following<R>(
   let id = io.resume; // the job, once known
   const onUpdate = (job: JobStatus) => {
     id = job.id;
+    io.uploading(false);
     io.identify(job.id);
     if (!timed) {
       // A resumed job started before this page did: its timer counts from the job's age on the server.
@@ -98,6 +99,8 @@ function following<R>(
     io.identify(id);
     io.cancelWith(() => api.cancelJob(id));
   }
+  // An extraction's file goes up with its submit: until the server answers, Cancel may stop it.
+  if (!io.resume && kind === "extraction") io.uploading(true);
   const work = io.resume ? resume(io.resume, onUpdate, io.signal) : start(onUpdate);
   return work.then(
     (result) => {

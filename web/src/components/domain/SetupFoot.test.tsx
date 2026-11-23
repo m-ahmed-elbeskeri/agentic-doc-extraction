@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { Alert } from "./Alert";
+import { Alert } from "@/components/ui/Alert";
+
 import { SetupFoot } from "./SetupFoot";
 
 /** A run the test ends by hand, behind a SetupFoot. */

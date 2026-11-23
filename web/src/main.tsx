@@ -8,7 +8,7 @@ import "@/styles/index.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ErrorBoundary } from "@/components/shell/ErrorBoundary";
 import { useAddress } from "@/hooks/useAddress";
 import { installDropGuard } from "@/lib/dropGuard";
 import { installLeaveGuards } from "@/lib/leaveGuards";

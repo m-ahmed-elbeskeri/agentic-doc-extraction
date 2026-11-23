@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { READ_TIMEOUT_MS } from "@/api/timeout";
-import { TokenDialog } from "@/components/TokenDialog";
+import { TokenDialog } from "@/components/shell/TokenDialog";
 import { makeRunSummary } from "@/test/fixtures";
 
 import { RunsPage } from ".";

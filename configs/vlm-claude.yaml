@@ -3,6 +3,7 @@ profile:
   name: Claude reads everything
   description: >-
     Claude extracts every section from page images, one parallel request per section.
+  order: 4
 pipeline:
   strategy: vlm
 vlm:

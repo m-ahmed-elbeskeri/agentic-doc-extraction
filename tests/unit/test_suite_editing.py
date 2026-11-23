@@ -140,3 +140,36 @@ def test_a_suite_with_a_case_id_twice_is_refused(tmp_path: Path) -> None:
 def test_case_ids_that_cannot_name_a_file_are_refused(case_id: str) -> None:
     with pytest.raises(ValueError, match="case id"):
         validate_case_id(case_id)
+
+
+def test_two_requests_for_one_new_dataset_name_never_both_write_it(tmp_path: Path) -> None:
+    """Created only if it is not there: of two at once, one gets "already exists"."""
+    import threading
+
+    path = tmp_path / "race.yaml"
+    entry = {"id": "first", "input": "a.pdf", "golden": "golden/a.json"}
+    outcomes: list[str] = []
+    start = threading.Barrier(2)
+
+    def create(name: str) -> None:
+        start.wait()
+        try:
+            new_suite(path, name, "", [], [entry])
+            outcomes.append("made")
+        except ValueError as exc:
+            outcomes.append(str(exc))
+
+    threads = [threading.Thread(target=create, args=(n,)) for n in ("One", "Two")]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(outcomes) == ["made", "race.yaml already exists"]
+    assert Suite.load(path).name in {"One", "Two"}
+
+
+def test_a_new_datasets_header_names_its_own_folder(tmp_path: Path) -> None:
+    path = tmp_path / "elsewhere" / "scans.yaml"
+    path.parent.mkdir()
+    new_suite(path, "Scans", "", [], [])
+    assert f"--suite {path.resolve()}" in path.read_text(encoding="utf-8")  # not evals/scans.yaml

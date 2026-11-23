@@ -18,7 +18,7 @@ export default defineConfig({
     testTimeout: 20_000,
     // CSS Modules keep their class names in tests, so a test can find an element by its class. A
     // global rule aimed at a module's class would match here and never in the app:
-    // src/test/globalCss.test.ts reads the stylesheets to catch one.
+    // src/test/meta/globalCss.test.ts reads the stylesheets to catch one.
     css: { include: [/\.module\.css$/], modules: { classNameStrategy: "non-scoped" } },
     unstubGlobals: true,
     pool: "vmThreads",

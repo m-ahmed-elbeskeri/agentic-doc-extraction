@@ -78,10 +78,11 @@ describe("global stylesheets", () => {
 /** Whose a file is: its page (views/<page>) or its component; the app's frame (App, Sidebar,
  *  index.html) and lib, hooks and jobs, which hand class names on, keep theirs global. */
 function ownerOf(file: string): string | null {
-  if (["App.tsx", "main.tsx", "components/Sidebar.tsx"].includes(file)) return null;
-  const [top, second] = file.split("/");
-  if (top === "views") return `views/${second}`;
-  if (top === "components") return `components/${second!.replace(/\.tsx?$/, "")}`;
+  if (["App.tsx", "main.tsx", "components/shell/Sidebar.tsx"].includes(file)) return null;
+  const parts = file.split("/");
+  if (parts[0] === "views") return `views/${parts[1]}`;
+  // A component is its own owner, whichever group (ui, domain, shell) it sits in.
+  if (parts[0] === "components") return `components/${parts.at(-1)!.replace(/\.tsx?$/, "")}`;
   return null;
 }
 

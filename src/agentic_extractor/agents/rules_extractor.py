@@ -194,8 +194,7 @@ class RulesExtractionAgent(Agent):
     def _derive(self, spec: FieldSpec, state: DocumentState) -> bool:
         """A field computed by a named rule (``rule:`` in the template) from other evidence."""
         rule = derived_rule(spec.rule or "")
-        if rule is None:
-            raise ValueError(f"{spec.primary_path}: unknown derived rule {spec.rule!r}")
+        assert rule is not None  # an unknown rule name is refused when the template loads
         derived = rule(spec, state)
         if derived is None:
             return False

@@ -169,14 +169,14 @@ def test_atomic_write_replaces_whole_files_and_leaves_no_temp(tmp_path: Path) ->
 def test_a_registered_engine_can_replace_a_built_in() -> None:
     from agentic_extractor import ocr_engines
 
-    built_in = ocr_engines._REGISTRY["tesseract"]
+    built_in = ocr_engines.ENGINES._items["tesseract"]
     with pytest.raises(ValueError, match="already registered"):
         ocr_engines.register("tesseract")(lambda cfg: _Recorder())
     try:
         ocr_engines.register("tesseract", replace=True)(lambda cfg: _Recorder())
         assert isinstance(ocr_engines.create_engine(OcrConfig(engine="tesseract")), _Recorder)
     finally:
-        ocr_engines._REGISTRY["tesseract"] = built_in
+        ocr_engines.ENGINES._items["tesseract"] = built_in
     with pytest.raises(ValueError, match="registered"):
         ocr_engines.create_engine(OcrConfig(engine="nope"))
 

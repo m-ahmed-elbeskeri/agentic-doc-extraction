@@ -42,10 +42,10 @@ docker compose up --build                                     # or all of it in 
 
 Offline by default. A new scan takes about 90 s of OCR the first time and about a second
 after (cached); the bundled scans take a few seconds, as their OCR results are kept in
-`evals/ocr/`. Every
-run stays on the machine unless you choose a model: put `ANTHROPIC_API_KEY=...` in `.env`
-(copy `.env.example`; git ignores it) or the environment, and pick a model profile
-([How to use it](#how-to-use-it)). `uv sync --all-extras` installs every optional extra.
+`evals/ocr/`. Every run stays on the machine unless you choose a model: put
+`ANTHROPIC_API_KEY=...` in `.env` (copy `.env.example`; git ignores it) or the environment,
+and pick a model profile ([How to use it](#how-to-use-it)). `uv sync --all-extras` installs
+every optional extra.
 
 **Optional extras**, none needed for the core path (extract, eval, the Claude providers):
 

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
 import type { ExtractResponse, Issue, Report } from "@/api/types";
-import { DiffValue } from "@/components/FieldMarks";
-import { MetricStrip } from "@/components/MetricStrip";
-import { TraceLinkView } from "@/components/RunMarks";
-import { Tag } from "@/components/Tag";
+import { DiffValue } from "@/components/domain/FieldMarks";
+import { MetricStrip } from "@/components/domain/MetricStrip";
+import { TraceLinkView } from "@/components/domain/RunMarks";
+import { Tag } from "@/components/ui/Tag";
 import { useLabels } from "@/hooks/useLabels";
 import { bySeverity } from "@/lib/fields";
 import { cx, fmtValue, pct, plural, secs, tokens, usd } from "@/lib/format";

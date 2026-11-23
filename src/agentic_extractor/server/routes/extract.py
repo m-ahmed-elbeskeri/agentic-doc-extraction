@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
@@ -31,7 +31,7 @@ from agentic_extractor.evaluation import compare_documents, field_kinds
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult, require_credentials
 from agentic_extractor.reading.pdf import PdfDocument, looks_like_pdf
 from agentic_extractor.server.context import AppContext, Ctx
-from agentic_extractor.server.jobs import Job
+from agentic_extractor.server.jobs import Job, Work
 from agentic_extractor.server.limits import Limits, image_mb
 from agentic_extractor.server.models import (
     Extraction,
@@ -54,52 +54,54 @@ Upload = Annotated[UploadFile | None, File()]
 FormText = Annotated[str | None, Form()]
 
 
-@router.post("/extract", response_model=Extraction)
-async def extract(
-    request: Request,
-    ctx: Ctx,
-    file: Upload = None,
-    sample: FormText = None,
-    profile: FormText = None,
-    strategy: FormText = None,
-    model: FormText = None,
-    overrides: FormText = None,  # JSON object of tunables
-) -> Any:  # the result, or a 429 when the queue is full
-    """Synchronous: fine for digital PDFs and scripts. Scanned PDFs take about 90 s, so
-    clients behind a proxy with a shorter timeout should use /api/jobs. It runs on the job
-    queue too, and waits for it without holding a request thread (see `server/queued.py`)."""
-    source, name, settings = await run_in_threadpool(
-        take_input, ctx, file, sample, profile, strategy, model, overrides
-    )
-    return await run_queued(
-        ctx.jobs,
-        lambda control: run_extraction(ctx, source.path(), name, settings, profile, control.stop),
-        {"filename": name, "profile": profile, "kind": "extract"},
-        disconnected=request.is_disconnected,  # a client that leaves stops the job
-        cleanup=source.discard,
-    )
+@dataclass(frozen=True)
+class ExtractForm:
+    """What a Playground extraction request sends (a multipart form)."""
+
+    file: UploadFile | None
+    sample: str | None
+    profile: str | None
+    strategy: str | None
+    model: str | None
+    overrides: str | None  # a JSON object of the app's controls
 
 
-@router.post("/jobs", status_code=202, response_model=JobAccepted)
-def submit_job(
-    request: Request,
-    ctx: Ctx,
+def extract_form(
     file: Upload = None,
     sample: FormText = None,
     profile: FormText = None,
     strategy: FormText = None,
     model: FormText = None,
     overrides: FormText = None,
-) -> Any:
-    """Queue an extraction and return at once; poll the status URL for the result."""
-    source, name, settings = take_input(ctx, file, sample, profile, strategy, model, overrides)
-    job = submit(
+) -> ExtractForm:
+    return ExtractForm(file, sample, profile, strategy, model, overrides)
+
+
+ExtractRequest = Annotated[ExtractForm, Depends(extract_form)]
+
+
+@router.post("/extract", response_model=Extraction)
+async def extract(request: Request, ctx: Ctx, form: ExtractRequest) -> Any:
+    """Synchronous: fine for digital PDFs and scripts. Scanned PDFs take about 90 s, so
+    clients behind a proxy with a shorter timeout should use /api/jobs. It runs on the job
+    queue too, and waits for it without holding a request thread (see `server/queued.py`).
+    The result, or a 429 when the queue is full."""
+    job = await run_in_threadpool(prepare, ctx, form)
+    return await run_queued(
         ctx.jobs,
-        lambda control: run_extraction(ctx, source.path(), name, settings, profile, control.stop),
-        {"filename": name, "profile": profile, "kind": "extract"},
-        cleanup=source.discard,
+        job.work,
+        job.meta,
+        disconnected=request.is_disconnected,  # a client that leaves stops the job
+        cleanup=job.source.discard,
     )
-    return accepted(request, ctx.jobs, job)
+
+
+@router.post("/jobs", status_code=202, response_model=JobAccepted)
+def submit_job(request: Request, ctx: Ctx, form: ExtractRequest) -> Any:
+    """Queue an extraction and return at once; poll the status URL for the result."""
+    job = prepare(ctx, form)
+    queued = submit(ctx.jobs, job.work, job.meta, cleanup=job.source.discard)
+    return accepted(request, ctx.jobs, queued)
 
 
 @router.get("/jobs/{job_id}", name="job_status", response_model=JobStatus)
@@ -147,20 +149,34 @@ def validate(body: ValidateBody, ctx: Ctx) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- helpers
-def take_input(
-    ctx: AppContext,
-    file: UploadFile | None,
-    sample: str | None,
-    profile: str | None,
-    strategy: str | None,
-    model: str | None,
-    overrides: str | None,
-) -> tuple[Source, str, Settings]:
+@dataclass(frozen=True)
+class PreparedExtraction:
+    """An extraction checked and ready to queue: its PDF, its name, its settings."""
+
+    ctx: AppContext
+    source: Source
+    name: str
+    settings: Settings
+    profile: str | None
+
+    @property
+    def work(self) -> Work:
+        return lambda control: run_extraction(
+            self.ctx, self.source.path(), self.name, self.settings, self.profile, control.stop
+        )
+
+    @property
+    def meta(self) -> dict[str, Any]:
+        return {"filename": self.name, "profile": self.profile, "kind": "extract"}
+
+
+def prepare(ctx: AppContext, form: ExtractForm) -> PreparedExtraction:
     """Check the request's PDF and settings before any work is queued: the PDF (its pages and
     their image budget), the settings, the model's credentials. Only then is an upload written
     to disk, staged (so the queue holds a path, not the bytes): a request refused here leaves
     no file, and the staged one becomes the upload when its job runs or is deleted if the job
     is refused, cancelled or fails before it runs."""
+    file, sample, overrides = form.file, form.sample, form.overrides
     data: bytes | None = None
     if file is not None and file.filename:
         data = _read_upload(file, ctx.limits)
@@ -179,7 +195,7 @@ def take_input(
         raise HTTPException(400, "overrides must be a JSON object") from exc
     if not isinstance(tunables, dict):
         raise HTTPException(400, "overrides must be a JSON object")
-    settings = ctx.settings_for(profile, strategy, model, tunables)
+    settings = ctx.settings_for(form.profile, form.strategy, form.model, tunables)
     if (needed := image_mb(sizes, settings.ocr.dpi)) > ctx.limits.max_image_mb:
         raise HTTPException(
             413,
@@ -187,9 +203,10 @@ def take_input(
             f"server allows {ctx.limits.max_image_mb} MB a run (AGX_MAX_IMAGE_MB)",
         )
     require_credentials(settings)  # a model with no key: refused now, not after the queue
-    if data is None:
-        return Source(sample=sample_pdf), name, settings
-    return Source(staged=ctx.uploads.stage(data, name)), name, settings
+    source = (
+        Source(sample=sample_pdf) if data is None else Source(staged=ctx.uploads.stage(data, name))
+    )
+    return PreparedExtraction(ctx, source, name, settings, form.profile)
 
 
 @dataclass(frozen=True)

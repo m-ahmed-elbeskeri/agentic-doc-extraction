@@ -21,7 +21,8 @@ from agentic_extractor.evaluation import (
     write_reports,
 )
 from agentic_extractor.evaluation.compare import canonical, review_quality
-from agentic_extractor.evaluation.runner import CaseResult, SuiteResult, _apply_gates, load_baseline
+from agentic_extractor.evaluation.gates import apply_gates
+from agentic_extractor.evaluation.results import CaseResult, SuiteResult, load_baseline
 from agentic_extractor.forms import load_template
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
 
@@ -165,7 +166,7 @@ def _result(expected: dict[str, Any], predicted: dict[str, Any], min_f1: float) 
         {"error": 0, "warning": 0, "info": 0},
         predicted,
     )
-    _apply_gates(res, case, "rules", None)
+    apply_gates(res, case, "rules", None)
     return res
 
 
@@ -194,7 +195,7 @@ def test_silent_errors_can_be_gated() -> None:
     doc = {"a": {"x": "1"}}
     res = CaseResult(case, "rules", compare_documents(doc, doc, kinds={}), [], 0.1, {}, doc)
     res.review_quality = {"silent_errors": 1}
-    _apply_gates(res, case, "rules", None)
+    apply_gates(res, case, "rules", None)
     assert res.failures == ["silent_errors 1 > max_silent_errors 0"]
 
 
@@ -221,7 +222,7 @@ def test_a_silent_error_in_a_critical_field_can_be_gated() -> None:
     case = suite.cases[0]
     res = CaseResult(case, "rules", score, [], 0.1, {}, {})
     res.review_quality = quality
-    _apply_gates(res, case, "rules", None)
+    apply_gates(res, case, "rules", None)
     assert res.failures[-1] == "silent errors in critical fields 1 > max_silent_critical 0"
 
 
@@ -245,11 +246,11 @@ def test_flagging_everything_does_not_pass_a_gate() -> None:
     res = CaseResult(case, "rules", compare_documents(doc, doc, kinds={}), [], 0.1, {}, doc)
     res.review_quality = {"silent_errors": 0}
     res.ops = {"review": {"not_flagged_rate": 0.0}}
-    _apply_gates(res, case, "rules", None)
+    apply_gates(res, case, "rules", None)
     assert res.failures == ["fields not flagged 0.000 < min_not_flagged 0.40"]
     res.failures.clear()
     res.ops = {"review": {"not_flagged_rate": 0.5}}
-    _apply_gates(res, case, "rules", None)
+    apply_gates(res, case, "rules", None)
     assert res.failures == [] and res.passed
 
 
@@ -309,7 +310,7 @@ def test_a_named_profile_gate_never_falls_back_to_a_weaker_one() -> None:
     """A typo in profile.gate, or a case without the profile's stricter gate, leaves the case
     ungated (not a pass), instead of holding it to its strategy's gate."""
     res = _result({"a": {"x": "1"}}, {"a": {"x": "1"}}, 0.0)
-    _apply_gates(res, res.case, "rules", "crosscheck")  # the real gate is "cross-check"
+    apply_gates(res, res.case, "rules", "crosscheck")  # the real gate is "cross-check"
     assert res.gate is None and not res.passed
     suite_result = SuiteResult(Suite(name="t", cases=[res.case]), "rules", [res])
     assert not suite_result.gated and not suite_result.passed

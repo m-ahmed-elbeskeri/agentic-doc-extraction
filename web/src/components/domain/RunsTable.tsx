@@ -1,6 +1,11 @@
 import { useMemo, useState } from "react";
 
 import type { RunSummary } from "@/api/types";
+import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
+import { Empty, Skeleton } from "@/components/ui/Feedback";
+import { VerdictTag } from "@/components/ui/Tag";
+import type { ColumnNote } from "@/components/ui/Tip";
+import { ColumnGuide, Th } from "@/components/ui/Tip";
 import { useFolders } from "@/hooks/useFolders";
 import { rowPick } from "@/lib/a11y";
 import { cx, fmtDate } from "@/lib/format";
@@ -10,13 +15,8 @@ import type { RunSortKey } from "@/lib/metrics/runColumns";
 import { RUN_METRICS, sortRuns } from "@/lib/metrics/runColumns";
 import { go, href } from "@/lib/routes";
 
-import { Empty, Skeleton } from "./Feedback";
 import { NotRecorded } from "./RunMarks";
 import styles from "./RunsTable.module.css";
-import { SafeButton } from "./SafeButton";
-import { VerdictTag } from "./Tag";
-import type { ColumnNote } from "./Tip";
-import { ColumnGuide, Th } from "./Tip";
 
 export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null; empty: string; compact?: boolean }) {
   const folders = useFolders();
@@ -89,9 +89,9 @@ export function RunsTable({ runs, empty, compact }: { runs: RunSummary[] | null;
                   </a>
                 </>
               ) : (
-                <SafeButton type="button" className="primary" off>
+                <AriaDisabledButton type="button" className="primary" inactive>
                   Compare
-                </SafeButton>
+                </AriaDisabledButton>
               )}
               <button type="button" onClick={() => setPicked([])}>
                 Clear

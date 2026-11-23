@@ -4,10 +4,10 @@ import type { FormEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { resumeSession, setTokenPrompt, UNREACHABLE } from "@/api/auth";
+import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import { cx } from "@/lib/format";
 
-import { ModalDialog } from "./ModalDialog";
-import { SafeButton } from "./SafeButton";
 import styles from "./TokenDialog.module.css";
 
 interface Ask {
@@ -100,12 +100,12 @@ export function TokenDialog() {
             />
           </label>
           <div className={styles["token-foot"]}>
-            <SafeButton type="button" off={checking} onClick={() => close(null)}>
+            <AriaDisabledButton type="button" inactive={checking} onClick={() => close(null)}>
               Cancel
-            </SafeButton>
-            <SafeButton type="submit" className="primary" off={checking}>
+            </AriaDisabledButton>
+            <AriaDisabledButton type="submit" className="primary" inactive={checking}>
               {checking ? "Checking the token" : "Send again with the token"}
-            </SafeButton>
+            </AriaDisabledButton>
           </div>
         </form>
       )}

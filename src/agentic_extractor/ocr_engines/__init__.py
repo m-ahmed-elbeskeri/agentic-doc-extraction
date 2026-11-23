@@ -12,7 +12,7 @@ from collections.abc import Callable
 from agentic_extractor.config import OcrConfig
 from agentic_extractor.core.records import RGBImage
 from agentic_extractor.ocr_engines.base import OcrEngine, RawLine, cache_key
-from agentic_extractor.plugins import load_plugins
+from agentic_extractor.plugins import Registry
 
 EngineFactory = Callable[[OcrConfig], OcrEngine]
 
@@ -32,7 +32,9 @@ def _tesseract(config: OcrConfig) -> OcrEngine:
 
 # `ocr.engine` names one of these. The built-ins are registered like any other engine: one may
 # be replaced only on purpose, with register(name, replace=True).
-_REGISTRY: dict[str, EngineFactory] = {"rapidocr": _rapidocr, "tesseract": _tesseract}
+ENGINES: Registry[EngineFactory] = Registry("an OCR engine")
+ENGINES.register("rapidocr", _rapidocr)
+ENGINES.register("tesseract", _tesseract)
 
 
 def register(name: str, *, replace: bool = False) -> Callable[[EngineFactory], EngineFactory]:
@@ -40,28 +42,20 @@ def register(name: str, *, replace: bool = False) -> Callable[[EngineFactory], E
     already taken is an error unless ``replace`` is set, as for ``register_form``."""
 
     def deco(factory: EngineFactory) -> EngineFactory:
-        if name in _REGISTRY and not replace:
-            raise ValueError(
-                f"an OCR engine named {name!r} is already registered: give yours its own name, "
-                "or pass replace=True"
-            )
-        _REGISTRY[name] = factory
-        return factory
+        return ENGINES.register(name, factory, replace=replace)
 
     return deco
 
 
 def engines() -> list[str]:
     """Every registered engine name (plug-ins loaded first), for config validation."""
-    load_plugins()
-    return sorted(_REGISTRY)
+    return sorted(ENGINES.names())
 
 
 def create_engine(config: OcrConfig) -> OcrEngine:
-    load_plugins()
-    factory = _REGISTRY.get(config.engine)
+    factory = ENGINES.get(config.engine)
     if factory is None:
-        raise ValueError(f"unknown OCR engine {config.engine!r}; registered: {sorted(_REGISTRY)}")
+        raise ValueError(f"unknown OCR engine {config.engine!r}; registered: {engines()}")
     return factory(config)
 
 

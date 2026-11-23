@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { Field } from "@/api/types";
-import { Segmented } from "@/components/Segmented";
+import { Segmented } from "@/components/ui/Segmented";
 import { useLabels } from "@/hooks/useLabels";
 import { flashRow, rovingKeys, rowFor } from "@/lib/a11y";
 import { bySection } from "@/lib/fields";

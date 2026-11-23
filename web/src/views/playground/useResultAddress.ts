@@ -1,5 +1,6 @@
-/** The Playground's result and `?job=`: feeds resultAddress.ts's state machine what the page sees each
- *  render, and carries out what it asks (write the URL, hand a linked job to the task). */
+/** The Playground's result and `?job=`: which result the page shows, in three cases (own, linked, a
+ *  problem). Inside, it feeds resultAddress.ts's state machine what the page sees each render and
+ *  carries out what it asks (write the URL, hand a linked job to the task); its six views stay here. */
 import { useEffect, useLayoutEffect, useReducer } from "react";
 
 import { queries } from "@/api/queries";
@@ -10,20 +11,22 @@ import { writeParams } from "@/lib/address";
 import { useJobs } from "@/session/jobs";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 
-import type { ResultFacts, ResultView } from "./resultAddress";
+import type { ResultFacts } from "./resultAddress";
 import { readFor, reduce, startState, step } from "./resultAddress";
 import type { Extraction } from "./useExtraction";
 
-export interface ShownResult {
-  /** What is shown (resultAddress.ts lists the cases). */
-  view: ResultView;
-  /** The result on the page: the task's own, or a linked job's. */
-  result: ExtractResponse | null;
-  /** Whether the task's run is what the page shows: its progress, Cancel and errors apply. */
-  taskShown: boolean;
-}
+/** What the page shows. */
+export type Shown =
+  /** The extraction task's run or result: its progress, Cancel and errors apply. */
+  | { kind: "own"; result: ExtractResponse | null }
+  /** A job the URL names that this tab did not run: its result once read. While it is being read,
+   *  `result` is null; `waiting` says it is still running and will be followed once the user's own
+   *  run ends. */
+  | { kind: "linked"; job: string; result: ExtractResponse | null; waiting: boolean }
+  /** A job the URL names that has no result to show, and why (failed, cancelled, gone, lost). */
+  | { kind: "problem"; job: string; text: string };
 
-export function useResultAddress(extraction: Extraction): ShownResult {
+export function useResultAddress(extraction: Extraction): Shown {
   const store = usePlaygroundStore();
   const { extraction: task } = useJobs();
   const urlJob = useHashParams().get("job");
@@ -50,7 +53,27 @@ export function useResultAddress(extraction: Extraction): ShownResult {
   // What this render shows is the step from the committed state, so no frame shows an old view; the
   // reducer then commits the same step (and React skips the render when nothing changed).
   const next = step(state, all);
-  useLayoutEffect(() => dispatch(all));
+  // Committed whenever a fact changes (each is listed: `all` itself is a new object every render).
+  const { following, resultId, resultFrom, ended } = all.task;
+  useLayoutEffect(
+    () => dispatch(all),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the facts `all` is made of, one by one
+    [
+      urlJob,
+      all.task.running,
+      following,
+      resultId,
+      resultFrom,
+      ended.cancelled,
+      ended.lost,
+      ended.errorCode,
+      ended.error,
+      readJob,
+      read.data,
+      read.failure,
+      read.stale,
+    ],
+  );
 
   useEffect(() => {
     if (next.seen) store.markSeen(next.seen);
@@ -64,9 +87,16 @@ export function useResultAddress(extraction: Extraction): ShownResult {
   }, [next.follow, t.running, task]);
 
   const { view } = next;
-  return {
-    view,
-    result: view.kind === "own" ? t.result : view.kind === "linked" ? view.result : null,
-    taskShown: view.kind === "own" || view.kind === "following",
-  };
+  switch (view.kind) {
+    case "own":
+    case "following":
+      return { kind: "own", result: view.kind === "own" ? t.result : null };
+    case "linked":
+      return { kind: "linked", job: view.job, result: view.result, waiting: false };
+    case "reading":
+    case "waiting":
+      return { kind: "linked", job: view.job, result: null, waiting: view.kind === "waiting" };
+    case "ended":
+      return { kind: "problem", job: view.job, text: view.problem };
+  }
 }

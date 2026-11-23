@@ -11,7 +11,7 @@ answer has none, so the hand-off figures are lower bounds on what a live run cos
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +20,7 @@ class Prices:
 
     input_per_mtok: float | None = None
     output_per_mtok: float | None = None
+    model: str = field(default="", compare=False)  # the model they are the prices of
 
 
 # Anthropic list prices per million tokens (input, output). Add a model here to price it.
@@ -41,4 +42,5 @@ def prices_for(
     return Prices(
         input_per_mtok if input_per_mtok is not None else listed_in,
         output_per_mtok if output_per_mtok is not None else listed_out,
+        model or "",
     )
