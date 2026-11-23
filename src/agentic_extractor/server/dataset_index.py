@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from fastapi import HTTPException
 
+from agentic_extractor.errors import NotFound
 from agentic_extractor.evaluation import Suite
 from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.forms import FormContract
@@ -47,7 +47,7 @@ class DatasetIndex:
             return self.default
         known = self.datasets()
         if name not in known:
-            raise HTTPException(404, f"unknown dataset {name!r}")
+            raise NotFound(f"unknown dataset {name!r}")
         return known[name][0]
 
     def load_suite(self, name: str | None = None) -> Suite:

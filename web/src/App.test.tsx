@@ -97,6 +97,20 @@ describe("App shell", () => {
     expect(screen.queryByText("running")).toBeNull();
   });
 
+  it("says an address names no page, with a link to each, and marks no page current in the sidebar", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    render(<App />);
+    await runsPage();
+    visit("#/nowhere");
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeTruthy();
+    expect(screen.getByText('The app has no page called "nowhere".')).toBeTruthy();
+    const main = screen.getByRole("main");
+    expect(within(main).getByRole("link", { name: "Runs" }).getAttribute("href")).toBe("#/runs");
+    expect(within(main).getAllByRole("link")).toHaveLength(5);
+    expect(document.querySelector('[aria-current="page"]')).toBeNull();
+    expect(document.title).toBe("Page not found · Agentic Extractor");
+  });
+
   it("opens a new page at the top, but keeps the position when only its params change", async () => {
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     render(<App />);
@@ -150,11 +164,11 @@ describe("App shell", () => {
     expect(screen.queryByRole("heading", { name: "This page failed" })).toBeNull();
   });
 
-  it("opens the Playground for an address named like an object's own property", async () => {
+  it("says an address named like an object's own property is no page, without breaking", async () => {
     for (const hash of ["#/constructor", "#/__proto__", "#/toString"]) {
       history.replaceState(null, "", `/${hash}`);
       const { unmount } = render(<App />);
-      expect(await screen.findByRole("heading", { level: 1, name: "Playground" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeTruthy();
       unmount();
     }
   });

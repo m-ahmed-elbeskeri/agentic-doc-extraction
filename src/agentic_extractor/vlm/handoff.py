@@ -26,8 +26,8 @@ from pathlib import Path
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
+from agentic_extractor.errors import ConfigError
 from agentic_extractor.files import write_bytes_atomic, write_text_atomic
-from agentic_extractor.loading import ConfigError
 from agentic_extractor.vlm.base import (
     VlmClient,
     VlmError,

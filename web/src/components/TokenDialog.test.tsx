@@ -124,3 +124,42 @@ describe("TokenDialog", () => {
     expect((await waiting).status).toBe("rejected"); // settled: the 401 stands
   });
 });
+
+describe("TokenDialog while the token is checked", () => {
+  it("stays open and busy until the server answers, then closes, or asks again on a refusal", async () => {
+    let answerSession!: (ok: boolean) => void;
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      const auth = new Headers(init?.headers).get("Authorization");
+      if (url === "/api/session")
+        return new Promise<Response>((resolve) => {
+          answerSession = (ok) => void (ok ? json({ session: true }) : json({ detail: "wrong" }, 401)).then(resolve);
+        });
+      return auth === "Bearer abc" ? json({ deleted: "x.yaml" }) : json({ detail: "the API token is wrong" }, 401);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    page();
+    let deleted!: Promise<unknown>;
+    act(() => {
+      deleted = api.deleteDataset("x.yaml");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "This server needs its API token" });
+    await user.type(screen.getByLabelText("API token"), "wrong");
+    await user.click(screen.getByRole("button", { name: "Send again with the token" }));
+    // Checked: the same dialog, busy, its buttons off; it does not close and open again.
+    const busy = screen.getByRole("button", { name: "Checking the token" });
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: "Cancel" }).getAttribute("aria-disabled")).toBe("true");
+    expect(dialog.hasAttribute("open")).toBe(true);
+    await act(async () => answerSession(false));
+    expect(await screen.findByText(/that token was refused/)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "This server needs its API token" })).toBe(dialog);
+    expect(screen.getByLabelText<HTMLInputElement>("API token").value).toBe(""); // a fresh box
+    await user.type(screen.getByLabelText("API token"), "abc");
+    await user.click(screen.getByRole("button", { name: "Send again with the token" }));
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    await act(async () => answerSession(true));
+    await expect(deleted).resolves.toEqual({ deleted: "x.yaml" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});

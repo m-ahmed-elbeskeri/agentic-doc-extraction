@@ -2,12 +2,11 @@
 # answer it gives below 0.9 confidence goes to the escalation agent, a Sonnet stand-in. The
 # answers were written by Claude Code subagents standing in for those models, and are kept in
 # evals/handoff/; replaying them is the `cascade` gate, a regression snapshot, not a model
-# score. Cost is estimated from tokens without thinking: about $9.10 per 1,000 forms, where
-# ten live runs (configs/hybrid-cascade.yaml) cost $24 on average. Scanned form: F1 1.000, no silent
-# errors (experiments 12-19; thresholds picked on this scan).
-# Without the cross-check: F1 0.979, about $9.90 per 1,000. For Opus as the second opinion
-# (F1 0.979, about $22.10 per 1,000 without the cross-check; each model is priced at its list
-# price from vlm/prices.py):
+# score. Cost is estimated from tokens without thinking, so it is below what the same cascade
+# costs live (configs/hybrid-cascade.yaml); both are measured in README, Models and routes
+# compared.
+# Thresholds were picked on this scan (experiments 12-19). For Opus as the second opinion,
+# without the cross-check (each model is priced at its list price from vlm/prices.py):
 #   --set vlm.escalate_model=claude-opus-5-5 --set ocr.cross_check=false
 profile:
   name: Hybrid cascade, hand-off

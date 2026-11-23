@@ -1238,7 +1238,7 @@
       "needs_person": true,
       "fields_extracted": 47,
       "fields_flagged": 44,
-      "straight_through_rate": 0.064,
+      "not_flagged_rate": 0.064,
       "mean_confidence": 0.781,
       "repaired_fields": 0,
       "flagged_paths": [

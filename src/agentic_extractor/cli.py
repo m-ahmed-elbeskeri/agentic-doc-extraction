@@ -28,10 +28,10 @@ from agentic_extractor.environment import (
     load_dotenv,
     project_root,
 )
+from agentic_extractor.errors import USER_MISTAKES, MissingFile, one_line
 from agentic_extractor.files import write_text_atomic
 from agentic_extractor.folders import resolve_paths
-from agentic_extractor.loading import ENV_CONFIG_FILE, MissingFile, load_settings
-from agentic_extractor.mistakes import USER_MISTAKES, one_line
+from agentic_extractor.loading import ENV_CONFIG_FILE, load_settings
 from agentic_extractor.registries import check_settings
 
 EXIT_OK, EXIT_FAILED, EXIT_USAGE, EXIT_DOCUMENT_ERRORS = 0, 1, 2, 3
@@ -63,11 +63,13 @@ def _repeats(text: str) -> int:
     return n
 
 
-def _configure_logging(settings: Settings, verbose: int) -> None:
-    """``-v`` INFO, ``-vv`` DEBUG; else the profile's ``logging.level`` but at least WARNING,
-    so the agents' INFO lines do not bury the output (the scorecard, a run's summary)."""
+def _configure_logging(settings: Settings, verbose: int, *, quiet: bool = True) -> str:
+    """``-v`` INFO, ``-vv`` DEBUG; else the profile's ``logging.level``, but with ``quiet`` at
+    least WARNING, so the agents' INFO lines do not bury a command's output (the scorecard, a
+    run's summary); a server, which has no other output, logs at the profile's level. The
+    level set."""
     level = "DEBUG" if verbose > 1 else ("INFO" if verbose == 1 else settings.logging.level)
-    if not verbose and logging.getLevelName(level) < logging.WARNING:
+    if quiet and not verbose and logging.getLevelName(level) < logging.WARNING:
         level = "WARNING"
     handler = logging.StreamHandler(sys.stderr)
     if settings.logging.json_format:
@@ -77,10 +79,11 @@ def _configure_logging(settings: Settings, verbose: int) -> None:
     logging.basicConfig(level=level, handlers=[handler], force=True)
     for noisy in ("httpx", "httpx2", "anthropic", "LiteLLM", "litellm", "PIL"):
         logging.getLogger(noisy).setLevel(max(logging.WARNING, logging.getLevelName(level)))
+    return level
 
 
 def _settings(args: argparse.Namespace) -> Settings:
-    overrides = list(args.set or [])
+    overrides = list(getattr(args, "set", None) or [])
     if getattr(args, "strategy", None):
         overrides.append(f"pipeline.strategy={args.strategy}")
     if not args.config and (named := os.environ.get(ENV_CONFIG_FILE)):
@@ -304,12 +307,16 @@ def cmd_serve(args: argparse.Namespace) -> int:
         if not args.config.is_file():
             raise MissingFile(f"file not found: {args.config}")
         os.environ[ENV_CONFIG_FILE] = str(args.config.resolve())  # read on every request
-    logging.basicConfig(level="INFO", format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
+    # The profile's logging section (level, JSON lines), as every other command honours it;
+    # uvicorn's own loggers go through the same handler (log_config=None leaves them to it).
+    level = _configure_logging(_settings(args), args.verbose, quiet=False)
     print(
         f"Agentic Extractor on http://{args.host}:{args.port}  (API docs: /api/docs)",
         file=sys.stderr,
     )
-    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="info")
+    uvicorn.run(
+        create_app(), host=args.host, port=args.port, log_level=level.lower(), log_config=None
+    )
     return 0
 
 
@@ -372,6 +379,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("-c", "--config", type=Path, help="the app's default profile (sets AGX_CONFIG)")
+    p.add_argument("-v", "--verbose", action="count", default=0, help="-v INFO, -vv DEBUG")
     p.add_argument(
         "--insecure",
         action="store_true",
@@ -407,7 +415,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         code: int = args.func(args)
     except USER_MISTAKES as exc:
-        # A mistake in what was asked for (see mistakes.py), not a crash: one line. Anything
+        # A mistake in what was asked for (see errors.py), not a crash: one line. Anything
         # else is a bug and keeps its traceback.
         print(f"error: {one_line(exc)}", file=sys.stderr)
         return EXIT_USAGE

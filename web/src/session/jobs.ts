@@ -30,7 +30,8 @@ interface FollowedJobs {
   extraction?: { id: string; args: ExtractionArgs };
   evaluation?: { id: string; args: EvalRequest };
 }
-// Args are only displayed (a resumed job uses its own settings), so guards check only what is read.
+// The kept args are only displayed (a resumed job runs with its own settings), so these checks look
+// only at the fields the app reads.
 const maybe = (v: unknown, type: "string" | "object") => v === undefined || v === null || typeof v === type;
 const isExtractionArgs = (v: unknown): v is ExtractionArgs =>
   isRecord(v) &&
@@ -64,11 +65,12 @@ export interface Jobs {
   extraction: Task<ExtractionArgs, JobStatus, ExtractResponse>;
   evaluation: Task<EvalRequest, JobStatus, EvalResult>;
   resumeFollowed: () => void;
-  /** The server's jobs run on. */
+  /** Stops following both jobs, for the app's teardown. The jobs themselves run on on the server. */
   dispose: () => void;
 }
 
-/** Keeps the job id stored until it ends; a lost job or aborted follow stays, so a reload resumes it. */
+/** Follows a job, keeping its id in sessionStorage until it ends. A job lost track of, or a follow
+ *  stopped by the page going away, stays stored, so a reload resumes it. */
 function following<R>(
   followed: Followed,
   kind: Kind,
@@ -78,10 +80,12 @@ function following<R>(
   resume: (id: string, onUpdate: (job: JobStatus) => void, signal: AbortSignal) => Promise<R>,
 ): Promise<R> {
   let timed = !io.resume; // a job started here started when the task did
+  let id = io.resume; // the job, once known
   const onUpdate = (job: JobStatus) => {
+    id = job.id;
     io.identify(job.id);
     if (!timed) {
-      // Resumed: back-date the start by the job's age on the server.
+      // A resumed job started before this page did: its timer counts from the job's age on the server.
       timed = true;
       io.startedAt(Date.now() - jobAgeMs(job));
     }
@@ -103,12 +107,13 @@ function following<R>(
     (e: unknown) => {
       const ended = !io.signal.aborted && lostJob(e) === null;
       if (ended) followed.remember(kind, undefined);
-      if (io.resume && e instanceof ApiError && e.status === 404)
+      // A job the server no longer has (it restarted), whether resumed or started in this tab.
+      if (id && e instanceof ApiError && e.status === 404)
         throw new ApiError(
           404,
           e.detail,
           "job_gone" satisfies JobErrorCode,
-          `Job ${io.resume} is no longer on the server (it was restarted).`,
+          `Job ${id} is no longer on the server (it was restarted).`,
         );
       throw e;
     },

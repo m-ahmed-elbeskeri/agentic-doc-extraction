@@ -19,6 +19,9 @@ class CachingVlm(VlmClient):
         self.model = inner.model
         self.cache_dir = Path(cache_dir)
 
+    def close(self) -> None:
+        self.inner.close()
+
     def cache_identity(self) -> tuple[Any, ...]:
         return self.inner.cache_identity()
 

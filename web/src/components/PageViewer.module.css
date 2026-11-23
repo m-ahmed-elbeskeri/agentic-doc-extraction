@@ -116,9 +116,3 @@
   z-index: 2;
   box-shadow: 0 -8px 0 var(--surface);
 }
-@media (max-width: 860px) {
-  .viewer.fit-page .viewer-canvas {
-    width: 100%;
-    height: auto;
-  }
-}

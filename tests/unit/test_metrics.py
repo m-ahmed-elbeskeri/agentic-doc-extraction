@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -161,3 +162,16 @@ def test_flag_precision_is_zero_for_false_alarms_and_none_without_flags() -> Non
     ]
     assert review_quality(right, ["a"])["flag_precision"] == 0.0  # a flag, and no error
     assert review_quality(right, [])["flag_precision"] is None  # nothing flagged
+
+
+def test_every_saved_run_names_the_not_flagged_share_as_the_code_reads_it() -> None:
+    # Runs saved before the rename were rewritten; nothing reads the old key any more.
+    root = Path(__file__).resolve().parents[2]
+    old = [
+        str(p.relative_to(root))
+        for folder in ("evals", "output")
+        if (root / folder).is_dir()
+        for p in (root / folder).rglob("*.json")
+        if '"straight_through_rate"' in p.read_text(encoding="utf-8")
+    ]
+    assert old == []

@@ -19,18 +19,6 @@
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-@media (max-width: 860px) {
-  .page-title {
-    font-size: var(--fs-2xl);
-  }
-  .main {
-    padding: 16px 16px 48px;
-  }
-  .shell.has-sidebar .main {
-    padding-left: 20px;
-    padding-right: 20px;
-  }
-}
 /* Page heads: the title and one line on what the page is for. */
 /* components/PageHead: the same on every page. With actions, they sit to the right of the text,
    at its foot, and wrap under it when there is no room. */
@@ -219,25 +207,9 @@
   outline: none;
 }
 
-/* Page heads shared by PageHead and the run page: the head row and its facts. */
-.run-facts .link {
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: rgba(31, 63, 153, 0.35);
-  text-underline-offset: 2px;
-}
-
-/* ---- run page details: header facts, summary tiles, configuration and compare lists, page view ---- */
-.run-facts .mono {
-  font-size: var(--fs-xs);
-}
-@media (max-width: 600px) {
-  .run-head .page-title {
-    font-size: var(--fs-2xl);
-  }
-}
-/* ================================================================== runs */
-.run-head {
+/* Page heads shared by PageHead and the run page: the title row (title and tags) and the facts
+   under it (a run's date and pipeline, a dataset's file and counts). */
+.page-head-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -245,11 +217,11 @@
   margin-top: 4px;
   min-width: 0;
 }
-.run-head .page-title {
+.page-head-row .page-title {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.run-facts {
+.page-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
@@ -257,10 +229,12 @@
   font-size: var(--fs-sm);
   color: var(--muted);
 }
-@media (max-width: 600px) {
-  .run-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
+.page-facts .link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgba(31, 63, 153, 0.35);
+  text-underline-offset: 2px;
+}
+.page-facts .mono {
+  font-size: var(--fs-xs);
 }

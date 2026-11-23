@@ -15,7 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agentic_extractor import __version__
 from agentic_extractor.environment import load_dotenv, project_root
-from agentic_extractor.mistakes import USER_MISTAKES, http_status, one_line
+from agentic_extractor.errors import SERVER_ERRORS, USER_MISTAKES, http_status, one_line
 from agentic_extractor.server import auth
 from agentic_extractor.server.context import AppContext, RunStore
 from agentic_extractor.server.env import EnvStore
@@ -68,7 +68,8 @@ def create_app(
     app.state.context = context
     # A user's mistake raised anywhere under a route (a suite, profile or template that does not
     # load, a key refused, a form not installed): 400 or 422, in one line, never a 500.
-    for mistake in USER_MISTAKES:
+    # The server's own lookups (errors.SERVER_ERRORS) the same way: 404, 410, 409, 503.
+    for mistake in (*USER_MISTAKES, *SERVER_ERRORS):
         app.add_exception_handler(mistake, _user_mistake)
     # Middleware runs last-added first: the security headers (on every answer, refusals too),
     # the host check, then the body size, then cross-site.
@@ -87,6 +88,8 @@ def create_app(
 
 
 async def _user_mistake(_: Request, exc: Exception) -> JSONResponse:
-    """The API's answer to a user's mistake (``mistakes.USER_MISTAKES``): 400, or 422 for a
+    """The API's answer to a user's mistake (``errors.USER_MISTAKES``): 400, or 422 for a
     refused setting, with what went wrong in one line."""
-    return JSONResponse({"detail": one_line(exc)}, status_code=http_status(exc))
+    retry = getattr(exc, "retry_after_s", None)
+    headers = {"Retry-After": str(retry)} if retry is not None else None
+    return JSONResponse({"detail": one_line(exc)}, status_code=http_status(exc), headers=headers)

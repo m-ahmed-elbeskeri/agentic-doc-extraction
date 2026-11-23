@@ -1,10 +1,10 @@
 /** Saves the result as a dataset case whose golden label is the extraction, to correct later. */
 import type { FormEvent } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { api } from "@/api/client";
 import { invalidateDatasets, queries } from "@/api/queries";
-import type { ExtractResponse, NewCaseResult } from "@/api/types";
+import type { ExtractResponse } from "@/api/types";
 import { listOf, useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { LiveNote } from "@/components/LiveNote";
@@ -36,11 +36,19 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
   const [picked, setPicked] = useState<string | null>(kept?.picked ?? null);
   const [caseId, setCaseId] = useState(() => kept?.caseId ?? suggestCaseId(result.filename));
   const [description, setDescription] = useState(kept?.description ?? "");
-  const [saved, setSaved] = useState<NewCaseResult | null>(kept?.saved ?? null);
   useEffect(
-    () => store.keepCaseForm(result.run_id, { open, picked, caseId, description, saved }),
-    [store, result.run_id, open, picked, caseId, description, saved],
+    () => store.keepCaseForm(result.run_id, { open, picked, caseId, description }),
+    [store, result.run_id, open, picked, caseId, description],
   );
+  // The save's progress lives in the store: a save started before the page was left ends here.
+  const caseSave = useSyncExternalStore(store.subscribeCaseSave, () => store.caseSave(result.run_id));
+  const { saved } = caseSave;
+  // A save that ended while this form was open (perhaps a save started before a remount) closes it.
+  const [savedSeen, setSavedSeen] = useState(saved);
+  if (saved !== savedSeen) {
+    setSavedSeen(saved);
+    if (saved) setOpen(false);
+  }
   const dataset = picked ?? APP_CASES;
   const appCasesListed = datasets?.some((d) => d.file === APP_CASES) ?? false;
 
@@ -51,11 +59,16 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
       case_id: caseId.trim(),
       description: description.trim(),
     };
-    const done = await api.addCase({ ...body, run_id: result.run_id });
-    store.markCaseSaved(result.run_id, done); // first: this component may be gone by now
-    invalidateDatasets();
-    setSaved(done);
-    show(false);
+    store.setCaseSave(result.run_id, { pending: true, saved: null });
+    try {
+      const done = await api.addCase({ ...body, run_id: result.run_id });
+      store.setCaseSave(result.run_id, { pending: false, saved: done });
+      invalidateDatasets();
+      show(false);
+    } catch (e) {
+      store.setCaseSave(result.run_id, { pending: false, saved: null });
+      throw e;
+    }
   });
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -145,8 +158,8 @@ export function SaveCase({ result }: { result: ExtractResponse }) {
           <button type="button" onClick={() => show(false)}>
             Cancel
           </button>
-          <SafeButton type="submit" className="primary" off={saving.pending}>
-            {saving.pending ? "Saving" : "Save case"}
+          <SafeButton type="submit" className="primary" off={caseSave.pending}>
+            {caseSave.pending ? "Saving" : "Save case"}
           </SafeButton>
         </div>
       </form>

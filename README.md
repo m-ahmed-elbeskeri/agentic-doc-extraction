@@ -50,8 +50,8 @@ run stays on the machine unless you choose a model: put `ANTHROPIC_API_KEY=...` 
 **Optional extras**, none needed for the core path (extract, eval, the Claude providers):
 
 * `server`: the web app and REST API (`agx serve`).
-* `litellm`, `baml`: other model providers (OpenAI, Gemini, Ollama, ...), tested against fake
-  clients only.
+* `litellm`, `baml` (experimental): other model providers (OpenAI, Gemini, Ollama, ...),
+  tested against fake clients only.
 * `tracing`: exporting traces to Phoenix, Langfuse or LangSmith.
 * `tesseract`: a second OCR engine.
 * The Settings page's `.env` editor and plug-ins from other packages (entry points) are

@@ -90,8 +90,3 @@
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 720px) {
-  .case-page {
-    grid-template-columns: 1fr;
-  }
-}

@@ -1,3 +1,5 @@
+# EXPERIMENTAL: tested against fake clients only; never run against the live provider
+# here, so no figure in the README or docs/EVALUATION.md comes from it.
 # VLM extraction through typed BAML functions (pip install agentic-extractor[baml]).
 # BAML's schema-aligned parsing coerces imperfect model output into the declared types.
 profile:

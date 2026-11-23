@@ -13,9 +13,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from fastapi import HTTPException
-
 from agentic_extractor.core.paths import flatten
+from agentic_extractor.errors import ConfigError, Conflict, Gone, NotFound
 from agentic_extractor.evaluation import Case, Suite
 from agentic_extractor.evaluation.suite_edit import new_suite, raw_cases
 from agentic_extractor.files import FileVersion, file_version
@@ -126,7 +125,7 @@ def case_detail(case: Case) -> dict[str, Any]:
 def find_case(ctx: AppContext, dataset_file: str | None, case_id: str) -> Case:
     case = next((c for c in ctx.index.load_suite(dataset_file).cases if c.id == case_id), None)
     if case is None:
-        raise HTTPException(404, f"unknown case {case_id!r}")
+        raise NotFound(f"unknown case {case_id!r}")
     return case
 
 
@@ -134,7 +133,7 @@ def entries_for(ctx: AppContext, ids: list[str]) -> list[dict[str, Any]]:
     pool = case_pool(ctx)
     unknown = [i for i in ids if i not in pool]
     if unknown:
-        raise HTTPException(400, f"unknown case(s): {', '.join(unknown)}")
+        raise ConfigError(f"unknown case(s): {', '.join(unknown)}")
     return [pool[i]["entry"] for i in ids]
 
 
@@ -152,9 +151,7 @@ def keep_in_data_dir(ctx: AppContext, pdf: Path) -> tuple[Path, bool]:
     try:
         data = pdf.read_bytes()
     except FileNotFoundError as exc:  # an upload older than AGX_UPLOAD_KEEP_DAYS is deleted
-        raise HTTPException(
-            410, f"{pdf.name} is no longer kept on the server: run the extraction again"
-        ) from exc
+        raise Gone(f"{pdf.name} is no longer kept on the server: run the extraction again") from exc
     digest = hashlib.sha256(data).hexdigest()
     name = Path(ctx.uploads.own_name(pdf) if ctx.uploads.holds(pdf) else pdf.name)
     for candidate in (data_dir / name.name, data_dir / f"{name.stem}-{digest[:8]}{name.suffix}"):
@@ -166,7 +163,7 @@ def keep_in_data_dir(ctx: AppContext, pdf: Path) -> tuple[Path, bool]:
             pass
         if hashlib.sha256(candidate.read_bytes()).hexdigest() == digest:
             return candidate, False
-    raise HTTPException(409, f"{name.name}: a different document already has this name")
+    raise Conflict(f"{name.name}: a different document already has this name")
 
 
 TRASH = ".deleted"

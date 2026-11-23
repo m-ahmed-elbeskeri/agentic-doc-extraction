@@ -21,7 +21,7 @@ export function RunHeader({ run, silent }: { run: EvalResult; silent: number | n
     <header className={styles["run-header"]}>
       <div className={styles["run-header-main"]}>
         <Crumb href={href.runs()}>All runs</Crumb>
-        <div className="run-head">
+        <div className="page-head-row">
           <PageTitle>{runTitle(run)}</PageTitle>
           {verdict === "not gated" ? (
             <Tag tone={verdictTone(verdict)}>

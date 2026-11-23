@@ -7,6 +7,7 @@ import { resumeSession, setTokenPrompt, UNREACHABLE } from "@/api/auth";
 import { cx } from "@/lib/format";
 
 import { ModalDialog } from "./ModalDialog";
+import { SafeButton } from "./SafeButton";
 import styles from "./TokenDialog.module.css";
 
 interface Ask {
@@ -17,6 +18,8 @@ interface Ask {
 export function TokenDialog() {
   const [ask, setAsk] = useState<Ask | null>(null);
   const [value, setValue] = useState("");
+  // The token sent is being checked (POST /api/session): the dialog stays, busy, until the answer.
+  const [checking, setChecking] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const titleId = useId();
 
@@ -28,8 +31,17 @@ export function TokenDialog() {
       (reason) =>
         new Promise((resolve) => {
           pending = resolve;
+          // Asked again (the token was refused, or could not be checked): a fresh box, saying why.
+          setChecking(false);
+          setValue("");
           setAsk({ reason, answer: resolve });
         }),
+      () => {
+        pending = null;
+        setChecking(false);
+        setValue("");
+        setAsk(null);
+      },
     );
     return () => {
       setTokenPrompt(null);
@@ -45,7 +57,11 @@ export function TokenDialog() {
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    close(value.trim() || null);
+    if (checking) return; // Enter in the box while the last token is checked
+    const token = value.trim();
+    if (!token) return close(null);
+    setChecking(true);
+    ask?.answer(token);
   };
   return (
     <ModalDialog
@@ -57,7 +73,7 @@ export function TokenDialog() {
       onCancel={() => close(null)}
     >
       {ask && (
-        <form method="dialog" onSubmit={submit}>
+        <form method="dialog" onSubmit={submit} aria-busy={checking}>
           <h2 id={titleId}>This server needs its API token</h2>
           {ask.reason === UNREACHABLE && (
             <p className="small tone-bad" role="alert">
@@ -76,16 +92,17 @@ export function TokenDialog() {
               type="password"
               autoComplete="off"
               value={value}
+              readOnly={checking}
               onChange={(e) => setValue(e.target.value)}
             />
           </label>
           <div className={styles["token-foot"]}>
-            <button type="button" onClick={() => close(null)}>
+            <SafeButton type="button" off={checking} onClick={() => close(null)}>
               Cancel
-            </button>
-            <button type="submit" className="primary">
-              Send again with the token
-            </button>
+            </SafeButton>
+            <SafeButton type="submit" className="primary" off={checking}>
+              {checking ? "Checking the token" : "Send again with the token"}
+            </SafeButton>
           </div>
         </form>
       )}

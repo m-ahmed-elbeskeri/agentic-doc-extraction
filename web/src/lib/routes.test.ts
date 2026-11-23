@@ -9,14 +9,15 @@ describe("readRoute", () => {
     expect(readRoute("#/datasets/smoke.yaml")).toEqual({ view: "datasets", arg: "smoke.yaml" });
   });
 
-  it("opens the Playground for an empty or unknown address", () => {
+  it("opens the Playground for an empty address, and marks one naming no page as unknown", () => {
     expect(readRoute("")).toEqual({ view: "playground", arg: null });
-    expect(readRoute("#/nowhere/x").view).toBe("playground");
+    expect(readRoute("#/")).toEqual({ view: "playground", arg: null });
+    expect(readRoute("#/nowhere/x")).toEqual({ view: "playground", arg: null, unknown: "nowhere" });
   });
 
   it("never reads a view off an object's prototype", () => {
     for (const view of ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"]) {
-      expect(readRoute(`#/${view}`)).toEqual({ view: "playground", arg: null });
+      expect(readRoute(`#/${view}`)).toEqual({ view: "playground", arg: null, unknown: view });
     }
   });
 

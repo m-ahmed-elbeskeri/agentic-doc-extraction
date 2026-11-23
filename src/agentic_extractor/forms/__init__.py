@@ -10,12 +10,12 @@ with no edit here; a form shipped in another distribution is a plug-in
 import importlib
 import pkgutil
 
+from agentic_extractor.errors import UnknownForm
 from agentic_extractor.forms.contract import (
     Finding,
     FormContract,
     FormSettings,
     RuleInputs,
-    UnknownForm,
     form_contract,
     forms,
     load_template,

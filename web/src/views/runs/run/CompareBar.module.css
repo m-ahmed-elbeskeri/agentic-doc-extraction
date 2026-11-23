@@ -5,17 +5,6 @@
 .compare-bar-run select {
   max-width: 460px;
 }
-@media (max-width: 860px) {
-  .compare-control select {
-    min-width: 0;
-  }
-}
-@media (max-width: 600px) {
-  .compare-bar-run select {
-    max-width: 100%;
-    min-width: 0;
-  }
-}
 .compare-bar-run {
   display: flex;
   flex-wrap: wrap;
@@ -33,19 +22,6 @@
 .compare-bar-run .compare-control select {
   min-width: 0;
   max-width: 100%;
-}
-@media (max-width: 860px) {
-  .compare-control {
-    width: 100%;
-  }
-}
-@media (max-width: 600px) {
-  .compare-bar-run .compare-control {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-    width: 100%;
-  }
 }
 .compare-list dt {
   font-weight: 600;
@@ -80,9 +56,4 @@
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 3px 14px;
   margin: 0;
-}
-@media (max-width: 600px) {
-  .compare-list {
-    grid-template-columns: 1fr;
-  }
 }

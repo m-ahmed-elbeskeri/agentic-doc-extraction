@@ -7,9 +7,9 @@ import threading
 from collections import OrderedDict
 from pathlib import Path
 
-from fastapi import HTTPException
 from fastapi.responses import Response
 
+from agentic_extractor.errors import Busy, Gone, NotFound
 from agentic_extractor.reading.pdf import PdfDocument
 
 VIEWER_DPI = 140  # the Playground viewer: about 1,600 px on the long side
@@ -46,9 +46,7 @@ class PageCache:
                 self._pngs.move_to_end(key)
                 return png
         if not self._renders.acquire(timeout=self.wait_s):
-            raise HTTPException(
-                503, "busy rendering pages: retry shortly", headers={"Retry-After": "5"}
-            )
+            raise Busy("busy rendering pages: retry shortly", retry_after_s=5)
         try:
             png = _render(path, number, dpi)  # outside the lock: other pages need not wait
         finally:
@@ -66,7 +64,7 @@ class PageCache:
 def _render(path: Path, number: int, dpi: int) -> bytes:
     with PdfDocument(path) as doc:
         if not 1 <= number <= doc.page_count:
-            raise HTTPException(404, "no such page")
+            raise NotFound("no such page")
         return doc.render_png(number, dpi)
 
 
@@ -76,6 +74,6 @@ def page_response(cache: PageCache, pdf: Path, number: int, dpi: int) -> Respons
     try:
         mtime = pdf.stat().st_mtime
     except FileNotFoundError as exc:
-        raise HTTPException(410, f"{pdf.name} is no longer kept on the server") from exc
+        raise Gone(f"{pdf.name} is no longer kept on the server") from exc
     png = cache.page(pdf, mtime, number, dpi)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})

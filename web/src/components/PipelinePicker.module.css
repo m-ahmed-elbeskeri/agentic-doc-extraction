@@ -68,11 +68,6 @@
 .tunables :global(.link) {
   margin-top: 8px;
 }
-@media (max-width: 860px) {
-  .tunable-grid {
-    grid-template-columns: 1fr;
-  }
-}
 
 .changed-count {
   color: var(--ink);

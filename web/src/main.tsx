@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useAddress } from "@/hooks/useAddress";
+import { installDropGuard } from "@/lib/dropGuard";
 import { installLeaveGuards } from "@/lib/leaveGuards";
 
 import { App } from "./App";
@@ -26,6 +27,8 @@ function Root() {
 // Before the app renders, so the leave guards hear a history move before any of the app's own URL
 // listeners (lib/leaveGuards).
 installLeaveGuards();
+// A PDF dropped outside the Playground's drop zone does nothing, rather than replace the app.
+installDropGuard();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

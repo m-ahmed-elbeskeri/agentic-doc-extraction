@@ -65,6 +65,14 @@ class FieldResult:
 @dataclass(slots=True)
 class CaseScore:
     fields: list[FieldResult] = field(default_factory=list)
+    # A list's records the output gave in another order than the golden file's, each output
+    # record's path and the golden record's it was scored against (see _align_lists).
+    moved: dict[str, str] = field(default_factory=dict)
+
+    def as_scored(self, paths: Iterable[str]) -> list[str]:
+        """Output paths (the flagged ones, say) as the fields were scored: a record that was
+        moved to line up with the golden file's is named by its golden path."""
+        return [_renamed(path, self.moved) for path in paths]
 
     def _count(self, status: Status, critical_only: bool = False) -> int:
         return sum(
@@ -133,9 +141,11 @@ def compare_documents(
     """Each field of either document scored against ``expected``. ``kinds`` gives a path's
     kind (see :func:`field_kinds`); a path it does not name is compared as text."""
     patterns = [glob_to_regex(p) for p in critical_patterns or []]
+    moved: dict[str, str] = {}
+    predicted = _align_lists(expected, predicted, kinds, "", "", moved)
     exp = {p: v for p, v in flatten(expected) if v is not None}
     pred = {p: v for p, v in flatten(predicted) if v is not None}
-    score = CaseScore()
+    score = CaseScore(moved=moved)
     for path in sorted(exp.keys() | pred.keys()):
         e, p = exp.get(path), pred.get(path)
         critical = any(rx.match(path) for rx in patterns)
@@ -150,6 +160,105 @@ def compare_documents(
             sim = 1.0 if ce == cp else difflib.SequenceMatcher(None, str(ce), str(cp)).ratio()
         score.fields.append(FieldResult(path, e, p, status, sim, critical))
     return score
+
+
+def _equal_leaves(expected: Any, predicted: Any, kinds: Mapping[str, Kind], prefix: str) -> int:
+    """How many of a golden record's values the output record has, compared as their kinds."""
+    got = dict(flatten(predicted))
+    return sum(
+        1
+        for path, value in flatten(expected)
+        if value is not None
+        and canonical(kind := kinds.get(prefix + path, "text"), value)
+        == canonical(kind, got.get(path))
+    )
+
+
+def _align_lists(
+    expected: Any,
+    predicted: Any,
+    kinds: Mapping[str, Kind],
+    prefix: str,
+    out_prefix: str,
+    moved: dict[str, str],
+) -> Any:
+    """``predicted`` with each list of records put in the golden file's order, so trustees
+    read in another order are scored as the people they are, not each against the other.
+
+    Only when the order differs: each golden record is paired with the output record that has
+    most of its values (ties to the earlier of each), and the pairing is used only if it has
+    strictly more values in common than pairing by position. ``moved`` gets each moved record's
+    output path (``out_prefix``) and the golden path it is scored at (``prefix``).
+    """
+    if isinstance(expected, dict) and isinstance(predicted, dict):
+        return {
+            key: _align_lists(
+                expected.get(key),
+                value,
+                kinds,
+                f"{prefix}.{key}".lstrip("."),
+                f"{out_prefix}.{key}".lstrip("."),
+                moved,
+            )
+            if key in expected
+            else value
+            for key, value in predicted.items()
+        }
+    if not (
+        isinstance(expected, list)
+        and isinstance(predicted, list)
+        and all(isinstance(r, dict) for r in expected)
+        and all(isinstance(r, dict) for r in predicted)
+        and predicted
+        and len(expected) + len(predicted) > 2
+    ):
+        return predicted
+    common = {
+        (i, j): _equal_leaves(e, p, kinds, f"{prefix}[{i}].")
+        for i, e in enumerate(expected)
+        for j, p in enumerate(predicted)
+    }
+    by_position = sum(common.get((i, i), 0) for i in range(len(predicted)))
+    order: dict[int, int] = {}  # golden index -> output index
+    for (i, j), n in sorted(common.items(), key=lambda kv: (-kv[1], kv[0])):
+        if n and i not in order and j not in order.values():
+            order[i] = j
+    if sum(common[i, j] for i, j in order.items()) <= by_position:
+        order = {j: j for j in range(len(predicted))}  # by position, as given
+    else:  # the rest fill the golden places left, in their order, then follow
+        rest = iter(j for j in range(len(predicted)) if j not in order.values())
+        for i in range(len(expected)):
+            if i not in order:
+                order[i] = next(rest, -1)
+        order.update({len(expected) + k: j for k, j in enumerate(rest)})
+    places = max(order, default=-1) + 1
+    out: list[Any] = []
+    for i in range(places):
+        j = order.get(i, -1)
+        if j < 0:
+            out.append({})  # a golden record the output does not have
+            continue
+        if i != j:
+            moved[f"{out_prefix}[{j}]"] = f"{prefix}[{i}]"
+        out.append(
+            _align_lists(
+                expected[i] if i < len(expected) else None,
+                predicted[j],
+                kinds,
+                f"{prefix}[{i}]",
+                f"{out_prefix}[{j}]",
+                moved,
+            )
+        )
+    return out
+
+
+def _renamed(path: str, moved: Mapping[str, str]) -> str:
+    """``path`` with its longest moved record prefix replaced by where it was scored."""
+    for old in sorted(moved, key=len, reverse=True):
+        if path == old or path.startswith((old + ".", old + "[")):
+            return moved[old] + path[len(old) :]
+    return path
 
 
 def review_quality(fields: Iterable[FieldResult], flagged: Iterable[str]) -> ReviewQuality:

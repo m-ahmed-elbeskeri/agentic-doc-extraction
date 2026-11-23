@@ -67,28 +67,10 @@ def run_metrics(state: DocumentState, elapsed_s: float) -> RunMetrics:
     }
 
 
-# The share of fields left unflagged was saved as "straight_through_rate" before it was named
-# for what it is; runs saved then are read with either key.
-OLD_NOT_FLAGGED_KEY = "straight_through_rate"
-
-
 def not_flagged_rate(review: Mapping[str, Any]) -> float | None:
     """The share of extracted fields not flagged, from a run's ``review`` metrics."""
-    rate = review.get("not_flagged_rate", review.get(OLD_NOT_FLAGGED_KEY))
+    rate = review.get("not_flagged_rate")
     return None if rate is None else float(rate)
-
-
-def upgrade_review_keys(data: Any) -> Any:
-    """``data`` (a saved run, a case report) with every old ``straight_through_rate`` key
-    renamed ``not_flagged_rate``, so an old file is served as a new one is written."""
-    if isinstance(data, dict):
-        return {
-            ("not_flagged_rate" if k == OLD_NOT_FLAGGED_KEY else k): upgrade_review_keys(v)
-            for k, v in data.items()
-        }
-    if isinstance(data, list):
-        return [upgrade_review_keys(v) for v in data]
-    return data
 
 
 def _cost(usage: Mapping[str, ModelUsage], pages: int) -> Cost:

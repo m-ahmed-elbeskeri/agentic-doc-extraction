@@ -9,7 +9,7 @@ pipeline:
   strategy: hybrid
   max_review_rounds: 2
   # 0.9 rather than the default 0.75: two of the three OCR misreads left at 0.75 had
-  # confidence 0.87-0.89 (docs/EVALUATION.md, experiment 10). About 24 crops instead of 11.
+  # confidence 0.87-0.89 (docs/EVALUATION.md, experiment 10), at about twice the crops.
   review_confidence_threshold: 0.9
 vlm:
   provider: handoff
@@ -23,8 +23,7 @@ vlm:
   thinking: null
   cache_dir: null
   # Priced at the named model's API list price (vlm/prices.py), from estimated token counts
-  # (a hand-off answer has no thinking tokens, so the cost is a lower bound: the one live
-  # cascade run cost 2.9 times its hand-off estimate).
+  # (a hand-off answer has no thinking tokens, so the cost is a lower bound on a live run's).
 normalization:
   # The test form's own email domain: the bundled scan's misread "examle.(om" is repaired to
   # it, and the kept answers' questions show that repaired value. Not a default (real forms).

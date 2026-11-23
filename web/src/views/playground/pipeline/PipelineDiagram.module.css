@@ -6,11 +6,6 @@
   display: block;
   overflow: hidden;
 }
-@media (max-width: 860px) {
-  .pipeline svg {
-    display: none;
-  }
-}
 .edge-base {
   fill: none;
   stroke: var(--line-strong);
@@ -122,11 +117,6 @@
 }
 .pipeline-steps li {
   padding: 3px 0;
-}
-@media (max-width: 860px) {
-  .pipeline-steps {
-    display: block;
-  }
 }
 
 .pipeline-steps .step-time {

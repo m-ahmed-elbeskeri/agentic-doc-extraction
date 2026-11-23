@@ -28,8 +28,7 @@ def test_renders_past_the_limit_wait_then_get_a_503(
 ) -> None:
     """Rendering is bounded (AGX_PAGE_RENDERS): a request that cannot start one in time is
     told to retry, and the cache serves pages it holds without waiting."""
-    from fastapi import HTTPException
-
+    from agentic_extractor.errors import Busy, http_status
     from agentic_extractor.server import pages
 
     mtime = small_pdf.stat().st_mtime
@@ -47,9 +46,9 @@ def test_renders_past_the_limit_wait_then_get_a_503(
     busy = threading.Thread(target=cache.page, args=(small_pdf, mtime, 1, 60))
     busy.start()
     assert started.wait(5)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Busy) as refused:
         cache.page(small_pdf, mtime, 1, 70)  # the one render slot is taken
-    assert refused.value.status_code == 503 and refused.value.headers == {"Retry-After": "5"}
+    assert http_status(refused.value) == 503 and refused.value.retry_after_s == 5
     assert cache.page(small_pdf, mtime, 1, 50).startswith(b"\x89PNG")  # from the cache
     gate.set()
     busy.join()

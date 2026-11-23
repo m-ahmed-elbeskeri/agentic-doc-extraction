@@ -1,15 +1,15 @@
 /** The case-by-case table's columns (ResultsTable); the run list's are runColumns. */
 import type { CaseThresholds } from "@/api/types";
-import { pct, per1000, perDoc, secs } from "@/lib/format";
+import { pct, perDoc, secs } from "@/lib/format";
 import { allRunsLine, F1_MEANS, TIPS } from "@/lib/metrics/copy";
 import type { Totals } from "@/lib/metrics/figures";
+import { costPer1000 } from "@/lib/metrics/figures";
 import type { Metric } from "@/lib/metrics/metric";
 import { orNull } from "@/lib/metrics/metric";
 
 type Minimums = Pick<CaseThresholds, "min_f1" | "min_critical_accuracy" | "min_not_flagged">;
 
 /** "$12.30" for 1,000 documents at these figures' cost per document. */
-export const costPer1000 = (t: Totals): string => per1000(perDoc(t.usd, t.docs), Boolean(t.estimated && t.usd));
 
 export interface CaseMetric extends Metric<Totals> {
   change: "points" | "count" | "time" | null; // how the change against B is shown

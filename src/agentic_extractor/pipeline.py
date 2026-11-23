@@ -41,20 +41,20 @@ from agentic_extractor.config import RunStrategy, Settings, VlmConfig
 from agentic_extractor.core.records import NEXT_AGENT, Issue, IssueCode, Severity
 from agentic_extractor.core.shapes import RunMetrics, RunReport
 from agentic_extractor.core.state import DocumentState
+from agentic_extractor.errors import MissingFile, NotAPdf, VlmConfigError
 from agentic_extractor.forms import form_contract, load_template
-from agentic_extractor.loading import MissingFile, NotAPdf
 from agentic_extractor.metrics import run_metrics
 from agentic_extractor.ocr_engines import OcrEngine, shared_engine
+from agentic_extractor.reading.pdf import looks_like_pdf
 from agentic_extractor.registries import check_settings
 from agentic_extractor.run_report import run_report
 from agentic_extractor.tracing import span, trace_id_of, tracing
 from agentic_extractor.vlm import (
     LazyVlm,
     VlmClient,
-    VlmConfigError,
-    create_vlm_client,
     credentials_available,
     missing_credentials,
+    shared_vlm_client,
 )
 from agentic_extractor.vlm.prices import Prices, prices_for
 from agentic_extractor.vlm.traced import TracedVlm
@@ -164,7 +164,7 @@ class ExtractionPipeline:
         model call, needs no SDK client or credentials."""
         capture = self.settings.tracing.capture_content
         return LazyVlm(
-            lambda: create_vlm_client(config, capture_content=capture),
+            lambda: shared_vlm_client(config, capture_content=capture),
             config.provider,
             config.model,
         )
@@ -183,8 +183,8 @@ class ExtractionPipeline:
         if not source.is_file():
             raise MissingFile(f"file not found: {source}")
         with source.open("rb") as head:  # what the server checks of an upload, for every caller
-            if head.read(4) != b"%PDF":
-                raise NotAPdf(f"not a PDF: {source} (a PDF starts with %PDF)")
+            if not looks_like_pdf(head.read(1024)):
+                raise NotAPdf(f"not a PDF: {source} (no %PDF- header in its first 1 KB)")
         self.require_credentials()
         strategy = self.resolve_strategy()
         template = load_template(self.settings.pipeline.template)

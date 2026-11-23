@@ -9,9 +9,10 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from agentic_extractor.errors import ConfigError
 from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.forms import FormContract
-from agentic_extractor.loading import ConfigError, read_yaml, validation_summary
+from agentic_extractor.loading import read_yaml, validation_summary
 
 
 class Thresholds(BaseModel):

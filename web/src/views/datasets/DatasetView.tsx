@@ -113,7 +113,7 @@ export function DatasetView({ file }: { file: string }) {
           </div>
         }
       >
-        <div className="run-facts">
+        <div className="page-facts">
           <span className="mono">{inFolder(folders.suite_dir, file)}</span>
           <span>{plural(dataset.cases.length, "case")}</span>
           {info && <span>{plural(info.pages, "page")}</span>}

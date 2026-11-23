@@ -16,6 +16,7 @@ import agentic_extractor.forms as forms_package
 from agentic_extractor.agents import RulesExtractionAgent, ValidationAgent
 from agentic_extractor.config import Settings
 from agentic_extractor.core.records import IssueCode, Severity
+from agentic_extractor.errors import ConfigError
 from agentic_extractor.forms import (
     Finding,
     FormSettings,
@@ -27,7 +28,7 @@ from agentic_extractor.forms import (
     register_form,
 )
 from agentic_extractor.forms.aj_bell_bare_trust import BareTrustSettings
-from agentic_extractor.loading import ConfigError, load_settings
+from agentic_extractor.loading import load_settings
 from agentic_extractor.reading.derived_rules import Derived, derived_rule, register_derived_rule
 from agentic_extractor.registries import check_settings
 from tests.conftest import issue_codes, make_state
@@ -190,8 +191,8 @@ def test_a_review_request_shows_a_form_codes_meaning() -> None:
 
 
 def test_a_template_that_does_not_load_is_a_mistake_naming_it(tmp_path: Path) -> None:
+    from agentic_extractor.errors import ConfigError
     from agentic_extractor.forms import load_template
-    from agentic_extractor.loading import ConfigError
 
     broken = tmp_path / "broken.yaml"
     broken.write_text("id: x\nname: y\n", encoding="utf-8")
@@ -204,7 +205,7 @@ def test_a_raw_pydantic_error_is_a_bug_not_a_users_mistake() -> None:
     traceback."""
     from pydantic import BaseModel, ValidationError
 
-    from agentic_extractor.mistakes import USER_MISTAKES
+    from agentic_extractor.errors import USER_MISTAKES
 
     class Strict(BaseModel):
         n: int

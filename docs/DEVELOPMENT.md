@@ -65,13 +65,13 @@ package: `registries` needs the provider and engine registries above it, the oth
 | Module | What it is for |
 |---|---|
 | `config.py` | the settings, typed: one model per profile section, every default |
-| `loading.py` | loading them: profile, `AGX__` variables, `--set`; the user-mistake errors |
+| `loading.py` | loading them: profile, `AGX__` variables, `--set` |
 | `registries.py` | checking a profile's names (provider, engine, form) against what is registered |
 | `environment.py` | the project root, `.env`, the API token's variable, which hosts are local |
 | `folders.py` | a run's folders made absolute for the run and relative again in a report |
 | `files.py` | atomic writes, tolerant reads of the caches, `file_version` (a file as a cache key) |
 | `plugins.py` | loading other packages' providers, engines and forms (entry points) |
-| `mistakes.py` | which errors are the user's (one line, exit 2 or 4xx) and which are bugs |
+| `errors.py` | every error the package raises on purpose, at the bottom layer: which are the user's (one line, exit 2 or 4xx) and the server's lookups (404, 410, 409); anything else is a bug |
 | `metrics.py` | a run's latency, cost and review load; what counts as flagged |
 | `tracing.py` | OpenTelemetry: one trace per run, one span per agent and model call |
 | `cli.py` | `agx` |
@@ -83,6 +83,11 @@ the CLI. A module imports only from its own layer or below, and inside `server`,
 stores, then `context`, then `queued` and `datasets`, then the routes, which never import each
 other, then `app`); no module imports its own package's `__init__`.
 `tests/unit/test_layers.py` checks every module.
+
+Three tiers of tests: `make test-unit` runs `tests/unit` only (about 20 s: every module and
+agent on small inputs, no PDF read end to end), for a quick check while editing; `make test`
+adds `tests/integration` and the web app's unit tests (about 90 s), what to run before a
+commit; `make test-all` adds the slow 8-page OCR run.
 
 ```
 tests/
@@ -280,7 +285,8 @@ list (`eslint/layers.js` checks it).
 - `lib/`: pure helpers with no React code. The URL (`routes`, `address`), the leave guards,
   formatting and display names (`format`, `labels`, `errors`), fields and their confidence
   bands, keyboard helpers (`a11y`), run and case figures (`metrics/`), `storageKeys`, the
-  one list of everything the app keeps in browser storage, and `moduleState`, where each module
+  one list of everything the app keeps in browser storage, `dropGuard` (a file dropped outside a
+  drop zone does nothing), and `moduleState`, where each module
   that keeps state for the whole page registers how to clear it (for the tests).
 - `api/`: the server's API. `client.ts` has every call, `http.ts` the JSON requests and
   `ApiError`, `timeout.ts` the read and write timeouts, `auth.ts` the optional API token,
@@ -333,119 +339,173 @@ How data is read, changed and followed, and what lives in the URL.
 
 ```mermaid
 flowchart LR
-  Q["queries: a key and its request"] --> C["cache: one answer per key"]
-  C --> U["useApi"] --> V["view"]
-  V -- "save, delete" --> A["api/client"]
-  V -. "invalidate after it" .-> C
-  J["jobs and tasks, held in App"] -. "an evaluation done: invalidate the runs" .-> C
-  H["the address (lib/address, hooks/useAddress)"] <-- "useHashParams, writeParams" --> V
+Q["queries: a key and its request"] --> C["cache: one answer per key"]
+C --> U["useApi"] --> V["view"]
+V -- "save, delete" --> A["api/client"]
+V -. "invalidate after it" .-> C
+J["jobs and tasks, held in App"] -. "an evaluation done: invalidate the runs" .-> C
+H["the address (lib/address, hooks/useAddress)"] <-- "useHashParams, writeParams" --> V
 ```
 
-* **Reading.** A view names what it needs with a `queries` builder and reads it with `useApi`,
-  which subscribes to the cache: every view asking for one key shares one request and one
-  answer, kept until it is invalidated. `refetchOnMount` loads again on each visit, for what
-  changes outside the app (runs made from the command line). A request still on its way when
-  the last view leaves its key is aborted, and a read with no answer in 30 s fails as a timeout
-  ("the server did not answer within 30 s"), which counts as unreachable. A JSON write (a save,
-  a delete, a cancel) gets 60 s. Uploads and long jobs are not timed: a job is queued at once
-  and followed by polling, each poll a timed read. A
-  failed load says so in an `Alert` with "Try again" (`reload`); App also retries meta by
-  itself, after 1, 2, 4 ... seconds (at most 30), the wait growing until meta loads. A failed
-  load is tried again when a view next shows its key, but for a 404: that is the server's
-  answer, kept until invalidated or tried again by hand. While a key reloads, `useApi` still
-  returns the old data (so the page does not blank out) and sets `stale`: show such data, but
-  decide nothing on it (start no job, take no branch) until `stale` is false.
-* **Changing.** A view calls `api/client` itself, then invalidates what it changed:
-  `invalidateDatasets()` after a dataset is saved or a case added, and `writeQuery` and
-  `invalidateAll()` after a setting. A deleted dataset is `forgetDataset(file)`: its own
-  answer is dropped rather than loaded again (it would 404), and the lists load again. A view
-  on screen with an invalidated key loads it again, showing the old answer meanwhile.
-* **The API token.** With `AGX_API_TOKEN` set on the server, every API request needs it,
-  `/api/meta` included; only `/api/session` and `/api/health` are open. `api/auth.ts` sends
-  it as a bearer header once known. On a 401 it asks once, in a modal dialog, for every
-  request refused meanwhile. It then calls `POST /api/session` with the token (the cookie lets
-  page images load). Accepted, the token is kept for the tab and each refused request is sent
-  again, once. Refused, or with the server out of reach (a network failure or a timeout), the
-  token is not kept and the dialog asks again, saying which.
-* **Long work.** An extraction and an evaluation are jobs on the server's queue (`POST
-  /api/jobs`, `POST /api/eval`). `pollJob` follows each one (its place in the queue, its
-  progress, then its result) inside a task in `session/`, made once in App. A page reads a
-  task with `useTask` and may leave mid-run.
-  - A poll the server cannot answer is tried again with backoff. "Cannot answer" means
-    fetch itself failed (a `NetworkError`), the read timed out, or a proxy said 502 to 504;
-    any other error, a bug in the app's own code included, surfaces at once.
-  - Past the client's deadline (counted from when the job started running, not queueing),
-    the app stops following and says it lost track of the job, which may still be running,
-    with an offer to cancel it. It never cancels the job by itself: an evaluation's paid model
-    calls are not thrown away.
-  - Page images are authorised by the session cookie, which expires after 12 h. An image that
-    fails to load starts the session again once and retries (`hooks/useImageStatus`).
-  - The job being followed is kept in sessionStorage, so a reload picks it up again: App
-    resumes it in a layout effect, before any page's own effects run. What the
-    app keeps there carries a version and is checked when read back: a value of another shape
-    is dropped, not used.
-  - Cancel sends `DELETE /api/jobs/{id}`. The task stays running (`stopping`) until the server
-    says the job ended, so no new run can start beside it. Then it is `cancelled`, or, if the
-    job finished first, its result arrives.
-  - The extraction task keeps its last result, the id of the job that made it and what that run
-    was started with. When it stops following a job, it writes the job's final status into the
-    cache (the Playground may have read that job as running from a link). A finished evaluation
-    invalidates the runs.
-* **Runs per document (repeats), the API.** An evaluation can run each document up to 20
-  times (`repeats` in its request). A model can answer differently from one run to the next,
-  so a run then reports, per case, each figure's average with its lowest and highest
-  (`EvalCase.summary`), how many runs got every critical field right and passed the gate, and
-  every run's figures (`per_repeat`). The case's own fields are its worst run (`shown_repeat`,
-  numbered from 1), the only one scored field by field. `GET
-  /api/eval/runs/{name}/cases/{case}?repeat=k` gives what run k read (values and positions, no
-  scores). In the runs list (`GET /api/eval/runs`), a run's and each case's `usd` and
-  `elapsed_s` are one pass: each case's mean over its runs (added up over the cases, for the run);
-  `usd_total` and `elapsed_total_s` are every run of every case. Runs made before repeats read as
-  one run each, and runs saved before the totals lack them.
-* **Runs per document, the UI.** Evaluate sets the count ("Runs per document"). The Runs page
-  and the case-by-case table show "Critical fields correct" (the worst case's share, and "all
-  right in k of N runs"), and a run made with repeats is marked "×N". Time and cost, there and on
-  the run page, are one pass, with every run together on a second line ("$0.56 for 10 runs");
-  Evaluate's estimate is an earlier run's pass, per case, times the cases and the runs asked for
-  (`views/evaluate/estimate.ts`). A case report opens on the
-  shown run. Its "Runs of this document" table links each run to `?repeat=k` on the run page
-  (`views/runs/case/repeats.ts`, `viewedRepeat`), which draws what run k read on its pages,
-  unscored: no right or wrong marks, field map or tables, as those belong to the shown run. A box
-  says "Viewing run k of N" and links back to the shown run; Back works too. A `repeat` the
-  case lacks (or the shown run's own) opens the shown run, and switching case drops it.
-* **The address.** State a link should restore lives in the address, read through
-  `useHashParams` only (the route itself is just the page and its argument) and changed with
-  `writeParams`: a run's tab (a click adds a history entry, arrowing along the tabs replaces it,
-  so Back skips the tabs passed), case, view, field and the run compared with (`vs=`); the runs'
-  dataset filter; the case open in a dataset and whether the dataset is being edited
-  (`edit=1`; closing the form replaces that entry rather than stepping Back); and the job
-  behind the Playground's result (`job=`), the one record of which result is shown. Its rules
-  (which result shows, and the one time the page writes the URL) are at the top of
-  `views/playground/resultAddress.ts`, one state machine (own, reading, linked, following,
-  waiting, ended) with a transition-table test. In short, a job the URL names that the
-  extraction task did not make is read from the server and shown, running nothing; a job still
-  running is handed to the task once per page view, so its progress and Cancel show, and a job
-  that ends without a result says why. The Playground's setup is kept in its store (and, but
-  for an uploaded PDF, across a reload).
-* **State adjusted while rendering.** Where a prop change must reset state the user changed, the
-  component sets it during render, not in an effect, so no frame shows the stale state. React
-  calls this "adjusting some state when a prop changes"
-  (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes).
-  It is used in `RunsTable` (a tick on a run the filter
-  hides is dropped for good), `PlaygroundPage` (a new result reopens the panels on its first
-  page), `useRetry` (the backoff restarts after a success) and `useUrlBackedReducer` (a URL
-  change is read in). Anything that can be derived instead is derived (`PageViewer`'s tooltip
-  belongs to the page it was shown on).
-* **Focus.** Each page's head is a `PageHead` (the error page's too), but for a run's, which
-  is `RunHeader`: the way back, the title and the verdict, the same on every tab. Every page's
-  `h1` is a `PageTitle`, which takes focus when
-  its page has just opened (a loading page's title hands it on to the loaded page's). A button
-  that can be turned off is a `SafeButton` (`aria-disabled`), so whoever pressed it keeps
-  focus. A tooltip's text is always on the page, visually hidden, as its trigger's
-  description; only the popup people see is drawn on the body while shown. A single-key
-  shortcut works only while focus is inside its own region (`useKeysWithin`), never from
-  anywhere on the page (WCAG 2.1.4): J and K step through a case's mistakes from inside the page
-  view. While a job runs, the sidebar marks its page's link ("Playground, running").
+#### Reading
+
+A view names what it needs with a `queries` builder and reads it with `useApi`,
+which subscribes to the cache: every view asking for one key shares one request and one
+answer, kept until it is invalidated. `refetchOnMount` loads again on each visit, for what
+changes outside the app (runs made from the command line). A request still on its way when
+the last view leaves its key is aborted, and a read with no answer in 30 s fails as a timeout
+("the server did not answer within 30 s"), which counts as unreachable. A JSON write (a save,
+a delete, a cancel) gets 60 s. Uploads and long jobs are not timed: a job is queued at once
+and followed by polling, each poll a timed read. A
+failed load says so in an `Alert` with "Try again" (`reload`); App also retries meta by
+itself, after 1, 2, 4 ... seconds (at most 30), the wait growing until meta loads. A failed
+load is tried again when a view next shows its key, but for a 404: that is the server's
+answer, kept until invalidated or tried again by hand. While a key reloads, `useApi` still
+returns the old data (so the page does not blank out) and sets `stale`: show such data, but
+decide nothing on it (start no job, take no branch) until `stale` is false.
+
+#### Changing
+
+A view calls `api/client` itself, then invalidates what it changed:
+`invalidateDatasets()` after a dataset is saved or a case added, and `writeQuery` and
+`invalidateAll()` after a setting. A deleted dataset is `forgetDataset(file)`: its own
+answer is dropped rather than loaded again (it would 404), and the lists load again. A view
+on screen with an invalidated key loads it again, showing the old answer meanwhile.
+
+#### The API token
+
+With `AGX_API_TOKEN` set on the server, every API request needs it,
+`/api/meta` included; only `/api/session` and `/api/health` are open. `api/auth.ts` sends
+it as a bearer header once known. On a 401 it asks once, in a modal dialog, for every
+request refused meanwhile. It then calls `POST /api/session` with the token (the cookie lets
+page images load). Accepted, the token is kept for the tab and each refused request is sent
+again, once. Refused, or with the server out of reach (a network failure or a timeout), the
+token is not kept and the dialog asks again, saying which.
+
+#### Long work
+
+An extraction and an evaluation are jobs on the server's queue (`POST
+/api/jobs`, `POST /api/eval`). `pollJob` follows each one (its place in the queue, its
+progress, then its result) inside a task in `session/`, made once in App. A page reads a
+task with `useTask` and may leave mid-run.
+- A poll the server cannot answer is tried again with backoff. "Cannot answer" means
+  fetch itself failed (a `NetworkError`), the read timed out, or a proxy said 502 to 504;
+  any other error, a bug in the app's own code included, surfaces at once.
+- Past the client's deadline (counted from when the job started running, not queueing),
+  the app stops following and says it lost track of the job, which may still be running,
+  with an offer to cancel it. It never cancels the job by itself: an evaluation's paid model
+  calls are not thrown away.
+- Page images are authorised by the session cookie, which expires after 12 h. An image that
+  fails to load starts the session again once and retries (`hooks/useImageStatus`).
+- The job being followed is kept in sessionStorage, so a reload picks it up again: App
+  resumes it in a layout effect, before any page's own effects run. What the
+  app keeps there carries a version and is checked when read back: a value of another shape
+  is dropped, not used.
+- Cancel sends `DELETE /api/jobs/{id}`. The task stays running (`stopping`) until the server
+  says the job ended, so no new run can start beside it. Then it is `cancelled`, or, if the
+  job finished first, its result arrives.
+- The extraction task keeps its last result, the id of the job that made it and what that run
+  was started with. When it stops following a job, it writes the job's final status into the
+  cache (the Playground may have read that job as running from a link). A finished evaluation
+  invalidates the runs.
+
+#### Runs per document (repeats)
+
+What a run made with repeats reports (each figure's average,
+lowest and highest, every run's figures, the worst run shown, the per-pass and total time and
+cost) is in [EVALUATION.md, Repeats](EVALUATION.md#repeats). For the web app, two facts matter:
+a case's own fields are its worst run (`shown_repeat`, numbered from 1), the only one scored
+field by field; and `GET /api/eval/runs/{name}/cases/{case}?repeat=k` gives what run k read,
+unscored.
+
+On the pages, Evaluate sets the count ("Runs per document"). The Runs page
+and the case-by-case table show "Critical fields correct" (the worst case's share, and "all
+right in k of N runs"), and a run made with repeats is marked "×N". Time and cost, there and on
+the run page, are one pass, with every run together on a second line ("$0.56 for 10 runs");
+Evaluate's estimate is an earlier run's pass, per case, times the cases and the runs asked for
+(`views/evaluate/estimate.ts`). A case report opens on the
+shown run. Its "Runs of this document" table links each run to `?repeat=k` on the run page
+(`views/runs/case/repeats.ts`, `viewedRepeat`), which draws what run k read on its pages,
+unscored: no right or wrong marks, field map or tables, as those belong to the shown run. A box
+says "Viewing run k of N" and links back to the shown run; Back works too. A `repeat` the
+case lacks (or the shown run's own) opens the shown run, and switching case drops it.
+
+#### The address
+
+State a link should restore lives in the address, read through
+`useHashParams` only (the route itself is just the page and its argument) and changed with
+`writeParams`: a run's tab (a click adds a history entry, arrowing along the tabs replaces it,
+so Back skips the tabs passed), case, view, field and the run compared with (`vs=`); the runs'
+dataset filter; the case open in a dataset and whether the dataset is being edited
+(`edit=1`; closing the form replaces that entry rather than stepping Back); and the job
+behind the Playground's result (`job=`), the one record of which result is shown. Its rules
+(which result shows, and the one time the page writes the URL) are at the top of
+`views/playground/resultAddress.ts`, one state machine (own, reading, linked, following,
+waiting, ended) with a transition-table test. In short, a job the URL names that the
+extraction task did not make is read from the server and shown, running nothing; a job still
+running is handed to the task once per page view, so its progress and Cancel show, and a job
+that ends without a result says why. The Playground's setup is kept in its store (and, but
+for an uploaded PDF, across a reload).
+
+#### The Playground's result, step by step
+
+The parts: the extraction task (`session/task.ts`, made in `session/jobs.ts`) runs or follows one
+job and keeps its last result with what that run was started with (`from`: the URL's job then);
+`views/playground/resultAddress.ts` decides what is shown and when the URL is written;
+`useResultAddress` feeds it each render and carries out what it asks; the playground store
+keeps `seenResult` so a page shown again knows which result it has already dealt with.
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant P as Playground (resultAddress)
+  participant T as Extraction task
+  participant S as Server
+  U->>P: Extract (URL names job A)
+  P->>T: start, from = A
+  T->>S: POST /api/jobs, then poll job B
+  U->>P: opens a link to job X mid-run
+  P->>S: GET /api/jobs/X (read, shown; nothing runs)
+  S-->>T: job B done
+  T->>P: result B, from A
+  Note over P: the URL names X, not A: the link stays, B is marked seen
+  U->>P: Back to #/playground?job=A
+  P->>S: GET /api/jobs/A (shown as a linked job)
+```
+
+To change it, change `step` in `resultAddress.ts` and its transition table in
+`resultAddress.test.ts` first; the hook should stay a thin carrier. The behaviour a user sees
+is pinned by `views/playground/PlaygroundState.test.tsx` (links, Back, reloads, a run going on,
+every way a linked job ends) and `Playground.fetch.test.tsx` (a reload mid-run, through fetch).
+A rewrite that reads the task's own result through the job's cached query too (so `?job=` alone
+decides what is shown) was weighed: it would drop the own/linked split, but the URL write, a link
+opened mid-run and Back after a write still need `from` and `seenResult`, so it would not be
+smaller.
+
+#### State adjusted while rendering
+
+Where a prop change must reset state the user changed, the
+component sets it during render, not in an effect, so no frame shows the stale state. React
+calls this "adjusting some state when a prop changes"
+(https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes).
+It is used in `RunsTable` (a tick on a run the filter
+hides is dropped for good), `PlaygroundPage` (a new result reopens the panels on its first
+page), `useRetry` (the backoff restarts after a success) and `useUrlBackedReducer` (a URL
+change is read in). Anything that can be derived instead is derived (`PageViewer`'s tooltip
+belongs to the page it was shown on).
+
+#### Focus
+
+Each page's head is a `PageHead` (the error page's too), but for a run's, which
+is `RunHeader`: the way back, the title and the verdict, the same on every tab. Every page's
+`h1` is a `PageTitle`, which takes focus when
+its page has just opened (a loading page's title hands it on to the loaded page's). A button
+that can be turned off is a `SafeButton` (`aria-disabled`), so whoever pressed it keeps
+focus. A tooltip's text is always on the page, visually hidden, as its trigger's
+description; only the popup people see is drawn on the body while shown. A single-key
+shortcut works only while focus is inside its own region (`useKeysWithin`), never from
+anywhere on the page (WCAG 2.1.4): J and K step through a case's mistakes from inside the page
+view. While a job runs, the sidebar marks its page's link ("Playground, running").
 
 ### How to add ...
 
@@ -495,7 +555,8 @@ The recipes for the common changes, in the order to do them.
   `main.tsx` installs the guards when it loads, before `createRoot`, and `testSetup.ts` for the
   tests. `e2e/leave.mock.spec.ts` checks Back, stay and leave in a real browser, which matters:
   there React renders between two listeners of one event, which jsdom never shows.
-* **A style.** Three rules. The CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
+* **A style.** The app is for a laptop: there are no layouts for phone or tablet widths, and no
+  media query below 900px. Three rules. The CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
   name the rule a class breaks and the file to move it to.
   1. **Beside its user.** A class one component uses goes in its own `Name.module.css`
      (`styles["x"]`). One that several components of a folder use goes in that folder's module,
@@ -540,7 +601,8 @@ How to run the tests, what the shared setup resets, and what the browser tests c
   form (as the browser lays it out, where a CSS Module's classes are renamed), checking each
   page with axe (serious and critical violations fail). One stretch is by keyboard alone: after a
   reload, Tab to the skip link and Enter, Tab on to the result's tabs, the arrow keys along
-  them, and Tab into the selected tab's panel.
+  them, and Tab into the selected tab's panel; on the run page, Tab from a case's view tabs (in the
+  sidebar, first in the page though drawn on the right) into the case they show.
   It does not start a server: start one first (`make web && uv run agx serve`, which serves the
   app as built), then run it, against `AGX_URL` if that is not `http://127.0.0.1:8000` (and
   `AGX_API_TOKEN` if it needs one). It saves an "e2e smoke" run in the server's reports folder

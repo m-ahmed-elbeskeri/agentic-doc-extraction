@@ -157,22 +157,6 @@ def test_each_repeat_of_a_case_has_its_own_report(client: TestClient) -> None:
     assert client.get(one_url, params={"repeat": 2}).status_code == 404
 
 
-def test_a_run_saved_with_the_old_metric_key_is_served_with_the_new(
-    client: TestClient, project: Path
-) -> None:
-    run = evaluate(client, {"strategy": "rules", "cases": ["small-digital-form"]})
-    results = project / "evals" / "reports" / run["name"] / "eval_results.json"
-    old = results.read_text(encoding="utf-8").replace(
-        '"not_flagged_rate"', '"straight_through_rate"'
-    )
-    results.write_text(old, encoding="utf-8")
-    served = client.get(f"/api/eval/runs/{run['name']}").json()
-    review = served["cases"][0]["ops"]["review"]
-    assert "straight_through_rate" not in review and review["not_flagged_rate"] is not None
-    [listed] = [r for r in client.get("/api/eval/runs").json() if r["name"] == run["name"]]
-    assert listed["cases"][0]["not_flagged"] == review["not_flagged_rate"]
-
-
 @pytest.mark.parametrize("text", ["{not json", "[1, 2]", '{"fields": []}'])
 def test_a_damaged_or_partial_case_report_is_a_404_not_a_500(
     client: TestClient, project: Path, text: str

@@ -39,7 +39,7 @@
   background: var(--surface-2);
   color: var(--muted);
 }
-.run-head .tag {
+.page-head-row .tag {
   flex: none;
 }
 .tag-good {

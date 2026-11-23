@@ -22,7 +22,6 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from agentic_extractor.config import MAX_EVAL_REPEATS, OcrConfig, Settings
 from agentic_extractor.evaluation import Suite, run_suite, write_reports
 from agentic_extractor.evaluation.history import find_run, list_runs, prune_runs
-from agentic_extractor.metrics import upgrade_review_keys
 from agentic_extractor.pipeline import require_credentials
 from agentic_extractor.reading.pdf import PdfDocument, usable_text_layer
 from agentic_extractor.server.context import Ctx
@@ -109,7 +108,7 @@ def eval_run(name: str, ctx: Ctx) -> dict[str, Any]:
     path = find_run(ctx.reports_dir(), ctx.baselines_dir(), name)
     if path is None:
         raise HTTPException(404, f"unknown run {name!r}")
-    data: dict[str, Any] = upgrade_review_keys(json.loads(path.read_text(encoding="utf-8")))
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return {"name": name, **data}
 
 
@@ -162,7 +161,7 @@ def eval_run_case(
             {"code": "case_reports_not_kept", "message": "this run did not keep per-case reports"},
         )
     try:
-        report = upgrade_review_keys(json.loads(path.read_text(encoding="utf-8")))
+        report = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise HTTPException(404, f"the report of case {case_id!r} cannot be read") from exc
     if not isinstance(report, dict):

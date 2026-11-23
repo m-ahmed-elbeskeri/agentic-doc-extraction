@@ -103,7 +103,8 @@ def test_lazy_engine_builds_nothing_until_used() -> None:
 
 
 def test_an_unknown_engine_is_refused_when_the_settings_are_checked() -> None:
-    from agentic_extractor.loading import ConfigError, load_settings
+    from agentic_extractor.errors import ConfigError
+    from agentic_extractor.loading import load_settings
     from agentic_extractor.registries import check_settings
 
     with pytest.raises(ConfigError, match="unknown OCR engine 'no-such-engine'"):

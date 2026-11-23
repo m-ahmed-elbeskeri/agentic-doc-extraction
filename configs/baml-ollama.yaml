@@ -1,3 +1,5 @@
+# EXPERIMENTAL: tested against fake clients only; never run against the live provider
+# here, so no figure in the README or docs/EVALUATION.md comes from it.
 # Typed BAML functions against a local Ollama VLM (OpenAI-compatible endpoint).
 profile:
   name: Hybrid, local Ollama via BAML

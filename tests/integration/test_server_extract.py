@@ -13,9 +13,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from agentic_extractor.forms import UnknownForm
+from agentic_extractor.errors import UnknownForm, VlmConfigError
 from agentic_extractor.server import create_app
-from agentic_extractor.vlm import VlmConfigError
 from tests.integration.server_support import (
     extract_small,
     finished,
@@ -376,3 +375,26 @@ def test_a_queued_upload_waits_on_disk_and_goes_if_its_job_never_runs(
         ran = client.post("/api/jobs", files={"file": ("mine.pdf", pdf)}, data=form).json()
         assert finished(client, ran)["status"] == "done"
         assert not list(uploads.glob(".*.part")) and len(list(uploads.glob("*-mine.pdf"))) == 1
+
+
+def test_the_servers_own_errors_keep_their_status_codes(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Raised outside the routes as domain errors (errors.py), answered once by the app: an
+    unknown run is a 404, an unknown profile a 400, a full page renderer a 503 to retry."""
+    from agentic_extractor.errors import Busy
+
+    assert client.get("/api/runs/nope/pages/1").status_code == 404
+    unknown = client.post("/api/extract", data={"sample": "x.pdf", "profile": "nope.yaml"})
+    assert unknown.status_code in (400, 404) and "unknown" in unknown.json()["detail"]
+    run = client.post(
+        "/api/extract", data={"sample": "DataExtractionSmallForTest.pdf", "profile": "offline.yaml"}
+    ).json()
+
+    def busy(*_: Any) -> bytes:
+        raise Busy("busy rendering pages: retry shortly", retry_after_s=5)
+
+    monkeypatch.setattr(client.app.state.context.pages, "page", busy)  # type: ignore[attr-defined]
+    resp = client.get(f"/api/runs/{run['run_id']}/pages/1")
+    assert resp.status_code == 503 and resp.headers["retry-after"] == "5"
+    assert resp.json()["detail"] == "busy rendering pages: retry shortly"

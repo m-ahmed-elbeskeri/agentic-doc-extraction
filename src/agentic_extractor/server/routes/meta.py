@@ -17,10 +17,11 @@ from fastapi import APIRouter
 from agentic_extractor import __version__
 from agentic_extractor.config import STRATEGIES, RunStrategy, Settings
 from agentic_extractor.core.template import FormTemplate
+from agentic_extractor.errors import ConfigError, one_line
+from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.folders import shown_path
 from agentic_extractor.forms import form_contract, load_template
-from agentic_extractor.loading import ENV_CONFIG_FILE, ConfigError, load_settings
-from agentic_extractor.mistakes import one_line
+from agentic_extractor.loading import ENV_CONFIG_FILE, load_settings
 from agentic_extractor.pipeline import ExtractionPipeline
 from agentic_extractor.registries import check_settings
 from agentic_extractor.server.context import AppContext, Ctx
@@ -129,9 +130,33 @@ def profile(name: str, ctx: Ctx) -> dict[str, Any]:
     }
 
 
+def load_profile(path: Path, environ: dict[str, str]) -> Settings:
+    """A profile's settings, read again only when the file or the variables change:
+    ``/api/meta`` reads every profile and tracing destination on each call."""
+    try:
+        version = file_version(path)
+    except OSError:
+        return load_settings(path, environ=environ)  # says the file is not there
+    found = _loaded(str(path), version, tuple(sorted(environ.items())))
+    if isinstance(found, ConfigError):
+        raise found.with_traceback(None)
+    return found.model_copy(deep=True)
+
+
+@lru_cache(maxsize=64)
+def _loaded(
+    path: str, version: FileVersion, environ: tuple[tuple[str, str], ...]
+) -> Settings | ConfigError:
+    del version  # the key: a changed file is read again
+    try:
+        return load_settings(Path(path), environ=dict(environ))
+    except ConfigError as exc:
+        return exc
+
+
 def profile_summary(path: Path, environ: dict[str, str]) -> dict[str, Any]:
     try:
-        s = check_settings(load_settings(path, environ=environ))
+        s = check_settings(load_profile(path, environ))
     except ConfigError as exc:  # one line, without the values in the file
         return {"file": path.name, "name": path.stem, "description": f"invalid: {one_line(exc)}"}
     return {
@@ -213,7 +238,7 @@ def tracing_choice(path: Path, settings: Settings, environ: dict[str, str]) -> s
         return path.name
     for destination in sorted(path.parent.glob("tracing-*.yaml")):
         try:
-            found = load_settings(destination, environ=environ)
+            found = load_profile(destination, environ)
             if found.tracing.endpoint == settings.tracing.endpoint:
                 return destination.name
         except ConfigError:
@@ -225,7 +250,7 @@ def tracing_destinations(ctx: AppContext) -> list[dict[str, str]]:
     out = [{"value": "off", "label": "Nowhere"}]
     for path in sorted(ctx.configs_dir().glob("tracing-*.yaml")):
         try:
-            name = load_settings(path, environ=ctx.env.snapshot()).profile.name
+            name = load_profile(path, ctx.env.snapshot()).profile.name
         except ConfigError:
             continue
         out.append({"value": path.name, "label": name.replace("Tracing to ", "")})

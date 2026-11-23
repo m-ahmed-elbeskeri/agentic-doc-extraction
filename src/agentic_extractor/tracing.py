@@ -29,6 +29,7 @@ import logging
 import os
 import re
 import threading
+from collections import OrderedDict
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, TypeVar
@@ -49,8 +50,11 @@ _NO_OP = trace.NoOpTracer()
 
 # One provider per tracing destination, so runs with different tracing settings in one server
 # process each export where they asked to (and a run with tracing off exports nothing). The
-# global OpenTelemetry provider is never set.
-_providers: dict[tuple[Any, ...], TracerProvider] = {}
+# global OpenTelemetry provider is never set. The MAX_PROVIDERS most recently used are kept;
+# the oldest is shut down (its spans flushed) when another is needed, so a server whose tracing
+# key or destination keeps changing does not keep an exporter thread for each.
+MAX_PROVIDERS = 8
+_providers: OrderedDict[tuple[Any, ...], TracerProvider] = OrderedDict()
 _providers_lock = threading.Lock()
 # The tracer of the run in progress on this thread (or the worker threads it starts).
 _active: contextvars.ContextVar[trace.Tracer] = contextvars.ContextVar("agx_tracer", default=_NO_OP)
@@ -78,7 +82,17 @@ def _key(cfg: TracingConfig) -> tuple[Any, ...]:
 def register_provider(cfg: TracingConfig, provider: TracerProvider) -> None:
     """Use ``provider`` for runs with this tracing config (tests use an in-memory exporter)."""
     with _providers_lock:
-        _providers[_key(cfg)] = provider
+        _keep(_key(cfg), provider)
+
+
+def _keep(key: tuple[Any, ...], provider: TracerProvider) -> None:
+    """Keep ``provider`` for ``key`` (under the lock), shutting down the least recently used
+    beyond MAX_PROVIDERS."""
+    _providers[key] = provider
+    _providers.move_to_end(key)
+    while len(_providers) > MAX_PROVIDERS:
+        _, oldest = _providers.popitem(last=False)
+        oldest.shutdown()
 
 
 def _provider_for(cfg: TracingConfig) -> TracerProvider | None:
@@ -87,6 +101,7 @@ def _provider_for(cfg: TracingConfig) -> TracerProvider | None:
         return None
     with _providers_lock:
         if (cached := _providers.get(_key(cfg))) is not None:
+            _providers.move_to_end(_key(cfg))
             return cached
         try:
             from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -113,7 +128,7 @@ def _provider_for(cfg: TracingConfig) -> TracerProvider | None:
         )
         if cfg.console:
             provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
-        _providers[_key(cfg)] = provider
+        _keep(_key(cfg), provider)
         log.info("tracing to %s (project %s)", cfg.endpoint, cfg.project)
         return provider
 

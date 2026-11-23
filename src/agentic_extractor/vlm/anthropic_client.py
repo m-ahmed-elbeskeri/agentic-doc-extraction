@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
+from agentic_extractor.errors import VlmConfigError
 from agentic_extractor.vlm.base import (
     VlmClient,
-    VlmConfigError,
     VlmError,
     VlmRefusal,
     VlmRequest,
@@ -73,6 +73,12 @@ class AnthropicVlm(VlmClient):
                 kwargs["api_key"] = os.environ.get(config.api_key_env)
             client = anthropic.Anthropic(**kwargs)
         self._client = client
+
+    def close(self) -> None:
+        """Close the SDK client's connection pool."""
+        closing = getattr(self._client, "close", None)
+        if callable(closing):
+            closing()
 
     def cache_identity(self) -> tuple[Any, ...]:
         # Every setting that can change the answer; a change asks the model again.

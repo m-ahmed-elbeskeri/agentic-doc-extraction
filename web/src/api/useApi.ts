@@ -57,6 +57,7 @@ export function useApi<T>(query: Query<T> | null, opts: ApiOptions = {}): ApiSta
   };
 }
 
-/** A list to show: null while loading, empty when it could not be loaded (the error says why). */
+/** A list for a picker or a lookup: null while it loads, and empty when it could not be loaded (the
+ *  error says why). Not for a page's own list: an empty list there would claim there is nothing. */
 export const listOf = <T>({ data, error }: { data: T[] | null; error: string | null }): T[] | null =>
   data ?? (error ? [] : null);

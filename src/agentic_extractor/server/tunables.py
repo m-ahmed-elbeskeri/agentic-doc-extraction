@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import HTTPException
-
 from agentic_extractor.config import EFFORTS, Settings
+from agentic_extractor.errors import ConfigError
 from agentic_extractor.vlm import providers
 
 TUNABLES: list[dict[str, Any]] = [
@@ -89,15 +88,15 @@ def check_tunable(key: str, value: Any) -> None:
     kind = spec["type"]
     if kind == "number":
         if isinstance(value, bool) or not isinstance(value, int | float):
-            raise HTTPException(400, f"{key} must be a number")
+            raise ConfigError(f"{key} must be a number")
         if not spec["min"] <= value <= spec["max"]:
-            raise HTTPException(400, f"{key} must be between {spec['min']} and {spec['max']}")
+            raise ConfigError(f"{key} must be between {spec['min']} and {spec['max']}")
     elif kind == "select" and spec["options"] and value not in spec["options"]:
-        raise HTTPException(400, f"{key} must be one of {', '.join(map(str, spec['options']))}")
+        raise ConfigError(f"{key} must be one of {', '.join(map(str, spec['options']))}")
     elif kind == "bool" and not isinstance(value, bool):
-        raise HTTPException(400, f"{key} must be true or false")
+        raise ConfigError(f"{key} must be true or false")
     elif kind == "text" and not isinstance(value, str):
-        raise HTTPException(400, f"{key} must be text")
+        raise ConfigError(f"{key} must be text")
 
 
 def nest_tunables(dotted: dict[str, Any]) -> dict[str, Any]:
@@ -106,7 +105,7 @@ def nest_tunables(dotted: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key, value in dotted.items():
         if key not in SETTING_KEYS:
-            raise HTTPException(400, f"{key!r} cannot be set from the app")
+            raise ConfigError(f"{key!r} cannot be set from the app")
         check_tunable(key, value)
         node = out
         *parents, leaf = key.split(".")

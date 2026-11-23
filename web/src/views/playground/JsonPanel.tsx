@@ -6,7 +6,7 @@ import { messageOf } from "@/lib/errors";
 import { cx } from "@/lib/format";
 
 export function JsonPanel({ result }: { result: ExtractResponse }) {
-  // "Copied" for a moment, or why the copy failed (until the next try).
+  // What the last copy did: "Copied" for a moment, or why it failed, until the next try.
   const [copy, setCopy] = useState<{ ok: boolean; note: string } | null>(null);
   useEffect(() => {
     if (!copy?.ok) return;

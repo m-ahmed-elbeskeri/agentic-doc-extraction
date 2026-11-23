@@ -19,6 +19,9 @@ class TracedVlm(VlmClient):
     def cache_identity(self) -> tuple[Any, ...]:
         return self.inner.cache_identity()
 
+    def close(self) -> None:
+        self.inner.close()
+
     def complete_json(self, request: VlmRequest) -> VlmResponse:
         attrs: dict[str, Any] = {
             "gen_ai.operation.name": "chat",

@@ -5,7 +5,7 @@
   align-items: center;
   grid-template-columns: 170px minmax(0, 1fr);
 }
-/* The narrow-screen grid must come after the desktop rule it overrides. */
+/* Two columns, the label beside its cells; one below 1100px (the rule after this one). */
 .matrix {
   flex-direction: column;
   max-width: 100%;
@@ -23,25 +23,6 @@
 @media (max-width: 1100px) {
   .matrix {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 860px) {
-  .matrix-row {
-    grid-template-columns: 120px minmax(0, 1fr);
-  }
-}
-@media (max-width: 560px) {
-  .matrix-row {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
-  .matrix-row + .matrix-row {
-    margin-top: 6px;
-  }
-}
-@media (max-width: 720px) {
-  .matrix-row {
-    grid-template-columns: 120px minmax(0, 1fr);
   }
 }
 .legend {

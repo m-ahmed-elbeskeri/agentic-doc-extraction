@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
+from agentic_extractor.errors import VlmConfigError
 from agentic_extractor.plugins import load_plugins
 from agentic_extractor.vlm.anthropic_client import anthropic_missing_credentials, anthropic_ready
 from agentic_extractor.vlm.base import (
     VlmClient,
-    VlmConfigError,
     VlmError,
     VlmImage,
     VlmRefusal,
@@ -38,6 +41,7 @@ __all__ = [
     "missing_credentials",
     "providers",
     "register_provider",
+    "shared_vlm_client",
 ]
 
 
@@ -119,6 +123,41 @@ def missing_credentials(config: VlmConfig) -> str | None:
     may (or cannot tell: then the first request says)."""
     check = _provider(config).missing_credentials
     return check(config) if check else None
+
+
+# One client per configuration for the whole process, as the OCR engine is shared: the server
+# runs a pipeline per job, and each building its own SDK client would open a connection pool
+# per job and never close it. The oldest of SHARED_CLIENTS is closed when another is needed.
+SHARED_CLIENTS = 8
+_SHARED: OrderedDict[str, VlmClient] = OrderedDict()
+_SHARED_LOCK = threading.Lock()
+
+
+def _credentials_seen(config: VlmConfig) -> str:
+    """A digest of the keys a client is built with, never the keys: a key changed on the
+    Settings page makes a new client, not the old one with the old key."""
+    names = sorted(n for n in os.environ if n.endswith(("_API_KEY", "_AUTH_TOKEN")))
+    if config.api_key_env:
+        names.append(config.api_key_env)
+    seen = "\n".join(f"{n}={os.environ.get(n, '')}" for n in names)
+    return hashlib.sha256(seen.encode()).hexdigest()
+
+
+def shared_vlm_client(config: VlmConfig, *, capture_content: bool = False) -> VlmClient:
+    """The process's client for ``config`` (built on first use): every pipeline with the same
+    model settings, tracing choice and keys shares one."""
+    key = f"{config.model_dump_json()}|{capture_content}|{_credentials_seen(config)}"
+    with _SHARED_LOCK:
+        client = _SHARED.get(key)
+        if client is not None:
+            _SHARED.move_to_end(key)
+            return client
+        client = create_vlm_client(config, capture_content=capture_content)
+        _SHARED[key] = client
+        while len(_SHARED) > SHARED_CLIENTS:
+            _, oldest = _SHARED.popitem(last=False)
+            oldest.close()
+        return client
 
 
 def create_vlm_client(config: VlmConfig, *, capture_content: bool = False) -> VlmClient:

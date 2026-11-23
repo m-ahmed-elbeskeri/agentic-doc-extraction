@@ -37,7 +37,8 @@ function allowLeaving(): void {
   if (guards.size) leave.granted = ANY;
 }
 
-/** Whether the app may go to `to`. A yes holds for that navigation, so each guard is asked once. */
+/** Whether the app may go to `to`. A yes is remembered for that navigation, so the popstate it causes
+ *  does not ask the same guards a second time. */
 function mayLeave(to?: string): boolean {
   if (leave.granted === ANY) return true;
   if ([...guards].some((stay) => stay())) return false;
@@ -45,7 +46,8 @@ function mayLeave(to?: string): boolean {
   return true;
 }
 
-/** Follow an in-app link only if the page may be left; one that handled itself (a form's Cancel) is skipped. */
+/** Stops an in-app link when the page may not be left. A link whose own handler already acted (a
+ *  form's Cancel calls preventDefault) is left alone. */
 function onLinkClick(e: MouseEvent): void {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const link = (e.target as Element | null)?.closest?.('a[href^="#"]');

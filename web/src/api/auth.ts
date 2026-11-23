@@ -35,17 +35,22 @@ export function setApiToken(next: string | null): void {
 /** Asks for the token, given the server's reason; null when declined. */
 type Prompt = (reason: string) => Promise<string | null>;
 let prompt: Prompt | null = null;
+/** Told when the asking is over: a token accepted, or the question declined. Until then the prompt
+ *  can show that the token given is being checked. */
+let settled: (() => void) | null = null;
 /** Shared by every request refused while a prompt is open. */
 let asking: Promise<string | null> | null = null;
 
-export function setTokenPrompt(next: Prompt | null): void {
+export function setTokenPrompt(next: Prompt | null, onSettled: (() => void) | null = null): void {
   prompt = next;
+  settled = onSettled;
   asking = null;
 }
 
 onResetModuleState(() => {
   kept = undefined;
   prompt = null;
+  settled = null;
   asking = null;
 });
 
@@ -114,12 +119,14 @@ function askOnce(reason: string): Promise<string | null> {
     })();
     void asking.finally(() => {
       asking = null;
+      settled?.();
     });
   }
   return asking;
 }
 
-/** fetch with the token; a 401 prompts and retries once. */
+/** fetch with the token. A 401 asks for the token (once for every request refused meanwhile) and
+ *  sends the request again, once. */
 export async function apiFetch(url: string, init?: RequestInit, { timeoutMs }: { timeoutMs?: number } = {}) {
   // Each attempt is timed on its own, so the time spent answering the token prompt never counts.
   const attempt = (i: RequestInit) => (timeoutMs ? fetchWithin(url, i, timeoutMs) : netFetch(url, i));

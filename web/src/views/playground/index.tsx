@@ -59,7 +59,7 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
     [result],
   );
   const ctx = useMemo(() => contextOf(result), [result]);
-  // Instant: smooth scrolling is skipped in some embedded and background tabs.
+  // Scrolls at once: some embedded and background tabs skip smooth scrolling altogether.
   const reveal = () => split.current?.scrollIntoView({ behavior: "auto", block: "start" });
 
   const select = (path: string | null, opts: { keepTab?: boolean; reveal?: boolean } = {}) => {

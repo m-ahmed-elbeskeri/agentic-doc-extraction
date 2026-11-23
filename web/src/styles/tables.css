@@ -130,12 +130,6 @@ button.expand-text.is-open {
   overflow-x: auto;
   position: relative;
 }
-@media (max-width: 860px) {
-  .table-tools {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-}
 .runs-table th {
   white-space: normal;
   vertical-align: bottom;

@@ -227,30 +227,10 @@ input[type="checkbox"]:checked::after {
   color: var(--faint);
   font-weight: 400;
 }
-@media (max-width: 860px) {
-  .setup {
-    grid-template-columns: 1fr;
-  }
-  .setup-col + .setup-col {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-  .setup-foot {
-    flex-wrap: wrap;
-  }
-}
 
 /* ---- form layout shared by the dataset form and the Playground's Save as a case ---- */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-}
-@media (max-width: 720px) {
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 600px) {
-  /* Phone width: the run title gets the whole line, the compare picker stacks under its label. */
 }

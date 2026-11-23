@@ -16,8 +16,9 @@ from agentic_extractor.config import Settings
 from agentic_extractor.core.records import IssueCode
 from agentic_extractor.core.schema import validate_document
 from agentic_extractor.core.state import RunStopped
+from agentic_extractor.errors import VlmConfigError
 from agentic_extractor.evaluation import Suite, compare_documents, field_kinds, run_suite
-from agentic_extractor.vlm import VlmConfigError, VlmError, VlmRequest
+from agentic_extractor.vlm import VlmError, VlmRequest
 
 
 def test_digital_pdf_matches_golden_exactly(

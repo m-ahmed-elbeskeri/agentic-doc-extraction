@@ -4,11 +4,10 @@ import { MetricStrip } from "@/components/MetricStrip";
 import { cx, pct, plural, secs, usd } from "@/lib/format";
 import { caseName } from "@/lib/labels";
 import { allRunsLine, TIPS } from "@/lib/metrics/copy";
-import { totals, worstCases } from "@/lib/metrics/figures";
+import { costPer1000, lowestNotFlagged, totals, worstCases } from "@/lib/metrics/figures";
 
 import type { GateCheck } from "../gates/gates";
 import { gateChecks, thresholdsOf } from "../gates/gates";
-import { costPer1000 } from "./caseColumns";
 import { Change, CostChange, TimeChange } from "./Delta";
 import { POINTS } from "./deltaOptions";
 import styles from "./SummaryTiles.module.css";
@@ -49,13 +48,7 @@ export function SummaryTiles({
   const inB = (evalCase: EvalCase) => compare?.cases.find((other) => other.id === evalCase.id);
   const worstInB = inB(worst);
   const worstCritInB = inB(worstCrit);
-  // The case with the least share of fields not flagged, among those that recorded it.
-  const lowestNotFlagged = run.cases
-    .filter((c) => typeof c.ops?.review.not_flagged_rate === "number")
-    .reduce<EvalCase | null>(
-      (low, c) => (!low || (c.ops?.review.not_flagged_rate ?? 1) < (low.ops?.review.not_flagged_rate ?? 1) ? c : low),
-      null,
-    );
+  const leastNotFlagged = lowestNotFlagged(run.cases);
   const where = (gate: string, c: EvalCase) => [gate, several ? caseName(c.id) : ""].filter(Boolean).join(" · ");
   const openLink = (text: string, title: string, what: "flagged" | "mistakes") => (
     <button type="button" className={styles["metric-link"]} title={title} onClick={() => onDrill(what)}>
@@ -147,10 +140,10 @@ export function SummaryTiles({
             sub: (
               <>
                 {/* The gate judges each case: its bar, and the case lowest against it. */}
-                {lowestNotFlagged &&
+                {leastNotFlagged &&
                   where(
-                    limitOf(lowestNotFlagged, (t) => t.min_not_flagged ?? undefined),
-                    lowestNotFlagged,
+                    limitOf(leastNotFlagged, (t) => t.min_not_flagged ?? undefined),
+                    leastNotFlagged,
                   )}
                 <Change
                   now={totalsA.review}

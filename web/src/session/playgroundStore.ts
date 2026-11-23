@@ -24,13 +24,22 @@ const isKeptSetup = (v: unknown): v is KeptSetup =>
   isRecord(v.overrides) &&
   (v.fileName === null || typeof v.fileName === "string");
 
+/** What the user has typed into the save-as-case form. */
 export interface CaseForm {
   open: boolean;
   picked: string | null; // the dataset chosen, if not the default
   caseId: string;
   description: string;
+}
+
+/** Where the save stands. Kept apart from the form and watched, because the request outlives the
+ *  component when the page is left mid-save: the one shown on return must see it end. */
+export interface CaseSave {
+  pending: boolean;
   saved: NewCaseResult | null;
 }
+
+const NOT_SAVED: CaseSave = { pending: false, saved: null };
 
 export interface PlaygroundStore {
   readSetup: () => (PlaygroundSetup & { lostFile: string | null }) | null;
@@ -39,8 +48,10 @@ export interface PlaygroundStore {
   markOpened: (runId: string) => void;
   caseForm: (runId: string) => CaseForm | null;
   keepCaseForm: (runId: string, form: CaseForm) => void;
-  /** Record a save into the kept form, so it survives the page unmounting mid-request. */
-  markCaseSaved: (runId: string, saved: NewCaseResult) => void;
+  /** The save of `runId`'s result as a case; the same object until it changes. */
+  caseSave: (runId: string) => CaseSave;
+  setCaseSave: (runId: string, save: CaseSave) => void;
+  subscribeCaseSave: (listener: () => void) => () => void;
   /** The task's last result (its job) the page has dealt with: put in the URL, or left out because
    *  a link opened meanwhile named another job. A newer result is still to be dealt with. */
   seenResult: () => string | null;
@@ -51,7 +62,8 @@ export function createPlaygroundStore(): PlaygroundStore {
   let setup: PlaygroundSetup | null = null;
   const keptSetup = sessionValue(SETUP, SETUP_VERSION, isKeptSetup);
   let opened: string | null = null;
-  let form: { runId: string; form: CaseForm } | null = null;
+  let form: { runId: string; form: CaseForm | null; save: CaseSave } | null = null;
+  const saveListeners = new Set<() => void>();
   let seen: string | null = null;
   return {
     readSetup: () => {
@@ -72,11 +84,18 @@ export function createPlaygroundStore(): PlaygroundStore {
     },
     caseForm: (runId) => (form?.runId === runId ? form.form : null),
     keepCaseForm: (runId, next) => {
-      form = { runId, form: next };
+      form = { runId, form: next, save: form?.runId === runId ? form.save : NOT_SAVED };
     },
-    markCaseSaved: (runId, saved) => {
-      const kept = form?.runId === runId ? form.form : { picked: null, caseId: "", description: "" };
-      form = { runId, form: { ...kept, open: false, saved } };
+    caseSave: (runId) => (form?.runId === runId ? form.save : NOT_SAVED),
+    setCaseSave: (runId, save) => {
+      const kept = form?.runId === runId ? form.form : null;
+      // A save that ends closes the form, wherever it was left.
+      form = { runId, form: kept && save.saved ? { ...kept, open: false } : kept, save };
+      for (const listener of saveListeners) listener();
+    },
+    subscribeCaseSave: (listener) => {
+      saveListeners.add(listener);
+      return () => saveListeners.delete(listener);
     },
     seenResult: () => seen,
     markSeen: (job) => {

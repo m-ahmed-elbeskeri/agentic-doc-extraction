@@ -15,7 +15,7 @@ import { writeParams } from "@/lib/address";
 import { cx, fmtDate } from "@/lib/format";
 import { runTitle } from "@/lib/labels";
 import { F1_MEANS } from "@/lib/metrics/copy";
-import { totals } from "@/lib/metrics/figures";
+import { mistakesIn, totals } from "@/lib/metrics/figures";
 import { href } from "@/lib/routes";
 
 import { CaseReport } from "../case/CaseReport";
@@ -45,10 +45,10 @@ export function RunDetail({
   const tab = tabFrom(params);
   const caseId = params.get("case");
   const { data: run, error, reload } = useApi(queries.run(name));
-  // B: a bad ?vs= is reported in the compare bar rather than vanishing.
+  // The run compared with (B). A ?vs= naming no run is reported in the compare bar, not dropped.
   const { data: compare, error: compareError } = useApi(vs ? queries.run(vs) : null);
-  const ids = useId(); // the run's tabs and their panels
-  // Fields tab: the case report draws its view tabs and outline into this right-sidebar slot.
+  const ids = useId(); // ties the run's tabs to their panels
+  // On the Fields tab, the case report draws its view tabs and section outline into this sidebar slot.
   const [navSlot, setNavSlot] = useState<HTMLDivElement | null>(null);
 
   const setTab = (next: RunTab, via: "click" | "keys" = "click") => {
@@ -92,7 +92,7 @@ export function RunDetail({
   const created = createdAt && fmtDate(createdAt);
   const active = run.cases.find((one) => one.id === caseId) ?? run.cases.find((one) => !one.passed) ?? first;
   const silent = totals(run.cases).silent;
-  const mistakes = run.cases.reduce((n, { metrics: m }) => n + m.wrong + m.missing + m.unexpected, 0);
+  const mistakes = mistakesIn(run.cases);
   const tabs: { id: RunTab; label: string; count?: number }[] = [
     { id: "summary", label: "Summary" },
     { id: "metrics", label: run.cases.length > 1 ? "Case by case" : "Every metric" },
@@ -113,6 +113,16 @@ export function RunDetail({
 
   return (
     <div className={cx(styles["run-view"], "view", tab === "fields" && "has-side")}>
+      {/* Before the main column in the page, though drawn to its right: its view tabs switch the case
+          below, so Tab from them must reach it (focus order follows the page, not the layout). */}
+      {tab === "fields" && (
+        <aside className={styles["run-side"]} aria-label="Cases and sections">
+          <div className={styles["run-nav"]}>
+            {run.cases.length > 1 && <CasePicker cases={run.cases} active={active} onPick={setCaseId} />}
+            <div ref={setNavSlot} />
+          </div>
+        </aside>
+      )}
       <div className={styles["run-main"]}>
         <RunHeader run={run} silent={silent} />
         {error && (
@@ -196,14 +206,6 @@ export function RunDetail({
         )}
         {panel("config", <ConfigPanel run={run} name={name} created={created} />)}
       </div>
-      {tab === "fields" && (
-        <aside className={styles["run-side"]} aria-label="Cases and sections">
-          <div className={styles["run-nav"]}>
-            {run.cases.length > 1 && <CasePicker cases={run.cases} active={active} onPick={setCaseId} />}
-            <div ref={setNavSlot} />
-          </div>
-        </aside>
-      )}
     </div>
   );
 }

@@ -33,6 +33,13 @@ git-ignored). Put one back by copying it over.
 
 1. Both documents are flattened to leaf paths (`trustee_details[0].surname`). `null` and an
    absent key are treated as equal.
+   Before that, a list of records (trustees, say) the output gives in another order than the
+   golden file is put in the golden order: each golden record is paired with the output record
+   that has most of its values (ties go to the earlier record), and the pairing is used only
+   when it shares more values than pairing by position. Two trustees read in swapped order
+   then score as right, not as every value wrong. A moved record's fields are reported at the
+   golden record's paths, and its review flags are counted there too. No bundled run's
+   figures changed when this was added: every one gives its records in the golden order.
 2. Each path is compared with a type-aware matcher:
    * dates: as dates (`01/02/1980` equals `1980-02-01`; a reading that needs an OCR repair
      does not count); booleans: exact;
@@ -59,7 +66,7 @@ Accuracy alone does not say whether the tool is usable. Every case also records
 |---|---|
 | Time, time per page, slowest agent | Wall-clock latency of the run |
 | Model calls, tokens, cost (USD) | At each model's list price (`vlm/prices.py`) unless a profile sets `vlm.price_*_per_mtok`; cached responses cost nothing; "unpriced" for a model with no price |
-| Fields not flagged (`not_flagged_rate`) | Share of extracted fields with no error, warning or low-confidence flag: what a reviewer can skip (saved as `straight_through_rate` by runs before the rename, which are still read) |
+| Fields not flagged (`not_flagged_rate`) | Share of extracted fields with no error, warning or low-confidence flag: what a reviewer can skip |
 | Errors flagged | Of the wrong, missing or unexpected fields, how many the review queue flags |
 | Flag precision | Of the flagged fields, how many are actually wrong: 0.0 when every flag was a false alarm, empty only when nothing was flagged |
 | Needs a person (document) | Whether a **blocking** issue is left. Advisory issues (`records.ADVISORY` and a form's `FormContract.advisory`: names that look swapped as written, an adult beneficiary, a number written without its box ticked, a deceased donor's address) are noted but do not stop a document; every other warning or error does. The run report counts both (`summary.blocking_issues`, `advisory_issues`). Field-level flags, and so "fields not flagged" and silent errors, are unchanged |

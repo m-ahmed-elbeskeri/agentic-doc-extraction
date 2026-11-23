@@ -20,15 +20,14 @@ export function Sidebar({
 }: {
   open: boolean;
   onOpen: (open: boolean) => void;
-  view: View;
+  view: View | null; // null: the address names no page
   meta: Meta | null;
 }) {
   const jobs = useJobs();
   // A job keeps running while its page is away, so its link says so.
-  const running: Partial<Record<View, boolean>> = {
-    playground: useTask(jobs.extraction).running,
-    evaluate: useTask(jobs.evaluation).running,
-  };
+  const extracting = useTask(jobs.extraction).running;
+  const evaluating = useTask(jobs.evaluation).running;
+  const running: Partial<Record<View, boolean>> = { playground: extracting, evaluate: evaluating };
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
   // After a toggle the control that now does the opposite takes focus.

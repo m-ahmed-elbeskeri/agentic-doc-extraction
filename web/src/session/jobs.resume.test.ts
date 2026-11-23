@@ -100,6 +100,21 @@ describe("jobs across a reload", () => {
     expect(kept().evaluation).toBeUndefined();
   });
 
+  it("says the same of a job started in this tab that the server loses while it runs", async () => {
+    vi.spyOn(api, "extractJob").mockImplementation(async (_opts, onUpdate) => {
+      onUpdate?.(makeJob({ id: "x9", status: "running" }));
+      throw new ApiError(404, "unknown job"); // the next status read: the server restarted
+    });
+    const jobs = createJobs();
+    jobs.extraction.start({ opts: { sample: "a.pdf" }, strategy: "rules" });
+    await vi.waitFor(() =>
+      expect(jobs.extraction.getState()).toMatchObject({
+        errorCode: "job_gone",
+        error: "Job x9 is no longer on the server (it was restarted).",
+      }),
+    );
+  });
+
   it("drops what it kept when it is not as this app keeps it (an older app's, or edited), without failing", () => {
     const follow = vi.spyOn(api, "followExtractJob").mockResolvedValue(makeExtract());
     for (const bad of [

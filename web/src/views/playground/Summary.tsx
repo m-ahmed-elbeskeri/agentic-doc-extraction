@@ -19,7 +19,7 @@ interface Queued {
   issue?: Issue;
 }
 
-// Most severe first; a field with no check to show goes last.
+// Orders fields most severe first; a field with no check to show goes last.
 const queueOrder = (a: Queued, b: Queued) =>
   a.issue && b.issue ? bySeverity(a.issue, b.issue) : Number(!a.issue) - Number(!b.issue);
 

@@ -6,9 +6,11 @@ import { makeEvalCase, makeRunMetrics, makeRunSummary } from "@/test/fixtures";
 
 import {
   caseFigures,
+  lowestNotFlagged,
   meanF1,
   meanReview,
   mistakesFlagged,
+  mistakesIn,
   runFigures,
   silentOf,
   totals,
@@ -215,5 +217,23 @@ describe("time and cost over repeats", () => {
     expect(t.usdTotal).toBeCloseTo(0.35);
     // Saved before the totals, a case run several times has none.
     expect(runFigures(summary([{ f1: 1, elapsed_s: 2, usd: 0.1, repeats: 3 }])).elapsedTotal).toBeNull();
+  });
+});
+
+describe("run figures for the run page", () => {
+  const withRate = (id: string, rate: number | null) =>
+    makeEvalCase({ id, ops: makeRunMetrics({ review: { not_flagged_rate: rate } }) });
+
+  it("finds the case with the smallest share not flagged, skipping cases that did not record it", () => {
+    expect(lowestNotFlagged([withRate("a", 0.9), withRate("b", 0.4), withRate("c", null)])?.id).toBe("b");
+    expect(lowestNotFlagged([withRate("c", null)])).toBeNull();
+    expect(lowestNotFlagged([])).toBeNull();
+  });
+
+  it("counts wrong, missing and unexpected fields over every case", () => {
+    const m = (wrong: number, missing: number, unexpected: number) =>
+      makeEvalCase({ metrics: { ...makeEvalCase().metrics, wrong, missing, unexpected } });
+    expect(mistakesIn([m(1, 2, 3), m(0, 0, 1)])).toBe(7);
+    expect(mistakesIn([])).toBe(0);
   });
 });

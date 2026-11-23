@@ -2,8 +2,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { Totals } from "@/lib/metrics/figures";
+import { costPer1000 } from "@/lib/metrics/figures";
 
-import { CASE_METRICS, costPer1000 } from "./caseColumns";
+import { CASE_METRICS } from "./caseColumns";
 
 const caseMetric = (key: string) => CASE_METRICS.find((m) => m.key === key)!;
 

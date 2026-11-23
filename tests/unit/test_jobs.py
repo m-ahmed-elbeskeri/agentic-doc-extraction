@@ -280,7 +280,7 @@ def test_a_waited_on_job_that_is_cancelled_or_stopped_answers_409_or_503() -> No
 def test_a_failed_job_tells_the_client_a_users_mistake_but_not_a_bugs_details() -> None:
     from fastapi import HTTPException
 
-    from agentic_extractor.loading import ConfigError
+    from agentic_extractor.errors import ConfigError
     from agentic_extractor.server.jobs import BUG_MESSAGE, failure_message
     from agentic_extractor.server.queued import route_failure_message
 

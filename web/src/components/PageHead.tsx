@@ -22,7 +22,7 @@ export function PageHead({
     <header className={cx(styles["page-head"], actions !== undefined && styles["with-actions"])}>
       <div className={styles["page-head-text"]}>
         {tag ? (
-          <div className="run-head">
+          <div className="page-head-row">
             <PageTitle>{title}</PageTitle>
             {tag}
           </div>

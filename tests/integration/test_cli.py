@@ -424,3 +424,37 @@ def test_a_missing_report_folder_is_named_before_anything_is_written(
     assert main(args) == 2
     assert "folder not found" in capsys.readouterr().err
     assert not out.exists()  # -o is not written when -r cannot be
+
+
+def test_serve_logs_as_its_profile_says(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The profile's logging section (level, JSON lines) and -v apply to the server and to
+    uvicorn's own loggers, as to every other command."""
+    import logging
+
+    import uvicorn
+
+    from agentic_extractor.cli import JsonLogFormatter
+
+    runs: list[dict[str, Any]] = []
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: runs.append(k))
+    profile = tmp_path / "quiet.yaml"
+    profile.write_text("logging: {level: ERROR, json_format: true}\n", encoding="utf-8")
+    assert main(["serve", "-c", str(profile)]) == 0
+    assert runs[-1]["log_level"] == "error" and runs[-1]["log_config"] is None
+    root = logging.getLogger()
+    assert root.level == logging.ERROR
+    assert isinstance(root.handlers[0].formatter, JsonLogFormatter)
+    assert main(["serve", "-c", str(profile), "-v"]) == 0
+    assert runs[-1]["log_level"] == "info" and root.level == logging.INFO
+
+
+def test_a_pdf_whose_header_follows_a_few_stray_bytes_is_still_a_pdf(
+    tmp_path: Path, small_pdf: Path
+) -> None:
+    """The format allows the %PDF- header anywhere in the first 1 KB."""
+    from agentic_extractor.reading.pdf import looks_like_pdf
+
+    shifted = tmp_path / "shifted.pdf"
+    shifted.write_bytes(b"\xef\xbb\xbf  \r\n" + small_pdf.read_bytes())
+    assert looks_like_pdf(shifted.read_bytes()) and not looks_like_pdf(b" " * 1024 + b"%PDF-1.7")
+    assert main(["extract", str(shifted), *offline(tmp_path), "-o", str(tmp_path / "o.json")]) == 0

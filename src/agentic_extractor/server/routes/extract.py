@@ -26,11 +26,10 @@ from starlette.concurrency import run_in_threadpool
 from agentic_extractor.config import Settings
 from agentic_extractor.core.schema import validation_report
 from agentic_extractor.core.state import RunStopped
+from agentic_extractor.errors import USER_MISTAKES, UnreadablePdf
 from agentic_extractor.evaluation import compare_documents, field_kinds
-from agentic_extractor.loading import UnreadablePdf
-from agentic_extractor.mistakes import USER_MISTAKES
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult, require_credentials
-from agentic_extractor.reading.pdf import PdfDocument
+from agentic_extractor.reading.pdf import PdfDocument, looks_like_pdf
 from agentic_extractor.server.context import AppContext, Ctx
 from agentic_extractor.server.jobs import Job
 from agentic_extractor.server.limits import Limits, image_mb
@@ -165,7 +164,7 @@ def take_input(
     data: bytes | None = None
     if file is not None and file.filename:
         data = _read_upload(file, ctx.limits)
-        if not data.startswith(b"%PDF"):
+        if not looks_like_pdf(data):
             raise HTTPException(400, "the upload is not a PDF")
         sizes = _check_pages(data, ctx.limits)
         name = Path(file.filename).name

@@ -23,7 +23,7 @@ import pymupdf
 
 from agentic_extractor.config import OcrConfig
 from agentic_extractor.core.records import BBox, RGBImage, TextLine, TextSource
-from agentic_extractor.loading import UnreadablePdf
+from agentic_extractor.errors import UnreadablePdf
 
 # What PyMuPDF raises for a file it cannot read: not a PDF after all, damaged, or encrypted
 # (ValueError: "document closed or encrypted" once a page is asked for).
@@ -33,6 +33,13 @@ PDF_READ_ERRORS: tuple[type[Exception], ...] = (
     pymupdf.mupdf.FzErrorBase,
     ValueError,
 )
+
+
+def looks_like_pdf(head: bytes) -> bool:
+    """Whether a file's first bytes are a PDF's: ``%PDF-`` within the first 1 KB (where the
+    format allows the header to sit, after a few bytes of anything)."""
+    return b"%PDF-" in head[:1024]
+
 
 # Re-entrant, so a helper may call another while holding it.
 _LOCK = threading.RLock()

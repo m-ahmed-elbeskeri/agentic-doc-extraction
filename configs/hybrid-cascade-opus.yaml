@@ -1,10 +1,10 @@
 # The most accurate pipeline measured: offline rules first, Haiku reviews the flagged fields
 # as image crops, and the answers it is unsure of (below 0.9 confidence) go to Opus, whose
 # answers stand. Needs ANTHROPIC_API_KEY (or `ant auth login`).
-# Run live ten times (2026-11-23, evals/reports/live-cascade-haiku-opus): F1 1.000, every
-# critical field right and no silent errors in all ten, about $56 per 1,000 forms ($40-71).
+# Run live ten times (evals/reports/live-cascade-haiku-opus; accuracy and cost measured in
+# README, Models and routes compared).
 # Use it where critical fields must be right without a person; configs/hybrid-cascade.yaml
-# (Haiku then Sonnet) costs less than half as much and suits a team that checks flagged fields.
+# (Haiku then Sonnet) costs less and suits a team that checks flagged fields.
 profile:
   name: Hybrid cascade, Claude (Opus)
   description: >-

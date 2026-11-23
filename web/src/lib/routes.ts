@@ -16,6 +16,8 @@ export const VIEWS: readonly View[] = ROUTES.map((r) => r.id);
 export interface Route {
   view: View;
   arg: string | null; // a run name or dataset file
+  /** The page an address names when it is none of the app's (`#/nowhere`): the app says so. */
+  unknown?: string;
 }
 
 /** Bad percent-encoding ("%E0") is kept as written, so a hand-edited URL names an unknown run instead of throwing. */
@@ -29,11 +31,13 @@ const decode = (s: string): string => {
 
 const isView = (s: string | undefined): s is View => (VIEWS as readonly (string | undefined)[]).includes(s);
 
-/** "#/runs/<name>?vs=x" -> { view: "runs", arg: name }; useHashParams reads the query. Unknown views: Playground. */
+/** "#/runs/<name>?vs=x" -> { view: "runs", arg: name }; useHashParams reads the query. No address is the
+ *  Playground; one naming no page of the app is `unknown` (drawn as "Page not found"). */
 export function readRoute(hash: string = window.location.hash): Route {
   const [path = ""] = hash.split("?");
   const [, view, ...rest] = path.split("/");
   const arg = rest.join("/");
+  if (view && !isView(view)) return { view: "playground", arg: null, unknown: decode(view) };
   return {
     view: isView(view) ? view : "playground",
     arg: arg ? decode(arg) : null,

@@ -81,7 +81,7 @@
           "needs_person": true,
           "fields_extracted": 47,
           "fields_flagged": 15,
-          "straight_through_rate": 0.681,
+          "not_flagged_rate": 0.681,
           "mean_confidence": 0.887,
           "repaired_fields": 3,
           "flagged_paths": [
@@ -656,7 +656,7 @@
           "needs_person": true,
           "fields_extracted": 47,
           "fields_flagged": 9,
-          "straight_through_rate": 0.809,
+          "not_flagged_rate": 0.809,
           "mean_confidence": 0.94,
           "repaired_fields": 1,
           "flagged_paths": [
@@ -1219,7 +1219,7 @@
           "needs_person": true,
           "fields_extracted": 46,
           "fields_flagged": 14,
-          "straight_through_rate": 0.696,
+          "not_flagged_rate": 0.696,
           "mean_confidence": 0.89,
           "repaired_fields": 3,
           "flagged_paths": [

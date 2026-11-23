@@ -17,9 +17,10 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import yaml
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Request
 
 from agentic_extractor.config import Settings
+from agentic_extractor.errors import ConfigError, NotFound
 from agentic_extractor.evaluation import Suite
 from agentic_extractor.folders import resolve_paths
 from agentic_extractor.forms import FormContract, form_contract, load_template
@@ -65,7 +66,7 @@ class RunStore:
         with self._lock:
             found = self._runs.get(run_id)
         if found is None:
-            raise HTTPException(404, "run expired or unknown - run the extraction again")
+            raise NotFound("run expired or unknown - run the extraction again")
         return found
 
 
@@ -120,7 +121,7 @@ class AppContext:
             return path
         found = self.index.case_pdfs().get(name)
         if found is None:
-            raise HTTPException(404, f"unknown document {name!r}")
+            raise NotFound(f"unknown document {name!r}")
         return found
 
     def config_file(self, name: str, *, prefix: str = "") -> Path | None:
@@ -169,7 +170,7 @@ class AppContext:
         """A profile from the configs folder, with the web app's controls applied on top."""
         path = None
         if profile and (path := self.config_file(profile)) is None:
-            raise HTTPException(400, f"unknown profile {profile!r}")
+            raise ConfigError(f"unknown profile {profile!r}")
         if path is None and (default := self.env.get(ENV_CONFIG_FILE)):
             # The default profile is a path like every other folder setting here: relative to
             # the project root, whatever folder the server was started from.
@@ -192,7 +193,7 @@ class AppContext:
         """The tracing section of a tracing-*.yaml profile, switched on."""
         source = self.config_file(destination, prefix="tracing-")
         if source is None:
-            raise HTTPException(400, f"unknown tracing destination {destination!r}")
+            raise ConfigError(f"unknown tracing destination {destination!r}")
         loaded = yaml.safe_load(source.read_text(encoding="utf-8")) or {}
         return {**loaded.get("tracing", {}), "enabled": True}
 

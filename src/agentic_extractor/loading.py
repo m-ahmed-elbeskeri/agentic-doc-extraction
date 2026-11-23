@@ -27,6 +27,11 @@ from pydantic import BaseModel, ValidationError
 
 from agentic_extractor.config import Settings
 from agentic_extractor.environment import project_root
+from agentic_extractor.errors import (
+    ConfigError,
+    MissingFile,
+    SettingsRefused,
+)
 
 log = logging.getLogger(__name__)
 
@@ -49,29 +54,6 @@ def _nested(keys: list[str], value: Any) -> dict[str, Any]:
     for key in reversed(keys[:-1]):
         out = {key: out}
     return out
-
-
-class ConfigError(ValueError):
-    """A mistake in what the user gave (a malformed --set, a profile, dataset or template file
-    that does not load): theirs to fix, so the CLI reports it in one line and the API as a 400.
-    Each loader turns its own failures into one, naming the file; any other exception is a bug.
-    """
-
-
-class SettingsRefused(ConfigError):
-    """Values the settings model refuses (the API answers 422)."""
-
-
-class MissingFile(ConfigError, FileNotFoundError):
-    """A file the user named that is not there."""
-
-
-class NotAPdf(ConfigError):
-    """A file the user named to extract that is not a PDF (it does not start with ``%PDF``)."""
-
-
-class UnreadablePdf(ConfigError):
-    """A PDF that cannot be read: damaged, or encrypted (a user's file, not a bug)."""
 
 
 def validation_summary(exc: ValidationError, what: str = "the settings") -> str:

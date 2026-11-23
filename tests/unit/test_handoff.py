@@ -142,7 +142,7 @@ def test_kept_answers_are_read_but_new_requests_go_to_the_working_folder(tmp_pat
 
 
 def test_a_damaged_request_file_is_named_not_a_crash(tmp_path: Path) -> None:
-    from agentic_extractor.loading import ConfigError
+    from agentic_extractor.errors import ConfigError
     from agentic_extractor.vlm.handoff import pending
 
     (tmp_path / "abc123").mkdir()

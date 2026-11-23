@@ -99,7 +99,7 @@ def test_a_provider_error_becomes_a_vlm_error(provider: str) -> None:
 
 def test_a_request_the_provider_will_never_accept_stops_the_run() -> None:
     """A bad key or an unknown model is a setup mistake, not a model that is down."""
-    from agentic_extractor.vlm import VlmConfigError
+    from agentic_extractor.errors import VlmConfigError
 
     class Unauthorised(Exception):
         status_code = 401
@@ -362,7 +362,7 @@ def test_a_registered_provider_is_used_and_an_unknown_one_refused() -> None:
     finally:
         vlm._PROVIDERS.pop("echo")
     from agentic_extractor.config import Settings
-    from agentic_extractor.loading import ConfigError
+    from agentic_extractor.errors import ConfigError
     from agentic_extractor.registries import check_settings
 
     with pytest.raises(ConfigError, match="unknown provider 'echo'"):
@@ -374,7 +374,7 @@ def test_the_adapter_without_any_credentials_is_a_setup_mistake(
 ) -> None:
     """No key and no `ant auth login` profile: refused when the client is built, before the
     SDK would fail at the first request with an untyped error."""
-    from agentic_extractor.vlm import VlmConfigError
+    from agentic_extractor.errors import VlmConfigError
 
     for var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
         monkeypatch.delenv(var, raising=False)
@@ -401,7 +401,7 @@ def test_the_adapter_without_any_credentials_is_a_setup_mistake(
 def test_only_a_setup_mistake_stops_the_run(status: int, fatal: bool) -> None:
     """401/403/404 fail every request alike; a 400/413/422 is about one request (too many
     images, a refused schema), so its fields get VLM_REVIEW_FAILED and the run goes on."""
-    from agentic_extractor.vlm import VlmConfigError
+    from agentic_extractor.errors import VlmConfigError
     from agentic_extractor.vlm.base import provider_error
 
     class Refused(Exception):
@@ -477,3 +477,39 @@ def test_litellm_readiness_is_known_without_importing_litellm(
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     monkeypatch.setenv("GOOGLE_API_KEY", "g-test")
     assert vlm.credentials_available(openai) and vlm.credentials_available(gemini)
+
+
+def test_pipelines_with_the_same_model_settings_share_one_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The server runs a pipeline per job: they share one SDK client (one connection pool),
+    a new key gets a new one, and the oldest past the limit is closed."""
+    from agentic_extractor import vlm as vlm_module
+    from agentic_extractor.config import VlmConfig
+    from agentic_extractor.vlm import shared_vlm_client
+
+    built: list[Any] = []
+    closed: list[Any] = []
+
+    class Counting:
+        provider, model = "counting", "m"
+
+        def __init__(self, config: VlmConfig) -> None:
+            built.append(self)
+
+        def close(self) -> None:
+            closed.append(self)
+
+    monkeypatch.setattr(vlm_module, "_SHARED", type(vlm_module._SHARED)())
+    monkeypatch.setattr(vlm_module, "SHARED_CLIENTS", 2)
+    monkeypatch.setattr(
+        vlm_module, "create_vlm_client", lambda c, capture_content=False: Counting(c)
+    )
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key-one")
+    config = VlmConfig(provider="anthropic", model="claude-haiku-5-5")
+    first = shared_vlm_client(config)
+    assert shared_vlm_client(config) is first and len(built) == 1
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key-two")  # changed on the Settings page
+    assert shared_vlm_client(config) is not first and len(built) == 2
+    shared_vlm_client(config.model_copy(update={"model": "claude-opus-5-5"}))
+    assert closed == [first]  # the oldest of three, past a limit of two

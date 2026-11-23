@@ -4,7 +4,8 @@ import { ApiError } from "@/api/client";
 import { lostJob, wasCancelled } from "@/api/pollJob";
 import { messageOf } from "@/lib/errors";
 
-/** `result`, `resultId` and `resultArgs` survive later runs; the rest describes the current or last run. */
+/** A task's state. `result`, `resultId` and `resultArgs` are the last result and stay while later runs
+ *  go on; everything else is about the current run, or the last one once it has ended. */
 export interface TaskState<A, P, R = unknown> {
   running: boolean;
   since: number | null; // Date.now() when it started, while it runs
@@ -36,9 +37,10 @@ export interface TaskIO<P> {
 export interface Task<A, P, R> {
   getState: () => TaskState<A, P, R>;
   subscribe: (listener: () => void) => () => void;
-  /** Listeners run on each result, before the task goes idle. */
+  /** Calls `listener` with each result, before the task goes idle. */
   onDone: (listener: (result: R, args: A) => void) => () => void;
-  /** No-op while a run is current (running or stopping): at most one job per task on the server. */
+  /** Starts a run. Does nothing while one is current (running or stopping), so a task never has two
+   *  jobs on the server. */
   start: (args: A) => void;
   resume: (args: A, id: string) => void;
   /** Stays running (`stopping`) until the job ends: cancelled or, if it won the race, with its result. */

@@ -46,6 +46,50 @@ def test_statuses_and_metrics() -> None:
     assert score.f1 == pytest.approx(0.4)
 
 
+def test_records_read_in_another_order_are_scored_as_the_people_they_are(
+    full_golden: dict[str, Any],
+) -> None:
+    first = full_golden["trustee_details"][0]
+    second = {**first, "surname": "Okafor", "forenames": "Ada", "date_of_birth": "1971-05-02"}
+    golden = {**full_golden, "trustee_details": [first, second]}
+    trustees = golden["trustee_details"]
+    swapped = {**golden, "trustee_details": [second, first]}
+    score = compare_documents(golden, swapped, ["*.surname"], kinds=KINDS)
+    assert score.f1 == score.critical_accuracy == 1.0
+    assert score.moved == {
+        "trustee_details[1]": "trustee_details[0]",
+        "trustee_details[0]": "trustee_details[1]",
+    }
+    # A flag on the output's second trustee is a flag on the golden first one.
+    wrong = [{**trustees[1], "surname": "Wrong"}, trustees[0]]
+    score = compare_documents({"t": trustees[:2]}, {"t": wrong}, ["*.surname"], kinds={})
+    [miss] = [f for f in score.fields if f.status != Status.CORRECT]
+    assert miss.path == "t[1].surname"
+    flagged = score.as_scored(["t[0].surname"])
+    assert flagged == ["t[1].surname"]
+    assert review_quality(score.fields, flagged)["silent_errors"] == 0
+
+
+def test_records_in_the_golden_order_are_never_moved() -> None:
+    golden = {"t": [{"a": "1", "b": "2"}, {"a": "3", "b": "4"}]}
+    # By position the first output record has one value of each golden record's: a tie, so
+    # nothing moves (moving would gain nothing).
+    output = {"t": [{"a": "1", "b": "4"}, {"a": "3", "b": "2"}]}
+    score = compare_documents(golden, output, kinds={})
+    assert score.moved == {} and score.correct == 2
+    # Fewer or more records than the golden file's: each still finds its own, the rest follow.
+    score = compare_documents(golden, {"t": [{"a": "3", "b": "4"}]}, kinds={})
+    assert (
+        score.moved == {"t[0]": "t[1]"} and score.correct == 2 and score.metrics()["missing"] == 2
+    )
+    extra = {"t": [{"a": "9"}, {"a": "3", "b": "4"}, {"a": "1", "b": "2"}]}
+    score = compare_documents(golden, extra, kinds={})
+    assert score.correct == 4 and score.metrics()["unexpected"] == 1
+    # Nothing in the golden file: the output's records are all unexpected, none lost.
+    score = compare_documents({"t": []}, {"t": [{"a": "1"}, {"a": "2"}]}, kinds={})
+    assert score.metrics()["unexpected"] == 2
+
+
 def test_missing_field_lowers_recall_only() -> None:
     score = compare_documents({"a": {"x": "1", "y": "2"}}, {"a": {"x": "1"}}, kinds={})
     assert score.precision == 1.0
@@ -287,8 +331,8 @@ def test_a_case_records_the_limits_it_was_judged_by() -> None:
 
 
 def test_a_dataset_that_does_not_load_is_a_mistake_naming_its_file(tmp_path: Path) -> None:
+    from agentic_extractor.errors import ConfigError, MissingFile
     from agentic_extractor.evaluation import Suite
-    from agentic_extractor.loading import ConfigError, MissingFile
 
     broken = tmp_path / "broken.yaml"
     broken.write_text("name: x\ncases: [{id: a}]\n", encoding="utf-8")
@@ -338,8 +382,8 @@ def test_a_critical_value_made_up_where_the_golden_is_blank_is_wrong() -> None:
 
 def test_a_case_whose_files_are_missing_is_refused_before_anything_runs(tmp_path: Path) -> None:
     """A typo in a case's input or golden path is named at load, not after an extraction."""
+    from agentic_extractor.errors import ConfigError
     from agentic_extractor.evaluation.runner import run_suite
-    from agentic_extractor.loading import ConfigError
 
     good_pdf = ROOT / "data" / "DataExtractionSmallForTest.pdf"
     good_golden = ROOT / "evals" / "golden" / "DataExtractionSmallForTest.golden.json"
@@ -360,9 +404,26 @@ def test_a_case_whose_files_are_missing_is_refused_before_anything_runs(tmp_path
 
 @pytest.mark.parametrize("text", ["not json", '{"cases": [{"no": "id"}]}', "[1, 2]"])
 def test_a_baseline_that_is_not_an_evals_results_is_named(tmp_path: Path, text: str) -> None:
-    from agentic_extractor.loading import ConfigError
+    from agentic_extractor.errors import ConfigError
 
     path = tmp_path / "base.json"
     path.write_text(text, encoding="utf-8")
     with pytest.raises(ConfigError, match=r"baseline .*base\.json is not an eval's results"):
         load_baseline(path)
+
+
+def test_a_setup_mistake_mid_run_stops_the_run_with_that_one_error() -> None:
+    """A key the provider refuses (401/403) is not a case's failure: every case would fail
+    alike, so run_suite raises it instead of scoring each case as missing."""
+    from agentic_extractor.errors import VlmConfigError
+
+    tried: list[str] = []
+
+    class Refused(_BrokenPipeline):
+        def run(self, pdf_path: str | Path, *, stop: threading.Event | None = None) -> Any:
+            tried.append(Path(pdf_path).name)
+            raise VlmConfigError("anthropic refused the key (401): check ANTHROPIC_API_KEY")
+
+    with pytest.raises(VlmConfigError, match="refused the key"):
+        run_suite(Suite.load(ROOT / "evals" / "suite.yaml"), Settings(), pipeline_factory=Refused)
+    assert len(tried) == 1  # not case after case

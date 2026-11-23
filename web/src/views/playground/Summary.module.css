@@ -68,11 +68,3 @@
   gap: 12px;
   margin-top: 4px;
 }
-@media (max-width: 860px) {
-  .attention-item {
-    grid-template-columns: 96px 1fr;
-  }
-  .attention-item .attention-what {
-    grid-column: 2;
-  }
-}

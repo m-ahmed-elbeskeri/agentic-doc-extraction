@@ -21,7 +21,7 @@ def case(case_id: str, usd: float | None, *, estimated: bool = False) -> dict[st
         "elapsed_s": 1.25,
         "ops": {
             "cost": {"usd": usd, "estimated": estimated},
-            "review": {"straight_through_rate": 0.8},
+            "review": {"not_flagged_rate": 0.8},
         },
         "review_quality": {"silent_errors": 1, "errors": 3, "errors_flagged": 2},
         "trace": {"url": "http://trace/1"},

@@ -227,8 +227,8 @@ def test_a_forms_own_field_kind_normalises_and_scores_its_values(
 
 
 def test_a_template_naming_a_kind_no_one_registered_is_refused(club_form: Path) -> None:
+    from agentic_extractor.errors import ConfigError
     from agentic_extractor.forms import load_template
-    from agentic_extractor.loading import ConfigError
 
     template = yaml.safe_load(club_form.read_text(encoding="utf-8"))
     template["fields"][0]["normalize"] = "no_such_kind"
@@ -241,11 +241,29 @@ def test_a_template_naming_a_kind_no_one_registered_is_refused(club_form: Path) 
 def test_a_profile_naming_another_form_than_the_suite_is_refused(
     settings: Settings, club_form: Path
 ) -> None:
-    from agentic_extractor.loading import ConfigError
+    from agentic_extractor.errors import ConfigError
+    from agentic_extractor.forms import form_contract
 
-    settings.pipeline.template = "aj_bell_bare_trust"  # set explicitly, as a profile would
+    bundled = form_contract("aj_bell_bare_trust").template_resource
+    assert bundled is not None
+    settings.pipeline.template = str(bundled)  # another form, named as a profile would
     with pytest.raises(ConfigError, match="is of the form 'club_membership'"):
         run_suite(Suite.load(_club_suite(club_form)), settings)
+
+
+def test_the_default_profile_runs_a_suite_of_another_form(club_form: Path, tmp_path: Path) -> None:
+    """configs/default.yaml writes out every default, the form included: naming the default
+    form is not choosing one, so a suite of another form still runs with it."""
+    from agentic_extractor.loading import load_settings
+
+    settings = load_settings(
+        Path(__file__).resolve().parents[2] / "configs" / "default.yaml",
+        {"ocr": {"cache_dir": str(tmp_path / "ocr")}, "vlm": {"cache_dir": None}},
+        environ={},
+    )
+    assert "template" in settings.pipeline.model_fields_set
+    result = run_suite(Suite.load(_club_suite(club_form)), settings)
+    assert result.passed, result.to_dict()["cases"][0]["failures"]
 
 
 def test_the_cli_and_the_api_evaluate_a_suite_of_another_form(

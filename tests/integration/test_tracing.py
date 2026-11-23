@@ -113,3 +113,33 @@ def test_an_enabled_destination_builds_an_otlp_provider_once() -> None:
         if provider is not None:
             provider.shutdown()
         tracing_module._providers.pop(tracing_module._key(cfg), None)
+
+
+def test_only_the_most_recently_used_destinations_keep_a_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections import OrderedDict
+
+    from agentic_extractor import tracing as tracing_module
+
+    monkeypatch.setattr(tracing_module, "_providers", OrderedDict())
+    shut: list[str] = []
+
+    class Provider:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def shutdown(self) -> None:
+            shut.append(self.name)
+
+    configs = [
+        TracingConfig(enabled=True, endpoint=f"memory://{i}")
+        for i in range(tracing_module.MAX_PROVIDERS + 1)
+    ]
+    for cfg in configs[:-1]:
+        register_provider(cfg, Provider(cfg.endpoint))  # type: ignore[arg-type]
+    assert tracing_module._provider_for(configs[0]).name == "memory://0"  # type: ignore[union-attr]
+    register_provider(configs[-1], Provider(configs[-1].endpoint))  # type: ignore[arg-type]
+    # The first was used again, so the second is the oldest: shut down, its spans flushed.
+    assert shut == ["memory://1"]
+    assert len(tracing_module._providers) == tracing_module.MAX_PROVIDERS

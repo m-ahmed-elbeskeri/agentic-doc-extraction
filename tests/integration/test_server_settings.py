@@ -210,6 +210,31 @@ def test_meta_plans_each_profile_once(client: TestClient, monkeypatch: pytest.Mo
     assert len(calls) == planned  # the second call reused every plan
 
 
+def test_meta_reads_each_profile_again_only_when_it_changes(
+    client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agentic_extractor.server.routes import meta
+
+    meta._loaded.cache_clear()
+    read: list[str] = []
+    from agentic_extractor.loading import load_settings as real
+
+    def counted(path: Any, **kwargs: Any) -> Settings:
+        read.append(Path(path).name)
+        return real(path, **kwargs)
+
+    monkeypatch.setattr(meta, "load_settings", counted)
+    first = client.get("/api/meta").json()
+    assert "offline.yaml" in read
+    read.clear()
+    assert client.get("/api/meta").json() == first and read == []
+    profile = project / "configs" / "offline.yaml"
+    text = profile.read_text(encoding="utf-8")
+    profile.write_text(text.replace("name: ", "name: Renamed ", 1), encoding="utf-8")
+    listed = {p["file"]: p for p in client.get("/api/meta").json()["profiles"]}
+    assert read == ["offline.yaml"] and listed["offline.yaml"]["name"].startswith("Renamed")
+
+
 def test_meta_names_the_default_profile_when_it_is_in_the_configs_folder(
     client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

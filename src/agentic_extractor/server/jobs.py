@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from agentic_extractor.core.state import RunStopped
+from agentic_extractor.errors import SERVER_ERRORS, USER_MISTAKES, one_line
 
 log = logging.getLogger(__name__)
 
@@ -39,12 +40,10 @@ BUG_MESSAGE = "the job failed on the server (see the server log)"
 
 
 def failure_message(exc: Exception) -> str:
-    """A failed job's error for the client: a user mistake in one line (a bad profile, a
-    refused key), else :data:`BUG_MESSAGE`. The routes add their HTTP errors' details
-    (``queued.failure_message``, which the app gives its queue)."""
-    from agentic_extractor.mistakes import USER_MISTAKES, one_line  # it loads the forms
-
-    if isinstance(exc, USER_MISTAKES):
+    """A failed job's error for the client: a user mistake or a server lookup in one line (a
+    bad profile, a refused key, an upload no longer kept), else :data:`BUG_MESSAGE`. The routes
+    add their HTTP errors' details (``queued.route_failure_message``)."""
+    if isinstance(exc, (*USER_MISTAKES, *SERVER_ERRORS)):
         return one_line(exc)
     return BUG_MESSAGE
 

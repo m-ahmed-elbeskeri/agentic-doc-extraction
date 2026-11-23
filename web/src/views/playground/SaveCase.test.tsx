@@ -100,6 +100,30 @@ describe("SaveCase", () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 
+  it("shown again while a save is on its way, waits for it rather than offering a second save", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
+    let answer!: (r: NewCaseResult) => void;
+    const add = vi.spyOn(api, "addCase").mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const store = createPlaygroundStore();
+    const first = render(saveCase(store));
+    await user.click(screen.getByRole("button", { name: "Save as a labelled case" }));
+    await screen.findByRole("option", { name: /Golden set/ });
+    await user.click(screen.getByRole("button", { name: "Save case" }));
+    first.unmount(); // another page, and straight back, mid-request
+    render(saveCase(store));
+    const button = screen.getByRole("button", { name: "Saving" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await user.click(button);
+    expect(add).toHaveBeenCalledTimes(1); // no second save (the server would refuse it, 409)
+    await act(async () =>
+      answer({ case_id: "donor-form-2", golden: "golden/x.golden.json", input: "x.pdf", dataset_file: "suite.yaml" }),
+    );
+    // The save ends in the form shown now: closed, with what was saved.
+    expect(screen.getByRole("link", { name: "Open the case in Datasets" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save as a labelled case" }).getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("keeps what was typed, and that it was saved, when the page is left and shown again", async () => {
     vi.spyOn(api, "datasets").mockResolvedValue(DATASETS);
     vi.spyOn(api, "addCase").mockResolvedValue({

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 
 import { queries } from "@/api/queries";
 import type { Meta } from "@/api/types";
@@ -12,26 +12,23 @@ import { PipelinePicker } from "@/components/PipelinePicker";
 import { RunsTable } from "@/components/RunsTable";
 import { NoKeyHint, SetupFoot } from "@/components/SetupFoot";
 import { useElapsed } from "@/hooks/useElapsed";
-import { usePipelineChoice } from "@/hooks/usePipelineChoice";
 import { cx } from "@/lib/format";
 import { defaultDataset, profileOf } from "@/lib/lookups";
 import { queueLabel } from "@/lib/queueLabel";
-import { go, href } from "@/lib/routes";
-import { useEvaluateStore } from "@/session/evaluateStore";
-import { useJobs } from "@/session/jobs";
-import { useTask } from "@/session/task";
+import { href } from "@/lib/routes";
 
 import { DatasetPicker } from "./DatasetPicker";
 import { lastRunLike, scaledTo } from "./estimate";
 import styles from "./evaluate.module.css";
-import { MAX_REPEATS, MIN_REPEATS, parseRepeats, REPEATS_PROBLEM, repeatsHint } from "./repeats";
+import { MAX_REPEATS, MIN_REPEATS, REPEATS_PROBLEM, repeatsHint } from "./repeats";
 import { runningText } from "./runningText";
 import { setupLine } from "./setupLine";
 import { useDataset } from "./useDataset";
+import { useEvaluateSetup } from "./useEvaluateSetup";
 
 export function EvaluatePage({ meta }: { meta: Meta }) {
-  const store = useEvaluateStore();
-  const [saved] = useState(() => store.readSetup());
+  const setup = useEvaluateSetup(meta);
+  const { pipeline, label, setLabel, repeatsText, setRepeatsText, repeats, task } = setup;
   const datasetChoice = useDataset();
   // Refetched on each visit so runs made from the command line count too.
   const loadedRuns = useApi(queries.runs(), { refetchOnMount: true });
@@ -46,46 +43,14 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
   } = useApi(datasetChoice.file ? queries.dataset(datasetChoice.file) : null);
   // The request names no cases (meaning all), so cases added since load are scored too.
   const caseCount = dataset?.cases.length ?? 0;
-  const pipeline = usePipelineChoice(meta, saved);
   const { profile, overrides, blocked } = pipeline;
-  const [label, setLabel] = useState(saved?.label ?? "");
-  // The box's text, so a half-typed value is not overwritten; null below while it is not a valid count.
-  const [repeatsText, setRepeatsText] = useState(String(saved?.repeats ?? MIN_REPEATS));
-  const repeats = parseRepeats(repeatsText);
-  // Only a valid count is kept: leaving the page with a bad one brings back the default.
-  useEffect(
-    () => store.writeSetup({ profile, overrides, label, ...(repeats === null ? {} : { repeats }) }),
-    [store, profile, overrides, label, repeats],
-  );
   const repeatsId = useId();
   const strategy = profileOf(meta, profile)?.strategy;
-  const task = useJobs().evaluation;
-  const { running, since, error, progress: job, stopping, cancelled, lost, args: request } = useTask(task);
+  const { running, since, error, progress: job, stopping, cancelled, lost, args: request } = task;
   const elapsed = useElapsed(since);
   const similarRun = lastRunLike(runs, profile, datasetChoice.file, defaultDataset(datasetChoice.list));
   const estimate = similarRun && dataset && repeats !== null ? scaledTo(similarRun, caseCount, repeats) : null;
 
-  // Opens the run only if this page is still shown, so a user who moved on is not pulled back.
-  const opened = useEffectEvent((name: string) => go(href.run(name)));
-  useEffect(() => task.onDone((res) => opened(res.name)), [task]);
-
-  // Once is the server's default, so 1 is left out of the request, as the label is when empty.
-  const run = () =>
-    task.start({
-      dataset_file: datasetChoice.file,
-      profile,
-      overrides,
-      label: label.trim() || undefined,
-      repeats: repeats !== null && repeats > 1 ? repeats : undefined,
-    });
-  // The label was this run's: once the server has accepted the run (its first status), the box is
-  // cleared for the next one. A refused run (429, a bad case) keeps it. Done during render, as React's
-  // "adjusting state when a prop changes", so no frame shows the old label beside the accepted run.
-  const [acceptedSince, setAcceptedSince] = useState<number | null>(null);
-  if (running && job && since !== acceptedSince) {
-    setAcceptedSince(since);
-    if (request?.label && label.trim() === request.label) setLabel("");
-  }
   // From the request, not the pickers, which may have changed since.
   const runningLine = running && request ? runningText(request, meta, datasetChoice.list) : null;
 
@@ -150,8 +115,8 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
           elapsed={elapsed}
           stopping={stopping}
           disabled={!caseCount || blocked || repeats === null}
-          onRun={run}
-          onCancel={task.cancel}
+          onRun={() => setup.run(datasetChoice.file)}
+          onCancel={setup.cancel}
         >
           {running && (
             <span className="muted small" role="status">
@@ -180,7 +145,7 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
       </section>
       {datasetChoice.error && <Alert>Could not load the datasets: {datasetChoice.error}</Alert>}
       {datasetError && <Alert onRetry={reloadDataset}>Could not load the dataset: {datasetError}</Alert>}
-      <JobProblem error={error} lost={lost} onCancelLost={task.cancelLost} />
+      <JobProblem error={error} lost={lost} onCancelLost={setup.cancelLost} />
       <LiveNote show={cancelled}>Cancelled: the evaluation stopped, and no run was saved.</LiveNote>
 
       <section className="card">

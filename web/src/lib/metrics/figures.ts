@@ -1,6 +1,7 @@
 /** A run's figures from either API shape (EvalCase or RunSummary), mapped onto one per-case record. `aggregate`
  *  has one rule for unrecorded figures: if any case lacks one, the total is null, not zero. */
 import type { EvalCase, RunSummary } from "@/api/types";
+import { per1000, perDoc } from "@/lib/format";
 
 import { orNull } from "./metric";
 
@@ -221,3 +222,21 @@ export const mistakesFlagged = (r: RunSummary): { flagged: number; errors: numbe
   const t = runFigures(r);
   return t.flagged === null || t.errors === null ? null : { flagged: t.flagged, errors: t.errors };
 };
+
+/** Model cost per 1,000 documents at these figures' cost per document ("≈$15.00" when estimated). */
+export const costPer1000 = (t: Totals): string => per1000(perDoc(t.usd, t.docs), Boolean(t.estimated && t.usd));
+
+/** Wrong, missing and unexpected fields over every case: the count beside the run's Fields tab. */
+export const mistakesIn = (cases: EvalCase[]): number =>
+  cases.reduce((n, { metrics: m }) => n + m.wrong + m.missing + m.unexpected, 0);
+
+/** The case with the smallest share of fields not flagged, among those that recorded it; null if none did. */
+export function lowestNotFlagged(cases: EvalCase[]): EvalCase | null {
+  let low: EvalCase | null = null;
+  for (const c of cases) {
+    const rate = c.ops?.review.not_flagged_rate;
+    if (typeof rate !== "number") continue;
+    if (!low || rate < (low.ops?.review.not_flagged_rate ?? 1)) low = c;
+  }
+  return low;
+}

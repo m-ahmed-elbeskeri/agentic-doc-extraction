@@ -42,7 +42,6 @@ from agentic_extractor.evaluation.runner import (
 )
 from agentic_extractor.evaluation.suite import Case, Suite
 from agentic_extractor.forms import form_contract, load_template
-from agentic_extractor.metrics import upgrade_review_keys
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -86,9 +85,11 @@ def rescore_repeat(
         issue_counts=report["summary"]["issues"],
         output=document,
         vlm_usage=report.get("vlm_usage") or {},
-        ops=upgrade_review_keys(report["metrics"]),  # a run saved before the key's rename
+        ops=report["metrics"],
         trace=report.get("trace") or {},
-        review_quality=review_quality(score.fields, report["metrics"]["review"]["flagged_paths"]),
+        review_quality=review_quality(
+            score.fields, score.as_scored(report["metrics"]["review"]["flagged_paths"])
+        ),
         outputs=dict(outputs),
     )
     ran = report["strategy"]

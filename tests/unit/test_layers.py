@@ -17,6 +17,7 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "agentic_extractor"
 
 LAYERS: list[list[str]] = [
     [
+        "errors",
         "config",
         "environment",
         "loading",
@@ -34,7 +35,7 @@ LAYERS: list[list[str]] = [
     ["agents"],
     ["metrics", "run_report", "pipeline"],
     ["evaluation"],
-    ["mistakes", "server", "cli", "__init__", "__main__"],
+    ["server", "cli", "__init__", "__main__"],
 ]
 
 

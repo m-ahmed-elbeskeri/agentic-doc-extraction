@@ -72,6 +72,22 @@ test("extract a sample, evaluate the smoke dataset, open the run", async ({ page
     await expect(page.getByRole("complementary", { name: "Cases and sections" })).toBeVisible();
     await expect(page.getByRole("img", { name: /page 1/ })).toBeVisible();
     await expectAccessible(page, "a case on its pages");
+
+    // By keyboard: the case's view tabs, drawn in the sidebar on the right, come before the case in
+    // the page, so Tab from the selected one goes on into the case it shows (WCAG 2.4.3).
+    const viewTab = page.getByRole("tablist", { name: "Show" }).getByRole("tab", { selected: true });
+    await viewTab.focus();
+    const panelId = await viewTab.getAttribute("aria-controls");
+    expect(panelId).toBeTruthy();
+    const panelFollows = await viewTab.evaluate((tab, id) => {
+      const panel = document.getElementById(id!);
+      return Boolean(panel && tab.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }, panelId);
+    expect(panelFollows, "the case comes after its view tabs in the page").toBe(true);
+    const inCase = () =>
+      page.evaluate((id) => Boolean(document.getElementById(id!)?.contains(document.activeElement)), panelId);
+    for (let i = 0; i < 40 && !(await inCase()); i++) await page.keyboard.press("Tab");
+    expect(await inCase(), "Tab from the selected view tab reaches the case it shows").toBe(true);
   });
 
   await test.step("Runs: the new run listed", async () => {

@@ -38,8 +38,9 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from agentic_extractor.config import ValidationConfig
 from agentic_extractor.core.records import ADVISORY, AnyCode, IssueCode, Kind, Severity
 from agentic_extractor.core.template import FormTemplate, parse_template
+from agentic_extractor.errors import ConfigError, MissingFile, UnknownForm
 from agentic_extractor.files import FileVersion, file_version
-from agentic_extractor.loading import ConfigError, MissingFile, validation_summary
+from agentic_extractor.loading import validation_summary
 from agentic_extractor.plugins import load_plugins
 from agentic_extractor.reading.derived_rules import derived_rule, derived_rules
 from agentic_extractor.reading.kinds import field_kind, field_kinds_registered
@@ -139,14 +140,6 @@ class FormContract:
         schema: dict[str, Any] = json.loads(self.schema_resource.read_text(encoding="utf-8"))
         Draft7Validator.check_schema(schema)
         return schema
-
-
-class UnknownForm(KeyError):
-    """No contract is registered for a template id: the user's to fix (a template YAML whose
-    form is not installed), so the CLI reports it in one line."""
-
-    def __str__(self) -> str:  # KeyError would quote the whole message
-        return str(self.args[0])
 
 
 _FORMS: dict[str, FormContract] = {}

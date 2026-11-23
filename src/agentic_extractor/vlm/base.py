@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
+from agentic_extractor.errors import VlmConfigError
 
 
 class VlmError(RuntimeError):
@@ -20,12 +21,6 @@ class VlmError(RuntimeError):
 
 class VlmRefusal(VlmError):
     """The model declined the request (e.g. a safety classifier fired)."""
-
-
-class VlmConfigError(ValueError):
-    """The provider refuses every request: bad credentials, no access to the model, an unknown
-    model. Not a :class:`VlmError`, so it stops the run with a clear message instead of
-    leaving every field flagged as if the model were down."""
 
 
 # HTTP statuses that retrying cannot fix: the request or the setup is wrong.
@@ -130,6 +125,9 @@ class VlmClient(ABC):
 
     def cache_identity(self) -> tuple[Any, ...]:
         return (self.provider, self.model)
+
+    def close(self) -> None:  # noqa: B027 - most clients hold nothing to close
+        """Let go of what the client holds (an SDK's connection pool); a no-op by default."""
 
 
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)

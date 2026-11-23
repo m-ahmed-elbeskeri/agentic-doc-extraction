@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agentic_extractor.config import MAX_EVAL_REPEATS, Settings
+from agentic_extractor.config import MAX_EVAL_REPEATS, PipelineConfig, Settings
 from agentic_extractor.core.schema import validate_document
 from agentic_extractor.core.state import RunStopped
+from agentic_extractor.errors import USER_MISTAKES, ConfigError, MissingFile
 from agentic_extractor.evaluation.compare import (
     CaseScore,
     Status,
@@ -24,7 +25,6 @@ from agentic_extractor.evaluation.compare import (
 from agentic_extractor.evaluation.suite import Case, Suite, Thresholds
 from agentic_extractor.files import write_json_atomic
 from agentic_extractor.forms import form_contract, load_template
-from agentic_extractor.loading import ConfigError, MissingFile
 from agentic_extractor.metrics import not_flagged_rate
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
 from agentic_extractor.tracing import span, tracing
@@ -226,11 +226,14 @@ class UnknownCases(ValueError):
 def with_suite_form(suite: Suite, settings: Settings) -> Settings:
     """``settings`` reading the suite's form (its ``template:``), if it names one: a copy.
     A profile that names another form itself is a :class:`ConfigError`, never silently
-    overridden either way."""
+    overridden either way. A profile that names the default form (as configs/default.yaml
+    writes out every default) has not chosen one."""
     if not suite.template:
         return settings
     wanted = load_template(suite.template).id
-    if "template" in settings.pipeline.model_fields_set:
+    default = PipelineConfig.model_fields["template"].default
+    pipeline = settings.pipeline
+    if "template" in pipeline.model_fields_set and pipeline.template != default:
         chosen = load_template(settings.pipeline.template).id
         if chosen != wanted:
             raise ConfigError(
@@ -298,6 +301,10 @@ def run_suite(
                 result = _run_case(pipeline, suite, case, strategy, outputs_dir, stop, name, kept)
             except RunStopped:
                 raise
+            except USER_MISTAKES:
+                # A setup mistake (a key the provider refuses, a profile, a form): every case
+                # would fail the same way, so the run stops with the one error.
+                raise
             except Exception as exc:  # one broken case must not hide the others' results
                 log.exception("eval case %s failed", case.id)
                 result = _failed_case(suite, settings, case, strategy, exc)
@@ -357,7 +364,9 @@ def _run_case(
         vlm_usage=report["vlm_usage"],
         ops=report["metrics"],
         trace=report["trace"],
-        review_quality=review_quality(score.fields, report["metrics"]["review"]["flagged_paths"]),
+        review_quality=review_quality(
+            score.fields, score.as_scored(report["metrics"]["review"]["flagged_paths"])
+        ),
     )
     _apply_gates(result, case, ran, pipeline.settings.profile.gate if ran == strategy else None)
     if ran != strategy:

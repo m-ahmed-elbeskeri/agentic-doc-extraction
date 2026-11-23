@@ -139,7 +139,8 @@ export function EnvRow({
               placeholder={envPlaceholder(v)}
               value={value}
               onChange={(e) => change(e.target.value)}
-              autoComplete="off"
+              // "new-password": browsers ignore "off" on a password box and would offer a saved login.
+              autoComplete={v.secret ? "new-password" : "off"}
               aria-label={`${v.name} value`}
             />
           )}

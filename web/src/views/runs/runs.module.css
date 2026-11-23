@@ -69,11 +69,6 @@
     box-shadow: none;
   }
 }
-@media (max-width: 560px) {
-  :global(.run-summary) :global(.metrics) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 /* Summary tiles: three to a row, one value size, the change against B on its own line as a chip. */
 :global(.run-summary) :global(.metrics) {
   margin-top: 0;
@@ -90,17 +85,6 @@
 }
 :global(.run-summary) :global(.metric):nth-child(3n + 1) {
   box-shadow: none;
-}
-@media (max-width: 600px) {
-  :global(.run-summary) :global(.metrics) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  :global(.run-summary) :global(.metric):nth-child(3n + 1) {
-    box-shadow: inset 1px 0 0 var(--line);
-  }
-  :global(.run-summary) :global(.metric):nth-child(2n + 1) {
-    box-shadow: none;
-  }
 }
 :global(.run-summary) :global(.metric):first-child dd:not(:global(.metric-sub)),
 :global(.run-summary) :global(.metric):nth-child(3) dd:not(:global(.metric-sub)) {

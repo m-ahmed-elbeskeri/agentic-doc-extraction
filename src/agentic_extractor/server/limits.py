@@ -34,7 +34,7 @@ from dataclasses import dataclass, fields
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from agentic_extractor.loading import ConfigError
+from agentic_extractor.errors import ConfigError
 
 # The multipart framing and form fields around an upload: a body this much over the file
 # limit is still let through, and the file itself is checked after it is read.

@@ -28,7 +28,7 @@ export type JobErrorCode =
   | "job_lost" // the server could not be asked until the deadline: it may still run
   | "job_failed"
   | "job_without_result"
-  | "job_gone"; // a job resumed by its id that the server no longer has (it restarted)
+  | "job_gone"; // a job the server no longer has (it restarted), found while following it
 
 export const JOB_CANCELLED = "job_cancelled" satisfies JobErrorCode;
 /** Unreachable until the deadline, or still running at it; the job may still run. detail = the job id. */

@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 UV ?= uv
 
-.PHONY: help install lint format typecheck test test-all eval eval-gates baseline extract keep-ocr web serve dev-web baml docker docker-run check check-py clean
+.PHONY: help install lint format typecheck test test-unit test-all eval eval-gates baseline extract keep-ocr web serve dev-web baml docker docker-run check check-py clean
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -31,6 +31,9 @@ PARALLEL ?= -n auto --maxprocesses 4
 test: ## fast tests (no full-scan OCR) + web unit tests (with the coverage floor)
 	$(UV) run pytest -m "not slow" $(PARALLEL)
 	cd web && npm run coverage
+
+test-unit: ## unit tests only (tests/unit, about 20 s): a quick check while editing
+	$(UV) run pytest tests/unit -m "not slow" $(PARALLEL)
 
 test-all: ## all tests incl. the 8-page OCR run
 	$(UV) run pytest -m "" --cov

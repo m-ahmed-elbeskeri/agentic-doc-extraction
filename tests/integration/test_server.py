@@ -46,7 +46,7 @@ def test_an_unexpected_failure_is_a_generic_500(
 def test_the_server_refuses_to_start_with_a_bad_limit(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agentic_extractor.loading import ConfigError
+    from agentic_extractor.errors import ConfigError
 
     for name, raw in (("AGX_MAX_PAGES", "fifty"), ("AGX_JOB_WORKERS", "0")):
         monkeypatch.setenv(name, raw)

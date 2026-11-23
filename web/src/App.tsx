@@ -44,7 +44,7 @@ export function App() {
     window.scrollTo(0, 0);
   }, [page]);
 
-  const title = ROUTES.find((r) => r.id === route.view)?.label ?? "";
+  const title = route.unknown !== undefined ? "Page not found" : (ROUTES.find((r) => r.id === route.view)?.label ?? "");
 
   return (
     <div className={cx("shell", sidebarOpen ? "has-sidebar" : "has-rail")}>
@@ -62,7 +62,12 @@ export function App() {
       <TokenDialog />
       {/* Inside the providers, as its links show which jobs are running. */}
       <AppProviders meta={meta} titleFocus={titleFocus}>
-        <Sidebar open={sidebarOpen} onOpen={setSidebar} view={route.view} meta={meta} />
+        <Sidebar
+          open={sidebarOpen}
+          onOpen={setSidebar}
+          view={route.unknown === undefined ? route.view : null}
+          meta={meta}
+        />
         <main className="main" ref={main} tabIndex={-1}>
           {/* Meta held but failing to reload: the page stays, under the problem. */}
           {meta && error && <Alert onRetry={reload}>{metaProblem(failure, error)}</Alert>}

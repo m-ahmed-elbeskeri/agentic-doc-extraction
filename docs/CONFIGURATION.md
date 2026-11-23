@@ -28,6 +28,17 @@ without overriding variables already set. Names a profile gives (`vlm.provider`,
 `ocr.engine`, the `validation` keys, a template's `rule:`) are checked against the registries
 once the settings are loaded, before anything runs.
 
+**The project folder.** `agx` reads its profiles (`configs/`), datasets and gates (`evals/`),
+the kept OCR results and hand-off answers, and the sample PDFs (`data/`) from a project
+folder, not from the installed package: only the code, the packaged form templates and the
+built web app are installed. The project folder is `AGX_PROJECT_ROOT` if set, else the current
+folder if it has `evals/suite.yaml`, else the source checkout the package runs from (an
+editable `uv sync` or `pip install -e .`). So after a plain `pip install` of the package (a
+wheel, not editable), run `agx` from a checkout of this repository or set
+`AGX_PROJECT_ROOT=/path/to/checkout`; otherwise `agx eval` finds no suite, `agx serve` lists
+no profiles, and only the built-in defaults apply. The Docker image copies the folders in and
+sets `AGX_PROJECT_ROOT=/app`.
+
 **Review rounds** (`pipeline.max_review_rounds`): each round asks about the fields still in
 doubt that no model has answered yet. A field answered in one round is not asked again in a
 later one, even if a re-check flags it again: its answer stands, and a doubt that remains goes
@@ -64,7 +75,8 @@ description, and optionally the eval `gate` it is held to), which the web app li
 | Group | Profiles |
 |---|---|
 | Offline | `offline`, `offline-crosscheck` (second OCR read; no silent errors), `offline-300dpi` |
-| With a vision model | `hybrid-claude`, `hybrid-cascade-opus` (cross-check, Haiku reviews, Opus re-reads its unsure answers: the most accurate measured), `hybrid-cascade` (the same with Sonnet: half the cost), `vlm-claude`, `baml-claude`, `litellm-openai`, `litellm-gemini`, `litellm-ollama`, `baml-ollama` |
+| With a vision model | `hybrid-claude`, `hybrid-cascade-opus` (cross-check, Haiku reviews, Opus re-reads its unsure answers: the most accurate measured), `hybrid-cascade` (the same with Sonnet: half the cost), `vlm-claude` |
+| Experimental (fake clients only) | `baml-claude`, `litellm-openai`, `litellm-gemini`, `litellm-ollama`, `baml-ollama` |
 | With tracing | `tracing-phoenix`, `tracing-langfuse`, `tracing-langsmith` |
 | Hand-off (no API) | `handoff-vlm`, `handoff-hybrid`, `handoff-cascade`: answers are read from `vlm.handoff_answers` (`evals/handoff/`, the published ones, never written) and then `vlm.handoff_dir`; new requests go to `vlm.handoff_dir` (`.agx_handoff/`, git-ignored), and `agx handoff --keep` moves answered ones into the kept answers |
 
@@ -118,8 +130,8 @@ Unit tests keep the Pydantic model, the JSON Schema and the BAML types structura
 | `vlm.provider` | Use |
 |---|---|
 | `anthropic` (default) | Claude through the official SDK, with native structured outputs, adaptive thinking, configurable effort, and server-side refusal fallback |
-| `litellm` | Any other provider through one model string: `gpt-4.1`, `gemini/gemini-2.5-pro`, `ollama/qwen2.5vl:7b`, Bedrock, Azure, vLLM |
-| `baml` | Typed BAML functions ([`baml_src/`](../baml_src/)). For models without native strict JSON output (local Ollama models, for example), BAML's schema-aligned parsing guarantees typed output |
+| `litellm` (experimental) | Any other provider through one model string: `gpt-4.1`, `gemini/gemini-2.5-pro`, `ollama/qwen2.5vl:7b`, Bedrock, Azure, vLLM |
+| `baml` (experimental) | Typed BAML functions ([`baml_src/`](../baml_src/)). For models without native strict JSON output (local Ollama models, for example), BAML's schema-aligned parsing guarantees typed output |
 | `handoff` | No API. Each request is written to `vlm.handoff_dir/<key>/` (`request.json` plus PNGs) and the run continues without it until someone writes `answer.json` beside it. `agx handoff` lists what is waiting (`--check` exits 1 if anything is) |
 
 Responses are cached on disk by request fingerprint, so re-running an eval never pays twice.
@@ -149,8 +161,10 @@ that names the provider still uses it. If the model then refuses the request (a 
 access to the model), the run ends as a rules run: the offline result stands, the flagged
 fields keep their flags, and a `VLM_REVIEW_FAILED` warning says why nothing was reviewed. A
 profile that asks for `hybrid` by name stops with the error instead.
-The Anthropic, LiteLLM and BAML paths were tested only against fake clients in this
-environment (no API key was available).
+**LiteLLM and BAML are experimental.** Their providers and profiles (`litellm-*.yaml`,
+`baml-*.yaml`) were tested only against fake clients, never against a live provider, so no
+measured figure comes from them. The Anthropic provider is the one run live (README, Models
+and routes compared).
 
 ## Tracing
 

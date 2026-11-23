@@ -73,8 +73,8 @@ def test_an_unknown_rule_is_refused_when_the_template_loads(tmp_path: Path) -> N
     """A misspelt ``rule:`` fails at load (one line from the CLI), not halfway through a run."""
     import yaml
 
+    from agentic_extractor.errors import ConfigError
     from agentic_extractor.forms import form_contract, load_template
-    from agentic_extractor.loading import ConfigError
 
     bundled = form_contract("aj_bell_bare_trust").template_resource
     assert bundled is not None

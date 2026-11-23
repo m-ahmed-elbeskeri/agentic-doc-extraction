@@ -51,7 +51,7 @@ export function RunVerdict({
           ))
         )}
       </p>
-      <div className="run-facts">
+      <div className="page-facts">
         <span>
           {pipeline}
           {pipeline.toLowerCase().includes(method.toLowerCase()) ? "" : ` (${method})`}

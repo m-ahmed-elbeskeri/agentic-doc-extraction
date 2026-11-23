@@ -10,7 +10,7 @@ export interface Query<T> {
   readonly load: (signal: AbortSignal) => Promise<T>;
 }
 
-/** Immutable: useSyncExternalStore compares it by identity. */
+/** One key's state. Never changed in place: useSyncExternalStore notices a change by a new object. */
 export interface Snapshot<T = unknown> {
   data: T | null;
   failure: unknown;
@@ -31,7 +31,7 @@ interface Entry {
 
 export const IDLE: Snapshot<never> = { data: null, failure: null, error: null, settled: false, fetching: false };
 
-/** Unwatched keys kept; least recently shown dropped first. */
+/** How many keys no view shows are kept; the one shown longest ago is dropped first. */
 export const MAX_UNWATCHED = 50;
 
 // Ordered by when each key lost its last view.
@@ -86,11 +86,12 @@ function fetchNow(key: string, entry: Entry): void {
 
 export function readQuery<T>(query: Query<T> | null): Snapshot<T> {
   const snap = query ? entries.get(query.key)?.snap : undefined;
-  // Only this key's loads filled it, and they all answer a T.
+  // The cast is safe: only this key's load fills the entry, and every load for a key answers the same type.
   return (snap as Snapshot<T> | undefined) ?? IDLE;
 }
 
-/** Loads unless held and fresh, or in flight. `refetch`: show what is held and reload. */
+/** Starts showing a key: loads it unless a current answer is held or a request is on its way. With
+ *  `refetch`, what is held is shown and loaded again. */
 export function subscribeQuery<T>(query: Query<T>, listener: () => void, refetch = false): () => void {
   const { key } = query;
   let entry = entries.get(key);
@@ -109,7 +110,8 @@ export function subscribeQuery<T>(query: Query<T>, listener: () => void, refetch
   };
 }
 
-/** Evict past MAX_UNWATCHED; abort the request unless a view retakes the key in the same task (page handoff). */
+/** A key's last view has gone. Its request is aborted, unless a view takes the key again in the same
+ *  task (one page handing over to the next); keys past MAX_UNWATCHED are dropped. */
 const pendingDrops = new Set<ReturnType<typeof setTimeout>>();
 function unwatched(key: string, entry: Entry): void {
   if (entry.gone) {
@@ -136,7 +138,7 @@ function unwatched(key: string, entry: Entry): void {
   }
 }
 
-/** Keeps the old answer shown meanwhile. */
+/** Loads a key again now, showing the old answer until the new one arrives. */
 export function refreshKey(key: string): void {
   const entry = entries.get(key);
   if (entry) fetchNow(key, entry);
@@ -154,7 +156,7 @@ export function writeQuery<T>(query: Query<T>, data: T): void {
 /** `key` is `prefix` or under it. Segments are encoded (keyOf), so ":" always separates two. */
 const covers = (prefix: string, key: string) => key === prefix || key.startsWith(`${prefix}:`);
 
-/** Shown keys under `prefix` reload now, the rest when next shown. */
+/** Marks every key under `prefix` out of date: those on screen load again now, the others when next shown. */
 export function invalidate(prefix: string): void {
   for (const [key, entry] of entries) if (covers(prefix, key)) markStale(key, entry);
 }

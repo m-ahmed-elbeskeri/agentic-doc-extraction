@@ -1719,7 +1719,7 @@
       "needs_person": true,
       "fields_extracted": 46,
       "fields_flagged": 8,
-      "straight_through_rate": 0.826,
+      "not_flagged_rate": 0.826,
       "mean_confidence": 0.938,
       "repaired_fields": 7,
       "flagged_paths": [
