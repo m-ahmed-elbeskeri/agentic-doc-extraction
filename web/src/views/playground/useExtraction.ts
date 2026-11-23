@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import type { ExtractResponse, JobStatus, Meta, Strategy } from "@/api/types";
 import { useElapsed } from "@/hooks/useElapsed";
@@ -36,8 +36,6 @@ export interface Extraction {
   elapsed: number;
   /** Starts an extraction with the setup shown. */
   run: () => void;
-  /** Follow a job still running on the server (a link to it) with its own settings, not the setup shown. */
-  resume: (id: string) => void;
   cancel: () => void;
   /** Cancels a job the last run lost track of. */
   cancelLost: () => void;
@@ -62,24 +60,32 @@ export function useExtraction(meta: Meta): Extraction {
   const elapsed = useElapsed(job.since);
 
   const strategyOf = (file: string | null | undefined) => profileOf(meta, file)?.strategy;
-  const args = () => ({
-    opts: { file: file ?? undefined, sample: file ? undefined : sample, profile, overrides },
-    strategy: pipeline.strategy,
-    from: hashParams().get("job"), // the result shown as it starts (resultAddress)
-  });
+  // Stable, so children and effects that take them do not redo their work each render.
+  const setFile = useCallback((f: File | null) => {
+    setLostFile(null);
+    chooseFile(f);
+  }, []);
+  const setSample = useCallback((s: string) => {
+    setLostFile(null);
+    chooseSample(s);
+  }, []);
+  const strategy = pipeline.strategy;
+  const run = useCallback(
+    () =>
+      task.start({
+        opts: { file: file ?? undefined, sample: file ? undefined : sample, profile, overrides },
+        strategy,
+        from: hashParams().get("job"), // the result shown as it starts (resultAddress)
+      }),
+    [task, file, sample, profile, overrides, strategy],
+  );
 
   return {
     setup: {
       file,
-      setFile: (f: File | null) => {
-        setLostFile(null);
-        chooseFile(f);
-      },
+      setFile,
       sample,
-      setSample: (s: string) => {
-        setLostFile(null);
-        chooseSample(s);
-      },
+      setSample,
       lostFile,
       pipeline,
     },
@@ -87,8 +93,7 @@ export function useExtraction(meta: Meta): Extraction {
     strategy: job.args?.strategy ?? strategyOf(job.progress?.profile) ?? pipeline.strategy,
     runningProfile: job.args?.opts.profile ?? job.progress?.profile ?? profile,
     elapsed,
-    run: () => task.start(args()),
-    resume: (id: string) => task.resume({ opts: {}, strategy: null, from: id }, id),
+    run,
     cancel: task.cancel,
     cancelLost: task.cancelLost,
   };

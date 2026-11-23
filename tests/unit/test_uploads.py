@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from agentic_extractor.server.uploads import PRUNE_EVERY_S, UploadStore
 
@@ -36,3 +39,23 @@ def test_pruning_runs_on_the_first_upload_then_at_most_once_an_interval(tmp_path
     now[0] += PRUNE_EVERY_S
     store.save(b"%PDF c", "c.pdf")
     assert not old.exists()
+
+
+def test_two_jobs_keeping_the_same_upload_at_once_both_get_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second finds the first made the upload a moment ago and has it open (Windows refuses
+    the rename): it uses that file, and its own staged copy goes."""
+    store = UploadStore(tmp_path, keep_days=7)
+    first, second = store.stage(b"%PDF same", "a.pdf"), store.stage(b"%PDF same", "a.pdf")
+    real = Path.replace
+
+    def racing(self: Path, target: Any) -> Path:
+        if self == second.part:  # the first job wins the race just before this rename
+            real(first.part, first.final)
+            raise PermissionError("the file is open in another process")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "replace", racing)
+    assert second.keep() == first.final and first.final.read_bytes() == b"%PDF same"
+    assert not list(tmp_path.glob(".*.part"))

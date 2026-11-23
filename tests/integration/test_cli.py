@@ -164,7 +164,15 @@ def test_handoff_check_fails_while_a_request_waits(
     (waiting / "request.json").write_text(json.dumps(body), encoding="utf-8")
     capsys.readouterr()
     assert main(["handoff", "--dir", str(tmp_path), "--check"]) == 1
-    # Says why a kept snapshot fails and what to do, not only that a request waits.
+    # No kept answers: the request is simply new, not a sign that a question changed.
+    err = capsys.readouterr().err
+    assert "1 request(s) await answers" in err and "no longer match" not in err
+    kept = tmp_path.parent / f"{tmp_path.name}-kept"
+    (kept / "old").mkdir(parents=True)
+    (kept / "old" / "request.json").write_text(json.dumps(body), encoding="utf-8")
+    with_kept = ["--set", f"vlm.handoff_answers=[{kept.as_posix()}]"]
+    assert main(["handoff", "--dir", str(tmp_path), "--check", *with_kept]) == 1
+    # Kept answers for the same model and schema: a question they answered has changed.
     assert "no longer match the questions" in capsys.readouterr().err
     assert main(["handoff", "--dir", str(tmp_path)]) == 0  # listing only
     (waiting / "answer.json").write_text("{}", encoding="utf-8")
@@ -174,10 +182,12 @@ def test_handoff_check_fails_while_a_request_waits(
 def test_a_handoff_eval_whose_questions_changed_says_why(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """No kept answers stand in for a changed question: the gate fails and the eval says why
-    (with no shell needed to run `agx handoff --check` after it, as Windows make has none)."""
+    """A changed question (here a higher review threshold) has no kept answer: the gate fails
+    and the eval says why (with no shell needed to run `agx handoff --check` after it, as
+    Windows make has none)."""
     args = ["eval", "-c", "configs/handoff-cascade.yaml", "--case", "full-scanned-form"]
-    args += ["--set", "vlm.handoff_answers=[]", "--set", f"vlm.handoff_dir={tmp_path / 'ask'}"]
+    args += ["--set", "pipeline.review_confidence_threshold=0.97"]
+    args += ["--set", f"vlm.handoff_dir={tmp_path / 'ask'}"]
     assert main([*args, "--out-dir", str(tmp_path / "out")]) == 1
     assert "no longer match the questions" in capsys.readouterr().err
 

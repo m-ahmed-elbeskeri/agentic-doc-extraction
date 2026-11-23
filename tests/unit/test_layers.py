@@ -138,7 +138,7 @@ INNER: dict[str, list[list[str]]] = {
         ["schema", "template"],
         ["document", "state"],
     ],
-    "reading": [["glyphs", "pdf", "marks", "derived_rules"], ["dates"], ["normalize"]],
+    "reading": [["glyphs", "pdf", "marks", "derived_rules"], ["dates", "kinds"], ["normalize"]],
 }
 # Within a layer the routes are siblings that never import one another (a route's helper that
 # another route needs belongs a layer down, in server/queued.py or server/datasets.py).

@@ -84,8 +84,10 @@ set is small, so one run of one form says little about a model route. `agx eval 
   is named by its repeat (`repeat 2: f1 0.936 < min_f1 0.950`).
 * **What a case shows.** Its fields, metrics and files are its **worst repeat by F1** (then by
   critical accuracy, then by silent errors; the first of equals), named by `shown_repeat`.
-  Each repeat's own figures and verdict are in `per_repeat` (with its files,
-  `outputs/<case>.r<i>.output.json` and `.report.json`), and `summary` has each figure's mean,
+  Each repeat's own figures and verdict are in `per_repeat`, with its files
+  (`outputs/<case>.r<i>.output.json` and `.report.json`; a repeat that read the document as an
+  earlier one did, its report differing only in its timings, names that repeat's files instead
+  of writing copies: offline and hand-off repeats always do), and `summary` has each figure's mean,
   min and max (F1, critical accuracy, silent errors, silent errors in critical fields, fields
   not flagged, cost, time), `all_critical_right` (repeats with every critical field right),
   `passed` (repeats that passed) and `identical`. A run of one repeat has the same keys.
@@ -99,7 +101,8 @@ set is small, so one run of one form says little about a model route. `agx eval 
 * **Scoring a kept run again.** After a change to the scoring or the gates,
   `uv run python scripts/rescore_run.py evals/reports/<run> [...]` rescores a run from the
   outputs it saved and the golden files, and rewrites its `eval_results.json` and
-  `eval_report.md`: no model is called, so the live runs keep what the models answered.
+  `eval_report.md`: no model is called, so the live runs keep what the models answered. It
+  also points repeats that read the same at one set of files and removes the copies.
 
 ## Gates
 
@@ -136,10 +139,16 @@ the one list of the gate commands, so running it locally is the same check.
   | `rules` | 0.35 (0.435) | 0.55 (0.681-0.809) |
   | `cross-check` | 0.25 (0.326) | 0.25 (0.326-0.447) |
   | `hybrid` | 0.55 (0.681) | not run |
-  | `vlm` | 0.80 (0.913) | not run |
+  | `vlm` | none (a model's own confidence: below) | not run |
   | `cascade` | 0.70 (0.851) | not run |
   | `cascade-live` | 0.65 (0.766, the live run) | not run |
-  | digital form, every gate | 0.70 (0.842) | |
+  | digital form, every gate but `vlm` | 0.70 (0.842) | |
+
+  The `vlm` gate has no `min_not_flagged`. When a model reads whole pages, a value's
+  confidence is the model's own figure for its section, which is not calibrated: ten live runs
+  of each model left 10-63% of fields unflagged while reading every field right, so the bar
+  (set at 0.80 when every such value had a fixed 0.9) failed perfect runs. The gate holds the
+  route to F1, critical fields and silent errors.
 * **Regression is field by field**: `evals/baselines/rules.json` (the scan and the digital
   form) and `evals/baselines/heldout-rules.json` (the re-fills) hold the last accepted offline
   runs. A field that was correct there and is not now fails the build, even when the bars

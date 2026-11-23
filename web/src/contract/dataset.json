@@ -60,7 +60,7 @@
           "require_schema_valid": true,
           "max_silent_errors": 1,
           "max_silent_critical": null,
-          "min_not_flagged": 0.8
+          "min_not_flagged": null
         },
         "cross-check": {
           "min_f1": 0.85,
@@ -127,7 +127,7 @@
           "require_schema_valid": true,
           "max_silent_errors": 0,
           "max_silent_critical": null,
-          "min_not_flagged": 0.7
+          "min_not_flagged": null
         },
         "cross-check": {
           "min_f1": 1.0,

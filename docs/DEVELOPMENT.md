@@ -123,10 +123,14 @@ drawn by the test), extracted by the unchanged pipeline and scored by a one-case
 suite of another form says so with `template:` (an id or a YAML path), and the server checks
 its labels against that form (`tests/integration/test_server_datasets.py`).
 
-A new **kind of value** needs the core: field kinds are a fixed list (`Kind` in
-`core/records.py`), each with a normaliser in `NORMALIZERS` (`reading/normalize.py`), a
-comparison rule in `evaluation/compare.py` if it is an identifier, and, for a new way of
-reading the page (a template `kind:`), a branch in the rules extractor.
+A new **kind of value** (a template's `normalize:`) is registered, not added to the core:
+`register_kind(name, normalize, canonical)` (`reading/kinds.py`), from the form's package when it
+is imported. `normalize` turns a reading into a `Normalized` (the value, whether it is valid,
+the repairs made); `canonical`, optional, is what the eval compares (without it, the text
+ignoring case and spacing). A template naming a kind no one registered is refused when it
+loads. The built-in kinds are registered the same way (`reading/normalize.py`);
+`tests/integration/test_another_form.py` adds a club's membership number. Only a new way of
+reading the page (a template `kind:`, such as a tick box) needs a branch in the rules extractor.
 
 Still AJ Bell's outside its package: `pipeline.template` defaults to `aj_bell_bare_trust`
 (set it in a profile); the bundled suites, golden files, profiles, sample PDFs and the BAML
@@ -245,35 +249,28 @@ The app's own words, as the code and this guide use them.
   request that loads it. Views asking for one key share one request and one answer.
 - **Leave guard.** A question ("discard your changes?") a page with unsaved changes registers,
   asked before the app leaves it.
-- **Own result, linked job, gone job** (the Playground's `?job=`). The own result is the one the
+- **Own result, linked job** (the Playground's `?job=`). The own result is the one the
   extraction task made, in this tab. A **linked job** is another job the URL names (a link
-  pasted, or Back): the page reads it from the server and shows it, running nothing. A **gone
-  job** is one the server no longer has (it restarted): its link stays in the URL, and the page
-  says so.
+  pasted, or Back): the page reads it from the server and shows its result, running nothing.
+  One still running is **followed** by the task (or **waits** while the user's own run goes on);
+  one that **ended** without a result (failed, cancelled, gone from a restarted server, or lost
+  track of) is named with the reason.
 
 ### The five primitives
 
-Most of the app is plain components; these five ideas carry the rest, and each is small enough
-to read in one sitting.
+Most of the app is plain components; five small ideas carry the rest. Each is one or two files,
+and Data flow (below) says how they work together.
 
-1. **The cache and `useApi`** (`api/cache.ts`, `api/useApi.ts`, `api/queries.ts`). A view asks for
-   data by a query (a key plus the request that loads it). Every view asking for the same key
-   shares one request and one answer. After a change, the view invalidates the keys it changed,
-   and those load again; a deleted resource is forgotten instead, so it is never shown again.
-2. **Tasks and jobs** (`session/task.ts`, `session/jobs.ts`). Long work (an extraction, an
-   evaluation) is a job on the server's queue. A task follows one job: running, its progress, its
-   result, how it ended. The tasks are made once in App, so a run keeps going while you visit
-   other pages, and a reload picks the job up again.
-3. **The address** (`lib/address.ts`, `hooks/useAddress.ts`, `hooks/useUrlBackedReducer.ts`).
-   Anything a link should restore (a run's tab, the case shown, a filter) lives in the URL's
-   query. Components read it with `useHashParams` and change it with `writeParams`.
-   `useUrlBackedReducer` keeps state that is partly in the URL and partly local in one reducer.
-4. **Leave guards** (`lib/leaveGuards.ts`). A page with unsaved changes registers a question
-   with `leaveGuards.add`. Links, `go()`, Back and Forward, and closing the tab then ask it first.
-5. **Adjusting state during render.** When a new prop must reset state the user changed (a new
-   result reopens the panels on its first page), the component sets that state while rendering,
-   not in an effect, so no frame shows the stale state. React documents the pattern under
-   "adjusting some state when a prop changes"; the places that use it are listed under Data flow.
+1. **The cache and `useApi`** (`api/cache.ts`, `api/useApi.ts`, `api/queries.ts`): one request
+   and one answer per key, shared by every view that asks. See Reading and Changing.
+2. **Tasks and jobs** (`session/task.ts`, `session/jobs.ts`): long work followed outside any
+   page, so it survives leaving the page and a reload. See Long work.
+3. **The address** (`lib/address.ts`, `hooks/useAddress.ts`, `hooks/useUrlBackedReducer.ts`):
+   what a link should restore lives in the URL. See The address.
+4. **Leave guards** (`lib/leaveGuards.ts`): a page with unsaved changes asks before the app
+   leaves it. See "State in the address" under How to add.
+5. **Adjusting state during render**: a prop change that must reset state the user changed
+   does so while rendering, so no frame shows the old state. See State adjusted while rendering.
 
 ### Layout
 
@@ -355,7 +352,9 @@ flowchart LR
   failed load says so in an `Alert` with "Try again" (`reload`); App also retries meta by
   itself, after 1, 2, 4 ... seconds (at most 30), the wait growing until meta loads. A failed
   load is tried again when a view next shows its key, but for a 404: that is the server's
-  answer, kept until invalidated or tried again by hand.
+  answer, kept until invalidated or tried again by hand. While a key reloads, `useApi` still
+  returns the old data (so the page does not blank out) and sets `stale`: show such data, but
+  decide nothing on it (start no job, take no branch) until `stale` is false.
 * **Changing.** A view calls `api/client` itself, then invalidates what it changed:
   `invalidateDatasets()` after a dataset is saved or a case added, and `writeQuery` and
   `invalidateAll()` after a setting. A deleted dataset is `forgetDataset(file)`: its own
@@ -388,8 +387,10 @@ flowchart LR
   - Cancel sends `DELETE /api/jobs/{id}`. The task stays running (`stopping`) until the server
     says the job ended, so no new run can start beside it. Then it is `cancelled`, or, if the
     job finished first, its result arrives.
-  - The extraction task keeps its last result and the id of the job that made it. A finished
-    evaluation invalidates the runs.
+  - The extraction task keeps its last result, the id of the job that made it and what that run
+    was started with. When it stops following a job, it writes the job's final status into the
+    cache (the Playground may have read that job as running from a link). A finished evaluation
+    invalidates the runs.
 * **Runs per document (repeats), the API.** An evaluation can run each document up to 20
   times (`repeats` in its request). A model can answer differently from one run to the next,
   so a run then reports, per case, each figure's average with its lowest and highest
@@ -420,10 +421,12 @@ flowchart LR
   (`edit=1`; closing the form replaces that entry rather than stepping Back); and the job
   behind the Playground's result (`job=`), the one record of which result is shown. Its rules
   (which result shows, and the one time the page writes the URL) are at the top of
-  `views/playground/resultAddress.ts`. In short, a job the URL names that the extraction task
-  did not make is read from the server as a cached query and shown, running nothing; only a job
-  still running is handed to the task, so its progress and Cancel show. The Playground's setup
-  is kept in its store (and, but for an uploaded PDF, across a reload).
+  `views/playground/resultAddress.ts`, one state machine (own, reading, linked, following,
+  waiting, ended) with a transition-table test. In short, a job the URL names that the
+  extraction task did not make is read from the server and shown, running nothing; a job still
+  running is handed to the task once per page view, so its progress and Cancel show, and a job
+  that ends without a result says why. The Playground's setup is kept in its store (and, but
+  for an uploaded PDF, across a reload).
 * **State adjusted while rendering.** Where a prop change must reset state the user changed, the
   component sets it during render, not in an effect, so no frame shows the stale state. React
   calls this "adjusting some state when a prop changes"

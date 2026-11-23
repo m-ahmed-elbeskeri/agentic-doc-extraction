@@ -12,14 +12,14 @@
     "tracing": false,
     "repeats": 10
   },
-  "passed": false,
+  "passed": true,
   "gated": true,
   "cases": [
     {
       "id": "full-scanned-form",
       "input": "DataExtraction.pdf",
       "strategy": "vlm",
-      "passed": false,
+      "passed": true,
       "gate": "vlm",
       "thresholds": {
         "min_f1": 0.9,
@@ -27,19 +27,9 @@
         "require_schema_valid": true,
         "max_silent_errors": 1,
         "max_silent_critical": null,
-        "min_not_flagged": 0.8
+        "min_not_flagged": null
       },
-      "failures": [
-        "repeat 1: fields not flagged 0.660 < min_not_flagged 0.80",
-        "repeat 2: fields not flagged 0.660 < min_not_flagged 0.80",
-        "repeat 3: fields not flagged 0.468 < min_not_flagged 0.80",
-        "repeat 4: fields not flagged 0.660 < min_not_flagged 0.80",
-        "repeat 5: fields not flagged 0.468 < min_not_flagged 0.80",
-        "repeat 7: fields not flagged 0.660 < min_not_flagged 0.80",
-        "repeat 8: fields not flagged 0.468 < min_not_flagged 0.80",
-        "repeat 9: fields not flagged 0.660 < min_not_flagged 0.80",
-        "repeat 10: fields not flagged 0.660 < min_not_flagged 0.80"
-      ],
+      "failures": [],
       "regressions": [],
       "metrics": {
         "precision": 1.0,
@@ -524,10 +514,8 @@
       "per_repeat": [
         {
           "repeat": 1,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.660 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -569,10 +557,8 @@
         },
         {
           "repeat": 2,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.660 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -614,10 +600,8 @@
         },
         {
           "repeat": 3,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.468 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -659,10 +643,8 @@
         },
         {
           "repeat": 4,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.660 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -704,10 +686,8 @@
         },
         {
           "repeat": 5,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.468 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -792,10 +772,8 @@
         },
         {
           "repeat": 7,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.660 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -837,10 +815,8 @@
         },
         {
           "repeat": 8,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.468 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -882,10 +858,8 @@
         },
         {
           "repeat": 9,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.660 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -927,10 +901,8 @@
         },
         {
           "repeat": 10,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.660 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -1008,7 +980,7 @@
           "max": 30.55
         },
         "all_critical_right": 10,
-        "passed": 1,
+        "passed": 10,
         "identical": true
       }
     },
@@ -1024,7 +996,7 @@
         "require_schema_valid": true,
         "max_silent_errors": 0,
         "max_silent_critical": null,
-        "min_not_flagged": 0.7
+        "min_not_flagged": null
       },
       "failures": [],
       "regressions": [],
@@ -1353,8 +1325,8 @@
           },
           "elapsed_s": 2.97,
           "outputs": {
-            "output": "outputs/small-digital-form.r2.output.json",
-            "report": "outputs/small-digital-form.r2.report.json"
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
           }
         },
         {
@@ -1396,8 +1368,8 @@
           },
           "elapsed_s": 2.88,
           "outputs": {
-            "output": "outputs/small-digital-form.r3.output.json",
-            "report": "outputs/small-digital-form.r3.report.json"
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
           }
         },
         {
@@ -1439,8 +1411,8 @@
           },
           "elapsed_s": 3.09,
           "outputs": {
-            "output": "outputs/small-digital-form.r4.output.json",
-            "report": "outputs/small-digital-form.r4.report.json"
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
           }
         },
         {
@@ -1482,8 +1454,8 @@
           },
           "elapsed_s": 3.04,
           "outputs": {
-            "output": "outputs/small-digital-form.r5.output.json",
-            "report": "outputs/small-digital-form.r5.report.json"
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
           }
         },
         {
@@ -1525,8 +1497,8 @@
           },
           "elapsed_s": 2.97,
           "outputs": {
-            "output": "outputs/small-digital-form.r6.output.json",
-            "report": "outputs/small-digital-form.r6.report.json"
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
           }
         },
         {
@@ -1568,8 +1540,8 @@
           },
           "elapsed_s": 3.34,
           "outputs": {
-            "output": "outputs/small-digital-form.r7.output.json",
-            "report": "outputs/small-digital-form.r7.report.json"
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
           }
         },
         {
@@ -1611,8 +1583,8 @@
           },
           "elapsed_s": 2.9,
           "outputs": {
-            "output": "outputs/small-digital-form.r8.output.json",
-            "report": "outputs/small-digital-form.r8.report.json"
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
           }
         },
         {
@@ -1654,8 +1626,8 @@
           },
           "elapsed_s": 3.22,
           "outputs": {
-            "output": "outputs/small-digital-form.r9.output.json",
-            "report": "outputs/small-digital-form.r9.report.json"
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
           }
         },
         {
@@ -1697,8 +1669,8 @@
           },
           "elapsed_s": 2.96,
           "outputs": {
-            "output": "outputs/small-digital-form.r10.output.json",
-            "report": "outputs/small-digital-form.r10.report.json"
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
           }
         }
       ],

@@ -6,6 +6,7 @@ issue code with its meaning, registered with ``register_form``, extracted by the
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Iterator
 from datetime import date
@@ -25,8 +26,12 @@ from agentic_extractor.core.schema import validate_document
 from agentic_extractor.evaluation import Suite, run_suite
 from agentic_extractor.forms import Finding, FormContract, RuleInputs, register_form
 from agentic_extractor.forms import contract as contracts
+from agentic_extractor.reading import kinds
+from agentic_extractor.reading.glyphs import Normalized
+from agentic_extractor.reading.kinds import register_kind
 
 FORM_ID = "club_membership"
+MEMBER_NUMBER = "club_member_number"  # a field kind of the form's own (reading/kinds.py)
 
 TEMPLATE = {
     "id": FORM_ID,
@@ -40,6 +45,8 @@ TEMPLATE = {
          "label": "dateofbirth", "normalize": "date"},
         {"path": "member.email_address", "section": "member", "kind": "text",
          "label": "emailaddress", "normalize": "email"},
+        {"path": "member.membership_number", "section": "member", "kind": "text",
+         "label": "membershipnumber", "normalize": MEMBER_NUMBER},
     ],
 }  # fmt: skip
 
@@ -55,6 +62,7 @@ SCHEMA = {
                 "full_name": {"type": "string"},
                 "date_of_birth": {"type": "string", "format": "date"},
                 "email_address": {"type": "string"},
+                "membership_number": {"type": "string", "pattern": "^CC-[0-9]{4}$"},
             },
         }
     },
@@ -72,12 +80,15 @@ LINES = [
     (242, BORN.strftime("%d/%m/%Y")),
     (290, "Email address"),
     (312, "jose@chessclub.org"),
+    (360, "Membership number"),
+    (382, "cc 42"),  # written loosely: the kind's normaliser writes it as the club does
 ]
 EXPECTED = {
     "member": {
         "full_name": "José Müller",
         "date_of_birth": BORN.isoformat(),
         "email_address": "jose@chessclub.org",
+        "membership_number": "CC-0042",
     }
 }
 
@@ -87,11 +98,24 @@ class Member(BaseModel):
     full_name: str | None = None
     date_of_birth: date | None = None
     email_address: str | None = None
+    membership_number: str | None = None
 
 
 class Membership(BaseModel):
     model_config = ConfigDict(extra="forbid")
     member: Member | None = None
+
+
+def norm_member_number(raw: Any, _cfg: Any) -> Normalized:
+    """The club's own kind: "cc 42" is member CC-0042; no digits, no number."""
+    digits = re.sub(r"\D", "", str(raw))
+    return Normalized(f"CC-{int(digits):04d}" if digits else str(raw), ok=bool(digits))
+
+
+def canonical_member_number(text: str) -> Any:
+    """Compared by the number alone: "CC-0042" and "cc42" are one member."""
+    digits = re.sub(r"\D", "", text)
+    return int(digits) if digits else text
 
 
 class ClubCode(StrEnum):
@@ -126,6 +150,7 @@ def club_form(tmp_path: Path) -> Iterator[Path]:
     schema.write_text(json.dumps(SCHEMA), encoding="utf-8")
     template = tmp_path / "membership.template.yaml"
     template.write_text(yaml.safe_dump(TEMPLATE, allow_unicode=True), encoding="utf-8")
+    register_kind(MEMBER_NUMBER, norm_member_number, canonical_member_number, replace=True)
     register_form(
         FormContract(
             template_id=FORM_ID,
@@ -138,6 +163,7 @@ def club_form(tmp_path: Path) -> Iterator[Path]:
     )
     yield template
     contracts._FORMS.pop(FORM_ID, None)
+    kinds._KINDS.pop(MEMBER_NUMBER, None)
 
 
 @pytest.fixture
@@ -187,6 +213,29 @@ def test_another_form_has_its_own_one_case_eval_suite(settings: Settings, club_f
     case: dict[str, Any] = result.to_dict()["cases"][0]
     assert result.passed, case
     assert case["metrics"]["f1"] == 1.0
+
+
+def test_a_forms_own_field_kind_normalises_and_scores_its_values(
+    club_settings: Settings, club_form: Path
+) -> None:
+    """Read "cc 42", written "CC-0042"; compared by the number, so "cc42" would match too."""
+    from agentic_extractor.evaluation.compare import canonical
+
+    result = ExtractionPipeline(club_settings).run(club_form.parent / "membership.pdf")
+    assert result.document["member"]["membership_number"] == "CC-0042"
+    assert canonical(MEMBER_NUMBER, "cc42") == canonical(MEMBER_NUMBER, "CC-0042") == 42
+
+
+def test_a_template_naming_a_kind_no_one_registered_is_refused(club_form: Path) -> None:
+    from agentic_extractor.forms import load_template
+    from agentic_extractor.loading import ConfigError
+
+    template = yaml.safe_load(club_form.read_text(encoding="utf-8"))
+    template["fields"][0]["normalize"] = "no_such_kind"
+    typo = club_form.with_name("typo.template.yaml")
+    typo.write_text(yaml.safe_dump(template), encoding="utf-8")
+    with pytest.raises(ConfigError, match="unknown field kind 'no_such_kind'"):
+        load_template(str(typo))
 
 
 def test_a_profile_naming_another_form_than_the_suite_is_refused(

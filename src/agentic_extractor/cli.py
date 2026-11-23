@@ -192,9 +192,9 @@ def cmd_eval(args: argparse.Namespace) -> int:
     if settings.vlm.provider == "handoff" and not result.passed:
         from agentic_extractor.vlm.handoff import pending
 
-        # A hand-off run that misses its gate because a question changed says why.
-        if pending(settings.vlm.handoff_dir):
-            print(STALE_HANDOFF, file=sys.stderr)
+        # A hand-off run that misses its gate because requests wait says why.
+        if waiting := pending(settings.vlm.handoff_dir):
+            print(_waiting_message(waiting, settings.vlm.handoff_answers), file=sys.stderr)
     if args.update_baseline:
         if not result.passed and not args.force:
             # A failing run (a gate missed, or a case that crashed and scored as all missing)
@@ -240,6 +240,19 @@ STALE_HANDOFF = (
 )
 
 
+def _waiting_message(waiting: list[dict[str, Any]], kept: list[str]) -> str:
+    """Why requests wait: stale kept answers (the same model and schema were answered before:
+    a question changed), or requests no one has answered yet."""
+    from agentic_extractor.vlm.handoff import stale
+
+    if stale(waiting, kept):
+        return STALE_HANDOFF
+    return (
+        f"error: {len(waiting)} request(s) await answers: answer them (agx handoff lists them), "
+        "then run again"
+    )
+
+
 def cmd_handoff(args: argparse.Namespace) -> int:
     from agentic_extractor.vlm.handoff import keep_answered, pending
 
@@ -260,7 +273,7 @@ def cmd_handoff(args: argparse.Namespace) -> int:
         )
     print(f"{len(waiting)} request(s) waiting for an answer in {root}", file=sys.stderr)
     if args.check and waiting:
-        print(STALE_HANDOFF, file=sys.stderr)
+        print(_waiting_message(waiting, vlm.handoff_answers), file=sys.stderr)
         return EXIT_FAILED
     return EXIT_OK
 

@@ -1,67 +1,190 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { AddressState } from "./resultAddress";
-import { planAddress } from "./resultAddress";
+import type { ExtractResponse, JobStatus } from "@/api/types";
 
-const at = (s: Partial<AddressState>): AddressState => ({
-  urlJob: null,
-  following: null,
-  resultId: null,
-  resultFrom: null,
-  seen: null,
-  ...s,
+import type { ResultFacts, ResultState, ResultView } from "./resultAddress";
+import { changed, startState, step } from "./resultAddress";
+
+const result = { run_id: "r" } as ExtractResponse;
+const status = (s: JobStatus["status"], extra: Partial<JobStatus<ExtractResponse>> = {}) =>
+  ({ id: "x", status: s, error: null, ...extra }) as JobStatus<ExtractResponse>;
+const NOT_ENDED = { cancelled: false, lost: false, errorCode: null, error: null };
+
+/** What the page sees: the URL names `urlJob`; the task and the read as given. */
+const facts = (
+  urlJob: string | null,
+  task: Partial<ResultFacts["task"]> = {},
+  read: Partial<NonNullable<ResultFacts["read"]>> | null = null,
+): ResultFacts => ({
+  urlJob,
+  task: { running: false, following: null, resultId: null, resultFrom: null, ended: NOT_ENDED, ...task },
+  read: read && urlJob ? { job: urlJob, status: null, failure: null, stale: false, ...read } : null,
+});
+const at = (view: ResultView, extra: Partial<ResultState> = {}): ResultState => ({
+  ...startState(null),
+  view,
+  ...extra,
+});
+const gone = Object.assign(new Error("unknown job"), { status: 404 });
+
+// The transition table: from a state, on what the page sees, to the view (and what it asks for).
+const TABLE: [string, ResultState, ResultFacts, Partial<ResultState>][] = [
+  ["no job: own", startState(null), facts(null), { view: { kind: "own" } }],
+  [
+    "the task's result's job: own",
+    at({ kind: "own" }, { seen: "a" }),
+    facts("a", { resultId: "a" }),
+    { view: { kind: "own" } },
+  ],
+  ["another job, not read yet: reading", startState(null), facts("x"), { view: { kind: "reading", job: "x" } }],
+  [
+    "a read on its way is not trusted",
+    startState(null),
+    facts("x", {}, { status: status("running"), stale: true }),
+    { view: { kind: "reading", job: "x" } },
+  ],
+  [
+    "read done: linked",
+    at({ kind: "reading", job: "x" }),
+    facts("x", {}, { status: status("done", { result }) }),
+    { view: { kind: "linked", job: "x", result } },
+  ],
+  [
+    "read failed: ended",
+    at({ kind: "reading", job: "x" }),
+    facts("x", {}, { status: status("failed", { error: "OCR crashed" }) }),
+    { view: { kind: "ended", job: "x", problem: "Job x failed: OCR crashed." } },
+  ],
+  [
+    "read cancelled: ended",
+    at({ kind: "reading", job: "x" }),
+    facts("x", {}, { status: status("cancelled") }),
+    { view: { kind: "ended", job: "x", problem: "Job x was cancelled before it finished." } },
+  ],
+  [
+    "read 404: ended, gone",
+    at({ kind: "reading", job: "x" }),
+    facts("x", {}, { failure: gone }),
+    { view: { kind: "ended", job: "x", problem: "Job x is no longer on the server (it was restarted)." } },
+  ],
+  [
+    "read running, task free: following, handed over",
+    at({ kind: "reading", job: "x" }),
+    facts("x", {}, { status: status("running") }),
+    { view: { kind: "following", job: "x" }, follow: "x", followed: ["x"] },
+  ],
+  [
+    "read running, task busy: waiting",
+    at({ kind: "reading", job: "x" }),
+    facts("x", { running: true, following: "mine" }, { status: status("running") }),
+    { view: { kind: "waiting", job: "x" } },
+  ],
+  [
+    "waiting, task busy still",
+    at({ kind: "waiting", job: "x" }),
+    facts("x", { running: true, following: "mine" }),
+    { view: { kind: "waiting", job: "x" } },
+  ],
+  [
+    "waiting, task free: following",
+    at({ kind: "waiting", job: "x" }),
+    facts("x"),
+    { view: { kind: "following", job: "x" }, follow: "x" },
+  ],
+  [
+    "handed over, not started yet: still following",
+    at({ kind: "following", job: "x" }, { follow: "x", followed: ["x"] }),
+    facts("x"),
+    { view: { kind: "following", job: "x" }, follow: "x" },
+  ],
+  [
+    "the task follows it",
+    at({ kind: "following", job: "x" }, { follow: "x", followed: ["x"] }),
+    facts("x", { running: true, following: "x" }),
+    { view: { kind: "following", job: "x" }, follow: null },
+  ],
+  [
+    "the follow ends cancelled: ended",
+    at({ kind: "following", job: "x" }, { followed: ["x"] }),
+    facts("x", { ended: { ...NOT_ENDED, cancelled: true } }, { status: status("running"), stale: false }),
+    { view: { kind: "ended", job: "x", problem: "Job x was cancelled before it finished." } },
+  ],
+  [
+    "the follow ends lost: ended",
+    at({ kind: "following", job: "x" }, { followed: ["x"] }),
+    facts("x", { ended: { ...NOT_ENDED, lost: true } }),
+    { view: { kind: "ended", job: "x", problem: "Lost track of job x: it may still be running on the server." } },
+  ],
+  [
+    "the follow ends gone: ended",
+    at({ kind: "following", job: "x" }, { followed: ["x"] }),
+    facts("x", { ended: { ...NOT_ENDED, errorCode: "job_gone" } }),
+    { view: { kind: "ended", job: "x", problem: "Job x is no longer on the server (it was restarted)." } },
+  ],
+  [
+    "the follow ends failed: ended",
+    at({ kind: "following", job: "x" }, { followed: ["x"] }),
+    facts("x", { ended: { ...NOT_ENDED, errorCode: "job_failed", error: "OCR crashed" } }),
+    { view: { kind: "ended", job: "x", problem: "Job x failed: OCR crashed." } },
+  ],
+  [
+    "the follow ends with its result: own",
+    at({ kind: "following", job: "x" }, { followed: ["x"] }),
+    facts("x", { resultId: "x", resultFrom: "x" }),
+    { view: { kind: "own" } },
+  ],
+  [
+    "ended stays ended, whatever an old read says",
+    at({ kind: "ended", job: "x", problem: "p" }, { followed: ["x"] }),
+    facts("x", {}, { status: status("running") }),
+    { view: { kind: "ended", job: "x", problem: "p" }, follow: null },
+  ],
+  [
+    "never handed over twice in a page view",
+    at({ kind: "reading", job: "x" }, { followed: ["x"] }),
+    facts("x", {}, { status: status("running") }),
+    { view: { kind: "ended", job: "x", problem: "Job x stopped being followed while it ran." }, follow: null },
+  ],
+];
+
+describe("step, the transition table", () => {
+  it.each(TABLE)("%s", (_name, from, seen, to) => {
+    expect(step(from, seen)).toMatchObject(to);
+  });
+
+  it.each(TABLE)("%s: stepping again changes nothing", (_name, from, seen) => {
+    const once = step(from, seen);
+    expect(changed(once, step(once, seen))).toBe(false);
+  });
 });
 
-describe("planAddress", () => {
-  it("shows the task's result with no job in the URL, or its own job there", () => {
-    expect(planAddress(at({}))).toEqual({ write: null, seen: null, show: null });
-    expect(planAddress(at({ urlJob: "a", resultId: "a", seen: "a" }))).toEqual({ write: null, seen: null, show: null });
-  });
-
-  it("shows another job the URL names from the server, unless the task is following it", () => {
-    expect(planAddress(at({ urlJob: "x", resultId: "a", seen: "a" })).show).toBe("x");
-    expect(planAddress(at({ urlJob: "x", following: "x", resultId: "a", seen: "a" })).show).toBeNull();
-  });
-
+describe("step, the URL write", () => {
   it("writes a new result's job in place of no job, or of the job its run started from", () => {
-    expect(planAddress(at({ resultId: "b" }))).toEqual({ write: "b", seen: "b", show: null });
-    expect(planAddress(at({ urlJob: "a", resultId: "b", resultFrom: "a", seen: "a" }))).toEqual({
+    expect(step(startState(null), facts(null, { resultId: "b" }))).toMatchObject({ write: "b", seen: "b" });
+    expect(step(startState("a"), facts("a", { resultId: "b", resultFrom: "a" }))).toMatchObject({
       write: "b",
       seen: "b",
-      show: null,
     });
   });
 
   it("leaves a link opened mid-run in the URL, and counts the new result as dealt with", () => {
-    expect(planAddress(at({ urlJob: "x", resultId: "b", resultFrom: "a", seen: "a" }))).toEqual({
+    expect(step(startState("a"), facts("x", { resultId: "b", resultFrom: "a" }))).toMatchObject({
       write: null,
       seen: "b",
-      show: "x",
+      view: { kind: "reading", job: "x" },
     });
   });
 
   it("writes a result once: Back to the job its run started from then shows that job", () => {
-    expect(planAddress(at({ urlJob: "a", resultId: "b", resultFrom: "a", seen: "b" }))).toEqual({
+    expect(step(startState("b"), facts("a", { resultId: "b", resultFrom: "a" }))).toMatchObject({
       write: null,
-      seen: null,
-      show: "a",
+      view: { kind: "reading", job: "a" },
     });
   });
 
-  it("writes a result whose run's start is not known, as a run kept by an older version", () => {
-    expect(planAddress(at({ urlJob: "x", resultId: "b", resultFrom: undefined })).write).toBe("b");
-  });
-
-  it("puts the task's result back in a URL with no job, new or not", () => {
-    expect(planAddress(at({ resultId: "b", resultFrom: "a", seen: "b" })).write).toBe("b");
-  });
-
-  it("writes nothing for a result whose job the URL already names", () => {
-    expect(planAddress(at({ urlJob: "b", resultId: "b", resultFrom: "b" }))).toEqual({
-      write: null,
-      seen: "b",
-      show: null,
-    });
+  it("puts the task's result back in a URL with no job, new or not, and one whose run's start is unknown", () => {
+    expect(step(startState("b"), facts(null, { resultId: "b" })).write).toBe("b");
+    expect(step(startState(null), facts("x", { resultId: "b", resultFrom: undefined })).write).toBe("b");
   });
 });

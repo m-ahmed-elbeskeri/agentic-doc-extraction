@@ -260,8 +260,9 @@ export interface CaseThresholds {
   min_critical_accuracy: number;
   require_schema_valid: boolean;
   max_silent_errors: number | null;
-  /** Least share of fields no check flagged; the gate fails below it. Runs saved before it lack it. */
-  min_not_flagged?: number;
+  /** Least share of fields no check flagged; the gate fails below it. Null or absent: no such bar
+   *  (the page-reading gate has none; runs saved before it lack it). */
+  min_not_flagged?: number | null;
   /** Most silent errors allowed in critical fields; null or absent: no such bar. */
   max_silent_critical?: number | null;
 }

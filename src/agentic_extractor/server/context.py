@@ -24,7 +24,6 @@ from agentic_extractor.evaluation import Suite
 from agentic_extractor.folders import resolve_paths
 from agentic_extractor.forms import FormContract, form_contract, load_template
 from agentic_extractor.loading import ENV_CONFIG_FILE, load_settings
-from agentic_extractor.mistakes import USER_MISTAKES, http_status, one_line
 from agentic_extractor.pipeline import ExtractionResult
 from agentic_extractor.registries import check_settings
 from agentic_extractor.server.dataset_index import DatasetIndex
@@ -68,11 +67,6 @@ class RunStore:
         if found is None:
             raise HTTPException(404, "run expired or unknown - run the extraction again")
         return found
-
-
-def user_mistake(exc: Exception) -> HTTPException:
-    """A user's mistake (``mistakes.USER_MISTAKES``) as the API answers it: 400 or 422, one line."""
-    return HTTPException(http_status(exc), one_line(exc))
 
 
 @dataclass
@@ -150,10 +144,7 @@ class AppContext:
             Suite.cached(self.index.suite_file(dataset_file)).template if dataset_file else None
         )
         name = template or self._default_template()
-        try:
-            return form_contract(load_template(name).id)
-        except USER_MISTAKES as exc:  # a dataset naming a form that is not installed
-            raise user_mistake(exc) from exc
+        return form_contract(load_template(name).id)  # a form not installed: the app's 400
 
     def _default_template(self) -> str:
         """The default profile's ``pipeline.template``, loaded once per version of what decides
@@ -192,10 +183,9 @@ class AppContext:
             overrides.setdefault("pipeline", {})["strategy"] = strategy
         if model:
             overrides.setdefault("vlm", {})["model"] = model
-        try:  # a refused setting (422), a profile that is not a mapping, a missing AGX_CONFIG
-            settings = load_settings(path, overrides, environ=self.env.snapshot())
-        except USER_MISTAKES as exc:
-            raise user_mistake(exc) from exc
+        # A refused setting (422), a profile that is not a mapping, a missing AGX_CONFIG: the
+        # app's handler for user mistakes answers.
+        settings = load_settings(path, overrides, environ=self.env.snapshot())
         return resolve_paths(check_settings(settings), self.root)
 
     def _tracing_section(self, destination: str) -> dict[str, Any]:

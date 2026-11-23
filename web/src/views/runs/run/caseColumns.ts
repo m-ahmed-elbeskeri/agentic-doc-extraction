@@ -76,7 +76,7 @@ export const CASE_METRICS: CaseMetric[] = [
     format: (t) => orNull(t.review, (x) => pct(x, 0)),
     change: "points",
     digits: 0,
-    gateMin: (g) => g.min_not_flagged,
+    gateMin: (g) => g.min_not_flagged ?? undefined,
   },
   {
     key: "person",

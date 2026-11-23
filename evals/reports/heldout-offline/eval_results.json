@@ -590,8 +590,8 @@
           },
           "elapsed_s": 0.4,
           "outputs": {
-            "output": "outputs/heldout-patel.r2.output.json",
-            "report": "outputs/heldout-patel.r2.report.json"
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
           }
         },
         {
@@ -636,8 +636,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-patel.r3.output.json",
-            "report": "outputs/heldout-patel.r3.report.json"
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
           }
         },
         {
@@ -682,8 +682,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-patel.r4.output.json",
-            "report": "outputs/heldout-patel.r4.report.json"
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
           }
         },
         {
@@ -728,8 +728,8 @@
           },
           "elapsed_s": 0.37,
           "outputs": {
-            "output": "outputs/heldout-patel.r5.output.json",
-            "report": "outputs/heldout-patel.r5.report.json"
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
           }
         },
         {
@@ -774,8 +774,8 @@
           },
           "elapsed_s": 0.4,
           "outputs": {
-            "output": "outputs/heldout-patel.r6.output.json",
-            "report": "outputs/heldout-patel.r6.report.json"
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
           }
         },
         {
@@ -820,8 +820,8 @@
           },
           "elapsed_s": 0.37,
           "outputs": {
-            "output": "outputs/heldout-patel.r7.output.json",
-            "report": "outputs/heldout-patel.r7.report.json"
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
           }
         },
         {
@@ -866,8 +866,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-patel.r8.output.json",
-            "report": "outputs/heldout-patel.r8.report.json"
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
           }
         },
         {
@@ -912,8 +912,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-patel.r9.output.json",
-            "report": "outputs/heldout-patel.r9.report.json"
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
           }
         },
         {
@@ -958,8 +958,8 @@
           },
           "elapsed_s": 0.36,
           "outputs": {
-            "output": "outputs/heldout-patel.r10.output.json",
-            "report": "outputs/heldout-patel.r10.report.json"
+            "output": "outputs/heldout-patel.r1.output.json",
+            "report": "outputs/heldout-patel.r1.report.json"
           }
         }
       ],
@@ -1564,8 +1564,8 @@
           },
           "elapsed_s": 0.37,
           "outputs": {
-            "output": "outputs/heldout-okafor.r2.output.json",
-            "report": "outputs/heldout-okafor.r2.report.json"
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
           }
         },
         {
@@ -1607,8 +1607,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-okafor.r3.output.json",
-            "report": "outputs/heldout-okafor.r3.report.json"
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
           }
         },
         {
@@ -1650,8 +1650,8 @@
           },
           "elapsed_s": 0.37,
           "outputs": {
-            "output": "outputs/heldout-okafor.r4.output.json",
-            "report": "outputs/heldout-okafor.r4.report.json"
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
           }
         },
         {
@@ -1693,8 +1693,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-okafor.r5.output.json",
-            "report": "outputs/heldout-okafor.r5.report.json"
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
           }
         },
         {
@@ -1736,8 +1736,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-okafor.r6.output.json",
-            "report": "outputs/heldout-okafor.r6.report.json"
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
           }
         },
         {
@@ -1779,8 +1779,8 @@
           },
           "elapsed_s": 0.37,
           "outputs": {
-            "output": "outputs/heldout-okafor.r7.output.json",
-            "report": "outputs/heldout-okafor.r7.report.json"
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
           }
         },
         {
@@ -1822,8 +1822,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-okafor.r8.output.json",
-            "report": "outputs/heldout-okafor.r8.report.json"
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
           }
         },
         {
@@ -1865,8 +1865,8 @@
           },
           "elapsed_s": 0.36,
           "outputs": {
-            "output": "outputs/heldout-okafor.r9.output.json",
-            "report": "outputs/heldout-okafor.r9.report.json"
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
           }
         },
         {
@@ -1908,8 +1908,8 @@
           },
           "elapsed_s": 0.36,
           "outputs": {
-            "output": "outputs/heldout-okafor.r10.output.json",
-            "report": "outputs/heldout-okafor.r10.report.json"
+            "output": "outputs/heldout-okafor.r1.output.json",
+            "report": "outputs/heldout-okafor.r1.report.json"
           }
         }
       ],
@@ -2529,8 +2529,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-murphy.r2.output.json",
-            "report": "outputs/heldout-murphy.r2.report.json"
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
           }
         },
         {
@@ -2575,8 +2575,8 @@
           },
           "elapsed_s": 0.37,
           "outputs": {
-            "output": "outputs/heldout-murphy.r3.output.json",
-            "report": "outputs/heldout-murphy.r3.report.json"
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
           }
         },
         {
@@ -2621,8 +2621,8 @@
           },
           "elapsed_s": 0.36,
           "outputs": {
-            "output": "outputs/heldout-murphy.r4.output.json",
-            "report": "outputs/heldout-murphy.r4.report.json"
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
           }
         },
         {
@@ -2667,8 +2667,8 @@
           },
           "elapsed_s": 0.39,
           "outputs": {
-            "output": "outputs/heldout-murphy.r5.output.json",
-            "report": "outputs/heldout-murphy.r5.report.json"
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
           }
         },
         {
@@ -2713,8 +2713,8 @@
           },
           "elapsed_s": 0.37,
           "outputs": {
-            "output": "outputs/heldout-murphy.r6.output.json",
-            "report": "outputs/heldout-murphy.r6.report.json"
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
           }
         },
         {
@@ -2759,8 +2759,8 @@
           },
           "elapsed_s": 0.36,
           "outputs": {
-            "output": "outputs/heldout-murphy.r7.output.json",
-            "report": "outputs/heldout-murphy.r7.report.json"
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
           }
         },
         {
@@ -2805,8 +2805,8 @@
           },
           "elapsed_s": 0.38,
           "outputs": {
-            "output": "outputs/heldout-murphy.r8.output.json",
-            "report": "outputs/heldout-murphy.r8.report.json"
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
           }
         },
         {
@@ -2851,8 +2851,8 @@
           },
           "elapsed_s": 0.37,
           "outputs": {
-            "output": "outputs/heldout-murphy.r9.output.json",
-            "report": "outputs/heldout-murphy.r9.report.json"
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
           }
         },
         {
@@ -2897,8 +2897,8 @@
           },
           "elapsed_s": 0.36,
           "outputs": {
-            "output": "outputs/heldout-murphy.r10.output.json",
-            "report": "outputs/heldout-murphy.r10.report.json"
+            "output": "outputs/heldout-murphy.r1.output.json",
+            "report": "outputs/heldout-murphy.r1.report.json"
           }
         }
       ],

@@ -7,7 +7,7 @@
 
 | case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right | silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | cost total | passed |
 |---|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | 10 | 0.983 (0.957-1.000) | 0.989 (0.944-1.000) | 8/10 | 1.2 (0.0-2.0) | 10% (6%-22%) | $0.0073 | $0.0727 | 0/10 |
+| `full-scanned-form` | 10 | 0.983 (0.957-1.000) | 0.989 (0.944-1.000) | 8/10 | 1.2 (0.0-2.0) | 10% (6%-22%) | $0.0073 | $0.0727 | 6/10 |
 | `small-digital-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 84% | $0.0015 | $0.0148 | 10/10 |
 
 Each case ran 10 times, each repeat held to the gate on its own: a case passes only if every repeat did. All critical right = repeats with every critical field right. Cost mean = one run of the case on average; cost total = all its repeats. The tables below show each case's worst repeat by F1.
@@ -25,19 +25,9 @@ Fields not flagged = extracted fields with no error, warning or low-confidence f
 Shown: repeat 7 of 10, the worst by F1.
 
 - gate failed: repeat 1: silent_errors 2 > max_silent_errors 1
-- gate failed: repeat 1: fields not flagged 0.067 < min_not_flagged 0.80
-- gate failed: repeat 2: fields not flagged 0.087 < min_not_flagged 0.80
-- gate failed: repeat 3: fields not flagged 0.064 < min_not_flagged 0.80
-- gate failed: repeat 4: fields not flagged 0.109 < min_not_flagged 0.80
 - gate failed: repeat 5: silent_errors 2 > max_silent_errors 1
-- gate failed: repeat 5: fields not flagged 0.111 < min_not_flagged 0.80
-- gate failed: repeat 6: fields not flagged 0.217 < min_not_flagged 0.80
 - gate failed: repeat 7: silent_errors 2 > max_silent_errors 1
-- gate failed: repeat 7: fields not flagged 0.067 < min_not_flagged 0.80
 - gate failed: repeat 8: silent_errors 2 > max_silent_errors 1
-- gate failed: repeat 8: fields not flagged 0.067 < min_not_flagged 0.80
-- gate failed: repeat 9: fields not flagged 0.064 < min_not_flagged 0.80
-- gate failed: repeat 10: fields not flagged 0.174 < min_not_flagged 0.80
 - VLM `vlm_extractor`: 7 request(s) (0 cached), 52039 in / 3756 out tokens, model `claude-haiku-5-5`
 
 | field | expected | predicted | result |

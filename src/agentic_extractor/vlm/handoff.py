@@ -142,6 +142,22 @@ def pending(root: str | Path) -> list[dict[str, Any]]:
     return out
 
 
+def stale(waiting: list[dict[str, Any]], kept: list[str] | list[Path]) -> bool:
+    """Whether a waiting request is a question the kept answers used to answer: one for the
+    same model and schema as a kept request. Then the questions changed (a prompt, threshold
+    or normaliser), and the kept snapshot is stale; otherwise the requests are simply new."""
+    asked = set()
+    for folder in kept:
+        for req in Path(folder).expanduser().glob(f"*/{REQUEST}"):
+            try:
+                body = json.loads(req.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(body, dict):
+                asked.add((body.get("model", ""), body.get("schema_name")))
+    return any((w["model"], w["schema_name"]) in asked for w in waiting)
+
+
 # Approximations of the Claude tokenizer: about four characters of English or JSON per token,
 # and about one token per 750 image pixels (width x height / 750, from the vision docs).
 CHARS_PER_TOKEN = 4

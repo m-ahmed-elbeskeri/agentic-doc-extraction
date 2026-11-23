@@ -45,6 +45,8 @@ describe("a case's recorded gate", () => {
     expect(
       gateChecks(kase({ thresholds: { ...LIMITS, min_not_flagged: 0.7 }, ops: undefined })).map((c) => c.name),
     ).not.toContain("fields not flagged");
+    // A null bar (the page-reading gate has none) is left out, as an absent one is.
+    expect(gateWords({ ...LIMITS, min_not_flagged: null }).short).not.toContain("not flagged");
     expect(gateWords({ ...LIMITS, min_not_flagged: 0.7 })).toEqual({
       short: "F1 ≥ 95%, critical ≥ 100%, not flagged ≥ 70%, silent ≤ 0",
       full: "F1 at least 95%, critical fields at least 100%, output schema-valid, at least 70% of fields not flagged for review, at most 0 silent errors",

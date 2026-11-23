@@ -186,3 +186,18 @@ def test_a_damaged_or_partial_case_report_is_a_404_not_a_500(
     report.write_text(text, encoding="utf-8")
     resp = client.get(f"/api/eval/runs/{run['name']}/cases/small-digital-form")
     assert resp.status_code == 404, resp.text
+
+
+def test_repeats_that_read_the_same_share_one_file_and_each_is_still_served(
+    client: TestClient, project: Path
+) -> None:
+    run = evaluate(client, {"strategy": "rules", "cases": ["small-digital-form"], "repeats": 3})
+    outputs = project / "evals" / "reports" / run["name"] / "outputs"
+    assert sorted(p.name for p in outputs.iterdir()) == [
+        "small-digital-form.r1.output.json",
+        "small-digital-form.r1.report.json",
+    ]  # offline repeats read the same: one set of files
+    url = f"/api/eval/runs/{run['name']}/cases/small-digital-form"
+    for k in (None, 1, 2, 3):
+        resp = client.get(url, params={} if k is None else {"repeat": k})
+        assert resp.status_code == 200 and resp.json()["report"]["fields"], k

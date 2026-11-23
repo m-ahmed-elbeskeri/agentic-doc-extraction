@@ -12,6 +12,10 @@ export interface ApiState<T> {
   loading: boolean;
   /** Fetching again while the previous data is still shown. */
   refreshing: boolean;
+  /** The data and failure may be out of date: nothing has answered yet, or a newer request is on its
+   *  way. Show `data` regardless, but decide nothing on it (start no work, take no branch) while
+   *  this is true: the answer on its way may say otherwise. */
+  stale: boolean;
   /** Stable for as long as the key is. */
   reload: () => void;
 }
@@ -48,6 +52,7 @@ export function useApi<T>(query: Query<T> | null, opts: ApiOptions = {}): ApiSta
     failure: snap.failure,
     loading: key !== null && !snap.settled,
     refreshing: snap.settled && snap.fetching,
+    stale: key !== null && (!snap.settled || snap.fetching),
     reload,
   };
 }

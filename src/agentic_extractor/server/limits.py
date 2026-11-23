@@ -19,6 +19,7 @@ Variable                  Default  Limits
                                    a run (``agx eval`` runs and the baselines never are)
 ``AGX_SESSION_HOURS``     12       how long a session cookie opens the API (with AGX_API_TOKEN)
 ``AGX_PAGE_CACHE_MB``     64       rendered page images kept in memory to be shown again
+``AGX_PAGE_RENDERS``      4        page images rendered at once (more wait, up to 30 s, then 503)
 ========================  =======  ============================================================
 
 A value that is not a number, or not above zero, stops the server at start-up with a message
@@ -53,6 +54,7 @@ class Limits:
     reports_keep: int = 100
     session_hours: float = 12.0
     page_cache_mb: int = 64
+    page_renders: int = 4
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Limits:

@@ -161,13 +161,15 @@ def test_normalisers_are_idempotent(kind: str) -> None:
     assert normalize(kind, once, CFG).value == once
 
 
-def test_every_field_kind_has_a_normaliser() -> None:
-    from typing import get_args
+def test_every_built_in_normaliser_is_a_registered_field_kind() -> None:
+    from agentic_extractor.reading.kinds import field_kind, field_kinds_registered
+    from agentic_extractor.reading.normalize import NORMALIZERS, canonical_identifier
 
-    from agentic_extractor.core.records import Kind
-    from agentic_extractor.reading.normalize import NORMALIZERS
-
-    assert set(get_args(Kind)) == set(NORMALIZERS)
+    assert set(NORMALIZERS) <= set(field_kinds_registered())
+    nino = field_kind("nino")
+    assert nino is not None and nino.canonical is canonical_identifier
+    name = field_kind("name")
+    assert name is not None and name.canonical is None  # compared as text
 
 
 def test_a_blank_tick_box_answer_is_unknown_not_no() -> None:

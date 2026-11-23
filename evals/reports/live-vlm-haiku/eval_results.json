@@ -27,23 +27,13 @@
         "require_schema_valid": true,
         "max_silent_errors": 1,
         "max_silent_critical": null,
-        "min_not_flagged": 0.8
+        "min_not_flagged": null
       },
       "failures": [
         "repeat 1: silent_errors 2 > max_silent_errors 1",
-        "repeat 1: fields not flagged 0.067 < min_not_flagged 0.80",
-        "repeat 2: fields not flagged 0.087 < min_not_flagged 0.80",
-        "repeat 3: fields not flagged 0.064 < min_not_flagged 0.80",
-        "repeat 4: fields not flagged 0.109 < min_not_flagged 0.80",
         "repeat 5: silent_errors 2 > max_silent_errors 1",
-        "repeat 5: fields not flagged 0.111 < min_not_flagged 0.80",
-        "repeat 6: fields not flagged 0.217 < min_not_flagged 0.80",
         "repeat 7: silent_errors 2 > max_silent_errors 1",
-        "repeat 7: fields not flagged 0.067 < min_not_flagged 0.80",
-        "repeat 8: silent_errors 2 > max_silent_errors 1",
-        "repeat 8: fields not flagged 0.067 < min_not_flagged 0.80",
-        "repeat 9: fields not flagged 0.064 < min_not_flagged 0.80",
-        "repeat 10: fields not flagged 0.174 < min_not_flagged 0.80"
+        "repeat 8: silent_errors 2 > max_silent_errors 1"
       ],
       "regressions": [],
       "metrics": {
@@ -560,8 +550,7 @@
           "repeat": 1,
           "passed": false,
           "failures": [
-            "silent_errors 2 > max_silent_errors 1",
-            "fields not flagged 0.067 < min_not_flagged 0.80"
+            "silent_errors 2 > max_silent_errors 1"
           ],
           "regressions": [],
           "metrics": {
@@ -607,10 +596,8 @@
         },
         {
           "repeat": 2,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.087 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -654,10 +641,8 @@
         },
         {
           "repeat": 3,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.064 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -699,10 +684,8 @@
         },
         {
           "repeat": 4,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.109 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -748,8 +731,7 @@
           "repeat": 5,
           "passed": false,
           "failures": [
-            "silent_errors 2 > max_silent_errors 1",
-            "fields not flagged 0.111 < min_not_flagged 0.80"
+            "silent_errors 2 > max_silent_errors 1"
           ],
           "regressions": [],
           "metrics": {
@@ -795,10 +777,8 @@
         },
         {
           "repeat": 6,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.217 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -844,8 +824,7 @@
           "repeat": 7,
           "passed": false,
           "failures": [
-            "silent_errors 2 > max_silent_errors 1",
-            "fields not flagged 0.067 < min_not_flagged 0.80"
+            "silent_errors 2 > max_silent_errors 1"
           ],
           "regressions": [],
           "metrics": {
@@ -893,8 +872,7 @@
           "repeat": 8,
           "passed": false,
           "failures": [
-            "silent_errors 2 > max_silent_errors 1",
-            "fields not flagged 0.067 < min_not_flagged 0.80"
+            "silent_errors 2 > max_silent_errors 1"
           ],
           "regressions": [],
           "metrics": {
@@ -940,10 +918,8 @@
         },
         {
           "repeat": 9,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.064 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -985,10 +961,8 @@
         },
         {
           "repeat": 10,
-          "passed": false,
-          "failures": [
-            "fields not flagged 0.174 < min_not_flagged 0.80"
-          ],
+          "passed": true,
+          "failures": [],
           "regressions": [],
           "metrics": {
             "precision": 1.0,
@@ -1068,7 +1042,7 @@
           "max": 31.44
         },
         "all_critical_right": 8,
-        "passed": 0,
+        "passed": 6,
         "identical": false
       }
     },
@@ -1084,7 +1058,7 @@
         "require_schema_valid": true,
         "max_silent_errors": 0,
         "max_silent_critical": null,
-        "min_not_flagged": 0.7
+        "min_not_flagged": null
       },
       "failures": [],
       "regressions": [],

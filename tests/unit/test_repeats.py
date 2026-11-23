@@ -84,10 +84,20 @@ def test_each_repeat_is_gated_and_the_case_shows_its_worst(
         "elapsed_s",
         "all_critical_right",
     }
-    # Each repeat's files, and the shown one's under the case's own name for the Runs page.
-    assert out["per_repeat"][1]["outputs"]["report"] == f"outputs/{SMALL}.r2.report.json"
-    assert (tmp_path / "outputs" / f"{SMALL}.r3.output.json").is_file()
-    shown = json.loads((tmp_path / "outputs" / f"{SMALL}.output.json").read_text("utf-8"))
+    # Each repeat's files; repeats 1 and 3 read the same, so the third shares the first's.
+    files = [r["outputs"] for r in out["per_repeat"]]
+    assert files[1]["report"] == f"outputs/{SMALL}.r2.report.json"
+    assert (
+        files[2]
+        == files[0]
+        == {
+            "output": f"outputs/{SMALL}.r1.output.json",
+            "report": f"outputs/{SMALL}.r1.report.json",
+        }
+    )
+    assert not (tmp_path / "outputs" / f"{SMALL}.r3.output.json").exists()
+    shown_files = out["per_repeat"][out["shown_repeat"] - 1]["outputs"]
+    shown = json.loads((tmp_path / shown_files["output"]).read_text("utf-8"))
     assert shown["donor_details"]["surname"] == "Roe"
     report = to_markdown(result)
     assert "| `small-digital-form` | 3 |" in report and "2/3" in report

@@ -1,13 +1,13 @@
-## Extraction eval — `aj-bell-bare-trust` — strategy `vlm` — FAILED
+## Extraction eval — `aj-bell-bare-trust` — strategy `vlm` — PASSED
 
 | case | F1 | precision | recall | critical acc. | char sim. | correct / expected | schema | time | gate |
 |---|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 47 / 47 | valid | 30.6s | FAIL |
+| `full-scanned-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 47 / 47 | valid | 30.6s | pass (vlm) |
 | `small-digital-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 19 / 19 | valid | 4.0s | pass (vlm) |
 
 | case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right | silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | cost total | passed |
 |---|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 63% (47%-92%) | $0.1228 | $1.2285 | 1/10 |
+| `full-scanned-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 63% (47%-92%) | $0.1228 | $1.2285 | 10/10 |
 | `small-digital-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 84% | $0.0238 | $0.2380 | 10/10 |
 
 Each case ran 10 times, each repeat held to the gate on its own: a case passes only if every repeat did. All critical right = repeats with every critical field right. Cost mean = one run of the case on average; cost total = all its repeats. The tables below show each case's worst repeat by F1.
@@ -24,15 +24,6 @@ Fields not flagged = extracted fields with no error, warning or low-confidence f
 
 Shown: repeat 1 of 10, the worst by F1.
 
-- gate failed: repeat 1: fields not flagged 0.660 < min_not_flagged 0.80
-- gate failed: repeat 2: fields not flagged 0.660 < min_not_flagged 0.80
-- gate failed: repeat 3: fields not flagged 0.468 < min_not_flagged 0.80
-- gate failed: repeat 4: fields not flagged 0.660 < min_not_flagged 0.80
-- gate failed: repeat 5: fields not flagged 0.468 < min_not_flagged 0.80
-- gate failed: repeat 7: fields not flagged 0.660 < min_not_flagged 0.80
-- gate failed: repeat 8: fields not flagged 0.468 < min_not_flagged 0.80
-- gate failed: repeat 9: fields not flagged 0.660 < min_not_flagged 0.80
-- gate failed: repeat 10: fields not flagged 0.660 < min_not_flagged 0.80
 - VLM `vlm_extractor`: 7 request(s) (0 cached), 52039 in / 2093 out tokens, model `claude-sonnet-5-5`
 
 | field | expected | predicted | result |

@@ -10,7 +10,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Literal, TypeAlias
+from typing import Any, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
@@ -99,24 +99,10 @@ class Page:
 
 
 # The normaliser a field's value goes through (see normalize.NORMALIZERS, which must match).
-Kind = Literal[
-    "text",
-    "free_text",
-    "name",
-    "reference",
-    "username",
-    "account_ref",
-    "nino",
-    "postcode",
-    "country",
-    "phone",
-    "email",
-    "address",
-    "account_number",
-    "sort_code",
-    "bool",
-    "date",
-]
+# A field's kind: the name of one registered in reading/kinds.py (the built-ins: text,
+# free_text, name, reference, username, account_ref, nino, postcode, country, phone, email,
+# address, account_number, sort_code, bool, date; a form may add its own).
+Kind = str
 
 
 class CandidateFlag(StrEnum):

@@ -156,7 +156,13 @@ export function mockApi(): Plugin {
   return {
     name: "agx-mock-api",
     configureServer(server) {
-      server.middlewares.use((req, res, next) => void handle(req, res, next));
+      // A bug in the mock answers 500 with its message, rather than leaving the request hanging.
+      server.middlewares.use((req, res, next) => {
+        handle(req, res, next).catch((e: unknown) => {
+          if (res.headersSent) return res.end();
+          send(res, { status: 500, body: { detail: `mock error: ${e instanceof Error ? e.message : String(e)}` } });
+        });
+      });
     },
   };
 }

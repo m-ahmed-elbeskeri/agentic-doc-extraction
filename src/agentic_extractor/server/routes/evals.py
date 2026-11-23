@@ -22,16 +22,14 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from agentic_extractor.config import MAX_EVAL_REPEATS, OcrConfig, Settings
 from agentic_extractor.evaluation import Suite, run_suite, write_reports
 from agentic_extractor.evaluation.history import find_run, list_runs, prune_runs
-from agentic_extractor.loading import ConfigError
 from agentic_extractor.metrics import upgrade_review_keys
 from agentic_extractor.pipeline import require_credentials
 from agentic_extractor.reading.pdf import PdfDocument, usable_text_layer
-from agentic_extractor.server.context import Ctx, user_mistake
+from agentic_extractor.server.context import Ctx
 from agentic_extractor.server.jobs import JobControl
 from agentic_extractor.server.models import CaseReport, EvalRun, EvalRunSummary, JobAccepted
 from agentic_extractor.server.queued import accepted, submit
 from agentic_extractor.server.schemas import EvalBody
-from agentic_extractor.vlm import VlmConfigError
 
 router = APIRouter(prefix="/api/eval")
 
@@ -42,18 +40,12 @@ def evaluate(body: EvalBody, request: Request, ctx: Ctx) -> Any:
     full. Like an extraction it counts against the limit on concurrent work, reports which case
     it is on, and can be cancelled (DELETE /api/jobs/{id})."""
     settings = ctx.settings_for(body.profile, body.strategy, body.model, body.overrides)
-    try:  # a profile naming a model it has no key for: refused now, not case by case
-        require_credentials(settings)
-    except VlmConfigError as exc:
-        raise user_mistake(exc) from exc
+    require_credentials(settings)  # a model with no key: refused now, not case by case
     dataset_file = ctx.index.suite_file(body.dataset_file)
     suite = Suite.load(dataset_file)
     if unknown := sorted(set(body.cases) - {c.id for c in suite.cases}):
         raise HTTPException(400, f"unknown case(s) {', '.join(unknown)} in {dataset_file.name}")
-    try:  # a case whose PDF or golden file is missing: refused now, not after the queue
-        suite.check_files(body.cases or None)
-    except ConfigError as exc:
-        raise user_mistake(exc) from exc
+    suite.check_files(body.cases or None)  # a missing PDF or label: refused before the queue
     # Unique even for two runs started in the same second.
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:4]}"
     name = f"app-{stamp}-{Path(body.profile or 'default').stem}"
@@ -121,6 +113,27 @@ def eval_run(name: str, ctx: Ctx) -> dict[str, Any]:
     return {"name": name, **data}
 
 
+def _case_report_file(
+    run_dir: Path, case_id: str, case: dict[str, Any] | None, repeat: int | None
+) -> Path:
+    """Where a case's report is: the file ``per_repeat`` names for the repeat asked for, else
+    for the repeat shown (repeats that read the same share one file). A run saved before that,
+    or still going: ``<case>.report.json``, else ``<case>.r<k>.report.json``."""
+    outputs = run_dir / "outputs"
+    if case is not None and case.get("per_repeat"):
+        number = repeat or int(case.get("shown_repeat") or 1)
+        named = (case["per_repeat"][number - 1].get("outputs") or {}).get("report")
+        if named:
+            path = (run_dir / str(named)).resolve()
+            if path.parent == outputs.resolve():
+                return path
+    plain = outputs / f"{case_id}.report.json"
+    if repeat is None and plain.exists():
+        return plain
+    numbered = outputs / f"{case_id}.r{repeat or 1}.report.json"
+    return numbered if numbered.exists() else plain
+
+
 @router.get("/runs/{name}/cases/{case_id}", response_model=CaseReport)
 def eval_run_case(
     name: str,
@@ -138,13 +151,10 @@ def eval_run_case(
         raise HTTPException(404, f"unknown case {case_id!r}")
     results_file = run_dir / "eval_results.json"
     results = json.loads(results_file.read_text(encoding="utf-8")) if results_file.exists() else {}
-    if repeat is not None:
-        case = next((c for c in results.get("cases") or [] if c.get("id") == case_id), None)
-        ran = int((case or {}).get("repeats") or 1)
-        if case is None or repeat > ran:
-            raise HTTPException(404, f"case {case_id!r} has no repeat {repeat} in this run")
-        if ran > 1:  # one repeat keeps its report under the case's own name
-            path = run_dir / "outputs" / f"{case_id}.r{repeat}.report.json"
+    case = next((c for c in results.get("cases") or [] if c.get("id") == case_id), None)
+    if repeat is not None and (case is None or repeat > int(case.get("repeats") or 1)):
+        raise HTTPException(404, f"case {case_id!r} has no repeat {repeat} in this run")
+    path = _case_report_file(run_dir, case_id, case, repeat)
     if not path.exists():
         # A code as well as words: the web app tells this 404 from an unknown case by the code.
         raise HTTPException(

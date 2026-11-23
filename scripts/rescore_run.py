@@ -12,6 +12,10 @@ they were. No model is called and no OCR is run: what the models answered stays 
 only how it is scored changes. Use it after a change to the scoring or the gates, so the kept
 runs (the live ones cost money) say what the current code says about them.
 
+It also does what a run now does with repeats that read the document the same way (the same
+output, a report differing only in its timings): points them at one set of files, and removes
+the copies (and a repeated case's old copy of its shown repeat).
+
 The suite is the one whose name the run recorded (``dataset_name``), looked for in ``evals/``;
 ``--suite`` names it otherwise. Prints each case's critical accuracy, the repeats with every
 critical field right and the silent errors in critical fields, before and after.
@@ -30,10 +34,11 @@ from agentic_extractor.evaluation.compare import compare_documents, field_kinds,
 from agentic_extractor.evaluation.report import write_reports
 from agentic_extractor.evaluation.runner import (
     CaseResult,
+    KeptReading,
     SuiteResult,
     _apply_gates,
-    _copy_shown_outputs,
     one_of_repeats,
+    reading_of,
 )
 from agentic_extractor.evaluation.suite import Case, Suite
 from agentic_extractor.forms import form_contract, load_template
@@ -92,6 +97,39 @@ def rescore_repeat(
     return result
 
 
+def share_identical(run_dir: Path, runs: list[CaseResult]) -> None:
+    """Point each repeat that read the document as an earlier one did (the same output, a
+    report that differs only in its timings) at that repeat's files, as a run now writes them."""
+    kept: list[KeptReading] = []
+    for run in runs:
+        report = json.loads((run_dir / run.outputs["report"]).read_text(encoding="utf-8"))
+        reading = reading_of(report)
+        same = next((k for k in kept if k.document == run.output and k.reading == reading), None)
+        if same is not None:
+            run.outputs = dict(same.outputs)
+        else:
+            kept.append(KeptReading(run.output, reading, dict(run.outputs)))
+
+
+def remove_unused(run_dir: Path, after_results: dict[str, Any]) -> int:
+    """Delete the run's case files no repeat names any more (copies of a repeat that read the
+    same, and a repeated case's old copy of its shown repeat); how many."""
+    named = {
+        (run_dir / path).resolve()
+        for case in after_results["cases"]
+        for record in case.get("per_repeat") or []
+        for path in (record.get("outputs") or {}).values()
+    }
+    repeated = {c["id"] for c in after_results["cases"] if int(c.get("repeats") or 1) > 1}
+    removed = 0
+    for path in sorted((run_dir / "outputs").glob("*.json")):
+        case_id = path.name.split(".")[0]
+        if case_id in repeated and path.resolve() not in named:
+            path.unlink()
+            removed += 1
+    return removed
+
+
 def headline(case: dict[str, Any]) -> tuple[Any, Any, Any]:
     summary = case.get("summary") or {}
     crit = (summary.get("critical_accuracy") or {}).get(
@@ -118,12 +156,14 @@ def rescore(run_dir: Path, suite_path: Path | None) -> None:
              "elapsed_s": saved.get("elapsed_s"), "regressions": saved.get("regressions")}
         ]  # fmt: skip
         runs = [rescore_repeat(run_dir, suite, case, r, gate, strategy) for r in records]
-        shown = one_of_repeats(runs)
         if len(runs) > 1:
-            _copy_shown_outputs(run_dir / "outputs", case.id, shown)
-        cases.append(shown)
+            share_identical(run_dir, runs)
+        cases.append(one_of_repeats(runs))
     result = SuiteResult(suite, strategy, cases, config)
     write_reports(result, run_dir)
+    removed = remove_unused(run_dir, after_results=result.to_dict())
+    if removed:
+        print(f"{run_dir.name}: {removed} file(s) another repeat's now stand for, removed")
     after = json.loads(results_file.read_text(encoding="utf-8"))
     for old, new in zip(before["cases"], after["cases"], strict=True):
         was, now = headline(old), headline(new)

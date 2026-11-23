@@ -20,10 +20,16 @@ _Key = tuple[str, float, int, int]  # path, mtime (a replaced file is rendered a
 
 class PageCache:
     """Rendered PNGs, least recently shown dropped first once they hold more than
-    ``max_bytes``; a page bigger than the whole budget is rendered and not kept."""
+    ``max_bytes``; a page bigger than the whole budget is rendered and not kept.
 
-    def __init__(self, max_bytes: int) -> None:
+    At most ``renders`` pages are rendered at once (``AGX_PAGE_RENDERS``): rendering runs on the
+    request threads, not the job queue, and holds a full page image while it does. A request
+    that cannot start one within ``wait_s`` gets 503 and a Retry-After, as a full queue does."""
+
+    def __init__(self, max_bytes: int, renders: int = 4, wait_s: float = 30.0) -> None:
         self.max_bytes = max_bytes
+        self.wait_s = wait_s
+        self._renders = threading.BoundedSemaphore(renders)
         self._pngs: OrderedDict[_Key, bytes] = OrderedDict()
         self._bytes = 0
         self._lock = threading.Lock()
@@ -39,7 +45,14 @@ class PageCache:
             if (png := self._pngs.get(key)) is not None:
                 self._pngs.move_to_end(key)
                 return png
-        png = _render(path, number, dpi)  # outside the lock: other pages need not wait
+        if not self._renders.acquire(timeout=self.wait_s):
+            raise HTTPException(
+                503, "busy rendering pages: retry shortly", headers={"Retry-After": "5"}
+            )
+        try:
+            png = _render(path, number, dpi)  # outside the lock: other pages need not wait
+        finally:
+            self._renders.release()
         with self._lock:
             if key not in self._pngs and len(png) <= self.max_bytes:
                 self._pngs[key] = png

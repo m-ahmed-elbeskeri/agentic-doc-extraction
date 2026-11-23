@@ -175,3 +175,20 @@ describe("CaseReport, a document run several times", () => {
     slot.remove();
   });
 });
+
+describe("CaseReport opened on another run (?repeat=2)", () => {
+  it("names the run in view, draws what it read unscored, and links back to the shown run", async () => {
+    vi.spyOn(api, "runCase").mockResolvedValue(makeRunCase());
+    history.replaceState(null, "", "/#/runs/r?case=a&view=all&repeat=2");
+    show(repeated({ shown_repeat: 1 }));
+    const viewing = screen.getByRole("region", { name: "Viewing run 2 of 3" });
+    expect(viewing.textContent).toMatch(/The pages show what run 2 read/);
+    expect(viewing.textContent).toMatch(/scored for the shown run only \(run 1, the worst\)/);
+    const back = within(viewing).getByRole("link", { name: "Back to run 1, the shown run" });
+    expect(back.getAttribute("href")).toBe("#/runs/r?case=a&view=all");
+    expect(screen.queryByRole("heading", { name: "Field map" })).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(await within(viewing).findByRole("heading", { name: /^Page \d+, run 2$/ })).toBeTruthy();
+    expect(api.runCase).toHaveBeenCalledWith({ run: "r", caseId: base.id, repeat: 2 }, expect.anything());
+  });
+});

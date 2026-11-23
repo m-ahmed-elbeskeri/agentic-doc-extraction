@@ -149,7 +149,7 @@ export function SummaryTiles({
                 {/* The gate judges each case: its bar, and the case lowest against it. */}
                 {lowestNotFlagged &&
                   where(
-                    limitOf(lowestNotFlagged, (t) => t.min_not_flagged),
+                    limitOf(lowestNotFlagged, (t) => t.min_not_flagged ?? undefined),
                     lowestNotFlagged,
                   )}
                 <Change

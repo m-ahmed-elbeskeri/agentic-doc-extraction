@@ -416,3 +416,16 @@ def test_saving_a_label_keeps_the_one_it_replaces(client: TestClient, project: P
     kept = sorted((golden.parent / ".history").glob("DataExtractionSmallForTest.golden.*.json"))
     assert len(kept) == 2 and before in {k.read_text(encoding="utf-8") for k in kept}
     assert json.loads(golden.read_text(encoding="utf-8"))["donor_details"]["surname"] == "Changed"
+
+
+def test_a_default_dataset_that_does_not_load_is_a_400_naming_it(
+    client: TestClient, project: Path
+) -> None:
+    """A user's mistake in a suite file, whatever route reads it: one line, never a 500."""
+    (project / "evals" / "suite.yaml").write_text("name: broken\ncases: [{id: x}]\n", "utf-8")
+    for resp in (
+        client.get("/api/dataset"),
+        client.post("/api/eval", json={"strategy": "rules"}),
+    ):
+        assert resp.status_code == 400, resp.text
+        assert "suite.yaml" in resp.json()["detail"] and "\n" not in resp.json()["detail"]

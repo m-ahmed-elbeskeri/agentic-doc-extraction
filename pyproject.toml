@@ -43,6 +43,8 @@ tracing = [
 agx = "agentic_extractor.cli:main"
 
 [dependency-groups]
+# Lower bounds only, like the runtime dependencies: uv.lock pins every version, and CI and the
+# Docker image install from it (UV_FROZEN), so the lock is what is tested.
 dev = [
   "mypy>=1.11",
   "pre-commit>=3.7",
@@ -52,8 +54,8 @@ dev = [
   "types-PyYAML>=6.0",
   "types-jsonschema>=4.21",
   "httpx>=0.27",  # FastAPI TestClient
-  "pytest-xdist==3.8.0",
-  "psutil==7.2.2",
+  "pytest-xdist>=3.8",  # make test runs the suite on up to 4 workers
+  "psutil>=7.2",  # scripts/bench.py measures memory with it
 ]
 
 [build-system]

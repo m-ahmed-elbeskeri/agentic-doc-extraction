@@ -3,28 +3,18 @@
 from __future__ import annotations
 
 import difflib
-import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from agentic_extractor.config import NormalizationConfig
 from agentic_extractor.core.paths import flatten, glob_to_regex
 from agentic_extractor.core.records import Kind
 from agentic_extractor.core.shapes import ReviewQuality
 from agentic_extractor.core.template import FormTemplate
 from agentic_extractor.metrics import is_flagged
-from agentic_extractor.reading.dates import norm_date
-from agentic_extractor.reading.normalize import norm_country
-
-# Kinds compared on their letters and digits alone (and a leading +): identifiers and numbers.
-_IDENTIFIER_KINDS: frozenset[Kind] = frozenset(
-    {"nino", "postcode", "sort_code", "account_number", "phone", "account_ref", "reference"}
-)
-# Country names are compared after the normaliser's aliases ("UK" is "United Kingdom"), dates
-# as dates.
-_NORMALIZATION = NormalizationConfig()
+from agentic_extractor.reading.kinds import field_kind
+from agentic_extractor.reading.normalize import canonical_text
 
 
 class Status(StrEnum):
@@ -41,24 +31,15 @@ def field_kinds(template: FormTemplate) -> dict[str, Kind]:
 
 
 def canonical(kind: Kind, value: Any) -> Any:
-    """Comparison form: tolerant of case/spacing/punctuation, strict on content."""
+    """Comparison form: the kind's own (reading/kinds.py, ``canonical``), else text compared
+    ignoring case, spacing and punctuation; strict on content."""
     if value is None or isinstance(value, bool):
         return value
     text = str(value).strip()
-    if kind in _IDENTIFIER_KINDS:
-        return re.sub(r"[^A-Za-z0-9+]", "", text).upper()
-    if kind == "email":
-        return text.lower()
-    if kind == "country":
-        named = norm_country(text, _NORMALIZATION).value
-        return re.sub(r"[^a-z ]", "", str(named).lower()).strip()
-    if kind == "date":
-        # As a date: "01/02/1980", "1 Feb 1980" and "1980-02-01" are one date. Only a reading
-        # that needs no OCR repair counts, so scoring never mends a wrong prediction.
-        parsed = norm_date(text, _NORMALIZATION)
-        if parsed.ok and not parsed.repairs:
-            return parsed.value
-    return re.sub(r"[\s.,;:]+", " ", text.casefold()).strip()
+    registered = field_kind(kind)
+    if registered is not None and registered.canonical is not None:
+        return registered.canonical(text)
+    return canonical_text(text)
 
 
 @dataclass(frozen=True, slots=True)

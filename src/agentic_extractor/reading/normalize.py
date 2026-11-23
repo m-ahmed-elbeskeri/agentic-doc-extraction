@@ -23,6 +23,7 @@ from agentic_extractor.reading.glyphs import (
     collapse,
     strip_edge_punct,
 )
+from agentic_extractor.reading.kinds import Normalizer, field_kind, register_kind
 
 PARTICLES = frozenset({"van", "der", "den", "de", "del", "della", "di", "da", "du", "la", "le",
                        "von", "zu", "ten", "ter", "dos", "das", "y"})  # fmt: skip
@@ -334,6 +335,58 @@ NORMALIZERS: dict[str, Callable[[Any, NormalizationConfig], Normalized]] = {
 }
 
 
+# How the eval compares each built-in kind (reading/kinds.py): an identifier or a number on its
+# letters and digits alone (and a leading +); an email address ignoring case; a country after
+# the aliases ("UK" is "United Kingdom"); a date as a date. Other kinds: as text.
+_SCORING = NormalizationConfig()
+_NORM_DATE: Normalizer = norm_date
+
+
+def canonical_identifier(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9+]", "", text).upper()
+
+
+def canonical_email(text: str) -> str:
+    return text.lower()
+
+
+def canonical_country(text: str) -> str:
+    named = norm_country(text, _SCORING).value
+    return re.sub(r"[^a-z ]", "", str(named).lower()).strip()
+
+
+def canonical_date(text: str) -> str:
+    """ "01/02/1980", "1 Feb 1980" and "1980-02-01" are one date. Only a reading that needs no
+    OCR repair counts, so scoring never mends a wrong prediction; else the text."""
+    parsed = norm_date(text, _SCORING)
+    if parsed.ok and not parsed.repairs:
+        return str(parsed.value)
+    return canonical_text(text)
+
+
+def canonical_text(text: str) -> str:
+    return re.sub(r"[\s.,;:]+", " ", text.casefold()).strip()
+
+
+_IDENTIFIERS = {
+    "nino",
+    "postcode",
+    "sort_code",
+    "account_number",
+    "phone",
+    "account_ref",
+    "reference",
+}
+_CANONICAL: dict[str, Callable[[str], Any]] = {
+    **dict.fromkeys(_IDENTIFIERS, canonical_identifier),
+    "email": canonical_email,
+    "country": canonical_country,
+    "date": canonical_date,
+}
+for _name, _normalize in NORMALIZERS.items():
+    register_kind(_name, _normalize, _CANONICAL.get(_name), replace=True)
+
+
 def normalize(
     kind: str, raw: Any, cfg: NormalizationConfig, *, ocr: bool = True, today: date | None = None
 ) -> Normalized:
@@ -343,10 +396,12 @@ def normalize(
     applies. A date is read against ``today`` (the run's)."""
     if raw is None:
         return Normalized(None)
-    func = NORMALIZERS.get(kind, norm_text)
+    registered = field_kind(kind)
+    func: Normalizer = registered.normalize if registered is not None else norm_text
     if kind != "bool" and not isinstance(raw, str):
         raw = str(raw)
-    result = norm_date(raw, cfg, today) if func is norm_date else func(raw, cfg)
+    # The built-in date normaliser reads two-digit years against the run's date.
+    result = norm_date(raw, cfg, today) if func is _NORM_DATE else func(raw, cfg)
     if not ocr and result.repairs:
         return Normalized(collapse(raw), ok=False)
     return result

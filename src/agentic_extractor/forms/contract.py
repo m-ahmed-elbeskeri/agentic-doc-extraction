@@ -42,6 +42,8 @@ from agentic_extractor.files import FileVersion, file_version
 from agentic_extractor.loading import ConfigError, MissingFile, validation_summary
 from agentic_extractor.plugins import load_plugins
 from agentic_extractor.reading.derived_rules import derived_rule, derived_rules
+from agentic_extractor.reading.kinds import field_kind, field_kinds_registered
+from agentic_extractor.reading.normalize import NORMALIZERS  # noqa: F401  (registers the built-in kinds)
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,8 +251,14 @@ def _template_file(version: FileVersion, name: str) -> FormTemplate:
 
 
 def _checked(template: FormTemplate) -> FormTemplate:
-    """``template``, with every ``rule:`` it names checked against the derived-rule registry."""
+    """``template``, with every ``rule:`` it names checked against the derived-rule registry
+    and every kind (``normalize:``) against the field kinds registered."""
     for spec in template.fields:
+        if field_kind(spec.normalize) is None:
+            raise ConfigError(
+                f"{spec.path[0]}: unknown field kind {spec.normalize!r}; registered: "
+                f"{field_kinds_registered()} (a form registers its own with register_kind)"
+            )
         if spec.rule and derived_rule(spec.rule) is None:
             raise ConfigError(
                 f"{spec.path[0]}: unknown derived rule {spec.rule!r}; registered: {derived_rules()}"

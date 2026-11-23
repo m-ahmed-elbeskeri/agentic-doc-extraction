@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "@/api/client";
-import type { ExtractResponse } from "@/api/types";
+import { JOB_CANCELLED, JOB_LOST } from "@/api/pollJob";
+import type { ExtractResponse, JobStatus } from "@/api/types";
 import type { Jobs } from "@/session/jobs";
 import { createJobs } from "@/session/jobs";
 import type { PlaygroundStore } from "@/session/playgroundStore";
@@ -383,5 +384,87 @@ describe("Playground setup, meta reloaded", () => {
     shown.rerender(playgroundPage(reloaded, jobs, store));
     expect(sample().value).toBe("DataExtractionSmallForTest.pdf");
     expect(profile().value).toBe("offline-300dpi.yaml");
+  });
+});
+
+describe("Playground, a linked job that ends without a result", () => {
+  /** The URL names job-9, read as running; following it ends with `ending` a few ms later. */
+  async function linkedRunningThenEnds(ending: Error, finalRead: () => Promise<JobStatus<ExtractResponse>>) {
+    history.replaceState(null, "", "/#/playground?job=job-9");
+    let reads = 0;
+    vi.spyOn(api, "extractionJob").mockImplementation(() =>
+      ++reads === 1 ? Promise.resolve(jobAnswer("job-9", undefined, "running")) : finalRead(),
+    );
+    const follow = vi
+      .spyOn(api, "followExtractJob")
+      .mockImplementation(() => new Promise((_resolve, reject) => setTimeout(() => reject(ending), 5)));
+    const jobs = createJobs();
+    render(page(jobs));
+    // Long enough for a loop to show itself many times over.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    return { jobs, follow };
+  }
+  const cancelled = () => Promise.resolve(jobAnswer("job-9", undefined, "cancelled"));
+
+  it.each([
+    [
+      "cancelled",
+      new ApiError(200, null, JOB_CANCELLED, "cancelled"),
+      cancelled,
+      "Job job-9 was cancelled before it finished.",
+    ],
+    [
+      "failed",
+      new ApiError(200, "the OCR engine crashed", "job_failed", "the OCR engine crashed"),
+      () => Promise.resolve(jobAnswer("job-9", undefined, "failed")),
+      "Job job-9 failed: the OCR engine crashed.",
+    ],
+    [
+      "gone from the server",
+      new ApiError(404, "unknown job"),
+      () => Promise.reject(new ApiError(404, "unknown job")),
+      "Job job-9 is no longer on the server (it was restarted).",
+    ],
+    [
+      "lost track of",
+      new ApiError(0, "job-9", JOB_LOST, "lost track of job job-9; it may still be running"),
+      () => Promise.resolve(jobAnswer("job-9", undefined, "running")),
+      "Lost track of job job-9: it may still be running on the server.",
+    ],
+  ])("follows it once when it ends %s, and says why", async (_how, ending, finalRead, says) => {
+    const { jobs, follow } = await linkedRunningThenEnds(ending, finalRead);
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(jobs.extraction.getState().running).toBe(false);
+    expect(screen.getByText(says)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
+    expect(window.location.hash).toBe("#/playground?job=job-9");
+  });
+
+  it("says a linked job still running waits for the user's own run, then follows it", async () => {
+    vi.spyOn(api, "extractionJob").mockResolvedValue(jobAnswer("job-9", undefined, "running"));
+    let endMine!: () => void;
+    vi.spyOn(api, "extractJob").mockImplementation(
+      (_opts, onUpdate) =>
+        new Promise((resolve) => {
+          onUpdate?.(makeJob({ id: "job-mine", status: "running" }));
+          endMine = () => resolve(makeExtract({ run_id: "mine" }));
+        }),
+    );
+    const follow = vi.spyOn(api, "followExtractJob").mockReturnValue(new Promise(() => {}));
+    const jobs = createJobs();
+    render(page(jobs));
+    act(() => jobs.extraction.start({ opts: { sample: "a.pdf" }, strategy: "rules", from: null }));
+    openLink("job-9");
+    expect(
+      await screen.findByText(/is still running on the server\. It will be followed here when the current/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Reading job job-9/)).toBeNull();
+    expect(follow).not.toHaveBeenCalled();
+    await act(async () => endMine());
+    await waitFor(() => expect(follow).toHaveBeenCalledTimes(1));
+    expect(follow.mock.calls[0]?.[0]).toBe("job-9");
+    expect(window.location.hash).toBe("#/playground?job=job-9"); // the link stays
   });
 });

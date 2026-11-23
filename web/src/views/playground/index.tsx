@@ -28,9 +28,11 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
   const split = useRef<HTMLElement>(null);
   const extraction = useExtraction(meta);
   // The result shown is the task's own, or a job a link names (resultAddress has the rules).
-  const { result, own, linked } = useResultAddress(extraction);
+  const shown = useResultAddress(extraction);
+  const { result } = shown;
+  const linked = shown.view.kind === "own" ? null : shown.view;
   // The task's run is what the page shows only while the result shown is the task's.
-  const running = own && extraction.task.running;
+  const running = shown.taskShown && extraction.task.running;
 
   // A result that has not been opened yet opens on its first page. A new result has to reset panel
   // and agent choices the user made, which no value derived from props can do, so the reset happens
@@ -85,10 +87,19 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
       <PageHead title="Playground" intro="Extract one PDF with a pipeline and check what it read." />
 
       <Setup meta={meta} extraction={extraction} onRun={extract} />
-      <JobProblem error={extraction.task.error} lost={extraction.task.lost} onCancelLost={extraction.cancelLost} />
-      <LiveNote show={Boolean(linked?.problem)}>{linked?.problem}</LiveNote>
-      <LiveNote show={own && extraction.task.cancelled}>Cancelled: the extraction stopped before it finished.</LiveNote>
-      {linked && !linked.problem && (
+      {/* The task's own outcome; a linked job's ending is said below in its own words. */}
+      {!linked && (
+        <JobProblem error={extraction.task.error} lost={extraction.task.lost} onCancelLost={extraction.cancelLost} />
+      )}
+      <LiveNote show={linked?.kind === "ended"}>{linked?.kind === "ended" && linked.problem}</LiveNote>
+      <LiveNote show={!linked && extraction.task.cancelled}>
+        Cancelled: the extraction stopped before it finished.
+      </LiveNote>
+      <LiveNote show={linked?.kind === "waiting"}>
+        Job <span className="mono">{linked?.job}</span> is still running on the server. It will be followed here when
+        the current extraction ends.
+      </LiveNote>
+      {linked?.kind === "reading" && (
         <section className="card" aria-busy="true">
           <p className="small muted">
             Reading job <span className="mono">{linked.job}</span> from the server.

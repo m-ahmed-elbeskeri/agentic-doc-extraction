@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
+
+import pytest
 
 from agentic_extractor.server.pages import PageCache
 
@@ -18,3 +21,35 @@ def test_the_page_cache_keeps_to_its_memory_budget(small_pdf: Path) -> None:
     assert [key[3] for key in cache._pngs] == [52, 53]
     tiny = PageCache(10)  # smaller than any page: rendered, never kept
     assert tiny.page(small_pdf, mtime, 1, 50).startswith(b"\x89PNG") and tiny.size == 0
+
+
+def test_renders_past_the_limit_wait_then_get_a_503(
+    small_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rendering is bounded (AGX_PAGE_RENDERS): a request that cannot start one in time is
+    told to retry, and the cache serves pages it holds without waiting."""
+    from fastapi import HTTPException
+
+    from agentic_extractor.server import pages
+
+    mtime = small_pdf.stat().st_mtime
+    cache = PageCache(2**30, renders=1, wait_s=0.2)
+    cache.page(small_pdf, mtime, 1, 50)  # kept: shown again without a render
+    gate, started = threading.Event(), threading.Event()
+    real = pages._render
+
+    def slow(path: Path, number: int, dpi: int) -> bytes:
+        started.set()
+        gate.wait(5)
+        return real(path, number, dpi)
+
+    monkeypatch.setattr(pages, "_render", slow)
+    busy = threading.Thread(target=cache.page, args=(small_pdf, mtime, 1, 60))
+    busy.start()
+    assert started.wait(5)
+    with pytest.raises(HTTPException) as refused:
+        cache.page(small_pdf, mtime, 1, 70)  # the one render slot is taken
+    assert refused.value.status_code == 503 and refused.value.headers == {"Retry-After": "5"}
+    assert cache.page(small_pdf, mtime, 1, 50).startswith(b"\x89PNG")  # from the cache
+    gate.set()
+    busy.join()

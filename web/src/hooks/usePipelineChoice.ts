@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import type { Meta, Strategy, TunableValues } from "@/api/types";
 import { profileOf } from "@/lib/lookups";
@@ -43,11 +43,11 @@ export function usePipelineChoice(
   // Checked on every render, as meta can reload without the chosen profile.
   const profile = choice && offered(meta, choice) ? choice : startProfile(meta);
   const overrides = tuned.for === profile ? tuned.values : NONE;
-  const setProfile = (file: string) => {
+  const setProfile = useCallback((file: string) => {
     choose(file);
     setTuned({ for: file, values: {} });
-  };
-  const setOverrides = (values: TunableValues) => setTuned({ for: profile, values });
+  }, []);
+  const setOverrides = useCallback((values: TunableValues) => setTuned({ for: profile, values }), [profile]);
   const chosen = profileOf(meta, profile);
   return {
     profile,

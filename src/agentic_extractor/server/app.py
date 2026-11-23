@@ -9,11 +9,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from agentic_extractor import __version__
 from agentic_extractor.environment import load_dotenv, project_root
+from agentic_extractor.mistakes import USER_MISTAKES, http_status, one_line
 from agentic_extractor.server import auth
 from agentic_extractor.server.context import AppContext, RunStore
 from agentic_extractor.server.env import EnvStore
@@ -45,7 +47,7 @@ def create_app(
         runs=RunStore(limits.jobs_keep),
         limits=limits,
         env=env,
-        pages=PageCache(limits.page_cache_mb * 2**20),
+        pages=PageCache(limits.page_cache_mb * 2**20, renders=limits.page_renders),
     )
 
     @asynccontextmanager
@@ -64,6 +66,10 @@ def create_app(
         openapi_url=None,
     )
     app.state.context = context
+    # A user's mistake raised anywhere under a route (a suite, profile or template that does not
+    # load, a key refused, a form not installed): 400 or 422, in one line, never a 500.
+    for mistake in USER_MISTAKES:
+        app.add_exception_handler(mistake, _user_mistake)
     # Middleware runs last-added first: the security headers (on every answer, refusals too),
     # the host check, then the body size, then cross-site.
     app.add_middleware(CrossSiteGuard)
@@ -78,3 +84,9 @@ def create_app(
     app.include_router(health.router)  # open: the container's health check
     mount_web_app(app)  # last: its catch-all route must not shadow the API
     return app
+
+
+async def _user_mistake(_: Request, exc: Exception) -> JSONResponse:
+    """The API's answer to a user's mistake (``mistakes.USER_MISTAKES``): 400, or 422 for a
+    refused setting, with what went wrong in one line."""
+    return JSONResponse({"detail": one_line(exc)}, status_code=http_status(exc))

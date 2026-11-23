@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 import json
 import logging
-import shutil
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -286,6 +285,7 @@ def run_suite(
     chosen = [c for c in suite.cases if not case_ids or c.id in case_ids]
     for number, case in enumerate(chosen, 1):
         runs: list[CaseResult] = []
+        kept: list[KeptReading] = []  # this case's files so far, for repeats that read the same
         for repeat in range(1, repeats + 1):
             if stop is not None and stop.is_set():
                 raise RunStopped(f"stopped before case {case.id}")
@@ -295,7 +295,7 @@ def run_suite(
                 progress(f"case {number} of {len(chosen)}: {case.id}{again}")
             name = case.id if repeats == 1 else f"{case.id}.r{repeat}"
             try:
-                result = _run_case(pipeline, suite, case, strategy, outputs_dir, stop, name)
+                result = _run_case(pipeline, suite, case, strategy, outputs_dir, stop, name, kept)
             except RunStopped:
                 raise
             except Exception as exc:  # one broken case must not hide the others' results
@@ -304,10 +304,7 @@ def run_suite(
             if baseline and case.id in baseline:
                 result.regressions = _regressions(result.score, baseline[case.id])
             runs.append(result)
-        shown = one_of_repeats(runs)
-        if outputs_dir and repeats > 1:
-            _copy_shown_outputs(outputs_dir, case.id, shown)
-        results.append(shown)
+        results.append(one_of_repeats(runs))
     return SuiteResult(suite, strategy, results, _run_config(settings, strategy, repeats))
 
 
@@ -319,8 +316,10 @@ def _run_case(
     outputs_dir: Path | None,
     stop: threading.Event | None = None,
     name: str | None = None,
+    kept: list[KeptReading] | None = None,
 ) -> CaseResult:
-    """One extraction of ``case``, scored and gated; its files are ``outputs_dir/<name>.*``."""
+    """One extraction of ``case``, scored and gated; its files are ``outputs_dir/<name>.*``,
+    or an earlier repeat's in ``kept`` when this one read the document the same way."""
     with (
         tracing(pipeline.settings.tracing),
         span(
@@ -367,7 +366,9 @@ def _run_case(
             "request, so nothing was reviewed (see the VLM_REVIEW_FAILED warning)"
         )
     if outputs_dir:
-        result.outputs = _write_outputs(outputs_dir, name or case.id, extraction.document, report)
+        result.outputs = keep_outputs(
+            outputs_dir, name or case.id, extraction.document, report, [] if kept is None else kept
+        )
     return result
 
 
@@ -421,17 +422,47 @@ def _write_outputs(
     return {"output": f"{folder}/{name}.output.json", "report": f"{folder}/{name}.report.json"}
 
 
-def _copy_shown_outputs(outputs_dir: Path, case_id: str, shown: CaseResult) -> None:
-    """The shown repeat's files again under the case's own name, where the Runs page and a run
-    of one repeat keep them (``<case>.output.json``, ``<case>.report.json``)."""
-    for kind in ("output", "report"):
-        source = outputs_dir / f"{case_id}.r{shown.shown_repeat}.{kind}.json"
-        if source.is_file():
-            shutil.copyfile(source, outputs_dir / f"{case_id}.{kind}.json")
-    shown.outputs = {
-        "output": f"{outputs_dir.name}/{case_id}.output.json",
-        "report": f"{outputs_dir.name}/{case_id}.report.json",
-    }
+# A run report's parts that change from one run of the same reading to the next: how long it
+# took. Two repeats equal without them read the document the same way.
+TIMING_KEYS = ("timings_s",)
+
+
+def reading_of(report: Mapping[str, Any]) -> dict[str, Any]:
+    """``report`` without its timings (the run's elapsed time, each agent's, the latency)."""
+    out = {k: v for k, v in report.items() if k not in TIMING_KEYS}
+    out["summary"] = {k: v for k, v in (report.get("summary") or {}).items() if k != "elapsed_s"}
+    out["metrics"] = {k: v for k, v in (report.get("metrics") or {}).items() if k != "latency"}
+    back: dict[str, Any] = json.loads(json.dumps(out, default=str))  # as read from the file
+    return back
+
+
+@dataclass(slots=True)
+class KeptReading:
+    """A repeat's files and what they hold, so a later repeat that read the same is not
+    written again (offline and hand-off repeats always read the same)."""
+
+    document: dict[str, Any]
+    reading: dict[str, Any]
+    outputs: dict[str, str]
+
+
+def keep_outputs(
+    outputs_dir: Path,
+    name: str,
+    document: dict[str, Any],
+    report: Mapping[str, Any],
+    kept: list[KeptReading],
+) -> dict[str, str]:
+    """The repeat's files under the run folder: an earlier repeat's in ``kept`` when this one
+    has the same output and a report that differs only in its timings (its own times are in
+    ``per_repeat``), else its own, written and added to ``kept``."""
+    reading = reading_of(report)
+    for earlier in kept:
+        if earlier.document == document and earlier.reading == reading:
+            return dict(earlier.outputs)
+    outputs = _write_outputs(outputs_dir, name, document, report)
+    kept.append(KeptReading(json.loads(json.dumps(document, default=str)), reading, outputs))
+    return outputs
 
 
 def _run_config(settings: Settings, strategy: str, repeats: int = 1) -> dict[str, Any]:

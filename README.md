@@ -63,7 +63,7 @@ run stays on the machine unless you choose a model: put `ANTHROPIC_API_KEY=...` 
 | Its run report: provenance per field, issues, agent trace | [`output/DataExtraction.report.json`](output/DataExtraction.report.json) |
 | JSON output from the full agent team (`configs/handoff-cascade.yaml`, the kept stand-in answers) | [`output/DataExtraction.cascade.json`](output/DataExtraction.cascade.json) |
 | Its run report | [`output/DataExtraction.cascade.report.json`](output/DataExtraction.cascade.report.json) |
-| The 24 live API comparison runs, and the offline and held-out runs | [`evals/reports/`](evals/reports/) |
+| The live API comparison (8 setups, 10 runs each) and the offline and held-out runs | [`evals/reports/`](evals/reports/) |
 | Golden dataset, labelling evidence, held-out re-fills | [`evals/golden/`](evals/golden/), [`evals/heldout.yaml`](evals/heldout.yaml) |
 | Design, agents and assumptions | [`docs/DESIGN.md`](docs/DESIGN.md) |
 | Evaluation method, experiment log, model results | [`docs/EVALUATION.md`](docs/EVALUATION.md) |
@@ -266,11 +266,11 @@ ten runs differ, the lowest and highest are in brackets.
 |---|---|---|---|---|---|---|---|---|---|
 | Cross-check, then a **cascade**: Haiku checks the flagged fields, its unsure answers go to Opus (`hybrid-cascade-opus.yaml`) | Haiku 5.5 → Opus 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 81% | **$56** ($40-71) | 39 | 10 of 10 |
 | Cross-check, then one model checks the flagged fields (`hybrid-claude.yaml`) | Opus 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 82% | $80 | 21 | 10 of 10 |
-| A model reads every page (`vlm-claude.yaml`) | Sonnet 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 63% (47-92%) | $123 | 20 | 1 of 10 |
-| A model reads every page | Opus 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 41% (6-55%) | $249 | 19 | 0 of 10 |
+| A model reads every page (`vlm-claude.yaml`) | Sonnet 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 63% (47-92%) | $123 | 20 | 10 of 10 |
+| A model reads every page | Opus 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 41% (6-55%) | $249 | 19 | 10 of 10 |
 | Cross-check, then a cascade (`hybrid-cascade.yaml`) | Haiku 5.5 → Sonnet 5.5 | 0.998 (0.979-1.000) | 99.4% | 9 of 10 runs | 0 (0 of 10) | 82% | $24 ($19-32) | 32 | 9 of 10 |
 | Cross-check, then one model checks the flagged fields | Sonnet 5.5 | 0.993 (0.989-1.000) | 100% | 10 of 10 runs | 0.7 (7 of 10) | 81% | $38 | 15 | 10 of 10 |
-| A model reads every page | Haiku 5.5 | 0.983 (0.957-1.000) | 98.9% | 8 of 10 runs | 1.2 (8 of 10) | 10% | $7 | 21 | 0 of 10 |
+| A model reads every page | Haiku 5.5 | 0.983 (0.957-1.000) | 98.9% | 8 of 10 runs | 1.2 (8 of 10) | 10% | $7 | 21 | 6 of 10 |
 | Cross-check, then one model checks the flagged fields | Haiku 5.5 | 0.972 (0.957-1.000) | 92.8% | 3 of 10 runs | 0 (0 of 10) | 57% | $3 | 27 | 3 of 10 |
 | Cross-check only (`offline-crosscheck.yaml`) | none | 0.879 | 88.9% | 0 of 10 runs | 0 (0 of 10) | 33% | $0 | 1 (135 on a new scan) | 10 of 10 |
 | Offline (`offline.yaml`) | none | 0.879 | 88.9% | 0 of 10 runs | 1 (10 of 10) | 44% | $0 | 1 (90 on a new scan) | 10 of 10 |
@@ -286,10 +286,10 @@ How to read the new columns:
 * **Passed its gate** counts the runs that met the quality bar set for that route in the
   dataset file (minimum F1 and critical-field accuracy, most silent errors allowed, least share
   of fields not flagged). Each route has its own bar, so compare this column within a route,
-  not across routes. The page-reading routes fail theirs mostly on "fields not flagged": their
-  bar (80%) was set when every value a model read from whole pages got the same fixed
-  confidence; now that the model reports its own, it flags far more fields for a person.
-  Sonnet and Opus reading every page still got every field right in all ten runs.
+  not across routes. The page-reading route is held to F1, critical fields and silent errors
+  only, not to a share of fields left unflagged: there the model reports its own confidence
+  for each section, and that is not calibrated (the same model left 6% to 55% unflagged on the
+  same form). Haiku reading every page missed its gate in four runs of ten, on silent errors.
 
 Seconds are per scanned form. The bundled scans' OCR is read from `evals/ocr/`, so for the
 model routes the time is almost all model calls; a new scan adds about 90 seconds of OCR

@@ -1,4 +1,4 @@
-import { invalidate } from "@/api/cache";
+import { invalidate, writeQuery } from "@/api/cache";
 import type { EvalRequest, ExtractOptions } from "@/api/client";
 import { api, ApiError } from "@/api/client";
 import type { JobErrorCode } from "@/api/pollJob";
@@ -124,21 +124,26 @@ const keptArgs = ({ opts, strategy, from }: ExtractionArgs): ExtractionArgs => (
 export function createJobs(): Jobs {
   const followed = followedJobs();
   const extraction = createTask<ExtractionArgs, JobStatus, ExtractResponse>((args, io) => {
-    let job: string | null = null;
-    const identify = (id: string) => {
-      job = id;
-      io.identify(id);
+    let last: JobStatus | null = null;
+    const progress = (job: JobStatus) => {
+      last = job;
+      io.progress(job);
     };
     return following(
       followed,
       "extraction",
       keptArgs(args),
-      { ...io, identify },
+      { ...io, progress },
       (onUpdate) => api.extractJob(args.opts, onUpdate, { signal: io.signal }),
       (id, onUpdate, signal) => api.followExtractJob(id, onUpdate, { signal }),
     ).finally(() => {
-      // The Playground may hold this job's status from a link, read while it ran: read it afresh.
-      if (job) invalidate(queries.extractionJob(job).key);
+      // The Playground may hold this job's status from a link, read while it ran ("running"): its
+      // final status replaces it. A follow that ended without one (lost, gone) leaves it to be read again.
+      if (!last) return;
+      const key = queries.extractionJob(last.id);
+      if (last.status === "done" || last.status === "failed" || last.status === "cancelled")
+        writeQuery(key, last as JobStatus<ExtractResponse>);
+      else invalidate(key.key);
     });
   });
   const evaluation = createTask<EvalRequest, JobStatus, EvalResult>((body, io) =>

@@ -31,7 +31,7 @@ from agentic_extractor.loading import UnreadablePdf
 from agentic_extractor.mistakes import USER_MISTAKES
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult, require_credentials
 from agentic_extractor.reading.pdf import PdfDocument
-from agentic_extractor.server.context import AppContext, Ctx, user_mistake
+from agentic_extractor.server.context import AppContext, Ctx
 from agentic_extractor.server.jobs import Job
 from agentic_extractor.server.limits import Limits, image_mb
 from agentic_extractor.server.models import (
@@ -46,7 +46,6 @@ from agentic_extractor.server.pages import VIEWER_DPI, page_response
 from agentic_extractor.server.queued import accepted, run_queued, submit
 from agentic_extractor.server.schemas import ValidateBody
 from agentic_extractor.server.uploads import Staged
-from agentic_extractor.vlm import VlmConfigError
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger(__name__)
@@ -188,10 +187,7 @@ def take_input(
             f"its pages at {settings.ocr.dpi} dpi need about {needed:.0f} MB of images; this "
             f"server allows {ctx.limits.max_image_mb} MB a run (AGX_MAX_IMAGE_MB)",
         )
-    try:  # a profile naming a model it has no key for: refused now, not after the queue
-        require_credentials(settings)
-    except VlmConfigError as exc:
-        raise user_mistake(exc) from exc
+    require_credentials(settings)  # a model with no key: refused now, not after the queue
     if data is None:
         return Source(sample=sample_pdf), name, settings
     return Source(staged=ctx.uploads.stage(data, name)), name, settings
@@ -238,8 +234,9 @@ def _check_pages(source: Path | bytes, limits: Limits) -> list[tuple[float, floa
 
 
 def _read_upload(file: UploadFile, limits: Limits) -> bytes:
-    """The upload; 413 past ``AGX_MAX_UPLOAD_MB`` (a body without a Content-Length is only
-    caught here, after it was received; one with is refused before, by ``limits.BodyLimit``)."""
+    """The upload; 413 past ``AGX_MAX_UPLOAD_MB``. ``limits.BodyLimit`` has already refused a
+    body over the limit plus the form's framing (by its Content-Length, or as a chunked body's
+    bytes pass it); this is the file's own limit, which that margin lets through."""
     data = file.file.read(limits.max_upload_bytes + 1)
     if len(data) > limits.max_upload_bytes:
         raise HTTPException(
@@ -261,8 +258,8 @@ def run_extraction(
         result = ExtractionPipeline(settings).run(pdf, stop=stop)
     except RunStopped:
         raise
-    except USER_MISTAKES as exc:  # a model that refuses the key, a form not installed, ...
-        raise user_mistake(exc) from exc
+    except USER_MISTAKES:  # a model that refuses the key, a form not installed: the app's 4xx
+        raise
     except Exception as exc:  # a bug: the traceback goes to the log, not to the client
         log.exception("extraction of %s failed", name)
         raise HTTPException(500, "the extraction failed (see the server log)") from exc

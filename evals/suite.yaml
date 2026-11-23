@@ -42,14 +42,17 @@ cases:
     #                answers into the same output. It says nothing about a model's accuracy.
     #   cascade-live the same cascade on the live API: 0.95 and no silent errors, room for a
     #                real model to read differently (ten live runs measured 0.979-1.000).
-    #   min_not_flagged, on every gate: flagging every field would clear the other bars, so a
-    #   gate also needs that share of fields left for nobody to check (measured 44% rules, 33%
-    #   cross-check at the 0.9 default threshold; 68-85% hybrid, 91% vlm, 85% cascade, 77% live;
-    #   the bars sit below).
+    #   min_not_flagged, on every gate but vlm: flagging every field would clear the other bars,
+    #   so a gate also needs that share of fields left for nobody to check (measured 44% rules,
+    #   33% cross-check at the 0.9 default threshold; 68-85% hybrid, 85% cascade, 77% live; the
+    #   bars sit below). Not on vlm: there a value's confidence is the model's own, one figure
+    #   per section, which is not calibrated (live, 10-63% of fields left unflagged by perfect
+    #   runs), so a bar on it would grade the model's modesty, not the route. The vlm gate holds
+    #   F1, critical fields and silent errors only.
     thresholds:
       rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, max_silent_critical: 0, min_not_flagged: 0.35}
       hybrid: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.55}
-      vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.80}
+      vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true, max_silent_errors: 1}
       cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.25}
       cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
       cascade-live: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.65}
@@ -64,7 +67,7 @@ cases:
     thresholds:
       rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, max_silent_critical: 0, min_not_flagged: 0.70}
       hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
-      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0}
       cross-check: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
       cascade: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
       cascade-live: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}

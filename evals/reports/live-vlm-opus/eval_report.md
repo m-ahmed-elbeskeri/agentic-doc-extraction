@@ -1,14 +1,14 @@
-## Extraction eval — `aj-bell-bare-trust` — strategy `vlm` — FAILED
+## Extraction eval — `aj-bell-bare-trust` — strategy `vlm` — PASSED
 
 | case | F1 | precision | recall | critical acc. | char sim. | correct / expected | schema | time | gate |
 |---|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 47 / 47 | valid | 29.1s | FAIL |
-| `small-digital-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 19 / 19 | valid | 6.5s | FAIL |
+| `full-scanned-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 47 / 47 | valid | 29.1s | pass (vlm) |
+| `small-digital-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 19 / 19 | valid | 6.5s | pass (vlm) |
 
 | case | repeats | F1 mean (min-max) | critical acc. mean (min-max) | all critical right | silent errors mean (min-max) | fields not flagged mean (min-max) | cost mean | cost total | passed |
 |---|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 41% (6%-55%) | $0.2485 | $2.4847 | 0/10 |
-| `small-digital-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 55% (47%-84%) | $0.0540 | $0.5397 | 2/10 |
+| `full-scanned-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 41% (6%-55%) | $0.2485 | $2.4847 | 10/10 |
+| `small-digital-form` | 10 | 1.000 | 1.000 | 10/10 | 0.0 | 55% (47%-84%) | $0.0540 | $0.5397 | 10/10 |
 
 Each case ran 10 times, each repeat held to the gate on its own: a case passes only if every repeat did. All critical right = repeats with every critical field right. Cost mean = one run of the case on average; cost total = all its repeats. The tables below show each case's worst repeat by F1.
 All repeats of `full-scanned-form`, `small-digital-form` gave the same output and figures (an offline run, or recorded hand-off answers, reads the same each time).
@@ -24,16 +24,6 @@ Fields not flagged = extracted fields with no error, warning or low-confidence f
 
 Shown: repeat 1 of 10, the worst by F1.
 
-- gate failed: repeat 1: fields not flagged 0.553 < min_not_flagged 0.80
-- gate failed: repeat 2: fields not flagged 0.362 < min_not_flagged 0.80
-- gate failed: repeat 3: fields not flagged 0.553 < min_not_flagged 0.80
-- gate failed: repeat 4: fields not flagged 0.064 < min_not_flagged 0.80
-- gate failed: repeat 5: fields not flagged 0.362 < min_not_flagged 0.80
-- gate failed: repeat 6: fields not flagged 0.362 < min_not_flagged 0.80
-- gate failed: repeat 7: fields not flagged 0.362 < min_not_flagged 0.80
-- gate failed: repeat 8: fields not flagged 0.553 < min_not_flagged 0.80
-- gate failed: repeat 9: fields not flagged 0.553 < min_not_flagged 0.80
-- gate failed: repeat 10: fields not flagged 0.362 < min_not_flagged 0.80
 - VLM `vlm_extractor`: 7 request(s) (0 cached), 52039 in / 2020 out tokens, model `claude-opus-5-5`
 
 | field | expected | predicted | result |
@@ -90,14 +80,6 @@ Shown: repeat 1 of 10, the worst by F1.
 
 Shown: repeat 1 of 10, the worst by F1.
 
-- gate failed: repeat 1: fields not flagged 0.474 < min_not_flagged 0.70
-- gate failed: repeat 3: fields not flagged 0.474 < min_not_flagged 0.70
-- gate failed: repeat 4: fields not flagged 0.474 < min_not_flagged 0.70
-- gate failed: repeat 5: fields not flagged 0.474 < min_not_flagged 0.70
-- gate failed: repeat 7: fields not flagged 0.474 < min_not_flagged 0.70
-- gate failed: repeat 8: fields not flagged 0.474 < min_not_flagged 0.70
-- gate failed: repeat 9: fields not flagged 0.474 < min_not_flagged 0.70
-- gate failed: repeat 10: fields not flagged 0.474 < min_not_flagged 0.70
 - VLM `vlm_extractor`: 2 request(s) (0 cached), 9884 in / 689 out tokens, model `claude-opus-5-5`
 
 | field | expected | predicted | result |

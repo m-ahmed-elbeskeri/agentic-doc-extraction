@@ -46,6 +46,7 @@ passed to the process environment, where the model SDKs read them.
 | `AGX_MAX_UPLOAD_MB`, `AGX_MAX_PAGES`, `AGX_MAX_IMAGE_MB` | the largest upload (50 MB), the most pages a document may have (50) and the page images a run may hold (2048 MB: pages x `ocr.dpi`); larger ones get 413. Read once at start-up |
 | `AGX_UPLOAD_KEEP_DAYS` | how long uploads are kept (7 days) |
 | `AGX_PAGE_CACHE_MB` | rendered page images the web app keeps in memory (64 MB) |
+| `AGX_PAGE_RENDERS` | page images rendered at once (4); more wait up to 30 s, then get 503 with a Retry-After |
 | `AGX_SESSION_HOURS`, `AGX_COOKIE_SECURE` | how long a session cookie lasts (12 h); `1` marks it Secure behind a TLS proxy |
 | `AGX_INSECURE` | `1`: `agx serve --host 0.0.0.0` starts without a token (the container's loopback-only setups set it) |
 | `AGX_JOB_WORKERS`, `AGX_JOB_QUEUE` | jobs run at once (2), and how many may wait |

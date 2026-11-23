@@ -37,11 +37,18 @@ class Staged:
     def keep(self) -> Path:
         """It becomes the upload (the same file uploaded before: that one, its age refreshed);
         the upload's path."""
-        if self.final.exists():
-            os.utime(self.final)
+        try:
+            if self.final.exists():
+                os.utime(self.final)
+                self.part.unlink(missing_ok=True)
+            else:
+                self.part.replace(self.final)
+        except PermissionError:
+            # Another job with the same file made it a moment ago and has it open (Windows
+            # refuses to replace or touch an open file): it is the same bytes, so use it.
+            if not self.final.exists():
+                raise
             self.part.unlink(missing_ok=True)
-        else:
-            self.part.replace(self.final)
         return self.final
 
     def discard(self) -> None:
