@@ -5,7 +5,7 @@ import { pct } from "@/lib/format";
 
 /** A figure the gate checks, against its limit: a minimum, or (silent errors) a maximum. */
 export interface GateCheck {
-  name: "F1" | "critical fields" | "fields not flagged" | "silent errors";
+  name: "F1" | "critical fields" | "fields not flagged" | "silent errors" | "silent critical errors";
   value: number;
   limit: number;
   most: boolean; // the limit is a maximum
@@ -29,6 +29,9 @@ export function gateChecks(c: EvalCase): GateCheck[] {
   const silent = c.review_quality?.silent_errors;
   if (t.max_silent_errors !== null && silent !== undefined)
     checks.push({ name: "silent errors", value: silent, limit: t.max_silent_errors, most: true });
+  const silentCritical = c.review_quality?.silent_critical_errors;
+  if (typeof t.max_silent_critical === "number" && silentCritical !== undefined)
+    checks.push({ name: "silent critical errors", value: silentCritical, limit: t.max_silent_critical, most: true });
   return checks.map((check) => ({
     ...check,
     ok: check.most ? check.value <= check.limit : check.value >= check.limit,

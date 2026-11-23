@@ -58,6 +58,12 @@ describe("case columns", () => {
     expect(caseMetric("silent").tone?.({ ...t, silent: null })).toBeUndefined();
   });
 
+  it("counts the silent errors in critical fields apart, when there are any", () => {
+    expect(caseMetric("silent").format({ ...t, silent: 2, silentCritical: 1 })).toBe("2 (1 critical)");
+    expect(caseMetric("silent").format({ ...t, silent: 2, silentCritical: 0 })).toBe("2");
+    expect(caseMetric("silent").format({ ...t, silent: 2, silentCritical: null })).toBe("2"); // an older run
+  });
+
   it("leaves figures a run predates unrecorded", () => {
     const bare = { ...t, review: null, flagged: null, silent: null, ops: false };
     expect(caseMetric("review").format(bare)).toBeNull();

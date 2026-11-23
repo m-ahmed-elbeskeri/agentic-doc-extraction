@@ -20,10 +20,7 @@ import { defaultDataset, inFolder } from "@/lib/lookups";
 import { go, href } from "@/lib/routes";
 
 import styles from "./DatasetForm.module.css";
-import { slug } from "./helpers";
-
-// window.confirm, not a dialog: a guard must answer synchronously, before the navigation goes on.
-const DISCARD = "Discard your changes to this dataset?";
+import { DISCARD, slug } from "./helpers";
 
 export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: (saved: boolean) => void }) {
   const folders = useFolders();
@@ -47,10 +44,10 @@ export function DatasetForm({ initial, onDone }: { initial?: DatasetT; onDone?: 
     cases.join() !== (initial?.cases.map((c) => c.id).join() ?? "");
   useEffect(() => {
     if (!dirty) return;
-    return leaveGuards.add(() => !window.confirm(DISCARD));
+    return leaveGuards.add(() => !window.confirm(DISCARD.dataset));
   }, [dirty]);
   const cancel = () => {
-    if (dirty && !window.confirm(DISCARD)) return;
+    if (dirty && !window.confirm(DISCARD.dataset)) return;
     leaveGuards.allowNext();
     if (onDone) onDone(false);
     else go(href.datasets());

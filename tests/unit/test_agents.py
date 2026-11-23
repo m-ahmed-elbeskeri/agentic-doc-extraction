@@ -209,16 +209,34 @@ def test_synthesizer_quarantines_contract_violations() -> None:
     assert state.candidates["beneficiary_details.date_of_birth"].value == "1/2015"  # kept in report
 
 
+def test_a_value_only_the_typed_model_refuses_is_quarantined_too() -> None:
+    """The JSON Schema has no email pattern; the form's Pydantic model has one. The output
+    passes both layers (what `agx validate` checks), so such a value is left out as well."""
+    from agentic_extractor.agents import SynthesisAgent
+    from agentic_extractor.core.schema import validate_document, validation_report
+
+    email = "trustee_details[0].email_address"
+    state = make_state(
+        {email: ("tan.doe@examle.(om", "email"), "donor_details.surname": ("Doe", "name")}
+    )
+    assert not validate_document(
+        build_document(state.candidates, state.form.schema), state.form.schema
+    )
+    SynthesisAgent()(state)
+    assert state.output == {"donor_details": {"surname": "Doe"}}
+    assert issue_codes(state)["QUARANTINED"] == {email}
+    assert validation_report(state.output, state.form)["valid"]
+
+
 def test_a_violation_no_value_can_fix_is_reported_not_emitted_silently(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A schema rule about the shape (`required`, `minItems`) cannot be fixed by leaving out
     one value: the synthesiser says so with an error instead of passing it off as valid."""
     from agentic_extractor.agents import SynthesisAgent, synthesizer
-    from agentic_extractor.core.records import Issue
 
-    shape = Issue(Severity.ERROR, IssueCode.SCHEMA_VIOLATION, "'donor_details' is required", "")
-    monkeypatch.setattr(synthesizer, "validate_document", lambda doc, schema: [shape])
+    shape = {"path": "$", "message": "'donor_details' is required", "source": "json-schema"}
+    monkeypatch.setattr(synthesizer, "validation_report", lambda doc, form: {"errors": [shape]})
     state = make_state({"beneficiary_details.surname": ("Janice", "name")})
     SynthesisAgent()(state)
     errors = [i for i in state.issues if i.code == IssueCode.SCHEMA_VIOLATION]
@@ -273,3 +291,40 @@ def test_an_attachment_page_belongs_to_no_section_and_the_form_carries_on_after_
     assert [s for s, _, _ in state.pages[0].section_spans] == ["donor"]
     assert state.pages[1].section_spans == [] and 2 not in state.form_pages
     assert [s for s, _, _ in state.pages[2].section_spans] == ["donor"]
+
+
+def test_a_look_alike_glyph_in_a_critical_identifier_is_for_a_person() -> None:
+    """``9O7132``: the O may be a 0. A warning (it blocks), never sent to a model, and only on
+    the form's critical fields."""
+    state = make_state(
+        {
+            "trust_registration_details.HMRC_unique_reference_number": ("URN-KLMN-9O7132", "text"),
+            "security_information.username": ("ab9O7cd", "username"),  # not critical
+            "trustee_details[0].national_insurance_number": ("NI324567A", "nino"),
+        }
+    )
+    ValidationAgent()(state)
+    [glyph] = [i for i in state.issues if i.code == IssueCode.GLYPH_AMBIGUOUS]
+    assert glyph.path == "trust_registration_details.HMRC_unique_reference_number"
+    assert glyph.severity == Severity.WARNING and not glyph.reviewable and glyph.needs_person
+    assert "'O' may be '0'" in glyph.message
+    assert glyph.path not in state.review.queue  # the review queue is unchanged
+
+
+@pytest.mark.parametrize(
+    ("value", "found"),
+    [
+        ("URN-KLMN-9O7132", [("O", "0")]),
+        ("K1MN", [("1", "I")]),
+        ("12l45", [("l", "1")]),
+        ("NI324567A", []),  # letters then digits: no glyph among the other kind
+        ("1980-01-01", []),
+        ("Jane Doe", []),
+    ],
+)
+def test_look_alikes_are_glyphs_among_the_other_kind(
+    value: str, found: list[tuple[str, str]]
+) -> None:
+    from agentic_extractor.agents.validator import look_alikes
+
+    assert look_alikes(value) == found

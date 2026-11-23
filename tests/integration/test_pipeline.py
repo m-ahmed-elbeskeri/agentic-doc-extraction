@@ -463,3 +463,27 @@ def test_running_no_agents_is_no_error() -> None:
 
     state = make_state()
     assert _run_in_order(state, []) == len(state.messages)
+
+
+@pytest.mark.parametrize(
+    "pdf",
+    [
+        "DataExtraction.pdf",
+        "DataExtractionSmallForTest.pdf",
+        "heldout/heldout-patel.pdf",
+        "heldout/heldout-okafor.pdf",
+        "heldout/heldout-murphy.pdf",
+    ],
+)
+@pytest.mark.parametrize("cross_check", [False, True])
+def test_every_bundled_extraction_passes_both_contract_layers(
+    settings: Settings, pdf: str, cross_check: bool
+) -> None:
+    """Whatever was read, the output passes the JSON Schema and the form's typed model (the
+    OCR results are the ones kept in evals/ocr, so this runs no OCR)."""
+    from agentic_extractor.core.schema import validation_report
+
+    settings.ocr.cross_check = cross_check
+    result = ExtractionPipeline(settings).run(Path(__file__).resolve().parents[2] / "data" / pdf)
+    report = validation_report(result.document, result.state.form)
+    assert report["valid"], report["errors"]

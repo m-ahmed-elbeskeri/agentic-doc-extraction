@@ -100,7 +100,7 @@ describe("RunsTable", () => {
     const sorts = RUN_METRICS.map((m) => m.label);
     expect(stops).toEqual([
       "?What the columns mean",
-      "Run ↓", // sorted by date, newest first
+      "Run ↓", // its text: sorted by date, newest first (the arrow is hidden from its name)
       ...sorts,
       "Select new to compare",
       "new",
@@ -117,7 +117,7 @@ describe("RunsTable", () => {
     const silent = RUN_METRICS.find((m) => m.key === "silent")!;
     const button = screen.getByRole("button", { name: "Silent errors", description: silent.tip });
     expect(button.closest("th")?.hasAttribute("aria-sort")).toBe(false);
-    expect(screen.getByRole("button", { name: "Run ↓" }).closest("th")?.getAttribute("aria-sort")).toBe("descending");
+    expect(screen.getByRole("button", { name: "Run" }).closest("th")?.getAttribute("aria-sort")).toBe("descending");
     expect(screen.getByRole("columnheader", { name: "Gates", description: /met its gate/ })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Pipeline", description: /config profile/ })).toBeTruthy();
   });

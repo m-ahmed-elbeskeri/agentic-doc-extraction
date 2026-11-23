@@ -149,11 +149,17 @@ describe("CaseOnPage, stepping through mistakes", () => {
     fireEvent.click(screen.getByRole("button", { name: /Next mistake/ }));
     expect(screen.getByText("Mistake 1 of 2")).toBeTruthy();
     expect(pageHeading()).toBe("Page 1");
+    // Only from inside the view: on the page body, J does nothing (WCAG 2.1.4).
     fireEvent.keyDown(document.body, { key: "j" });
+    expect(screen.getByText("Mistake 1 of 2")).toBeTruthy();
+    const next = screen.getByRole("button", { name: /Next mistake/ });
+    fireEvent.keyDown(next, { key: "j" });
     expect(screen.getByText("Mistake 2 of 2")).toBeTruthy();
     expect(pageHeading()).toBe("Page 2");
     expect(screen.getByText(/, expected/)).toBeTruthy();
-    fireEvent.keyDown(document.body, { key: "k" });
+    fireEvent.keyDown(next, { key: "k", ctrlKey: true }); // a modified key is the browser's
+    expect(screen.getByText("Mistake 2 of 2")).toBeTruthy();
+    fireEvent.keyDown(next, { key: "k" });
     expect(screen.getByText("Mistake 1 of 2")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Previous mistake/ }));
     expect(screen.getByText(/Mistake \d of 2/)).toBeTruthy(); // stays at an end or wraps, never loses it

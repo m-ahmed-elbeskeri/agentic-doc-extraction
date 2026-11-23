@@ -65,6 +65,13 @@ function Guided({ onSort = () => {} }: { onSort?: () => void }) {
 const toggle = () => screen.getByRole("button", { name: "What the columns mean" });
 
 describe("ColumnGuide", () => {
+  it("names a sort button by its column alone: the order is in aria-sort, not an arrow in the name", () => {
+    render(<Guided />);
+    const sort = screen.getByRole("button", { name: "Sorted" }); // exactly, no " ↓"
+    expect(sort.closest("th")?.getAttribute("aria-sort")).toBe("descending");
+    expect(sort.textContent).toContain("↓"); // still drawn for sighted users
+  });
+
   it("makes only the toggletip and the sort buttons tab stops", async () => {
     const user = userEvent.setup();
     render(<Guided />);
@@ -82,7 +89,7 @@ describe("ColumnGuide", () => {
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByRole("columnheader", { name: "Plain" })).toHaveProperty("tabIndex", -1);
     expect(screen.getByRole("columnheader", { name: "Plain", description: "Only explained" })).toBeTruthy();
-    const sort = screen.getByRole("button", { name: "Sorted ↓", description: "Explained and sortable" });
+    const sort = screen.getByRole("button", { name: "Sorted", description: "Explained and sortable" });
     expect(sort.closest("th")?.getAttribute("aria-sort")).toBe("descending");
   });
 

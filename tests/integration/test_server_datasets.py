@@ -137,6 +137,8 @@ def test_datasets_can_be_created_edited_and_deleted(client: TestClient, project:
 
     assert client.delete("/api/datasets/suite.yaml").status_code == 400
     assert client.delete("/api/datasets/scans-only.yaml").json() == {"deleted": "scans-only.yaml"}
+    # Not gone for good: the file is in evals/.deleted/, to be put back by hand.
+    assert (project / "evals" / ".deleted" / "scans-only.yaml").is_file()
     assert not (project / "evals" / "scans-only.yaml").exists()
     assert (project / "evals" / "golden" / "DataExtraction.golden.json").exists()
     assert client.delete("/api/datasets/scans-only.yaml").status_code == 404
@@ -342,3 +344,33 @@ def test_a_held_out_pdf_saved_as_a_case_stays_in_its_subfolder(
     assert not (project / "data" / "x.pdf").exists()
     suite = (project / "evals" / "suite.yaml").read_text(encoding="utf-8")
     assert "../data/heldout/heldout-x.pdf" in suite
+
+
+def test_a_dataset_deleted_twice_keeps_both_copies(tmp_path: Path) -> None:
+    from agentic_extractor.server.datasets import move_to_trash
+
+    for text in ("first", "second"):
+        (tmp_path / "mine.yaml").write_text(text, encoding="utf-8")
+        move_to_trash(tmp_path / "mine.yaml")
+    kept = sorted(p.name for p in (tmp_path / ".deleted").iterdir())
+    assert kept == ["mine.2.yaml", "mine.yaml"]
+    assert (tmp_path / ".deleted" / "mine.yaml").read_text(encoding="utf-8") == "first"
+
+
+def test_a_save_that_fails_halfway_leaves_no_golden_file_and_no_copied_pdf(
+    client: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The golden file is claimed and the PDF copied before the dataset is written: if that
+    write fails, both are taken back, so a retry is not refused as a duplicate."""
+    from agentic_extractor.server.routes import datasets as route
+
+    def fail(*_: Any, **__: Any) -> None:
+        raise ValueError("the dataset changed while it was being saved")
+
+    monkeypatch.setattr(route, "append_case", fail)
+    run = upload_run(client, project, "rollback.pdf", tweak=b"%rollback")
+    saved = add(client, run, "rolled-back")
+    assert saved.status_code == 409 and "changed while" in saved.json()["detail"]
+    assert not (project / "evals" / "golden" / "rolled-back.golden.json").exists()
+    assert not (project / "data" / "rollback.pdf").exists()
+    assert "rolled-back" not in (project / "evals" / "suite.yaml").read_text(encoding="utf-8")

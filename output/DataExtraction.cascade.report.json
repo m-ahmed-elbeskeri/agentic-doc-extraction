@@ -13,7 +13,7 @@
     "needs_human_review": true,
     "blocking_issues": 8,
     "advisory_issues": 2,
-    "elapsed_s": 2.64
+    "elapsed_s": 1.48
   },
   "issues": [
     {
@@ -1696,15 +1696,15 @@
     }
   ],
   "timings_s": {
-    "ocr": 1.776,
-    "layout": 0.029,
-    "rules_extractor": 0.102,
-    "normalizer": 0.003,
+    "ocr": 1.039,
+    "layout": 0.01,
+    "rules_extractor": 0.043,
+    "normalizer": 0.002,
     "reconciler": 0.0,
-    "ocr_cross_check": 0.244,
-    "validation": 0.043,
-    "vlm_reviewer": 0.34,
-    "vlm_escalation": 0.097,
+    "ocr_cross_check": 0.044,
+    "validation": 0.011,
+    "vlm_reviewer": 0.254,
+    "vlm_escalation": 0.071,
     "synthesizer": 0.002
   },
   "vlm_usage": {
@@ -1735,12 +1735,12 @@
   },
   "metrics": {
     "latency": {
-      "total_s": 2.64,
-      "per_page_s": 0.33,
-      "pages_per_minute": 181.9,
+      "total_s": 1.48,
+      "per_page_s": 0.18,
+      "pages_per_minute": 325.0,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 1.78
+        "s": 1.04
       }
     },
     "pages": {
@@ -1890,7 +1890,9 @@
         "btinternet.com",
         "sky.com",
         "aol.com",
-        "protonmail.com",
+        "protonmail.com"
+      ],
+      "extra_email_domains": [
         "example.com"
       ],
       "email_domain_min_similarity": 0.8

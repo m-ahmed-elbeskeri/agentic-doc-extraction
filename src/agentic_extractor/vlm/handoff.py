@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from agentic_extractor.config import VlmConfig
+from agentic_extractor.files import write_bytes_atomic, write_text_atomic
 from agentic_extractor.loading import ConfigError
 from agentic_extractor.vlm.base import (
     VlmClient,
@@ -81,11 +82,13 @@ class HandoffVlm(VlmClient):
 
 
 def write_request(folder: Path, request: VlmRequest, model: str = "") -> None:
+    """Write ``request`` for someone to answer: its images, then ``request.json``, each whole
+    or not at all (atomically), so a request listed as waiting is never half written."""
     folder.mkdir(parents=True, exist_ok=True)
     images = []
     for i, image in enumerate(request.images, start=1):
         name = f"image-{i}.png"
-        (folder / name).write_bytes(image.png)
+        write_bytes_atomic(folder / name, image.png)
         images.append({"file": name, "label": image.label})
     body = {
         "model": model,  # the model this answer stands in for
@@ -95,7 +98,7 @@ def write_request(folder: Path, request: VlmRequest, model: str = "") -> None:
         "images": images,
         "schema": request.schema,
     }
-    (folder / REQUEST).write_text(json.dumps(body, indent=2), encoding="utf-8")
+    write_text_atomic(folder / REQUEST, json.dumps(body, indent=2))
 
 
 def keep_answered(root: str | Path, kept: str | Path) -> list[str]:

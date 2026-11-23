@@ -18,6 +18,7 @@ export interface CaseRecord {
   flagged: number | null; // mistakes the review queue flagged
   errors: number | null; // mistakes
   silent: number | null; // mistakes nothing flagged
+  silentCritical: number | null; // of those, the ones in critical fields
   elapsed: number | null;
   usd: number | null;
   estimated: boolean; // cost estimated from tokens, not billed
@@ -41,6 +42,7 @@ export const fromEvalCase = (c: EvalCase): CaseRecord => ({
   flagged: c.review_quality?.errors_flagged ?? null,
   errors: c.review_quality?.errors ?? null,
   silent: c.review_quality?.silent_errors ?? null,
+  silentCritical: c.review_quality?.silent_critical_errors ?? null,
   elapsed: c.elapsed_s,
   usd: c.ops ? c.ops.cost.usd : null,
   estimated: Boolean(c.ops?.cost.estimated),
@@ -60,6 +62,7 @@ export const fromSummaryCase = (c: SummaryCase): CaseRecord => ({
   flagged: c.errors_flagged ?? null,
   errors: c.errors ?? null,
   silent: c.silent_errors ?? null,
+  silentCritical: null, // run summaries do not list it
   elapsed: c.elapsed_s ?? null,
   usd: c.usd ?? null,
   estimated: false, // a summary marks estimates per run (usd_estimated)
@@ -82,6 +85,7 @@ export interface Totals {
   flagged: number | null;
   errors: number | null;
   silent: number | null;
+  silentCritical: number | null;
   elapsed: number | null;
   usd: number | null;
   estimated: boolean;
@@ -114,6 +118,7 @@ export function aggregate(cases: CaseRecord[]): Totals {
     flagged: sum("flagged"),
     errors: sum("errors"),
     silent: sum("silent"),
+    silentCritical: sum("silentCritical"),
     elapsed: sum("elapsed"),
     usd: sum("usd"),
     estimated: cases.some((c) => c.estimated),

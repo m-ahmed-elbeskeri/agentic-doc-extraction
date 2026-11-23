@@ -23,7 +23,8 @@ src/agentic_extractor/
     derived_rules.py fields computed from other evidence (rule: in the template); a registry
     marks.py         pixel readings: tick-box ink, strike-through, signatures
     pdf.py           every PyMuPDF call, behind one process-wide lock (it is not thread-safe)
-    normalize.py
+    normalize.py     each field kind's normaliser (NORMALIZERS); dates.py the dates; glyphs.py
+                     what they all return (Normalized) and OCR's look-alike glyphs
   forms/             contract.py: FormContract (template, schema, model, rules, codes,
                      settings, BAML function names) and register_form. Every package here is
                      found on its own (forms/__init__.py); one per form:
@@ -49,7 +50,9 @@ src/agentic_extractor/
                      runs), report
   server/            app.py builds the FastAPI app from routes/ (extract, evals, datasets, meta,
                      env); datasets.py the datasets on disk for those routes; context.py the
-                     shared state; env.py the server's variables (EnvStore); jobs.py the job
+                     shared state; dataset_index.py every dataset in the suite folder and the
+                     ground truth of a PDF; uploads.py the uploaded PDFs (named, kept, pruned
+                     at most hourly); env.py the server's variables (EnvStore); jobs.py the job
                      queue and queued.py waiting on a job from a route; auth.py the optional API
                      token; pages.py page images; static/ the built web app
   run_report.py      the run report (what `agx extract -r` writes, what the API returns)
@@ -119,9 +122,10 @@ reading the page (a template `kind:`), a branch in the rules extractor.
 Still AJ Bell's outside its package: `pipeline.template` defaults to `aj_bell_bare_trust`
 (set it in a profile); the bundled suites, golden files, profiles, sample PDFs and the BAML
 functions are this form's; the normaliser's defaults are British (postcodes, NI numbers, the
-known email domains). A domain that could be real is never changed (`jose@example.org` stays
-as written); one that cannot be is repaired to the closest known one, logged and flagged
-(`j.doe@examle.(om` becomes `j.doe@example.com`). The Playground starts on the suite's first
+known email domains, which are real providers only; a form's own go in
+`normalization.extra_email_domains`). A domain that could be real is never changed
+(`jose@example.org` stays as written); one that cannot be is repaired to the closest known
+one, logged and flagged (`j.doe@gmai1.com` becomes `j.doe@gmail.com`). The Playground starts on the suite's first
 case found in the data folder.
 
 **Add an agent.**
@@ -179,72 +183,58 @@ library. It needs Node 22, as CI uses (`web/.nvmrc`, `engines` in `package.json`
   tests with coverage (`coverage`) in turn. `npm run format` fixes the formatting it finds.
 * `npm run build` writes the app into the Python package.
 
+**The five primitives to know.** Most of the app is plain components; these five ideas carry
+the rest, and each is small enough to read in one sitting.
+
+1. **The cache and `useApi`** (`api/cache.ts`, `api/useApi.ts`, `api/queries.ts`). A view asks for
+   data by a query (a key plus the request that loads it). Every view asking for the same key
+   shares one request and one answer. After a change, the view invalidates the keys it changed,
+   and those load again; a deleted resource is forgotten instead, so it is never shown again.
+2. **Tasks and jobs** (`session/task.ts`, `session/jobs.ts`). Long work (an extraction, an
+   evaluation) is a job on the server's queue. A task follows one job: running, its progress, its
+   result, how it ended. The tasks are made once in App, so a run keeps going while you visit
+   other pages, and a reload picks the job up again.
+3. **The address** (`lib/address.ts`, `hooks/useAddress.ts`, `hooks/useUrlBackedReducer.ts`).
+   Anything a link should restore (a run's tab, the case shown, a filter) lives in the URL's
+   query. Components read it with `useHashParams` and change it with `writeParams`.
+   `useUrlBackedReducer` keeps state that is partly in the URL and partly local in one reducer.
+4. **Leave guards** (`lib/leaveGuards.ts`). A page with unsaved changes registers a question
+   with `leaveGuards.add`. Links, `go()`, Back and Forward, and closing the tab then ask it first.
+5. **Adjusting state during render.** When a new prop must reset state the user changed (a new
+   result reopens the panels on its first page), the component sets that state while rendering,
+   not in an effect, so no frame shows the stale state. React documents the pattern under
+   "adjusting some state when a prop changes"; the places that use it are listed under Data flow.
+
 ### Layout
 
-Where things live, by layer.
+Where things live, by layer, bottom up. Each folder may use only the ones above it in this
+list (`eslint/layers.js` checks it).
 
-```
-web/src/
-  App.tsx          the shell: sidebar, the page for the address, a skip link, the API token
-                   dialog; components/AppProviders.tsx holds the stores every page shares
-  pages.tsx        what each page of lib/routes' ROUTES draws
-  lib/             pure helpers, no React code (React's types only, which ESLint enforces):
-                   routes (ROUTES), address (reading and writing the URL), leaveGuards (a
-                   page with unsaved changes asks before the app leaves it), format, labels
-                   (display names, runTitle), errors (messageOf), fields (and confidence
-                   bands), a11y (row picks, roving focus), metrics/ (run and case figures, the
-                   run list's columns), pickerRules, queueLabel, lookups (defaultDataset,
-                   profileOf, folders), storageKeys (every key the app keeps in the browser's
-                   storage) ...
-  api/             the server's API: client.ts (every call), http.ts (JSON requests,
-                   ApiError), timeout.ts (the read timeout, and NetworkError for a fetch
-                   that got no answer), auth.ts (the optional API token: kept once the server
-                   accepts it), pollJob.ts (following a queued job), metaProblem.ts (what to
-                   say when /api/meta fails), types.ts (the API's JSON in the server's own
-                   names, typed by hand to mirror server/models.py), cache.ts, queries.ts,
-                   useApi.ts
-  hooks/           React hooks and contexts several pages share: useAddress (the address as
-                   state), useUrlBackedReducer (state partly in the URL), useKeys (shortcuts,
-                   as callback refs), useAction (a save or delete: under way, and what it failed
-                   with), useLabels, useFolders, useElapsed ...
-  session/         what App holds for the whole visit, across pages: task.ts (one run: start,
-                   cancel, resume; it keeps its last result and the job that made it), jobs.ts
-                   (the extraction and the evaluation, and the jobs a reload resumes),
-                   playgroundStore.ts (the Playground's setup, the result last opened, its
-                   save-as-case form and the job last put in the URL, kept while the page is
-                   not shown), evaluateStore.ts (Evaluate's pipeline choice and label),
-                   sessionStore.ts (the context, hook and versioned session value they share)
-  components/      UI several pages share: AppProviders (App's stores and contexts), PageHead,
-                   PageTitle, Alert, SafeButton, SetupFoot, Sidebar, RunsTable, PageViewer,
-                   PipelinePicker, Tabs, Segmented, Tip (and ColumnGuide, a table's column
-                   notes), Tag, FieldMarks, RunMarks, ModalDialog, TokenDialog ...; a
-                   component with styles of its own has them beside it (Name.module.css)
-  views/           one folder per page, index.tsx its entry, <page>.module.css its own styles
-                   and those several of its components share; a component's own are beside it
-    playground/    extract one PDF: Setup and its Dropzone, the result panels, SaveCase, the
-                   pipeline diagram (pipeline/: its geometry, and the order and roles from the
-                   profile's plan in meta)
-    evaluate/      run a pipeline over every case of a dataset (its DatasetPicker, useDataset)
-    runs/          the list (with its dataset filter)
-      run/         one run: RunDetail and its tabs (Summary, Case by case, Fields,
-                   Configuration), caseColumns (the case-by-case table's columns); on Fields,
-                   the cases and the case's views and sections sit in a sidebar on the right
-      case/        one case of a run: CaseReport and its views (field map, tables, the pages)
-      gates/       a case's gate as its run recorded it (its limits and the server's reasons),
-                   which both run/ and case/ show; nothing is worked out from the dataset
-    datasets/      the datasets, one dataset and its cases, the dataset form
-    settings/      environment settings, folders and profiles
-  styles/          the global CSS, in one cascade layer, so a CSS Module (unlayered) wins over
-                   it whatever order the bundle loads them in: tokens, base, shell (the frame
-                   and page heads), controls, tables, status (the classes code builds at run
-                   time: tag-, status-, sev-, band-, conf-, tone-) and viewer (a page's boxes)
-  contract/        the server's recorded answers and request schemas, and the tests on them
-  test/            typed fixtures from the recordings (fixtures.ts), and checks on the code
-                   itself: the layers rule, every CSS Module class used exists, no global rule
-                   aims at a module's class, no global class only one page or component uses
-web/eslint/        layers.js, the rule that keeps the layers apart
-web/e2e/           the browser smoke test (Playwright)
-```
+- `lib/`: pure helpers with no React code. The URL (`routes`, `address`), the leave guards,
+  formatting and display names (`format`, `labels`, `errors`), fields and their confidence
+  bands, keyboard helpers (`a11y`), run and case figures (`metrics/`), and `storageKeys`, the
+  one list of everything the app keeps in browser storage.
+- `api/`: the server's API. `client.ts` has every call, `http.ts` the JSON requests and
+  `ApiError`, `timeout.ts` the read and write timeouts, `auth.ts` the optional API token,
+  `pollJob.ts` following a queued job, `types.ts` the API's JSON (typed by hand, see Data flow),
+  and the cache (`cache.ts`, `queries.ts`, `useApi.ts`).
+- `hooks/`: React hooks and contexts several pages share: the address as state
+  (`useAddress`), `useUrlBackedReducer`, keyboard shortcuts (`useKeys`), a save in progress
+  (`useAction`), title focus (`titleFocus`), labels and folders.
+- `session/`: what App holds for the whole visit: the tasks and jobs, and the Playground's and
+  Evaluate's kept state (`playgroundStore`, `evaluateStore`, built with `sessionStore`).
+- `components/`: UI several pages share, such as `AppProviders` (the stores every page uses),
+  `PageHead`, `PageTitle`, `Alert`, `SafeButton`, `Sidebar`, `RunsTable`, `PageViewer`, `Tip`
+  and `ColumnGuide`, `ModalDialog` and `TokenDialog`.
+- `views/<page>/`: one folder per page; `index.tsx` is its entry (exporting `<Name>Page`).
+  The pages are `playground/` (extract one PDF), `evaluate/` (run a pipeline over a dataset),
+  `runs/` (the list, one run in `run/`, one case in `case/`, the recorded gates in `gates/`),
+  `datasets/` (the datasets, one dataset, its cases and the label editor) and `settings/`.
+- Beside them: `App.tsx` (the shell: sidebar, skip link, the page for the address, the token
+  dialog), `pages.tsx` (which page each route draws), `styles/` (the global CSS, one cascade
+  layer), `contract/` (the server's recorded answers and the tests on them) and `test/`
+  (fixtures and the checks on the code itself). Outside `src/`: `eslint/layers.js` and `e2e/`
+  (the Playwright tests).
 
 The layers, bottom up, are `lib`, `api`, `hooks`, `session`, `components`, then one folder
 per page in `views/`. `lib` uses only itself (and the API's types), and `api` uses `lib`.
@@ -260,9 +250,12 @@ not a package (`lib/format`), which only a misconfigured resolver would find.
 `src/test/layers.test.ts` proves it refuses each bypass. Imports are sorted
 (`simple-import-sort`, fixed by `npx eslint --fix`), one import per module but for a separate
 `import type` (`no-duplicate-imports`). A `.tsx` file exports components only
-(`react-refresh/only-export-components`, so hot reload can swap it in place); a pure helper it
-needs lives in one `helpers.ts` per folder (`SaveCase.tsx` takes `suggestCaseId` from
-`views/playground/helpers.ts`), not a file per helper.
+(`react-refresh/only-export-components`, so hot reload can swap it in place). Pure code lives in
+`.ts` files beside the components that use it, one file per topic (`evaluate/estimate.ts`,
+`run/caseColumns.ts`, `runs/runFilter.ts`). Small helpers with no topic of their own go in the
+folder's `helpers.ts` (`SaveCase.tsx` takes `suggestCaseId` from `playground/helpers.ts`). A
+context goes in a `.ts` file of its own (`run/deltaContext.ts`), or in `hooks/` when several
+pages use it.
 
 ### Data flow
 
@@ -283,8 +276,9 @@ flowchart LR
   answer, kept until it is invalidated. `refetchOnMount` loads again on each visit, for what
   changes outside the app (runs made from the command line). A request still on its way when
   the last view leaves its key is aborted, and a read with no answer in 30 s fails as a timeout
-  ("the server did not answer within 30 s"), which counts as unreachable. Uploads and long jobs
-  are not timed: a job is queued at once and followed by polling, each poll a timed read. A
+  ("the server did not answer within 30 s"), which counts as unreachable. A JSON write (a save,
+  a delete, a cancel) gets 60 s. Uploads and long jobs are not timed: a job is queued at once
+  and followed by polling, each poll a timed read. A
   failed load says so in an `Alert` with "Try again" (`reload`); App also retries meta by
   itself, after 1, 2, 4 ... seconds (at most 30), the wait growing until meta loads.
 * **Changing.** A view calls `api/client` itself, then invalidates what it changed:
@@ -346,7 +340,10 @@ flowchart LR
   its page has just opened (a loading page's title hands it on to the loaded page's). A button
   that can be turned off is a `SafeButton` (`aria-disabled`), so whoever pressed it keeps
   focus. A tooltip's text is always on the page, visually hidden, as its trigger's
-  description; only the popup people see is drawn on the body while shown.
+  description; only the popup people see is drawn on the body while shown. A single-key
+  shortcut works only while focus is inside its own region (`useKeysWithin`), never from
+  anywhere on the page (WCAG 2.1.4): J and K step through a case's mistakes from inside the page
+  view. While a job runs, the sidebar marks its page's link ("Playground, running").
 
 **Why not TanStack Query or a router.** The app has five pages and a handful of queries; the
 cache (`api/cache`) and the hash routes (`lib/routes`, `lib/address`) are small, have no
@@ -409,8 +406,10 @@ The recipes for the common changes, in the order to do them.
   put the form's URL back on a "stay" as a new history entry (the move's direction is unknown
   there). Each guard is asked once per navigation. A form leaving on purpose (saved, or its own
   Cancel asked) calls `leaveGuards.allowNext()` first. Closing the tab gets the browser's own
-  question. `e2e/leave.mock.spec.ts` checks Back, stay and leave in a real browser, which
-  matters: there React renders between two listeners of one event, which jsdom never shows.
+  question. App calls `installLeaveGuards()` as it first renders, so the guards hear a history
+  move before any of the app's own URL listeners; importing the module does nothing by itself.
+  `e2e/leave.mock.spec.ts` checks Back, stay and leave in a real browser, which matters: there
+  React renders between two listeners of one event, which jsdom never shows.
 * **A style.** Three rules. The CSS tests (`src/test/cssModules.test.ts`, `globalCss.test.ts`)
   name the rule a class breaks and the file to move it to.
   1. **Beside its user.** A class one component uses goes in its own `Name.module.css`
@@ -440,8 +439,8 @@ How to run the tests, what the shared setup resets, and what the browser tests c
   and restores mocks. A test that needs storage sets it itself. Keyboard and focus
   tests use `@testing-library/user-event`; `src/App.axe.test.tsx` runs axe on each page.
 * `npm run coverage` runs the tests and writes a coverage report (`coverage/index.html`). It
-  fails below the floor in `vitest.config.ts` (`coverage.thresholds`), set just under the
-  current figures: raise it when coverage rises, and test new code rather than lower it.
+  fails below the floor in `vitest.config.ts` (`coverage.thresholds`), set about two points
+  under the current figures: raise it when coverage rises, and test new code rather than lower it.
   `npm run check`, `make test` and CI's web job all run it, so the floor holds everywhere.
   It takes about a minute with coverage, less without (machine-dependent); the first test of
   each file pays for importing the app (vmThreads, the fastest pool here).

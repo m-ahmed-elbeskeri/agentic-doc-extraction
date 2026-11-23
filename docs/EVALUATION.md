@@ -68,8 +68,9 @@ repository has no remote, so it has never run. CI and a release both run `make e
 the one list of the gate commands, so running it locally is the same check.
 
 * **Per case, per strategy and per profile**: minimum F1, minimum critical-field accuracy,
-  schema validity, the most silent errors allowed, and the least share of fields not flagged
-  (`min_not_flagged`), so flagging everything cannot pass a gate. A profile that claims more names its own
+  schema validity, the most silent errors allowed, the most of them in critical fields
+  (`max_silent_critical`: 0 on the offline gate, scan and held-out), and the least share of
+  fields not flagged (`min_not_flagged`), so flagging everything cannot pass a gate. A profile that claims more names its own
   gate (`profile.gate`); otherwise its strategy's gate applies, and a case with neither
   reports "no gate" rather than a pass. A run is gated as what ran: an `auto` run whose
   provider refused the key ends as rules, is held to the rules gate, and fails with a reason
@@ -79,7 +80,7 @@ the one list of the gate commands, so running it locally is the same check.
 
   | Gate | Scan | Held-out re-fills | Why |
   |---|---|---|---|
-  | `rules` | F1, critical >= 0.85; <= 3 silent | the same | what an offline read of a hand clears (measured 0.870 / 0.889-0.979) |
+  | `rules` | F1, critical >= 0.85; <= 3 silent | the same | what an offline read of a hand clears (measured 0.879 / 0.889-0.979) |
   | `cross-check` | the same; **0 silent** | <= 1 silent | its whole claim: every misread reaches a person; on unseen values a misread both reads agree on stays silent |
   | `hybrid`, `vlm` | >= 0.95 / 0.90; <= 1 silent | not run | a model reviewing or reading should clear this |
   | `cascade` | F1 1.000, 0 silent: a **snapshot** | not run | replays the recorded stand-in answers: the same answers still give the same output; not a model score |
@@ -92,7 +93,7 @@ the one list of the gate commands, so running it locally is the same check.
 
   | Gate | Scan: bar (measured) | Held-out: bar (measured) |
   |---|---|---|
-  | `rules` | 0.55 (0.674) | 0.65 (0.787-0.894) |
+  | `rules` | 0.55 (0.674) | 0.65 (0.787-0.872) |
   | `cross-check` | 0.40 (0.478) | 0.30 (0.370-0.511) |
   | `hybrid` | 0.55 (0.681) | not run |
   | `vlm` | 0.80 (0.913) | not run |
@@ -113,14 +114,15 @@ the one list of the gate commands, so running it locally is the same check.
 
 | Case | F1 | Precision | Recall | Critical | Correct / expected | Schema |
 |---|---|---|---|---|---|---|
-| full-scanned-form | 0.870 | 0.889 | 0.851 | 0.889 | 40 / 47 | valid |
+| full-scanned-form | 0.879 | 0.909 | 0.851 | 0.889 | 40 / 47 | valid |
 | small-digital-form | 1.000 | 1.000 | 1.000 | 1.000 | 19 / 19 | valid |
-| heldout-patel | 0.891 | 0.911 | 0.872 | 0.944 | 41 / 47 | valid |
+| heldout-patel | 0.901 | 0.932 | 0.872 | 0.944 | 41 / 47 | valid |
 | heldout-okafor | 0.979 | 0.979 | 0.979 | 0.944 | 46 / 47 | valid |
 | heldout-murphy | 0.901 | 0.932 | 0.872 | 0.889 | 41 / 47 | valid |
 
-On the held-out re-fills the offline pipeline leaves 3, 1 and 2 silent errors; with the
-cross-check 0, 0 and 1 (`88 Queen Street` read as `Bb Queen Street` by both reads), with 47%,
+On the held-out re-fills the offline pipeline leaves 3, 0 and 2 silent errors, none of them in
+a critical field (okafor's reference number `URN-KLMN-9O7132`, an O among its digits, is
+flagged `GLYPH_AMBIGUOUS`; it was silent before experiment 27); with the cross-check 0, 0 and 1 (`88 Queen Street` read as `Bb Queen Street` by both reads), with 47%,
 51% and 37% of fields not flagged. The misses are the font's, not the layout's: Ink Free's
 `@` reads as `a` (those emails fail the schema and are left for a person), its `9` and `88`
 are misread, and one surname (`Murphy` as `Hudnm`). Every value was found where the template
@@ -136,7 +138,8 @@ loop). The `LLM eval` workflow runs the live cascade on demand.
 
 Each change was judged by the eval, not by inspection. All rows are the scanned case, on the
 offline strategy except rows 10 to 21 (row 13 is offline too); rows 10 to 20 use stand-in
-answers, row 21 the live API, row 22 the held-out re-fills, rows 23-25 every profile.
+answers, row 21 the live API, row 22 the held-out re-fills, rows 23-25 and 27 every profile, row
+26 every route live.
 
 | # | Change | F1 | Correct | Outcome |
 |---|---|---|---|---|
@@ -166,6 +169,7 @@ answers, row 21 the live API, row 22 the held-out re-fills, rows 23-25 every pro
 | 24 | Never repair identity data silently, nor guess at a real value. A repaired name, email or address raises `VALUE_REPAIRED` (a warning for a person, not sent to a model, so no model's question changed); a well-formed email domain is never changed (`mail.com`, `live.co.za`), only one that cannot be real (a bracket or digit in it, no top-level domain); a street suffix only when one look-alike letter apart (`streer`, never `Drove` to `Grove`); nothing repaired in a PDF's text layer. Dates: months by name, two-digit years in the past, three- and five-digit years refused | 0.870 | 40 / 47 | Every value and every kept hand-off answer unchanged. Offline on the scan, one more field is flagged (the trustee's repaired address, which is right; the repaired email was flagged already): fields not flagged 71.7% to 69.6%, flag precision 0.286 to 0.267, silent errors still 3. The cross-check, cascade and held-out figures are unchanged (those fields were flagged already) |
 | 25 | A repair to any identifier is flagged too: an NI number, sort code, account number, postcode or date, or any of the form's critical fields, raises `VALUE_REPAIRED` (still a warning for a person, not sent to a model). A postcode is repaired only when one or two look-alike characters are swapped (`12345` is no longer made into `I2 3AS`). An unreadable date keeps what was written instead of a reassembled one. Critical fields are declared once, by the form. Gates gain a least share of fields not flagged | 0.870 | 40 / 47 | Every value, every field's status and every kept hand-off answer unchanged; no model's question changed. More repaired fields are flagged offline. Scan: not flagged 69.6% to 67.4%, flag precision 0.267 to 0.250. Held-out (rules): patel 85.1% to 78.7% (flag precision 0.429 to 0.300), okafor 91.5% to 89.4%, murphy 82.6% to 80.4% (0.444 to 0.400). Silent errors unchanged everywhere; the cross-check, model and cascade runs are unchanged (those fields were flagged already) |
 | 26 | Every route and model live, three times each (2026-11-22): a model reads every page (Haiku, Sonnet, Opus); one model checks the flagged fields with the cross-check (Haiku, Sonnet, Opus); the cascade with the cross-check (Haiku to Sonnet, Haiku to Opus). Each model at its own default effort and thinking, response cache off; runs kept in `evals/reports/live-*` | 0.979-**1.000** | 46-**47** / 47 | The first page-reading runs found a bug the fake clients never could: the API refused three of four section requests, because the structured-output schema put an enum beside a type list (`Enum value 'Dr' does not match declared type`) and had more than 16 nullable fields in a section (23 for a trustee). Fixed by writing blank text as "" (read back as blank), with a test of every section against both limits; the stand-in answers still replay. Then: three setups got every field and every critical field right with no silent error in all three runs, the cheapest the Haiku to Opus cascade at $53 per 1,000 forms (Opus checking the flagged fields $94, Sonnet reading every page $121). The Haiku to Sonnet cascade ($26) never let a mistake through unflagged but got a critical field wrong in one run of three. Haiku reading every page: every critical field right, $7, but one silent error in one run. Every model route took 25-43 s a form. The 24 runs cost $2.01 |
+| 27 | Three changes for critical fields and shipped defaults. A critical identifier with a look-alike glyph among the other kind (`URN-KLMN-9O7132`: an O among digits) raises `GLYPH_AMBIGUOUS`, a warning for a person that is not sent to a model; the offline gate holds no silent error in a critical field (`max_silent_critical: 0`). The test form's email domain `example.com` left the default known domains for the hand-off profiles (`normalization.extra_email_domains`). The synthesiser leaves out a value either contract layer refuses (the JSON Schema or the form's typed model; before, only the schema), so every output passes `agx validate` | **0.879** | 40 / 47 | Every kept hand-off answer replays; the model and cascade runs are unchanged. On the scan the trustee's email is now read as `tan.doe@examle.(om` (no known domain is close), which the typed model refuses: it is left out (quarantined, flagged), where `tan.doe@example.com` was emitted wrong. Held-out patel's 8-character NI number `JK54321D` is quarantined too (flagged before and after). Wrong to missing raises precision: scan F1 0.870 to 0.879, precision 0.889 to 0.909; patel F1 0.891 to 0.901, precision 0.911 to 0.932, offline and with the cross-check; recall, critical accuracy, silent errors and fields not flagged unchanged. Held-out okafor: its wrong reference number is now flagged, silent errors 1 to 0, fields not flagged 89.4% to 87.2%, flag precision 0.0 to 0.167 |
 
 ## Pixel heuristics, measured
 
@@ -240,7 +244,7 @@ Remaining misses for the offline strategy on the scan (all handwriting):
 | Beneficiary date of birth | 2015-01-01 | quarantined: OCR read `1/2015` |
 | Beneficiary email | j.doe@example.com | t.doe@example.com |
 | Beneficiary address | 678 Bridge Street | 678 Bxidge Street |
-| Trustee email | jane.doe@example.com | tan.doe@example.com |
+| Trustee email | jane.doe@example.com | quarantined: OCR read `tan.doe@examle.(om` (`example.com` is not a known domain by default) |
 | Username | Janedoetrustee | Janedoetrusfee |
 | First school | St. Paul Primary School, Liverpool | S+.pauipoimary School,liverpo |
 
@@ -290,7 +294,7 @@ Scanned form (47 fields; every run also scored 1.000 on the small digital form):
 | **Haiku 5.5, unsure to Sonnet 5.5, + cross-check: live API, one run** | the same (`hybrid-cascade.yaml`) | **1.000** | **1.000** | **0** | 3 | $0.0265 measured | **$26.50** |
 | Opus or Sonnet stand-in | `hybrid`, threshold 0.75 | 0.936 | 1.000 | 3 | 1 (11 crops) | ≈ $0.008-0.018 | ≈ $8-18 |
 | Haiku stand-in | `hybrid`, threshold 0.75 | 0.894 | 0.889 | 3 | 1 | < $0.001 | ≈ $0.50 |
-| none | `rules` (offline) | 0.870 | 0.889 | 3 | 0 | $0 | $0 |
+| none | `rules` (offline) | 0.879 | 0.889 | 3 | 0 | $0 | $0 |
 
 **The `vlm` rows' review load is not measured.** In these runs a value a model read from
 whole pages got a fixed confidence of 0.9 (`VLM_DEFAULT_CONFIDENCE` in `core/confidence.py`)

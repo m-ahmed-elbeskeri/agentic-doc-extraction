@@ -182,6 +182,8 @@ def review_quality(fields: Iterable[FieldResult], flagged: Iterable[str]) -> Rev
         "errors_flagged": len(caught),
         "silent_errors": len(errors) - len(caught),
         "silent_error_paths": [f.path for f in errors if f.path not in marked],
+        # Of those, the critical fields' (an identity, bank or consent value): kept at zero.
+        "silent_critical_errors": sum(1 for f in errors if f.critical and f.path not in marked),
         "error_detection_rate": round(len(caught) / len(errors), 3) if errors else 1.0,
         # Of the flags, how many found an error (0.0 when every flag was a false alarm); None
         # only when nothing was flagged.

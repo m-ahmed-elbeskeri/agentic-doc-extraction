@@ -88,19 +88,24 @@ function detach(): void {
   window.removeEventListener("beforeunload", onUnload);
 }
 
-// Listening from the start, before the app's own URL listeners: in a browser React renders between
-// two listeners of one event, so the new page would unmount the form, and remove a listener added
-// later, before it could ask.
-if (typeof window !== "undefined") {
-  window.addEventListener("popstate", onHistoryMove);
+const onAddressWrite = () => {
   // writeParams changed the guarded page's own URL: that is the one to put back.
-  window.addEventListener(WRITE_EVENT, () => {
-    if (guards.size) leave.keptUrl = window.location.href;
-  });
+  if (guards.size) leave.keptUrl = window.location.href;
+};
+let installed = false;
+
+/** Start listening for history moves. Called once, before the app's own URL listeners (App does, as
+ *  it first renders): in a browser React renders between two listeners of one event, so a form the
+ *  new page unmounts would remove a listener added later before it could ask. Safe to call again. */
+export function installLeaveGuards(): void {
+  if (installed || typeof window === "undefined") return;
+  installed = true;
+  window.addEventListener("popstate", onHistoryMove);
+  window.addEventListener(WRITE_EVENT, onAddressWrite);
 }
 
 /** The one way in to the leave guards (their state is `leave`, above):
  *  - `add(stay)`: ask `stay` before the app leaves the page; returns the cleanup.
  *  - `mayLeave(to)`: whether the app may go to `to` (go() and in-app links ask it).
  *  - `allowNext()`: the page is being left on purpose; the next navigation skips the guards. */
-export const leaveGuards = { add: guardLeaving, mayLeave, allowNext: allowLeaving };
+export const leaveGuards = { add: guardLeaving, mayLeave, allowNext: allowLeaving, install: installLeaveGuards };

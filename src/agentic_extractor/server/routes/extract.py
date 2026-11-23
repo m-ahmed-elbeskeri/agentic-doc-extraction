@@ -12,13 +12,9 @@ POST /api/validate               JSON-Schema + Pydantic validation of a document
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
-import os
-import re
 import threading
-import time
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -30,10 +26,9 @@ from agentic_extractor.config import Settings
 from agentic_extractor.core.schema import validation_report
 from agentic_extractor.core.state import RunStopped
 from agentic_extractor.evaluation import compare_documents, field_kinds
-from agentic_extractor.files import write_bytes_atomic
 from agentic_extractor.mistakes import USER_MISTAKES
-from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
-from agentic_extractor.reading.pdf import PdfDocument
+from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult, require_credentials
+from agentic_extractor.reading.pdf import PDF_READ_ERRORS, PdfDocument
 from agentic_extractor.server.context import AppContext, Ctx, user_mistake
 from agentic_extractor.server.jobs import Job
 from agentic_extractor.server.limits import Limits, image_mb
@@ -159,9 +154,6 @@ def validate(body: ValidateBody, ctx: Ctx) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- helpers
-_SAFE_STEM = re.compile(r"[^\w.\-]+")
-
-
 def take_input(
     ctx: AppContext,
     file: UploadFile | None,
@@ -177,18 +169,8 @@ def take_input(
         if not data.startswith(b"%PDF"):
             raise HTTPException(400, "the upload is not a PDF")
         sizes = _check_pages(data, ctx.limits)
-        ctx.uploads_dir.mkdir(parents=True, exist_ok=True)
-        _prune_uploads(ctx.uploads_dir, ctx.limits)
         name = Path(file.filename).name
-        # Always ``.pdf``: pruning finds it, and a case saved from it is served as a PDF. The
-        # client's name is kept only as letters, digits, '-', '_' and '.' (a ':' or '?' is not
-        # a file name on Windows).
-        stem = _SAFE_STEM.sub("_", Path(name).stem)[:80] or "upload"
-        pdf = ctx.uploads_dir / f"{hashlib.sha256(data).hexdigest()[:12]}-{stem}.pdf"
-        if pdf.exists():
-            os.utime(pdf)  # the same file again: refresh its age, never rewrite it under a job
-        else:
-            write_bytes_atomic(pdf, data)
+        pdf = ctx.uploads.save(data, name)
     elif sample:
         pdf, name = ctx.data_file(sample), sample
         sizes = _check_pages(pdf, ctx.limits)
@@ -208,10 +190,13 @@ def take_input(
             f"server allows {ctx.limits.max_image_mb} MB a run (AGX_MAX_IMAGE_MB)",
         )
     try:  # a profile naming a model it has no key for: refused now, not after the queue
-        ExtractionPipeline(settings).require_credentials()
+        require_credentials(settings)
     except VlmConfigError as exc:
         raise user_mistake(exc) from exc
     return pdf, name, settings
+
+
+UNREADABLE_PDF = "the PDF cannot be read: it is damaged, encrypted or not a PDF"
 
 
 def _check_pages(source: Path | bytes, limits: Limits) -> list[tuple[float, float]]:
@@ -219,8 +204,9 @@ def _check_pages(source: Path | bytes, limits: Limits) -> list[tuple[float, floa
     try:
         with PdfDocument(source) as doc:
             sizes = [doc.page_size(n) for n in range(1, doc.page_count + 1)]
-    except Exception as exc:  # PyMuPDF's own errors: a damaged or encrypted file
-        raise HTTPException(400, f"the PDF cannot be read: {exc}") from exc
+    except PDF_READ_ERRORS as exc:  # the library's message stays in the log, not the answer
+        log.info("unreadable PDF: %s: %s", type(exc).__name__, exc)
+        raise HTTPException(400, UNREADABLE_PDF) from exc
     if len(sizes) > limits.max_pages:
         raise HTTPException(
             413,
@@ -239,18 +225,6 @@ def _read_upload(file: UploadFile, limits: Limits) -> bytes:
             413, f"the upload is over {limits.max_upload_mb} MB (AGX_MAX_UPLOAD_MB)"
         )
     return data
-
-
-def _prune_uploads(folder: Path, limits: Limits) -> None:
-    """Delete uploads older than ``AGX_UPLOAD_KEEP_DAYS``, so the folder stays small. A run
-    whose upload is gone can no longer show its pages (410)."""
-    cutoff = time.time() - limits.upload_keep_days * 86400
-    for old in folder.glob("*.pdf"):
-        try:
-            if old.stat().st_mtime < cutoff:
-                old.unlink()
-        except OSError:  # in use or already gone: try again next time
-            continue
 
 
 def run_extraction(
@@ -304,7 +278,7 @@ def _pages(result: ExtractionResult) -> list[dict[str, Any]]:
 
 def _score(ctx: AppContext, pdf: Path, result: ExtractionResult) -> dict[str, Any] | None:
     """The run scored against the PDF's golden label, if a dataset has one."""
-    golden = ctx.golden_for(pdf)
+    golden = ctx.index.golden_for(pdf)
     if not golden:
         return None
     cmp = compare_documents(

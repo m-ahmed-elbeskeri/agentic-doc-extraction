@@ -153,6 +153,7 @@ class IssueCode(StrEnum):
     NOT_REVIEWED = "NOT_REVIEWED"
     QUARANTINED = "QUARANTINED"
     VALUE_REPAIRED = "VALUE_REPAIRED"
+    GLYPH_AMBIGUOUS = "GLYPH_AMBIGUOUS"
 
 
 # What each code means, in words with no values in them. The run report shows an issue's own
@@ -181,7 +182,9 @@ MEANING: dict[str, str] = {  # IssueCode -> meaning (a code is a str)
     IssueCode.REVIEW_DISAGREES: "an unsure reviewer disagrees with a value that passed every check",
     IssueCode.NOT_REVIEWED: "a flagged field got no review answer",
     IssueCode.QUARANTINED: "a value was left out of the output because it breaks the schema",
-    IssueCode.VALUE_REPAIRED: "a name, email or address was repaired from what was read",
+    IssueCode.VALUE_REPAIRED: "a value was repaired from what was read",
+    IssueCode.GLYPH_AMBIGUOUS: "a critical identifier has a letter among digits, or a digit "
+    "among letters, that may be its look-alike (O and 0, I or l and 1, S and 5, B and 8, Z and 2)",
 }
 
 

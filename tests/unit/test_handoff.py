@@ -42,6 +42,27 @@ def test_request_written_then_answer_read(tmp_path: Path) -> None:
     assert pending(tmp_path) == []
 
 
+def test_a_request_that_fails_to_be_written_is_not_left_half_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Written atomically: a failure while writing request.json leaves none (nothing listed as
+    waiting that someone would answer from a truncated file) and no temporary file."""
+    from agentic_extractor.vlm.handoff import write_request
+
+    real = Path.replace
+
+    def refuse(self: Path, target: str | Path) -> Path:
+        if Path(target).name == "request.json":
+            raise OSError("disk full")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        write_request(tmp_path / "q", _request(), "m")
+    assert pending(tmp_path) == []
+    assert sorted(p.name for p in (tmp_path / "q").iterdir()) == ["image-1.png"]
+
+
 def test_handoff_needs_no_credentials(tmp_path: Path) -> None:
     config = VlmConfig(provider="handoff", handoff_dir=str(tmp_path))
     assert credentials_available(config)

@@ -4,11 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 import { invalidateDatasets, queries } from "@/api/queries";
+import { schemaErrorsOf } from "@/api/schemaErrors";
 import type { ExtractResponse, NewCaseResult } from "@/api/types";
 import { listOf, useApi } from "@/api/useApi";
 import { Alert } from "@/components/Alert";
 import { SafeButton } from "@/components/SafeButton";
-import { schemaErrorsOf } from "@/components/schemaErrors";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
 import { messageOf } from "@/lib/errors";

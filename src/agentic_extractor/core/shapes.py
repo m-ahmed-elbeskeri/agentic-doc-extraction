@@ -86,6 +86,7 @@ class ReviewQuality(TypedDict):
     errors_flagged: int
     silent_errors: int  # wrong, missing or unexpected, and not flagged
     silent_error_paths: list[str]
+    silent_critical_errors: int  # the silent errors in critical fields
     error_detection_rate: float
     flag_precision: float | None  # of the flags, the share on errors; None: nothing flagged
     auto_accept_accuracy: float

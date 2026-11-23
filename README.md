@@ -6,7 +6,7 @@ its page, its box and its history. An eval suite scores it; a web app runs both.
 
 It runs **offline** by default (OCR, layout rules, pixel checks). It can also call a
 **vision-language model**, to read every section or only to check the fields in doubt.
-Offline it gets 87% of the scan's fields exactly right and flags every one it gets wrong
+Offline it gets 88% of the scan's fields exactly right and flags every one it gets wrong
 (with the cross-check). With models checking only the doubtful fields, the best setup got
 every field right in each of three live runs against the Anthropic API, at about 5 cents a
 form. [Results](#results) has
@@ -95,8 +95,9 @@ uv run agx extract scan.pdf -c configs/hybrid-cascade-opus.yaml -o scan.json  # 
 uv run agx extract scan.pdf --set ocr.cross_check=true                   # one setting, any profile
 ```
 
-`-o` is the schema-valid JSON. `-r` is the run report: each field's value, confidence, box and
-history, the issues and the agent trace. What a person should check is the report's `issues`.
+`-o` is the JSON, valid against the schema and the form's typed model (`agx validate`).
+`-r` is the run report: each field's value, confidence, box and history, the issues and the
+agent trace. What a person should check is the report's `issues`.
 A field is flagged by any warning or error on it (`Issue.needs_person`, as the eval counts it).
 The document needs a person (`needs_human_review`) while a blocking issue is left; advisory
 ones, such as names that look swapped as written, are only noted.
@@ -111,8 +112,8 @@ setting ([CONFIGURATION](docs/CONFIGURATION.md)).
 
 | If you need | Use | Measured on the scan |
 |---|---|---|
-| No API key, nothing leaves the machine | `offline.yaml` | F1 0.870, 3 silent errors, $0 |
-| No API key, and every misread answer flagged | `offline-crosscheck.yaml` | F1 0.870, all 7 mistakes flagged, $0 |
+| No API key, nothing leaves the machine | `offline.yaml` | F1 0.879, 3 silent errors, $0 |
+| No API key, and every misread answer flagged | `offline-crosscheck.yaml` | F1 0.879, all 7 mistakes flagged, $0 |
 | Every critical field right without a person | `hybrid-cascade-opus.yaml` (Haiku then Opus) | F1 1.000 and no silent errors in 3 of 3 live runs, $53 per 1,000 forms |
 | Cheaper, when a person checks flagged fields anyway | `hybrid-cascade.yaml` (Haiku then Sonnet) | F1 0.979-1.000, no silent errors in 3 live runs, $26 per 1,000 forms |
 | One model checking the flagged fields | `hybrid-claude.yaml` (Opus) | F1 1.000 in 3 of 3 live runs, $94 per 1,000 forms |
@@ -136,10 +137,11 @@ flagged, errors flagged, silent errors) and every wrong field, writes `eval_resu
 fails. Read silent errors first: a flagged wrong value costs a glance, an unflagged one ships.
 
 Gates are set per case in the suite file (`thresholds`): minimum F1 and critical-field
-accuracy, schema validity, the most silent errors allowed and the least share of fields not
-flagged, per strategy or per profile (`profile.gate`). A case without the gate a run asks
-for is NOT GATED, and that fails too. The critical fields are the form's
-(`FormContract.critical_fields`); a suite's `critical_fields:` overrides them. To add a
+accuracy, schema validity, the most silent errors allowed (and in critical fields, none for
+the offline gate) and the least share of fields not flagged, per strategy or per profile
+(`profile.gate`). A case without the gate a run asks for is NOT GATED, and that fails too.
+The critical fields are the form's (`FormContract.critical_fields`); a suite's
+`critical_fields:` overrides them. To add a
 golden case, put the PDF in `data/`, its golden JSON in `evals/golden/` and an entry in a
 suite file, or save a Playground result as a case (into the dataset you pick, else
 `evals/app-cases.yaml`, made on the first save and not gated); it has no gates until
@@ -205,10 +207,11 @@ package, an **issue code or business rule**, a **prompt**, or a page of the web 
   from a PDF's text layer is never repaired.
 * **Speed**: about 90 s of OCR per cold scan on an 8-core laptop (45 more with the
   cross-check); OCR throughput sets capacity ([DEPLOYMENT](docs/DEPLOYMENT.md)).
-* **Tuned on the test form.** The default list of known email domains includes the test
-  form's own, `example.com`, so the bundled scan's misread domain is repaired to it; remove it
-  (`normalization.known_email_domains` in a profile) for real forms. The fixed confidences
-  (`core/confidence.py`) and thresholds were also picked on this one scan.
+* **Tuned on the test form.** The test form's own email domain, `example.com`, is not a
+  default: only the hand-off profiles add it (`normalization.extra_email_domains`), because
+  their kept answers' questions show the scan's misread `examle.(om` repaired to it. Offline,
+  that address is now invalid, so it is left out of the output and kept in the report. The fixed confidences
+  (`core/confidence.py`) and thresholds were picked on this one scan.
 * **Determinism**: the offline agents always agree with themselves; the response cache pins
   model answers. Review thresholds (`pipeline.review_confidence_threshold`,
   `vlm.escalate_below`) are a policy choice between model cost and risk.
@@ -246,8 +249,9 @@ came out right.
 ### Models and routes compared
 
 Every route below was run **three times, live, against the Anthropic API** (2026-11-22), on
-the same code, with each model at its own default effort and adaptive thinking. Rows are
-sorted by F1, then by cost. Where the three runs differ, F1 is their average and silent errors
+the same code, with each model at its own default effort and adaptive thinking, and with
+`example.com` still in the default list of known email domains (it is now only in the
+hand-off profiles). Rows are sorted by F1, then by cost. Where the three runs differ, F1 is their average and silent errors
 are listed run by run.
 
 | Route | Models | F1 | Critical fields | All critical fields right? | Silent errors | Fields not flagged | Cost per 1,000 forms | Seconds per form |
@@ -260,8 +264,8 @@ are listed run by run.
 | Offline + cross-check, then a cascade (`hybrid-cascade.yaml`) | Haiku 5.5 → Sonnet 5.5 | 0.993 | 0.981 | 2 of 3 runs | 0, 0, 0 | 80% | $26 | 37 |
 | Offline + cross-check, then one model checks the flagged fields | Sonnet 5.5 | 0.989 | 1.000 | 3 of 3 runs | 1, 1, 1 | 83% | $38 | 25 |
 | Offline + cross-check, then one model checks the flagged fields | Haiku 5.5 | 0.979 | 0.944 | 0 of 3 runs | 0, 0, 0 | 54% | $3 | 35 |
-| Offline + cross-check (`offline-crosscheck.yaml`) | none | 0.870 | 0.889 | no | 0 | 48% | $0 | 1 (135 on a new scan) |
-| Offline (`offline.yaml`) | none | 0.870 | 0.889 | no | 3 | 67% | $0 | 1 (90 on a new scan) |
+| Offline + cross-check (`offline-crosscheck.yaml`) | none | 0.879 | 0.889 | no | 0 | 48% | $0 | 1 (135 on a new scan) |
+| Offline (`offline.yaml`) | none | 0.879 | 0.889 | no | 3 | 67% | $0 | 1 (90 on a new scan) |
 
 \* In these runs, every value a model read from whole pages got the same fixed confidence
 (0.9), so whether a field was flagged depended on that constant, not on the model, and there
@@ -296,8 +300,8 @@ What the comparison shows:
 
 On three **held-out** forms (the scan's answers re-written with new names, dates and addresses
 in a handwriting font, `evals/heldout.yaml`, never used to tune anything), the offline pipeline
-scores F1 0.891, 0.979 and 0.901 with 3, 1 and 2 silent errors, and with the cross-check 0, 0
-and 1.
+scores F1 0.901, 0.979 and 0.901 with 3, 0 and 2 silent errors (none in a critical field), and
+with the cross-check 0, 0 and 1.
 
 ### How far to trust these figures
 
@@ -325,7 +329,7 @@ them. After that, every idea was treated as an experiment:
    so a change cannot fix one field and quietly break another.
 4. **Decide by the result**: keep it, remove it, or keep it switched off. Every result,
    including the failures, is written down in the
-   [experiment log](docs/EVALUATION.md#experiment-log) (25 entries).
+   [experiment log](docs/EVALUATION.md#experiment-log) (27 entries).
 
 What follows is that log as a story, in the order it happened.
 

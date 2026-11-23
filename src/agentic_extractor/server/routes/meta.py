@@ -15,7 +15,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from agentic_extractor import __version__
-from agentic_extractor.config import STRATEGIES, RunStrategy, Settings, VlmConfig
+from agentic_extractor.config import STRATEGIES, RunStrategy, Settings
 from agentic_extractor.core.template import FormTemplate
 from agentic_extractor.folders import shown_path
 from agentic_extractor.forms import form_contract, load_template
@@ -109,7 +109,7 @@ def default_sample(ctx: AppContext, samples: list[str]) -> str | None:
     """The sample the Playground starts on: the first case of the eval suite whose PDF is in
     the data folder (the suite lists the form's main document first), else the first sample."""
     try:
-        cases = ctx.load_suite().cases
+        cases = ctx.index.load_suite().cases
     except (OSError, ValueError):  # no suite, or one that does not load: any sample will do
         cases = []
     data = ctx.data_dir().resolve()
@@ -148,7 +148,7 @@ def profile_summary(path: Path, environ: dict[str, str]) -> dict[str, Any]:
         # Whether the profile can run now: "auto" falls back to offline without a key; a
         # cascade needs the escalation model's credentials too.
         "ready": s.pipeline.strategy in ("rules", "auto")
-        or all(map(credentials_available, _models(s))),
+        or all(map(credentials_available, s.model_configs())),
         "values": {
             **{t["key"]: setting_value(s, t["key"]) for t in TUNABLES if t["key"] != TRACING},
             TRACING: tracing_choice(path, s, environ),
@@ -167,13 +167,6 @@ def _plan(settings: Settings) -> dict[str, list[dict[str, str]]]:
 def _plan_of(settings_json: str, strategy: RunStrategy) -> dict[str, list[dict[str, str]]]:
     settings = Settings.model_validate_json(settings_json)
     return ExtractionPipeline(settings).plan(strategy).describe()
-
-
-def _models(settings: Settings) -> list[VlmConfig]:
-    """The model configs a run of ``settings`` calls: the main one, and any escalation model."""
-    vlm = settings.vlm
-    escalation = settings.pipeline.strategy == "hybrid" and vlm.escalate_model
-    return [vlm, vlm.model_copy(update={"model": vlm.escalate_model})] if escalation else [vlm]
 
 
 def group_titles(template: FormTemplate) -> dict[str, str]:

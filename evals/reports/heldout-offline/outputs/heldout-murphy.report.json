@@ -13,7 +13,7 @@
     "needs_human_review": true,
     "blocking_issues": 17,
     "advisory_issues": 0,
-    "elapsed_s": 0.44
+    "elapsed_s": 0.45
   },
   "issues": [
     {
@@ -124,14 +124,14 @@
     {
       "severity": "warning",
       "code": "QUARANTINED",
-      "message": "left out of the output: 'niamh.murphyaicloud.com' does not conform to the schema (kept in the run report for a human)",
+      "message": "left out of the output: 'niamh.murphyaicloud.com' does not conform to the schema or the form's model (kept in the run report for a human)",
       "path": "beneficiary_details.email_address",
       "agent": "synthesizer"
     },
     {
       "severity": "warning",
       "code": "QUARANTINED",
-      "message": "left out of the output: 'sean.murphyabtinternet.com' does not conform to the schema (kept in the run report for a human)",
+      "message": "left out of the output: 'sean.murphyabtinternet.com' does not conform to the schema or the form's model (kept in the run report for a human)",
       "path": "trustee_details[0].email_address",
       "agent": "synthesizer"
     }
@@ -1493,20 +1493,20 @@
     }
   ],
   "timings_s": {
-    "ocr": 0.387,
-    "layout": 0.01,
-    "rules_extractor": 0.039,
+    "ocr": 0.394,
+    "layout": 0.012,
+    "rules_extractor": 0.042,
     "normalizer": 0.001,
     "reconciler": 0.0,
-    "validation": 0.001,
-    "synthesizer": 0.002
+    "validation": 0.003,
+    "synthesizer": 0.003
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 0.44,
+      "total_s": 0.45,
       "per_page_s": 0.06,
-      "pages_per_minute": 1088.2,
+      "pages_per_minute": 1055.0,
       "slowest_agent": {
         "agent": "ocr",
         "s": 0.39
@@ -1660,9 +1660,9 @@
         "btinternet.com",
         "sky.com",
         "aol.com",
-        "protonmail.com",
-        "example.com"
+        "protonmail.com"
       ],
+      "extra_email_domains": [],
       "email_domain_min_similarity": 0.8
     },
     "validation": {

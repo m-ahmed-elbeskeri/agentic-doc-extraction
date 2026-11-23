@@ -7,7 +7,7 @@ import { api, ApiError } from "./api/client";
 import { queries } from "./api/queries";
 import type { FieldResult } from "./api/types";
 import { App } from "./App";
-import { makeDataset, makeEvalCase, makeEvalResult, makeMeta } from "./test/fixtures";
+import { makeDataset, makeEvalCase, makeEvalResult, makeExtract, makeMeta } from "./test/fixtures";
 
 const meta = makeMeta({
   version: "1.0",
@@ -49,6 +49,51 @@ describe("App shell", () => {
     expect(screen.getByRole("complementary", { name: "Sidebar" })).toBeTruthy();
     expect(localStorage.getItem("agx.sidebar")).toBe("open");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close sidebar" }));
+  });
+
+  it("marks the Playground and Evaluate links while their jobs run, open and closed, until they end", async () => {
+    // Jobs a reload left running, which App resumes.
+    sessionStorage.setItem(
+      "agx.jobs",
+      JSON.stringify({
+        version: 1,
+        value: {
+          extraction: { id: "job-e", args: { opts: {}, strategy: "rules" } },
+          evaluation: { id: "job-v", args: { dataset_file: "d.json" } },
+        },
+      }),
+    );
+    let endExtraction!: () => void;
+    let endEvaluation!: () => void;
+    vi.spyOn(api, "followExtractJob").mockImplementation(
+      () => new Promise((resolve) => (endExtraction = () => resolve(makeExtract()))),
+    );
+    vi.spyOn(api, "followEvalJob").mockImplementation(
+      () => new Promise((resolve) => (endEvaluation = () => resolve(makeEvalResult()))),
+    );
+    render(<App />);
+    await runsPage();
+    const link = (name: string) =>
+      within(screen.getByRole("navigation", { name: "Pages" })).getByRole("link", { name });
+    const marked = () => document.querySelectorAll("nav[aria-label=Pages] a span[aria-hidden=true]:empty"); // the rail's dots
+    expect(link("Playground, running")).toBeTruthy();
+    expect(link("Evaluate, running")).toBeTruthy();
+    expect(link("Runs")).toBeTruthy();
+    expect(within(link("Playground, running")).getByText("running")).toBeTruthy(); // seen, not only heard
+    fireEvent.click(screen.getByRole("button", { name: "Close sidebar" }));
+    expect(link("Playground, running").getAttribute("title")).toBe("Playground, running");
+    expect(link("Evaluate, running")).toBeTruthy();
+    expect(marked()).toHaveLength(2); // a dot on each rail link
+    await act(async () => endExtraction());
+    expect(link("Playground")).toBeTruthy();
+    expect(link("Evaluate, running")).toBeTruthy();
+    expect(marked()).toHaveLength(1);
+    await act(async () => endEvaluation());
+    expect(link("Evaluate")).toBeTruthy();
+    expect(marked()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
+    expect(link("Playground")).toBeTruthy();
+    expect(screen.queryByText("running")).toBeNull();
   });
 
   it("opens a new page at the top, but keeps the position when only its params change", async () => {

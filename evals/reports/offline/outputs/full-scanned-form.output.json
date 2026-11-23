@@ -25,7 +25,6 @@
       "postcode": "M12 3BC",
       "country": "United Kingdom",
       "telephone_number": "01234567891",
-      "email_address": "tan.doe@example.com",
       "existing_aj_bell_account": true,
       "existing_account_number": "AJB123456",
       "born_in_uk": true,

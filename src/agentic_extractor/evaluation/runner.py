@@ -336,6 +336,16 @@ def _apply_gates(result: CaseResult, case: Case, strategy: str, profile_gate: st
         result.failures.append(
             f"silent_errors {silent} > max_silent_errors {gate.max_silent_errors}"
         )
+    silent_critical = result.review_quality.get("silent_critical_errors")
+    if (
+        gate.max_silent_critical is not None
+        and silent_critical is not None
+        and silent_critical > gate.max_silent_critical
+    ):
+        result.failures.append(
+            f"silent errors in critical fields {silent_critical} > max_silent_critical "
+            f"{gate.max_silent_critical}"
+        )
     not_flagged = (result.ops.get("review") or {}).get("straight_through_rate")
     if (
         gate.min_not_flagged is not None

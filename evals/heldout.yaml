@@ -9,11 +9,12 @@
 # answers are kept for them.
 #
 # Gates: the bars the offline product should clear on unseen values, with room below what the
-# cases measured (F1 0.891-0.979, critical 0.889-0.944; silent errors 1-3 offline, 0-1 with
+# cases measured (F1 0.901-0.979, critical 0.889-0.944; silent errors 0-3 offline, 0-1 with
 # the cross-check). F1 and critical >= 0.85 as on the real scan; offline at most 3 silent
-# errors; with the cross-check (configs/offline-crosscheck.yaml's gate) at most 1, since a
+# errors and none in a critical field (max_silent_critical: 0; okafor's reference number with
+# an O among its digits is flagged, GLYPH_AMBIGUOUS); with the cross-check (configs/offline-crosscheck.yaml's gate) at most 1, since a
 # misread both reads agree on stays silent. Fields not flagged at least 0.65 offline and 0.30
-# with the cross-check (measured 79-89% and 37-51%): flagging everything is no pass. A
+# with the cross-check (measured 79-87% and 37-51%): flagging everything is no pass. A
 # case-by-case regression is the field-level baseline's job, not these bars'.
 #
 #   agx eval --suite evals/heldout.yaml --strategy rules
@@ -32,7 +33,7 @@ cases:
     golden: golden/heldout/heldout-patel.golden.json
     tags: [held-out, synthetic, scanned]
     thresholds:
-      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, min_not_flagged: 0.65}
+      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, max_silent_critical: 0, min_not_flagged: 0.65}
       cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.30}
   - id: heldout-okafor
     description: Re-filled with the Okafor family's details (Segoe Print).
@@ -40,7 +41,7 @@ cases:
     golden: golden/heldout/heldout-okafor.golden.json
     tags: [held-out, synthetic, scanned]
     thresholds:
-      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, min_not_flagged: 0.65}
+      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, max_silent_critical: 0, min_not_flagged: 0.65}
       cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.30}
   - id: heldout-murphy
     description: Re-filled with the Murphy family's details (Ink Free).
@@ -48,5 +49,5 @@ cases:
     golden: golden/heldout/heldout-murphy.golden.json
     tags: [held-out, synthetic, scanned]
     thresholds:
-      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, min_not_flagged: 0.65}
+      rules: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, max_silent_critical: 0, min_not_flagged: 0.65}
       cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.30}

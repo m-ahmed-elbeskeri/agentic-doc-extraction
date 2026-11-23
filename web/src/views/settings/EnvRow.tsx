@@ -55,6 +55,12 @@ export function EnvRow({
     setDone(doneText(next === null, Boolean(v.kind), persist, dotenv));
   });
   const submit = (next: string | null) => void saving.run(next);
+  // A new value hides the last save's outcome, which was about the old one.
+  const change = (next: string) => {
+    setValue(next);
+    setDone(null);
+    saving.reset();
+  };
   const status =
     saving.failure !== null ? { ok: false, text: messageOf(saving.failure) } : done ? { ok: true, text: done } : null;
   return (
@@ -115,7 +121,7 @@ export function EnvRow({
                 field.current = el;
               }}
               value={value}
-              onChange={(e) => setValue(e.target.value)}
+              onChange={(e) => change(e.target.value)}
               aria-label={`${v.name} value`}
             >
               <option value="">Choose a profile</option>
@@ -142,11 +148,7 @@ export function EnvRow({
                       : "Value"
               }
               value={value}
-              onChange={(e) => {
-                setValue(e.target.value);
-                setDone(null);
-                saving.reset();
-              }}
+              onChange={(e) => change(e.target.value)}
               autoComplete="off"
               aria-label={`${v.name} value`}
             />

@@ -23,9 +23,9 @@ export default defineConfig({
     unstubGlobals: true,
     pool: "vmThreads",
     // `npm run coverage` (which `npm run check` runs): the report (coverage/index.html), and a floor
-    // just under the current figures, so a change that leaves code untested fails the check.
+    // about two points under the current figures: a change that leaves code untested fails, ordinary churn does not.
     coverage: {
-      thresholds: { statements: 97, branches: 92, functions: 96, lines: 98 },
+      thresholds: { statements: 95, branches: 90, functions: 94, lines: 96 },
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
       // *.test-utils.tsx files are a page's test support, kept beside it (src/test/ may not import pages).

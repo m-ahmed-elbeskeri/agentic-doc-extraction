@@ -20,7 +20,7 @@ from agentic_extractor.evaluation import (
     to_markdown,
     write_reports,
 )
-from agentic_extractor.evaluation.compare import canonical
+from agentic_extractor.evaluation.compare import canonical, review_quality
 from agentic_extractor.evaluation.runner import CaseResult, SuiteResult, _apply_gates, load_baseline
 from agentic_extractor.forms import load_template
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
@@ -152,6 +152,33 @@ def test_silent_errors_can_be_gated() -> None:
     res.review_quality = {"silent_errors": 1}
     _apply_gates(res, case, "rules", None)
     assert res.failures == ["silent_errors 1 > max_silent_errors 0"]
+
+
+def test_a_silent_error_in_a_critical_field_can_be_gated() -> None:
+    """``max_silent_critical``: counted from the scored fields, critical and not flagged."""
+    golden = {"a": {"x": "1", "y": "2"}}
+    score = compare_documents(golden, {"a": {"x": "9", "y": "8"}}, ["a.x"], kinds={})
+    quality = review_quality(score.fields, flagged=["a.y"])
+    assert quality["silent_errors"] == 1 and quality["silent_critical_errors"] == 1
+    assert review_quality(score.fields, flagged=["a.x"])["silent_critical_errors"] == 0
+    suite = Suite.model_validate(
+        {
+            "name": "t",
+            "cases": [
+                {
+                    "id": "c",
+                    "input": "x.pdf",
+                    "golden": "g.json",
+                    "thresholds": {"rules": {"max_silent_critical": 0}},
+                }
+            ],
+        }
+    )
+    case = suite.cases[0]
+    res = CaseResult(case, "rules", score, [], 0.1, {}, {})
+    res.review_quality = quality
+    _apply_gates(res, case, "rules", None)
+    assert res.failures[-1] == "silent errors in critical fields 1 > max_silent_critical 0"
 
 
 def test_flagging_everything_does_not_pass_a_gate() -> None:

@@ -89,7 +89,8 @@ def test_account_number_keeps_leading_zero() -> None:
     ("raw", "expected"),
     [
         ("Jane.doe@example.com.", "jane.doe@example.com"),
-        ("j.doe@examle.(om", "j.doe@example.com"),  # no domain has a "(": a misread, mended
+        ("j.doe@gmail.(om", "j.doe@gmail.com"),  # no domain has a "(": a misread, mended
+        ("j.doe@examle.(om", "j.doe@examle.(om"),  # nothing close among the known: left as read
         ("Tane.doe@examle.om.", "tane.doe@examle.om"),  # .om is real: never guessed at
         ("T.doe @ e xamp le. Com", "t.doe@example.com"),
     ],
@@ -325,3 +326,20 @@ def test_ocr_read_slashes_follow_the_day_first_setting(
     cfg = NormalizationConfig(day_first_dates=day_first)
     result = normalize("date", raw, cfg)
     assert result.ok and result.value == expected
+
+
+def test_a_forms_own_email_domain_is_added_by_a_profile_not_a_default() -> None:
+    """The test form's example.com is the hand-off profiles' (extra_email_domains), not shipped."""
+    assert "example.com" not in NormalizationConfig().email_domains()
+    cfg = NormalizationConfig(extra_email_domains=["example.com"])
+    assert normalize("email", "j.doe@examle.(om", cfg).value == "j.doe@example.com"
+
+
+def test_a_text_layer_value_is_formatted_but_never_glyph_repaired() -> None:
+    """A PDF's own text has no OCR misreads: an alias or spacing is still tidied ("U K" is the
+    United Kingdom), but a value that would need a glyph repair stays as written, invalid."""
+    country = normalize("country", "U K", CFG, ocr=False)
+    assert country.ok and country.value == "United Kingdom" and country.repairs == []
+    assert country.formatted  # logged, as the field's history shows it
+    nino = normalize("nino", "N1324567A", CFG, ocr=False)
+    assert not nino.ok and nino.value == "N1324567A"

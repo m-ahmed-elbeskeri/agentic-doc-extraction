@@ -9,6 +9,7 @@ is in :mod:`agentic_extractor.agents.model_io`.
 
 from __future__ import annotations
 
+import math
 from concurrent.futures import ThreadPoolExecutor
 from string import Template
 
@@ -141,8 +142,7 @@ class VlmExtractionAgent(Agent):
             "required": [group.key, CONFIDENCE_KEY],
             "additionalProperties": False,
         }
-        # Replayed by the section and its pages, not by the OCR hints' exact text (nor the
-        # schema: an answer recorded before the confidence was asked for still replays).
+        # Replayed by the section and its pages, not by the OCR hints' exact text or the schema.
         replay = (
             "extract",
             prompt_hash(template),
@@ -173,11 +173,14 @@ CONFIDENCE_SCHEMA = {
 def section_confidence(data: dict[str, object]) -> float:
     """The confidence a section request's answer gives its values: the model's own, at most
     ``MAX_REVIEW_CONFIDENCE`` (a model's reading never counts as certain); the fixed
-    ``VLM_DEFAULT_CONFIDENCE`` where it gave none (an answer recorded before it was asked
-    for, or a provider that does not return it)."""
+    ``VLM_DEFAULT_CONFIDENCE`` where it gave none (an answer without the key, or a provider
+    that does not return it); 0 for one that is not a number at all (NaN,
+    infinity), which no comparison with a threshold would otherwise flag."""
     given = data.get(CONFIDENCE_KEY)
     if isinstance(given, bool) or not isinstance(given, int | float):
         return VLM_DEFAULT_CONFIDENCE
+    if not math.isfinite(given):
+        return 0.0
     return min(max(float(given), 0.0), MAX_REVIEW_CONFIDENCE)
 
 

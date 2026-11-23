@@ -179,6 +179,8 @@ export interface ReviewQuality {
   errors_flagged: number;
   silent_errors: number;
   silent_error_paths: string[];
+  /** Of the silent errors, those in critical fields. Runs saved before it lack it. */
+  silent_critical_errors?: number;
   error_detection_rate: number;
   flag_precision: number | null; // of the fields flagged, the share that were wrong; null: none flagged
   auto_accept_accuracy: number;
@@ -259,6 +261,8 @@ export interface CaseThresholds {
   max_silent_errors: number | null;
   /** Least share of fields no check flagged; the gate fails below it. Runs saved before it lack it. */
   min_not_flagged?: number;
+  /** Most silent errors allowed in critical fields; null or absent: no such bar. */
+  max_silent_critical?: number | null;
 }
 
 export interface EvalCase {

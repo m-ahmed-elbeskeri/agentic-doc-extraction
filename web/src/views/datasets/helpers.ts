@@ -10,13 +10,15 @@ export const notePage = (page: number | string | undefined): number | null => {
   return typeof page === "string" && /^\s*\d+\s*$/.test(page) ? Number(page) : null;
 };
 
-/** The label editor's text as a document to send, checked here so bad JSON never reaches the server. */
-
-// window.confirm, not a dialog: a leave guard must answer synchronously, before the navigation goes on.
-export const DISCARD_LABEL = "Discard your changes to this label?";
+/** Asked with window.confirm, not a dialog: a leave guard must answer synchronously, before the navigation goes on. */
+export const DISCARD = {
+  dataset: "Discard your changes to this dataset?",
+  label: "Discard your changes to this label?",
+} as const;
 
 export type ReadLabel = { label: Record<string, unknown>; problem: null } | { label: null; problem: string };
 
+/** The label editor's text as a document to send, checked here so bad JSON never reaches the server. */
 export function readLabel(text: string): ReadLabel {
   let value: unknown;
   try {

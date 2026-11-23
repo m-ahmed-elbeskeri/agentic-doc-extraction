@@ -7,13 +7,13 @@
     "fields_extracted": 47,
     "issues": {
       "error": 6,
-      "warning": 34,
+      "warning": 35,
       "info": 0
     },
     "needs_human_review": true,
-    "blocking_issues": 40,
+    "blocking_issues": 41,
     "advisory_issues": 0,
-    "elapsed_s": 0.53
+    "elapsed_s": 0.48
   },
   "issues": [
     {
@@ -285,14 +285,21 @@
     {
       "severity": "warning",
       "code": "QUARANTINED",
-      "message": "left out of the output: 'arjun.paoutlook,com' does not conform to the schema (kept in the run report for a human)",
+      "message": "left out of the output: 'arjun.paoutlook,com' does not conform to the schema or the form's model (kept in the run report for a human)",
       "path": "beneficiary_details.email_address",
       "agent": "synthesizer"
     },
     {
       "severity": "warning",
       "code": "QUARANTINED",
-      "message": "left out of the output: 'priya.patelagmail.com' does not conform to the schema (kept in the run report for a human)",
+      "message": "left out of the output: 'JK54321D' does not conform to the schema or the form's model (kept in the run report for a human)",
+      "path": "donor_details.national_insurance_number",
+      "agent": "synthesizer"
+    },
+    {
+      "severity": "warning",
+      "code": "QUARANTINED",
+      "message": "left out of the output: 'priya.patelagmail.com' does not conform to the schema or the form's model (kept in the run report for a human)",
       "path": "trustee_details[0].email_address",
       "agent": "synthesizer"
     }
@@ -1665,7 +1672,7 @@
       "sender": "synthesizer",
       "recipient": "orchestrator",
       "kind": "document_ready",
-      "summary": "assembled 7 sections from 45 values; quarantined 2 invalid value(s)",
+      "summary": "assembled 7 sections from 44 values; quarantined 3 invalid value(s)",
       "payload": {
         "sections": [
           "trust_registration_details",
@@ -1678,30 +1685,31 @@
         ],
         "quarantined": [
           "beneficiary_details.email_address",
+          "donor_details.national_insurance_number",
           "trustee_details[0].email_address"
         ]
       }
     }
   ],
   "timings_s": {
-    "ocr": 0.394,
-    "layout": 0.02,
-    "rules_extractor": 0.053,
-    "normalizer": 0.001,
+    "ocr": 0.359,
+    "layout": 0.01,
+    "rules_extractor": 0.051,
+    "normalizer": 0.002,
     "reconciler": 0.0,
-    "ocr_cross_check": 0.056,
-    "validation": 0.007,
+    "ocr_cross_check": 0.05,
+    "validation": 0.008,
     "synthesizer": 0.003
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 0.53,
-      "per_page_s": 0.07,
-      "pages_per_minute": 900.4,
+      "total_s": 0.48,
+      "per_page_s": 0.06,
+      "pages_per_minute": 992.5,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 0.39
+        "s": 0.36
       }
     },
     "pages": {
@@ -1867,9 +1875,9 @@
         "btinternet.com",
         "sky.com",
         "aol.com",
-        "protonmail.com",
-        "example.com"
+        "protonmail.com"
       ],
+      "extra_email_domains": [],
       "email_domain_min_similarity": 0.8
     },
     "validation": {

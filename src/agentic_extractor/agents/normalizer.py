@@ -12,7 +12,8 @@ from agentic_extractor.core.records import (
     squash,
 )
 from agentic_extractor.core.state import DocumentState
-from agentic_extractor.reading.normalize import Normalized, collapse, normalize
+from agentic_extractor.reading.glyphs import Normalized, collapse
+from agentic_extractor.reading.normalize import normalize
 
 # Kinds whose normaliser only formats (case, spacing): a change to the letters is a repair.
 _FORMAT_ONLY = frozenset({"name", "text", "free_text"})
@@ -40,74 +41,15 @@ class NormalizationAgent(Agent):
     replaces_issues = True
 
     def run(self, state: DocumentState) -> None:
-        cfg = state.settings.normalization
         # A model's confident reading settles a guess between readings (SETTLED_BY_REVIEW).
         settled = state.review.sure(state.settings.pipeline.review_confidence_threshold)
         repaired = invalid = 0
         for cand in state.candidates.values():
             if cand.value is None:
                 continue
-            before = cand.value
-            ocr = not _from_text_layer(state, cand)
-            result = normalize(cand.kind, before, cfg, ocr=ocr, today=state.today)
-            if result.value != cand.value:  # the reading as written stays in raw
-                raw = str(cand.value) if cand.raw is None else None
-                state.amend(cand.path, value=result.value, raw=raw)
-            repairs = list(result.repairs)
-            if not repairs and _letters_changed(cand.kind, before, result):
-                # A normaliser that only formats changed the letters: never silently.
-                repairs.append(f"{cand.kind}: {before!r} normalised to {result.value!r}")
-            if not repairs and _case_only_changed(cand.kind, before, result):
-                note = f"{cand.kind}: case {before!r} written as {result.value!r}"
-                if note not in cand.notes:  # worth the field's history, not a repair
-                    state.amend(cand.path, notes=[note])
-            new_repairs = [r for r in repairs if r not in cand.notes]
-            if new_repairs:
-                marker = [REPAIRED_IDENTITY] if _repair_is_flagged(state, cand) else []
-                state.amend(
-                    cand.path,
-                    notes=[*new_repairs, *(m for m in marker if m not in cand.notes)],
-                    repairs=len(new_repairs),
-                    confidence=cand.confidence * REPAIR_CONFIDENCE_FACTOR,
-                )
-                repaired += 1
-            if REPAIRED_IDENTITY in cand.notes and cand.path not in settled:
-                # Not sent to a model (not reviewable): a person checks a repaired name, email
-                # or address, however sure the repair; a confident model reading settles it.
-                self.issue(
-                    state,
-                    Severity.WARNING,
-                    IssueCode.VALUE_REPAIRED,
-                    f"{cand.kind} repaired from what was read: check it against the page",
-                    cand.path,
-                )
-            if result.alternatives:
-                state.amend(cand.path, notes=[AMBIGUOUS + ", ".join(map(str, result.alternatives))])
-            # Kept as a note, so the doubt outlives the next run (which sees an ISO date).
-            doubt = next((n for n in cand.notes if n.startswith(AMBIGUOUS)), None)
-            if doubt and cand.path not in settled:
-                self.issue(
-                    state,
-                    Severity.WARNING,
-                    IssueCode.DATE_AMBIGUOUS,
-                    # Never the other readings: a model shown them tends to pick one. They stay
-                    # in the field's notes, for the report and a person.
-                    "repaired from a reading that fits more than one date: check the day and "
-                    "month on the page",
-                    cand.path,
-                    reviewable=True,
-                )
-            if not result.ok:
-                invalid += 1
-                self._penalise_invalid(state, cand)
-                self.issue(
-                    state,
-                    Severity.ERROR,
-                    IssueCode.INVALID_FORMAT,
-                    f"{cand.kind} value {cand.value!r} is not valid after normalisation",
-                    cand.path,
-                    reviewable=True,
-                )
+            was_repaired, is_valid = self._normalise(state, cand, settled)
+            repaired += was_repaired
+            invalid += not is_valid
         self.tell(
             state,
             "normalized",
@@ -115,6 +57,76 @@ class NormalizationAgent(Agent):
             f"{invalid} still invalid",
             {"repaired": repaired, "invalid": invalid},
         )
+
+    def _normalise(
+        self, state: DocumentState, cand: FieldCandidate, settled: set[str]
+    ) -> tuple[bool, bool]:
+        """Normalise one candidate in place and raise its doubts; whether this run repaired it
+        and whether its value is valid."""
+        before = cand.value
+        ocr = not _from_text_layer(state, cand)
+        result = normalize(
+            cand.kind, before, state.settings.normalization, ocr=ocr, today=state.today
+        )
+        if result.value != cand.value:  # the reading as written stays in raw
+            raw = str(cand.value) if cand.raw is None else None
+            state.amend(cand.path, value=result.value, raw=raw)
+        if formatted := [n for n in result.formatted if n not in cand.notes]:
+            state.amend(cand.path, notes=formatted)  # the field's history, not a repair
+        repairs = list(result.repairs)
+        if not repairs and _letters_changed(cand.kind, before, result):
+            # A normaliser that only formats changed the letters: never silently.
+            repairs.append(f"{cand.kind}: {before!r} normalised to {result.value!r}")
+        if not repairs and _case_only_changed(cand.kind, before, result):
+            note = f"{cand.kind}: case {before!r} written as {result.value!r}"
+            if note not in cand.notes:  # worth the field's history, not a repair
+                state.amend(cand.path, notes=[note])
+        new_repairs = [r for r in repairs if r not in cand.notes]
+        if new_repairs:
+            marker = [REPAIRED_IDENTITY] if _repair_is_flagged(state, cand) else []
+            state.amend(
+                cand.path,
+                notes=[*new_repairs, *(m for m in marker if m not in cand.notes)],
+                repairs=len(new_repairs),
+                confidence=cand.confidence * REPAIR_CONFIDENCE_FACTOR,
+            )
+        if REPAIRED_IDENTITY in cand.notes and cand.path not in settled:
+            # Not sent to a model (not reviewable): a person checks a repaired identity value,
+            # however sure the repair; a confident model reading settles it.
+            self.issue(
+                state,
+                Severity.WARNING,
+                IssueCode.VALUE_REPAIRED,
+                f"{cand.kind} repaired from what was read: check it against the page",
+                cand.path,
+            )
+        if result.alternatives:
+            state.amend(cand.path, notes=[AMBIGUOUS + ", ".join(map(str, result.alternatives))])
+        # Kept as a note, so the doubt outlives the next run (which sees an ISO date).
+        doubt = next((n for n in cand.notes if n.startswith(AMBIGUOUS)), None)
+        if doubt and cand.path not in settled:
+            self.issue(
+                state,
+                Severity.WARNING,
+                IssueCode.DATE_AMBIGUOUS,
+                # Never the other readings: a model shown them tends to pick one. They stay in
+                # the field's notes, for the report and a person.
+                "repaired from a reading that fits more than one date: check the day and "
+                "month on the page",
+                cand.path,
+                reviewable=True,
+            )
+        if not result.ok:
+            self._penalise_invalid(state, cand)
+            self.issue(
+                state,
+                Severity.ERROR,
+                IssueCode.INVALID_FORMAT,
+                f"{cand.kind} value {cand.value!r} is not valid after normalisation",
+                cand.path,
+                reviewable=True,
+            )
+        return bool(new_repairs), result.ok
 
     @staticmethod
     def _penalise_invalid(state: DocumentState, cand: FieldCandidate) -> None:

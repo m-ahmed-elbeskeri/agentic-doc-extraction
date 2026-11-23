@@ -2,15 +2,15 @@
 
 | case | F1 | precision | recall | critical acc. | char sim. | correct / expected | schema | time | gate |
 |---|---|---|---|---|---|---|---|---|---|
-| `heldout-patel` | **0.891** | 0.911 | 0.872 | 0.944 | 0.950 | 41 / 47 | valid | 0.4s | pass (rules) |
-| `heldout-okafor` | **0.979** | 0.979 | 0.979 | 0.944 | 0.998 | 46 / 47 | valid | 0.4s | pass (rules) |
-| `heldout-murphy` | **0.901** | 0.932 | 0.872 | 0.889 | 0.913 | 41 / 47 | valid | 0.4s | pass (rules) |
+| `heldout-patel` | **0.901** | 0.932 | 0.872 | 0.944 | 0.930 | 41 / 47 | valid | 0.9s | pass (rules) |
+| `heldout-okafor` | **0.979** | 0.979 | 0.979 | 0.944 | 0.998 | 46 / 47 | valid | 0.8s | pass (rules) |
+| `heldout-murphy` | **0.901** | 0.932 | 0.872 | 0.889 | 0.913 | 41 / 47 | valid | 0.5s | pass (rules) |
 
 | case | time | s / page | model cost | per 1,000 docs | fields not flagged | needs a person | errors flagged | silent errors | flag precision |
 |---|---|---|---|---|---|---|---|---|---|
-| `heldout-patel` | 0.4s | 0.1s | $0 | $0 | 79% | yes | 3 / 6 | 3 | 30% |
-| `heldout-okafor` | 0.4s | 0.1s | $0 | $0 | 89% | yes | 0 / 1 | 1 | 0% |
-| `heldout-murphy` | 0.4s | 0.1s | $0 | $0 | 80% | yes | 4 / 6 | 2 | 40% |
+| `heldout-patel` | 0.9s | 0.1s | $0 | $0 | 79% | yes | 3 / 6 | 3 | 30% |
+| `heldout-okafor` | 0.8s | 0.1s | $0 | $0 | 87% | yes | 1 / 1 | 0 | 17% |
+| `heldout-murphy` | 0.5s | 0.1s | $0 | $0 | 80% | yes | 4 / 6 | 2 | 40% |
 
 Fields not flagged = extracted fields with no error, warning or low-confidence flag. Needs a person = a blocking issue is left (advisory ones, such as names that look swapped as written, are noted but do not stop the document). Silent errors = wrong, missing or unexpected fields nobody is asked to check. Flag precision = of the flagged fields, the share that were wrong.
 
@@ -39,7 +39,7 @@ Fields not flagged = extracted fields with no error, warning or low-confidence f
 | `donor_details.date_of_birth` (critical) | 1962-07-14 | 1962-07-14 | correct |
 | `donor_details.deceased` | false | false | correct |
 | `donor_details.forenames` (critical) | John | John | correct |
-| `donor_details.national_insurance_number` (critical) | JK654321D | JK54321D | **wrong** |
+| `donor_details.national_insurance_number` (critical) | JK654321D | — | **missing** |
 | `donor_details.permanent_residential_address` | 42 Elm Grove | 42 Elm Grove | correct |
 | `donor_details.postcode` | B15 2TT | B15 2TT | correct |
 | `donor_details.surname` (critical) | Patel | Patel | correct |

@@ -57,7 +57,7 @@ def dataset_summary(ctx: AppContext, name: str, path: Path, s: Suite) -> dict[st
 def case_pool(ctx: AppContext) -> dict[str, dict[str, Any]]:
     """Every case in any dataset, by id; the first dataset (the default) wins a clash."""
     pool: dict[str, dict[str, Any]] = {}
-    for name, (path, s) in ctx.datasets().items():
+    for name, (path, s) in ctx.index.datasets().items():
         raw = {str(c.get("id")): c for c in raw_cases(path)}
         for case in s.cases:
             if case.id in pool:
@@ -122,7 +122,7 @@ def case_detail(case: Case) -> dict[str, Any]:
 
 
 def find_case(ctx: AppContext, dataset_file: str | None, case_id: str) -> Case:
-    case = next((c for c in ctx.load_suite(dataset_file).cases if c.id == case_id), None)
+    case = next((c for c in ctx.index.load_suite(dataset_file).cases if c.id == case_id), None)
     if case is None:
         raise HTTPException(404, f"unknown case {case_id!r}")
     return case
@@ -154,8 +154,7 @@ def keep_in_data_dir(ctx: AppContext, pdf: Path) -> tuple[Path, bool]:
             410, f"{pdf.name} is no longer kept on the server: run the extraction again"
         ) from exc
     digest = hashlib.sha256(data).hexdigest()
-    uploaded = pdf.resolve().is_relative_to(ctx.uploads_dir.resolve())
-    name = Path(pdf.name.split("-", 1)[-1] if uploaded else pdf.name)
+    name = Path(ctx.uploads.own_name(pdf) if ctx.uploads.holds(pdf) else pdf.name)
     for candidate in (data_dir / name.name, data_dir / f"{name.stem}-{digest[:8]}{name.suffix}"):
         try:
             with candidate.open("xb") as out:  # exclusive: only one save copies it
@@ -166,6 +165,22 @@ def keep_in_data_dir(ctx: AppContext, pdf: Path) -> tuple[Path, bool]:
         if hashlib.sha256(candidate.read_bytes()).hexdigest() == digest:
             return candidate, False
     raise HTTPException(409, f"{name.name}: a different document already has this name")
+
+
+TRASH = ".deleted"
+
+
+def move_to_trash(path: Path) -> Path:
+    """Move a suite file into the ``.deleted`` folder beside it, under a name no earlier
+    deletion has (``mine.yaml``, then ``mine.2.yaml``); where it went."""
+    trash = path.parent / TRASH
+    trash.mkdir(exist_ok=True)
+    target, n = trash / path.name, 1
+    while target.exists():
+        n += 1
+        target = trash / f"{path.stem}.{n}{path.suffix}"
+    path.replace(target)
+    return target
 
 
 def relative_to(path: Path, folder: Path) -> str:

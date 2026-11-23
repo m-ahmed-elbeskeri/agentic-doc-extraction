@@ -22,6 +22,15 @@ import pymupdf
 from agentic_extractor.config import OcrConfig
 from agentic_extractor.core.records import BBox, RGBImage, TextLine, TextSource
 
+# What PyMuPDF raises for a file it cannot read: not a PDF after all, damaged, or encrypted
+# (ValueError: "document closed or encrypted" once a page is asked for).
+PDF_READ_ERRORS: tuple[type[Exception], ...] = (
+    pymupdf.FileDataError,
+    pymupdf.EmptyFileError,
+    pymupdf.mupdf.FzErrorBase,
+    ValueError,
+)
+
 # Re-entrant, so a helper may call another while holding it.
 _LOCK = threading.RLock()
 

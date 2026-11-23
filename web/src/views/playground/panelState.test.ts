@@ -52,6 +52,11 @@ describe("openOn", () => {
     });
   });
 
+  it("drops the old result's selection, flash and note, keeping only the scope", () => {
+    const old = { ...INITIAL_VIEW, selected: "a", flash: 3, scope: "all" as const, openNote: "why", page: 4 };
+    expect(openOn(old, result([field("x", 2)], []))).toEqual({ ...INITIAL_VIEW, scope: "all", page: 2 });
+  });
+
   it("opens on the first page with values when nothing needs review", () => {
     const r = result([field("x", null), field("a", 2)], []);
     expect(openOn(INITIAL_VIEW, r)).toMatchObject({ page: 2, openNote: null });

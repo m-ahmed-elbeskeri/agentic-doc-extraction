@@ -25,3 +25,7 @@ vlm:
   # Priced at the named model's API list price (vlm/prices.py), from estimated token counts
   # (a hand-off answer has no thinking tokens, so the cost is a lower bound: the one live
   # cascade run cost 2.9 times its hand-off estimate).
+normalization:
+  # The test form's own email domain: the bundled scan's misread "examle.(om" is repaired to
+  # it, and the kept answers' questions show that repaired value. Not a default (real forms).
+  extra_email_domains: [example.com]

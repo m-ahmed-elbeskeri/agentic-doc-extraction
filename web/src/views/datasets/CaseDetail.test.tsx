@@ -8,7 +8,7 @@ import { go } from "@/lib/routes";
 import { makeDatasetCase, makeDatasetDetail } from "@/test/fixtures";
 
 import { CaseDetail } from "./CaseDetail";
-import { DISCARD_LABEL, notePage, readLabel } from "./helpers";
+import { DISCARD, notePage, readLabel } from "./helpers";
 
 const current = makeDatasetCase({ id: "small-form", input: "small.pdf", pages: 3 });
 const detail = makeDatasetDetail({
@@ -175,7 +175,7 @@ describe("CaseDetail, Edit label", () => {
     await user.click(editButton());
     await user.type(box(), " ");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(confirm).toHaveBeenCalledWith(DISCARD_LABEL);
+    expect(confirm).toHaveBeenCalledWith(DISCARD.label);
     expect(box().value.endsWith(" ")).toBe(true); // kept: the user said no
     confirm.mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -193,7 +193,7 @@ describe("CaseDetail, Edit label", () => {
     history.replaceState(null, "", "/#/datasets/scans.yaml");
     await user.type(box(), " ");
     await user.click(screen.getByRole("link", { name: "Runs" }));
-    expect(confirm).toHaveBeenCalledWith(DISCARD_LABEL);
+    expect(confirm).toHaveBeenCalledWith(DISCARD.label);
     expect(window.location.hash).toBe("#/datasets/scans.yaml"); // stayed
     go("#/datasets");
     expect(confirm).toHaveBeenCalledTimes(2);

@@ -89,9 +89,11 @@ validation settings (`trustee_min_age`, `beneficiary_max_age`, `strict_nino_pref
 form's settings live under its template id, `validation.aj_bell_bare_trust.trustee_min_age`
 (`--set validation.aj_bell_bare_trust.trustee_min_age=21`), so two forms may use one name.
 The normaliser's defaults (UK
-country aliases, common email domains) are still generic settings under `normalization:`;
-making them per form needs the agents to read a per-document merge of the two, which is not
-done.
+country aliases, common email providers' domains) are still generic settings under
+`normalization:`; a profile adds a form's own domains with `normalization.extra_email_domains`
+(the hand-off profiles add the test form's `example.com`, which their kept answers' questions
+show). Making them per form needs the agents to read a per-document merge of the two, which is
+not done.
 
 ### Validation layers
 

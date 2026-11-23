@@ -2,6 +2,9 @@
  *  way: a job is queued at once and followed by polling, each poll a timed read. */
 export const READ_TIMEOUT_MS = 30_000;
 
+/** JSON writes (save, delete, cancel) give up after this: longer than a read, as the server may write files first. */
+export const WRITE_TIMEOUT_MS = 60_000;
+
 /** A request the server did not answer in time. Counts as unreachable (http's isUnreachable). */
 export class RequestTimeout extends Error {
   constructor(readonly ms: number) {

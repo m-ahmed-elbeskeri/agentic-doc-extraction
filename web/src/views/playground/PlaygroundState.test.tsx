@@ -1,8 +1,9 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, ApiError } from "@/api/client";
+import type { ExtractResponse } from "@/api/types";
 import type { Jobs } from "@/session/jobs";
 import { createJobs } from "@/session/jobs";
 import type { PlaygroundStore } from "@/session/playgroundStore";
@@ -278,5 +279,106 @@ describe("Playground result URL, with a run going on", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/playground?job=job-y"));
     expect(jobs.extraction.getState().result?.run_id).toBe("Y");
     expect(follow).toHaveBeenCalledTimes(1); // finishWith's: job-x is not fetched again
+  });
+});
+
+describe("Playground result reopened from the address", () => {
+  const base = makeExtract();
+  // One page, with one field on it, so the field's row is shown as the result opens.
+  const withField = (runId: string): ExtractResponse => ({
+    ...base,
+    run_id: runId,
+    golden: null,
+    pages: [base.pages[0]!],
+    report: {
+      ...base.report,
+      issues: [],
+      unread: [],
+      fields: [{ ...base.report.fields[0]!, path: "donor_details.name", page: 1 }],
+      metrics: { ...base.report.metrics, review: { ...base.report.metrics.review, flagged_paths: [] } },
+    },
+  });
+  const row = () => document.querySelector<HTMLElement>('[data-path="donor_details.name"]')!;
+  const agentPressed = () => document.querySelector('[data-agent][aria-pressed="true"]');
+  const chooseBoth = () => {
+    fireEvent.click(row());
+    fireEvent.click(document.querySelector<HTMLElement>("[data-agent]")!);
+    expect(row().getAttribute("aria-expanded")).toBe("true");
+    expect(agentPressed()).not.toBeNull();
+  };
+  const go = (job: string) =>
+    act(() => {
+      history.pushState(null, "", `/#/playground?job=${job}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+  it("opens another result with no field or agent left selected, by a link and by Back", async () => {
+    const follow = vi
+      .spyOn(api, "followExtractJob")
+      .mockImplementation(async (id) => withField(id === "job-1" ? "r1" : "r2"));
+    const jobs = createJobs();
+    render(page(jobs));
+    go("job-1");
+    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("r1"));
+    chooseBoth();
+    go("job-2"); // a link to another result
+    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("r2"));
+    expect(row().getAttribute("aria-expanded")).toBe("false");
+    expect(agentPressed()).toBeNull();
+    chooseBoth();
+    go("job-1"); // Back to the first one
+    await waitFor(() => expect(jobs.extraction.getState().result?.run_id).toBe("r1"));
+    expect(follow.mock.lastCall?.[0]).toBe("job-1");
+    expect(row().getAttribute("aria-expanded")).toBe("false");
+    expect(agentPressed()).toBeNull();
+  });
+});
+
+describe("Playground setup, meta reloaded", () => {
+  const profileFile = (file: string, tracing = false) => ({
+    ...meta.profiles[0]!,
+    file,
+    name: file,
+    tracing,
+    ready: true,
+  });
+
+  it("shows and uses the first-load fallback when the chosen sample and profile are gone", async () => {
+    const extract = vi.spyOn(api, "extractJob").mockImplementation(() => new Promise(() => {}));
+    const jobs = createJobs();
+    const store = createPlaygroundStore();
+    const user = userEvent.setup();
+    const shown = render(playgroundPage(meta, jobs, store));
+    await user.selectOptions(sample(), "DataExtractionSmallForTest.pdf");
+    await user.selectOptions(profile(), "offline-300dpi.yaml");
+    const reloaded = makeMeta({
+      samples: ["new.pdf", "other.pdf"],
+      default_sample: "other.pdf",
+      profiles: [profileFile("tracing-langfuse.yaml", true), profileFile("plain.yaml")],
+      default_profile: "tracing-langfuse.yaml",
+    });
+    shown.rerender(playgroundPage(reloaded, jobs, store));
+    expect(sample().value).toBe("other.pdf");
+    expect(profile().value).toBe("plain.yaml");
+    await user.click(screen.getByRole("button", { name: "Extract" }));
+    expect(extract.mock.lastCall?.[0]).toMatchObject({ sample: "other.pdf", profile: "plain.yaml" });
+  });
+
+  it("keeps a chosen sample and profile the reloaded meta still offers", async () => {
+    const jobs = createJobs();
+    const store = createPlaygroundStore();
+    const user = userEvent.setup();
+    const shown = render(playgroundPage(meta, jobs, store));
+    await user.selectOptions(sample(), "DataExtractionSmallForTest.pdf");
+    await user.selectOptions(profile(), "offline-300dpi.yaml");
+    const reloaded = makeMeta({
+      samples: ["DataExtractionSmallForTest.pdf", "new.pdf"],
+      default_sample: "new.pdf",
+      profiles: [profileFile("plain.yaml"), profileFile("offline-300dpi.yaml")],
+      default_profile: "plain.yaml",
+    });
+    shown.rerender(playgroundPage(reloaded, jobs, store));
+    expect(sample().value).toBe("DataExtractionSmallForTest.pdf");
+    expect(profile().value).toBe("offline-300dpi.yaml");
   });
 });

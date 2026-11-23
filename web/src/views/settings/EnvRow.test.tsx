@@ -112,6 +112,26 @@ describe("EnvRow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save for this session" }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith("AGX_CONFIG", "profiles/offline.yaml", false));
   });
+
+  it("drops the last save's outcome when another profile is chosen, as typing does", async () => {
+    const onSave = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("no such profile"));
+    const profile = key({ name: "AGX_CONFIG", secret: false });
+    render(
+      <FoldersProvider value={{ configs_dir: "profiles", suite_dir: "evals", reports_dir: "evals/reports" }}>
+        <EnvRow v={profile} editable dotenv=".env" onSave={onSave} profiles={["offline.yaml", "cloud.yaml"]} />
+      </FoldersProvider>,
+    );
+    const select = () => screen.getByLabelText("AGX_CONFIG value");
+    fireEvent.change(select(), { target: { value: "profiles/offline.yaml" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save for this session" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Set for this server session."));
+    fireEvent.change(select(), { target: { value: "profiles/cloud.yaml" } });
+    expect(screen.queryByRole("status")).toBeNull(); // the "done" was about the other profile
+    fireEvent.click(screen.getByRole("button", { name: "Save for this session" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("no such profile"));
+    fireEvent.change(select(), { target: { value: "profiles/offline.yaml" } });
+    expect(screen.queryByRole("status")).toBeNull(); // nor does the refusal stay
+  });
 });
 
 describe("Settings and the API token", () => {

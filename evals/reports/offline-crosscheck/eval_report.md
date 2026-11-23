@@ -2,12 +2,12 @@
 
 | case | F1 | precision | recall | critical acc. | char sim. | correct / expected | schema | time | gate |
 |---|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | **0.870** | 0.889 | 0.851 | 0.889 | 0.949 | 40 / 47 | valid | 1.2s | pass (cross-check) |
+| `full-scanned-form` | **0.879** | 0.909 | 0.851 | 0.889 | 0.929 | 40 / 47 | valid | 1.1s | pass (cross-check) |
 | `small-digital-form` | **1.000** | 1.000 | 1.000 | 1.000 | 1.000 | 19 / 19 | valid | 0.0s | pass (cross-check) |
 
 | case | time | s / page | model cost | per 1,000 docs | fields not flagged | needs a person | errors flagged | silent errors | flag precision |
 |---|---|---|---|---|---|---|---|---|---|
-| `full-scanned-form` | 1.2s | 0.1s | $0 | $0 | 48% | yes | 7 / 7 | 0 | 28% |
+| `full-scanned-form` | 1.1s | 0.1s | $0 | $0 | 48% | yes | 7 / 7 | 0 | 28% |
 | `small-digital-form` | 0.0s | 0.0s | $0 | $0 | 84% | yes | 0 / 0 | 0 | 0% |
 
 Fields not flagged = extracted fields with no error, warning or low-confidence flag. Needs a person = a blocking issue is left (advisory ones, such as names that look swapped as written, are noted but do not stop the document). Silent errors = wrong, missing or unexpected fields nobody is asked to check. Flag precision = of the flagged fields, the share that were wrong.
@@ -53,7 +53,7 @@ Fields not flagged = extracted fields with no error, warning or low-confidence f
 | `trustee_details[0].born_in_uk` | true | true | correct |
 | `trustee_details[0].country` | United Kingdom | United Kingdom | correct |
 | `trustee_details[0].date_of_birth` (critical) | 1990-01-01 | 1990-01-01 | correct |
-| `trustee_details[0].email_address` | jane.doe@example.com | tan.doe@example.com | **wrong** |
+| `trustee_details[0].email_address` | jane.doe@example.com | — | **missing** |
 | `trustee_details[0].existing_account_number` | AJB123456 | AJB123456 | correct |
 | `trustee_details[0].existing_aj_bell_account` | true | true | correct |
 | `trustee_details[0].forenames` (critical) | Doe | Doe | correct |

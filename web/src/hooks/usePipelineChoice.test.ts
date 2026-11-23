@@ -50,10 +50,10 @@ describe("usePipelineChoice", () => {
     expect(result.current.overrides).toEqual({ "ocr.dpi": 300 });
   });
 
-  it("names a profile the server no longer lists by its file, as the offline strategy", () => {
-    const { result } = renderHook(() => usePipelineChoice(makeMeta({ profiles: [offline] })));
-    act(() => result.current.setProfile("gone.yaml"));
-    expect(result.current).toMatchObject({ name: "gone.yaml", strategy: "rules", blocked: false });
+  it("names the offline fallback by its file, as the offline strategy, when the server lists no profile", () => {
+    const { result } = renderHook(() => usePipelineChoice(makeMeta({ profiles: [], default_profile: null })));
+    expect(result.current).toMatchObject({ profile: "offline.yaml", name: "offline.yaml", strategy: "rules" });
+    expect(result.current.blocked).toBe(false);
     expect(result.current.chosen).toBeUndefined();
   });
 });
@@ -72,5 +72,32 @@ describe("usePipelineChoice, another profile", () => {
     expect(back.result.current).toMatchObject({ profile: "vlm-claude.yaml", overrides: { a: 1 } });
     const gone = renderHook(() => usePipelineChoice(meta, { profile: "gone.yaml", overrides: { a: 1 } }));
     expect(gone.result.current).toMatchObject({ profile: "offline.yaml", overrides: {} });
+  });
+});
+
+describe("usePipelineChoice, meta reloaded", () => {
+  const other = makeProfile({ file: "other.yaml", name: "Other", strategy: "rules", ready: true });
+  const tracing = makeProfile({ file: "tracing-langfuse.yaml", name: "Langfuse", strategy: "rules", tracing: true });
+
+  it("falls back as on first load when the chosen profile is no longer offered, dropping its settings", () => {
+    const { result, rerender } = renderHook(({ meta }) => usePipelineChoice(meta), {
+      initialProps: { meta: makeMeta({ profiles: [offline, claude], default_profile: null }) },
+    });
+    act(() => result.current.setProfile("vlm-claude.yaml"));
+    act(() => result.current.setOverrides({ "ocr.dpi": 300 }));
+    rerender({ meta: makeMeta({ profiles: [tracing, other], default_profile: "tracing-langfuse.yaml" }) });
+    expect(result.current).toMatchObject({ profile: "other.yaml", name: "Other", overrides: {} });
+    act(() => result.current.setOverrides({ "ocr.dpi": 200 })); // changes to the fallback are kept
+    expect(result.current.overrides).toEqual({ "ocr.dpi": 200 });
+  });
+
+  it("keeps a choice the reloaded meta still offers, with its settings", () => {
+    const { result, rerender } = renderHook(({ meta }) => usePipelineChoice(meta), {
+      initialProps: { meta: makeMeta({ profiles: [offline, claude], default_profile: null }) },
+    });
+    act(() => result.current.setProfile("vlm-claude.yaml"));
+    act(() => result.current.setOverrides({ "ocr.dpi": 300 }));
+    rerender({ meta: makeMeta({ profiles: [claude, other], default_profile: "other.yaml" }) });
+    expect(result.current).toMatchObject({ profile: "vlm-claude.yaml", overrides: { "ocr.dpi": 300 } });
   });
 });

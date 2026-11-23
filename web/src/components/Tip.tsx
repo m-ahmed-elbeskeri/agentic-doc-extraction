@@ -187,7 +187,9 @@ export function Th({
   );
 }
 
-const arrow = (sort?: "ascending" | "descending") => (sort ? (sort === "descending" ? " ↓" : " ↑") : "");
+// Decoration only: the order is in the th's aria-sort, so the arrow stays out of the button's name.
+const arrow = (sort?: "ascending" | "descending") =>
+  sort ? <span aria-hidden="true">{sort === "descending" ? " ↓" : " ↑"}</span> : null;
 
 /** A header described by its ColumnGuide note: a sort button when sortable (one tab stop), else plain text. */
 function NotedTh({

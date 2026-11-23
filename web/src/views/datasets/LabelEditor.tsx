@@ -4,14 +4,14 @@ import type { FormEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api } from "@/api/client";
+import { schemaErrorsOf } from "@/api/schemaErrors";
 import { Alert } from "@/components/Alert";
 import { SafeButton } from "@/components/SafeButton";
-import { schemaErrorsOf } from "@/components/schemaErrors";
 import { useAction } from "@/hooks/useAction";
 import { messageOf } from "@/lib/errors";
 import { leaveGuards } from "@/lib/leaveGuards";
 
-import { DISCARD_LABEL, readLabel } from "./helpers";
+import { DISCARD, readLabel } from "./helpers";
 import styles from "./LabelEditor.module.css";
 
 /** The server's refusal: its 422 schema errors, path by path, or its message. */
@@ -54,7 +54,7 @@ export function LabelEditor({
   // Unsaved changes are confirmed before in-app navigation, Back/Forward or closing the tab.
   useEffect(() => {
     if (!dirty) return;
-    return leaveGuards.add(() => !window.confirm(DISCARD_LABEL));
+    return leaveGuards.add(() => !window.confirm(DISCARD.label));
   }, [dirty]);
 
   const saving = useAction(async (label: Record<string, unknown>) => {
@@ -69,7 +69,7 @@ export function LabelEditor({
     else saving.reset();
   };
   const cancel = () => {
-    if (dirty && !window.confirm(DISCARD_LABEL)) return;
+    if (dirty && !window.confirm(DISCARD.label)) return;
     onDone(null);
   };
 

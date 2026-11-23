@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/api/client";
+import { ApiError } from "@/api/http";
 import { invalidateDatasets } from "@/api/queries";
 import type { DatasetDetail } from "@/api/types";
 import { makeDataset, makeDatasetCase, makeDatasetDetail, makeDatasetInfo } from "@/test/fixtures";
@@ -29,6 +30,21 @@ describe("DatasetView", () => {
     expect(remove).toHaveBeenCalledWith("scans.yaml");
     await waitFor(() => expect(vi.mocked(api.datasets).mock.calls.length).toBe(listed + 1)); // the list again
     expect(vi.mocked(api.dataset).mock.calls.length).toBe(asked); // never the dataset it deleted
+  });
+
+  it("shows only the server's not-found on Back to a deleted dataset, never its old data", async () => {
+    vi.spyOn(api, "deleteDataset").mockResolvedValue({ deleted: "scans.yaml" });
+    const { unmount } = render(<DatasetView file="scans.yaml" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete dataset" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/datasets"));
+    unmount(); // the list replaces the page
+    vi.mocked(api.dataset).mockRejectedValue(new ApiError(404, "no dataset scans.yaml"));
+    history.replaceState(null, "", "/#/datasets/scans.yaml"); // Back
+    render(<DatasetView file="scans.yaml" />);
+    expect(await screen.findByText("no dataset scans.yaml")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Scans" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
   it("can be called off, and keeps the page with the server's objection", async () => {

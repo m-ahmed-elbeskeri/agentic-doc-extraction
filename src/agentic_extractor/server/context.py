@@ -8,14 +8,12 @@ project root, and the defaults are those of :data:`agentic_extractor.server.env.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import os
 import threading
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cached_property
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -23,18 +21,19 @@ import yaml
 from fastapi import Depends, HTTPException, Request
 
 from agentic_extractor.config import Settings
-from agentic_extractor.evaluation import Suite
 from agentic_extractor.folders import resolve_paths
 from agentic_extractor.forms import FormContract, form_contract, load_template
 from agentic_extractor.loading import ENV_CONFIG_FILE, load_settings
 from agentic_extractor.mistakes import USER_MISTAKES, http_status, one_line
 from agentic_extractor.pipeline import ExtractionResult
 from agentic_extractor.registries import check_settings
+from agentic_extractor.server.dataset_index import DatasetIndex
 from agentic_extractor.server.env import EnvStore, path_from_env, resolve
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import Limits
 from agentic_extractor.server.pages import PageCache
 from agentic_extractor.server.tunables import nest_tunables
+from agentic_extractor.server.uploads import UploadStore
 
 
 @dataclass(frozen=True)
@@ -95,6 +94,11 @@ class AppContext:
     def uploads_dir(self) -> Path:
         return self.root / ".cache" / "uploads"
 
+    @cached_property
+    def uploads(self) -> UploadStore:
+        """The uploaded PDFs (server/uploads.py): one store per app, so pruning is throttled."""
+        return UploadStore(self.uploads_dir, self.limits.upload_keep_days)
+
     def data_dir(self) -> Path:
         return path_from_env(self.root, "AGX_DATA_DIR", self.env)
 
@@ -117,26 +121,10 @@ class AppContext:
         path = (data_dir / name).resolve()
         if path.parent == data_dir.resolve() and path.suffix.lower() == ".pdf" and path.exists():
             return path
-        found = self.case_pdfs().get(name)
+        found = self.index.case_pdfs().get(name)
         if found is None:
             raise HTTPException(404, f"unknown document {name!r}")
         return found
-
-    def case_pdfs(self) -> dict[str, Path]:
-        """Every PDF a dataset's case reads, by file name (the first dataset to name it wins)."""
-        found: dict[str, Path] = {}
-        for _, suite in self.datasets().values():
-            for case in suite.cases:
-                pdf = case.input.resolve()
-                if pdf.suffix.lower() == ".pdf" and pdf.is_file():
-                    found.setdefault(pdf.name, pdf)
-        return found
-
-    def case_pdf(self, dataset_file: str, case_id: str) -> Path | None:
-        """The PDF of case ``case_id`` in dataset ``dataset_file``, if both still exist."""
-        known = self.datasets().get(dataset_file)
-        case = next((c for c in known[1].cases if c.id == case_id), None) if known else None
-        return case.input.resolve() if case is not None and case.input.is_file() else None
 
     def config_file(self, name: str, *, prefix: str = "") -> Path | None:
         """A YAML file in the configs folder (starting with ``prefix``), or None if it is not."""
@@ -146,11 +134,16 @@ class AppContext:
             return None
         return path
 
+    @property
+    def index(self) -> DatasetIndex:
+        """The datasets in the folder of ``$AGX_SUITE`` (server/dataset_index.py)."""
+        return DatasetIndex(self.suite_path(), self.form)
+
     # ------------------------------------------------------------------ settings
     def form(self, dataset_file: str | None = None) -> FormContract:
         """The output contract of a dataset's form (its ``template:``), else of the default
         profile's form."""
-        template = self.load_suite(dataset_file).template if dataset_file else None
+        template = self.index.load_suite(dataset_file).template if dataset_file else None
         name = template or self.settings_for(None, None).pipeline.template
         try:
             return form_contract(load_template(name).id)
@@ -194,58 +187,6 @@ class AppContext:
             raise HTTPException(400, f"unknown tracing destination {destination!r}")
         loaded = yaml.safe_load(source.read_text(encoding="utf-8")) or {}
         return {**loaded.get("tracing", {}), "enabled": True}
-
-    # ------------------------------------------------------------------ datasets
-    def datasets(self) -> dict[str, tuple[Path, Suite]]:
-        """Every suite file (*.yaml) in the folder of $AGX_SUITE, by file name, the default
-        ($AGX_SUITE) first. Files that are not suites are skipped."""
-        default = self.suite_path()
-        found: dict[str, tuple[Path, Suite]] = {}
-        files = sorted({default, *default.parent.glob("*.yaml"), *default.parent.glob("*.yml")})
-        for path in sorted(files, key=lambda f: (f != default, f.name)):
-            try:
-                found[path.name] = (path, Suite.cached(path))
-            except (OSError, ValueError, TypeError, yaml.YAMLError):
-                continue
-        return found
-
-    def suite_file(self, name: str | None) -> Path:
-        """A dataset by file name (None: the default); 404 if there is no such dataset."""
-        if not name:
-            return self.suite_path()
-        known = self.datasets()
-        if name not in known:
-            raise HTTPException(404, f"unknown dataset {name!r}")
-        return known[name][0]
-
-    def load_suite(self, name: str | None = None) -> Suite:
-        return Suite.load(self.suite_file(name))
-
-    def golden_for(self, pdf: Path) -> dict[str, Any] | None:
-        """Ground truth for a PDF, matched by content, from the first dataset that has it."""
-        digest = _sha256(pdf)
-        for path, suite in self.datasets().values():
-            for case in suite.cases:
-                if case.input.exists() and _sha256(case.input) == digest:
-                    golden: dict[str, Any] = json.loads(case.golden.read_text(encoding="utf-8"))
-                    return {
-                        "case_id": case.id,
-                        "document": golden,
-                        "critical_fields": suite.critical_for(self.form(path.name)),
-                        "dataset": path.name,
-                    }
-        return None
-
-
-def _sha256(path: Path) -> str:
-    stat = path.stat()
-    return _sha256_of(str(path), stat.st_mtime_ns, stat.st_size)
-
-
-@lru_cache(maxsize=256)
-def _sha256_of(path: str, mtime_ns: int, size: int) -> str:
-    """A file's hash, computed once per version of the file (its time and size are the key)."""
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def get_context(request: Request) -> AppContext:

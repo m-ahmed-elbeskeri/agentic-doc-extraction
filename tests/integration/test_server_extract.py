@@ -314,3 +314,18 @@ def test_playground_runs_are_kept_as_long_as_finished_jobs(
     monkeypatch.setenv("AGX_JOBS_KEEP", "3")
     context = create_app(project).state.context
     assert context.jobs.keep == context.runs.limit == 3
+
+
+def test_an_unreadable_pdf_gets_a_fixed_message_not_the_librarys(client: TestClient) -> None:
+    """Damaged or encrypted: the same words either way, nothing of PyMuPDF's own message."""
+    import pymupdf
+
+    from agentic_extractor.server.routes.extract import UNREADABLE_PDF
+
+    new_pdf: Any = pymupdf.open  # PyMuPDF is untyped
+    doc = new_pdf()
+    doc.new_page()
+    encrypted = doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="u", owner_pw="o")
+    for body in (b"%PDF-1.7 not really", encrypted):
+        resp = client.post("/api/extract", files={"file": ("x.pdf", body)})
+        assert resp.status_code == 400 and resp.json()["detail"] == UNREADABLE_PDF

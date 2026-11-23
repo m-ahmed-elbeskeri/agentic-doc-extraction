@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { startSession } from "./auth";
+import { api } from "./client";
 import { get, isUnreachable } from "./http";
-import { fetchWithin, NetworkError, READ_TIMEOUT_MS, RequestTimeout } from "./timeout";
+import { fetchWithin, NetworkError, READ_TIMEOUT_MS, RequestTimeout, WRITE_TIMEOUT_MS } from "./timeout";
 
 afterEach(() => vi.useRealTimers());
 
@@ -86,5 +88,27 @@ describe("read timeout", () => {
       vi.fn(() => Promise.resolve(new Response(null, { status: 204 }))),
     );
     expect((await fetchWithin("/x", undefined, 1000)).status).toBe(204);
+  });
+});
+
+describe("write timeout", () => {
+  it("gives up on a write the server does not answer, after the longer write time", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", hangingFetch());
+    const save = api.setEnv({ name: "X", value: "1", persist: false }).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
+    expect(vi.getTimerCount()).toBe(1); // a read would have given up by now; a write still waits
+    await vi.advanceTimersByTimeAsync(WRITE_TIMEOUT_MS - READ_TIMEOUT_MS);
+    const failure = await save;
+    expect(failure).toBeInstanceOf(RequestTimeout);
+    expect((failure as Error).message).toBe("the server did not answer within 60 s");
+  });
+
+  it("does not leave the token prompt waiting on a session the server never answers", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", hangingFetch());
+    const started = startSession("s3cret");
+    await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
+    await expect(started).resolves.toBe(true); // no answer is not a refusal
   });
 });

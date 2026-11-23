@@ -38,6 +38,7 @@ from agentic_extractor.server.datasets import (
     entries_for,
     find_case,
     keep_in_data_dir,
+    move_to_trash,
     relative_to,
 )
 from agentic_extractor.server.models import (
@@ -58,7 +59,7 @@ router = APIRouter(prefix="/api")
 # --------------------------------------------------------------------------- one dataset
 @router.get("/dataset", response_model=Dataset)
 def dataset(ctx: Ctx, dataset_file: str | None = None) -> dict[str, Any]:
-    path = ctx.suite_file(dataset_file)
+    path = ctx.index.suite_file(dataset_file)
     s = Suite.load(path)
     return {
         "file": path.name,
@@ -124,7 +125,7 @@ def add_case(body: DatasetBody, ctx: Ctx) -> dict[str, Any]:
     pdf = run.pdf
     # Named: that dataset. Not named: the app's own, so a new case (which has no gates until
     # someone checks its label) never makes the gated datasets fail.
-    suite_path = ctx.suite_file(body.dataset_file) if body.dataset_file else app_cases(ctx)
+    suite_path = ctx.index.suite_file(body.dataset_file) if body.dataset_file else app_cases(ctx)
     golden_rel = f"golden/{body.case_id}.golden.json"
     golden = suite_path.parent / golden_rel
     if any(c.id == body.case_id for c in Suite.load(suite_path).cases):
@@ -172,7 +173,7 @@ def document_page(name: str, number: int, ctx: Ctx) -> Response:
 # --------------------------------------------------------------------------- all datasets
 @router.get("/datasets", response_model=list[DatasetSummary])
 def dataset_list(ctx: Ctx) -> list[dict[str, Any]]:
-    return [dataset_summary(ctx, name, path, s) for name, (path, s) in ctx.datasets().items()]
+    return [dataset_summary(ctx, name, path, s) for name, (path, s) in ctx.index.datasets().items()]
 
 
 @router.get("/datasets/cases", response_model=list[PooledCase])
@@ -207,7 +208,7 @@ def dataset_create(body: DatasetMeta, ctx: Ctx) -> dict[str, Any]:
 
 @router.put("/datasets/{file}", response_model=DatasetSummary)
 def dataset_edit(file: str, body: DatasetMeta, ctx: Ctx) -> dict[str, Any]:
-    path = ctx.suite_file(file)
+    path = ctx.index.suite_file(file)
     if not body.name.strip():
         raise HTTPException(400, "a dataset needs a name")
     current = [c.id for c in Suite.load(path).cases]
@@ -227,9 +228,11 @@ def dataset_edit(file: str, body: DatasetMeta, ctx: Ctx) -> dict[str, Any]:
 
 @router.delete("/datasets/{file}", response_model=DatasetDeleted)
 def dataset_delete(file: str, ctx: Ctx) -> dict[str, Any]:
-    """Delete the suite file only; its PDFs and golden files stay (others may use them)."""
-    path = ctx.suite_file(file)
+    """Take the dataset out of the list: its suite file moves to the ``.deleted`` folder beside
+    it (a bundled dataset, too, can be put back from there), and its PDFs and golden files stay
+    (others may use them)."""
+    path = ctx.index.suite_file(file)
     if path == ctx.suite_path():
         raise HTTPException(400, "the default dataset cannot be deleted")
-    path.unlink()
+    move_to_trash(path)
     return {"deleted": path.name}

@@ -23,6 +23,7 @@ interface Entry {
   listeners: Set<() => void>;
   round: number; // an older round's answer is dropped
   stale: boolean; // load again when next shown
+  gone: boolean; // deleted on the server (forget): dropped when its last view leaves, never shown again
 }
 
 export const IDLE: Snapshot<never> = { data: null, failure: null, error: null, settled: false, fetching: false };
@@ -89,8 +90,9 @@ export function readQuery<T>(query: Query<T> | null): Snapshot<T> {
 export function subscribeQuery<T>(query: Query<T>, listener: () => void, refetch = false): () => void {
   const { key } = query;
   let entry = entries.get(key);
-  if (!entry) {
-    entry = { snap: IDLE, load: query.load, listeners: new Set(), round: 0, stale: false, inFlight: null };
+  // A deleted key starts afresh: its old data must never reach a new view.
+  if (!entry || entry.gone) {
+    entry = { snap: IDLE, load: query.load, listeners: new Set(), round: 0, stale: false, gone: false, inFlight: null };
     entries.set(key, entry);
   }
   entry.load = query.load;
@@ -106,6 +108,11 @@ export function subscribeQuery<T>(query: Query<T>, listener: () => void, refetch
 /** Evict past MAX_UNWATCHED; abort the request unless a view retakes the key in the same task (page handoff). */
 const pendingDrops = new Set<ReturnType<typeof setTimeout>>();
 function unwatched(key: string, entry: Entry): void {
+  if (entry.gone) {
+    dropRequest(entry);
+    entries.delete(key);
+    return;
+  }
   const timer = setTimeout(() => {
     pendingDrops.delete(timer);
     if (entry.listeners.size || !entry.inFlight) return;
@@ -136,6 +143,7 @@ export function writeQuery<T>(query: Query<T>, data: T): void {
   if (!entry) return; // nothing shows it: it loads when next shown
   dropRequest(entry, true);
   entry.stale = false;
+  entry.gone = false; // the server has it again
   set(entry, { data, failure: null, error: null, settled: true, fetching: false });
 }
 
@@ -147,12 +155,13 @@ export function invalidate(prefix: string): void {
   for (const [key, entry] of entries) if (covers(prefix, key)) markStale(key, entry);
 }
 
-/** Drops keys under `prefix` without reloading: the resource was deleted, a reload would 404. */
+/** Drops keys under `prefix` without reloading: the resource was deleted, a reload would 404. A key
+ *  still shown keeps its data for the page that is leaving, then goes with its last view (`gone`). */
 export function forget(prefix: string): void {
   for (const [key, entry] of entries) {
     if (!covers(prefix, key)) continue;
     dropRequest(entry);
-    if (entry.listeners.size) entry.stale = true;
+    if (entry.listeners.size) entry.gone = true;
     else entries.delete(key);
   }
 }
@@ -163,6 +172,7 @@ export function invalidateAll({ except = [] }: { except?: string[] } = {}): void
 }
 
 function markStale(key: string, entry: Entry): void {
+  if (entry.gone) return; // a reload would only 404 under the leaving page
   if (entry.listeners.size) fetchNow(key, entry);
   else entry.stale = true;
 }

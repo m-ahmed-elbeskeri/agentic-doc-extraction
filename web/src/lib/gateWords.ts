@@ -12,6 +12,7 @@ export function gateWords(t: CaseThresholds): { short: string; full: string } {
       `critical ≥ ${pct(t.min_critical_accuracy, 0)}`,
       ...(t.min_not_flagged === undefined ? [] : [`not flagged ≥ ${pct(t.min_not_flagged, 0)}`]),
       ...(silent === null ? [] : [`silent ≤ ${silent}`]),
+      ...(typeof t.max_silent_critical === "number" ? [`silent critical ≤ ${t.max_silent_critical}`] : []),
     ].join(", "),
     full: [
       `F1 at least ${pct(t.min_f1, 0)}`,
@@ -21,6 +22,11 @@ export function gateWords(t: CaseThresholds): { short: string; full: string } {
         ? []
         : [`at least ${pct(t.min_not_flagged, 0)} of fields not flagged for review`]),
       ...(silent === null ? [] : [`at most ${silent} silent ${silent === 1 ? "error" : "errors"}`]),
+      ...(typeof t.max_silent_critical === "number"
+        ? [
+            `at most ${t.max_silent_critical} silent ${t.max_silent_critical === 1 ? "error" : "errors"} in critical fields`,
+          ]
+        : []),
     ].join(", "),
   };
 }

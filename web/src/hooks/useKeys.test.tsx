@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { focusAndClick, nextIndex, rovingKeys } from "@/lib/a11y";
 import { nth } from "@/test/nth";
 
-import { useGlobalKeys, useKeysWithin, usePageKeys } from "./useKeys";
+import { useKeysWithin, usePageKeys } from "./useKeys";
 
 describe("nextIndex", () => {
   it("stops at the ends, or goes round with wrap", () => {
@@ -181,22 +181,5 @@ describe("usePageKeys", () => {
     expect(outer).toHaveBeenCalledWith(2);
     fireEvent.keyDown(screen.getByRole("button", { name: "page 1" }), { key: "ArrowLeft" });
     expect(outer).toHaveBeenCalledTimes(1);
-  });
-});
-
-function Shortcuts({ onKey }: { onKey: (key: string) => void }) {
-  useGlobalKeys((e) => onKey(e.key));
-  return <dialog>A question</dialog>;
-}
-
-describe("useGlobalKeys", () => {
-  it("hears the page's keys, but none while a dialog is open over it", () => {
-    const onKey = vi.fn();
-    render(<Shortcuts onKey={onKey} />);
-    fireEvent.keyDown(document.body, { key: "j" });
-    expect(onKey).toHaveBeenCalledWith("j");
-    document.querySelector("dialog")!.setAttribute("open", "");
-    fireEvent.keyDown(document.body, { key: "k" });
-    expect(onKey).toHaveBeenCalledTimes(1);
   });
 });

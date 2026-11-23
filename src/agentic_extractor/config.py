@@ -193,6 +193,20 @@ class VlmConfig(_Section):
         None, ge=0, description="Escalation model, USD per million output tokens (null: list)."
     )
 
+    def escalation(self) -> VlmConfig | None:
+        """The cascade's stronger model as a config of its own: this one, with
+        ``escalate_model`` as its model and the escalation prices as its prices. None when no
+        escalation model is set."""
+        if not self.escalate_model:
+            return None
+        return self.model_copy(
+            update={
+                "model": self.escalate_model,
+                "price_input_per_mtok": self.escalate_price_input_per_mtok,
+                "price_output_per_mtok": self.escalate_price_output_per_mtok,
+            }
+        )
+
 
 class NormalizationConfig(_Section):
     title_case_names: bool = True
@@ -233,14 +247,18 @@ class NormalizationConfig(_Section):
             "sky.com",
             "aol.com",
             "protonmail.com",
-            # Not a real provider: the test form's own domain. The bundled scan's misread
-            # "examle.(om" is repaired to it, so the offline output's email is right only with
-            # it here, and the kept hand-off answers' questions show that repaired value.
-            # Remove it (in a profile) for real forms.
-            "example.com",
         ]
     )
+    extra_email_domains: list[str] = Field(
+        default_factory=list,
+        description="Known domains added to known_email_domains: a form's own. The hand-off "
+        "profiles add the test form's example.com, which their kept answers' questions show.",
+    )
     email_domain_min_similarity: float = 0.8
+
+    def email_domains(self) -> list[str]:
+        """Every known domain: the providers', then this profile's own."""
+        return [*self.known_email_domains, *self.extra_email_domains]
 
 
 class ValidationConfig(BaseModel):
@@ -307,6 +325,13 @@ class Settings(_Section):
     output: OutputConfig = Field(default_factory=OutputConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
     tracing: TracingConfig = Field(default_factory=TracingConfig)
+
+    def model_configs(self) -> list[VlmConfig]:
+        """The model configs a run calls: the main one, and the escalation model's when the
+        strategy is hybrid (the only one with a cascade). For credentials and the web app's
+        "ready" check; an offline run calls none of them."""
+        stronger = self.vlm.escalation() if self.pipeline.strategy == "hybrid" else None
+        return [self.vlm] if stronger is None else [self.vlm, stronger]
 
 
 # --------------------------------------------------------------------------- loading

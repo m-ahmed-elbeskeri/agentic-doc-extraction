@@ -3,7 +3,10 @@ import { afterEach } from "vitest";
 
 import { resetAuthForTests } from "./api/auth";
 import { clearApiCache } from "./api/cache";
-import { resetGuardsForTests } from "./lib/leaveGuards";
+import { installLeaveGuards, resetGuardsForTests } from "./lib/leaveGuards";
+
+// As App does on its first render; tests also render pages without App.
+installLeaveGuards();
 
 // Clear module state and storage after each test, so nothing reaches the next.
 afterEach(() => {

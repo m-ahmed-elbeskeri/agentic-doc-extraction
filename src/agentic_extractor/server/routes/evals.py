@@ -20,7 +20,7 @@ from fastapi import APIRouter, HTTPException, Request
 from agentic_extractor.config import OcrConfig, Settings
 from agentic_extractor.evaluation import Suite, run_suite, write_reports
 from agentic_extractor.evaluation.history import find_run, list_runs, prune_runs
-from agentic_extractor.pipeline import ExtractionPipeline
+from agentic_extractor.pipeline import require_credentials
 from agentic_extractor.reading.pdf import PdfDocument, usable_text_layer
 from agentic_extractor.server.context import Ctx, user_mistake
 from agentic_extractor.server.jobs import JobControl
@@ -40,10 +40,10 @@ def evaluate(body: EvalBody, request: Request, ctx: Ctx) -> Any:
     it is on, and can be cancelled (DELETE /api/jobs/{id})."""
     settings = ctx.settings_for(body.profile, body.strategy, body.model, body.overrides)
     try:  # a profile naming a model it has no key for: refused now, not case by case
-        ExtractionPipeline(settings).require_credentials()
+        require_credentials(settings)
     except VlmConfigError as exc:
         raise user_mistake(exc) from exc
-    dataset_file = ctx.suite_file(body.dataset_file)
+    dataset_file = ctx.index.suite_file(body.dataset_file)
     suite = Suite.load(dataset_file)
     if unknown := sorted(set(body.cases) - {c.id for c in suite.cases}):
         raise HTTPException(400, f"unknown case(s) {', '.join(unknown)} in {dataset_file.name}")
@@ -128,11 +128,11 @@ def eval_run_case(name: str, case_id: str, ctx: Ctx) -> dict[str, Any]:
     results_file = run_dir / "eval_results.json"
     results = json.loads(results_file.read_text(encoding="utf-8")) if results_file.exists() else {}
     dataset_file = (results.get("config") or {}).get("dataset_file")
-    pdf = (ctx.case_pdf(dataset_file, case_id) if dataset_file else None) or ctx.data_file(
+    pdf = (ctx.index.case_pdf(dataset_file, case_id) if dataset_file else None) or ctx.data_file(
         report["source"]
     )
     # The run's own rule for a digital page (its ocr settings), as the OCR agent applied it.
-    saved = (report.get("config") or {}).get("ocr") or {}  # an older run's may hold other keys
+    saved = (report.get("config") or {}).get("ocr") or {}  # its keys may differ: read two
     ocr = OcrConfig.model_validate(
         {k: saved[k] for k in ("use_text_layer", "min_text_layer_chars") if k in saved}
     )

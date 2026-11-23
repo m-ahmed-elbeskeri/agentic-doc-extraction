@@ -30,7 +30,8 @@ from agentic_extractor.core.records import (
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.core.template import Defaults
 from agentic_extractor.reading import marks
-from agentic_extractor.reading.normalize import Normalized, normalize
+from agentic_extractor.reading.glyphs import Normalized
+from agentic_extractor.reading.normalize import normalize
 from agentic_extractor.vlm import VlmClient, VlmError, VlmImage, VlmRequest
 from agentic_extractor.vlm.base import prompt_hash
 
@@ -53,9 +54,9 @@ REQUEST_OUTCOMES = frozenset(
 )
 # What a review agent wrote about a field's value: hidden from an independent second opinion.
 REVIEW_NOTES = frozenset({IssueCode.REVIEW_DISAGREES})
-# For a person only: a repair the normaliser made says nothing a model reading the crop needs
-# (and a model's question, its replay key, must not depend on it).
-FOR_A_PERSON = frozenset({IssueCode.VALUE_REPAIRED})
+# For a person only: a repair the normaliser made, or a look-alike glyph in a critical value,
+# says nothing a model reading the crop needs (and a model's question must not depend on it).
+FOR_A_PERSON = frozenset({IssueCode.VALUE_REPAIRED, IssueCode.GLYPH_AMBIGUOUS})
 
 
 def review_crop(box: BBox, g: Defaults) -> BBox:

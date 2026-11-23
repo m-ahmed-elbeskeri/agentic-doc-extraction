@@ -79,7 +79,7 @@ validator and the synthesiser (no reconciler or cross-check: there is no OCR rea
 | 7 | **Validator** | The critic | JSON Schema, Pydantic model and the form's business rules; queues every doubtful field for review | Rules and JSON Schema |
 | 8 | **VLM reviewer** | Fix only what is doubtful | Batched crops of just the queued fields; then normalise and validate again, up to `pipeline.max_review_rounds` rounds | **LLM: Claude Haiku** |
 | 9 | **Escalation** | Second opinion on unsure answers | Re-reads the reviewer's answers below `vlm.escalate_below` with a stronger model, shown the original reading, not the reviewer's answer | **LLM: Claude Opus** (Sonnet in the cheaper cascade) |
-| 10 | **Synthesiser** | Final document | Schema-ordered output; values that still break the schema are left out and reported, never emitted | Rules |
+| 10 | **Synthesiser** | Final document | Schema-ordered output; values that the JSON Schema or the form's typed model still refuses are left out and reported, never emitted | Rules |
 
 ### Why only two of the eleven agents call a language model
 
@@ -98,10 +98,18 @@ there), two use a neural OCR model, and six are deterministic. That split is del
 * **Reproducible and testable.** The deterministic agents give the same answer on every run
   and each has its own tests; the model-backed agents are tested against fake clients that
   check exactly what is sent and how answers are applied.
-* **It degrades gracefully.** With no API key the same agents run offline: F1 0.870, and with
+* **It degrades gracefully.** With no API key the same agents run offline: F1 0.879, and with
   the cross-check no silent errors. If the escalation model fails, the reviewer's answers
   stand; if the reviewer fails, the offline values stand and stay flagged. A cancelled run
   stops before its next agent, so it makes no further model calls.
+* **What is written on the form cannot steer the model.** A hand can write anything, an
+  instruction to the model included ("ignore your instructions..."). A reviewer is shown a
+  field's reading only as one quoted value (`current value: '...'`), beside fixed codes and
+  meanings, never a message, and its answer's schema lists only the paths it was asked about
+  (an `enum`): an answer about any other field is dropped, and every answer still goes through
+  the normaliser, the validator and the rules for replacing a value
+  (`tests/unit/test_review.py`). A page-reading model can still be misled about the values of
+  the section it reads, which is one more reason that route has no second reading to trust.
 
 ## Schema normalisation
 

@@ -78,6 +78,17 @@ class ExtractionResult:
         return run_report(self.state, self.elapsed_s, self.metrics)
 
 
+def require_credentials(settings: Settings) -> None:
+    """:class:`VlmConfigError` if a model strategy of ``settings`` has no credentials for a
+    model it calls. Asked before work is queued (the CLI, the server), without building a
+    pipeline for it."""
+    if settings.pipeline.strategy in ("rules", "auto"):
+        return
+    for config in settings.model_configs():
+        if (why := missing_credentials(config)) is not None:
+            raise VlmConfigError(why)
+
+
 class ExtractionPipeline:
     def __init__(
         self,
@@ -113,15 +124,8 @@ class ExtractionPipeline:
 
     def require_credentials(self) -> None:
         """:class:`VlmConfigError` now, not mid-run, if a model strategy has no credentials."""
-        if self.settings.pipeline.strategy in ("rules", "auto") or self._vlm_client is not None:
-            return
-        configs = [self.settings.vlm]
-        if self.settings.pipeline.strategy == "hybrid" and self.settings.vlm.escalate_model:
-            model = self.settings.vlm.escalate_model
-            configs.append(self.settings.vlm.model_copy(update={"model": model}))
-        for config in configs:
-            if (why := missing_credentials(config)) is not None:
-                raise VlmConfigError(why)
+        if self._vlm_client is None:  # a client given (a test's) needs none
+            require_credentials(self.settings)
 
     # ------------------------------------------------------------------ shared clients
     def _ocr(self) -> OcrEngine:
@@ -138,13 +142,11 @@ class ExtractionPipeline:
 
     def _escalation(self) -> VlmClient | None:
         """The stronger model low-confidence review answers go to (vlm.escalate_model)."""
-        model = self.settings.vlm.escalate_model
-        if not model:
+        stronger = self.settings.vlm.escalation()
+        if stronger is None:
             return None
         if self._escalation_client is None:
-            self._escalation_client = self._lazy(
-                self.settings.vlm.model_copy(update={"model": model})
-            )
+            self._escalation_client = self._lazy(stronger)
         self._escalation_client = self._traced(self._escalation_client)
         return self._escalation_client
 
@@ -236,12 +238,9 @@ class ExtractionPipeline:
         review: list[ReviewAgent] = [
             VlmReviewAgent(self._vlm(), escalate_below=escalate_below, prices=self._prices())
         ]
-        if stronger is not None:
-            vlm = self.settings.vlm
+        if stronger is not None and (config := self.settings.vlm.escalation()) is not None:
             prices = prices_for(
-                vlm.escalate_model,
-                vlm.escalate_price_input_per_mtok,
-                vlm.escalate_price_output_per_mtok,
+                config.model, config.price_input_per_mtok, config.price_output_per_mtok
             )
             review.append(VlmEscalationAgent(stronger, prices=prices))
         return Plan(steps=steps, review=review, recheck=[normalize, reconcile, validate])

@@ -61,6 +61,7 @@ describe("field paths", () => {
   it("calls a low-confidence check that, and any other by its severity", () => {
     expect(severityLabel({ code: "LOW_CONFIDENCE", severity: "warning" })).toBe("low confidence");
     expect(severityLabel({ code: "QUARANTINED", severity: "error" })).toBe("error");
+    expect(severityLabel({ code: "GLYPH_AMBIGUOUS", severity: "warning" })).toBe("look-alike characters");
   });
 });
 

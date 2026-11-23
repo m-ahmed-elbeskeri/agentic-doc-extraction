@@ -15,7 +15,7 @@ import { go } from "@/lib/routes";
 import { thresholdsOf } from "../gates/gates";
 import { CASE_METRICS } from "./caseColumns";
 import { MetricChange } from "./Delta";
-import { DeltaOnly } from "./helpers";
+import { DeltaOnly } from "./deltaContext";
 import styles from "./ResultsTable.module.css";
 
 function MetricCells({ now, before, gate }: { now: Totals; before?: Totals; gate?: CaseThresholds | null }) {

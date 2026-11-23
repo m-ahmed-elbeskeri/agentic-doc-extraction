@@ -484,7 +484,7 @@
     }
   ],
   "timings_s": {
-    "ocr": 0.023,
+    "ocr": 0.022,
     "layout": 0.002,
     "rules_extractor": 0.004,
     "normalizer": 0.0,
@@ -498,7 +498,7 @@
     "latency": {
       "total_s": 0.03,
       "per_page_s": 0.03,
-      "pages_per_minute": 1941.3,
+      "pages_per_minute": 1985.3,
       "slowest_agent": {
         "agent": "ocr",
         "s": 0.02
@@ -644,9 +644,9 @@
         "btinternet.com",
         "sky.com",
         "aol.com",
-        "protonmail.com",
-        "example.com"
+        "protonmail.com"
       ],
+      "extra_email_domains": [],
       "email_domain_min_similarity": 0.8
     },
     "validation": {

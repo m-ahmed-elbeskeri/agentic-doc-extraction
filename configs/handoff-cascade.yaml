@@ -36,3 +36,7 @@ vlm:
   cache_dir: null
   escalate_model: claude-sonnet-5-5
   escalate_below: 0.9
+normalization:
+  # The test form's own email domain: the bundled scan's misread "examle.(om" is repaired to
+  # it, and the kept answers' questions show that repaired value. Not a default (real forms).
+  extra_email_domains: [example.com]

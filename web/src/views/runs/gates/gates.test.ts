@@ -51,6 +51,27 @@ describe("a case's recorded gate", () => {
     });
   });
 
+  it("checks silent errors in critical fields against their own bar, when the gate sets one", () => {
+    const withBar = (n: number) =>
+      kase({
+        thresholds: { ...LIMITS, max_silent_errors: null, max_silent_critical: 0 },
+        review_quality: { silent_errors: n, silent_critical_errors: n },
+      });
+    expect(gateChecks(withBar(1)).find((c) => c.name === "silent critical errors")).toMatchObject({
+      limit: 0,
+      value: 1,
+      most: true,
+      ok: false,
+    });
+    expect(gateChecks(withBar(0)).find((c) => c.name === "silent critical errors")?.ok).toBe(true);
+    // No bar, or a run that did not count them: not checked.
+    expect(gateChecks(kase({ thresholds: LIMITS })).map((c) => c.name)).not.toContain("silent critical errors");
+    expect(gateWords({ ...LIMITS, max_silent_critical: 0 })).toEqual({
+      short: "F1 ≥ 95%, critical ≥ 100%, silent ≤ 0, silent critical ≤ 0",
+      full: "F1 at least 95%, critical fields at least 100%, output schema-valid, at most 0 silent errors, at most 0 silent errors in critical fields",
+    });
+  });
+
   it("words the limits", () => {
     expect(gateWords(LIMITS)).toEqual({
       short: "F1 ≥ 95%, critical ≥ 100%, silent ≤ 0",

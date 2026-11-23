@@ -10,7 +10,8 @@ The third argument names the committed pair (``output/<name>.json`` and
 Compares the document exactly, and the run report's essentials (each field's value and source,
 each issue's code and path, the issue counts), leaving out what varies by machine. Exits 1
 with the first difference, so CI fails when a change to the code is not followed by
-`make extract`.
+`make extract`. Exits 1 too unless the document passes both layers of its form's contract
+(the JSON Schema and the typed model, as `agx validate` checks it).
 """
 
 from __future__ import annotations
@@ -66,7 +67,21 @@ def main(document: str, report: str, name: str = "DataExtraction") -> int:
         if (diff := first_difference(committed, produced)) is not None:
             print(f"output/{file} is stale (run `make extract`): {diff}", file=sys.stderr)
             return 1
-    print(f"output/{name}.* matches the code", file=sys.stderr)
+    from agentic_extractor.core.schema import validation_report
+    from agentic_extractor.forms import form_contract, load_template
+
+    template = json.loads(Path(report).read_text(encoding="utf-8"))["template"]
+    form = form_contract(load_template(template).id)
+    document_json = json.loads((OUTPUT / f"{name}.json").read_text(encoding="utf-8"))
+    if errors := validation_report(document_json, form)["errors"]:
+        first = errors[0]
+        print(
+            f"output/{name}.json fails its contract ({first['source']}): {first['path']}: "
+            f"{first['message']} ({len(errors)} error(s))",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"output/{name}.* matches the code and passes both contract layers", file=sys.stderr)
     return 0
 
 

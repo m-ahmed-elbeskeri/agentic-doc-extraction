@@ -5,13 +5,12 @@ import { useLayoutEffect, useState } from "react";
 
 import type { Meta } from "@/api/types";
 import { LabelsProvider } from "@/hooks/LabelsProvider";
+import { TitleFocus } from "@/hooks/titleFocus";
 import { FoldersProvider } from "@/hooks/useFolders";
 import { DEFAULT_FOLDERS } from "@/lib/lookups";
 import { createEvaluateStore, EvaluateStoreContext } from "@/session/evaluateStore";
 import { createJobs, JobsContext } from "@/session/jobs";
 import { createPlaygroundStore, PlaygroundStoreContext } from "@/session/playgroundStore";
-
-import { TitleFocus } from "./titleFocus";
 
 export function AppProviders({
   meta,

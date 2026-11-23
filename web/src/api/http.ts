@@ -1,5 +1,5 @@
 import { apiFetch } from "./auth";
-import { NetworkError, READ_TIMEOUT_MS, RequestTimeout } from "./timeout";
+import { NetworkError, READ_TIMEOUT_MS, RequestTimeout, WRITE_TIMEOUT_MS } from "./timeout";
 
 /** A failed request or job: HTTP `status`, FastAPI's `detail` as sent, and its `code` if any.
  *  Tell failures apart by `status` and `code`, never by the message text. */
@@ -48,13 +48,15 @@ export async function parse<T>(res: Response): Promise<T> {
 /** A read, given up after READ_TIMEOUT_MS without an answer (a RequestTimeout). */
 export const get = <T>(url: string, signal?: AbortSignal) =>
   apiFetch(url, { signal }, { timeoutMs: READ_TIMEOUT_MS }).then((r) => parse<T>(r));
-/** A JSON request (no body when undefined), returning the raw Response. */
+/** A JSON request (no body when undefined), returning the raw Response; given up after WRITE_TIMEOUT_MS.
+ *  Uploads (multipart) do not come here: they go to apiFetch untimed, as a big file may take long to send. */
 export const sendRaw = (method: string, url: string, body: unknown, signal?: AbortSignal) =>
   apiFetch(
     url,
     body === undefined
       ? { method, signal }
       : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal },
+    { timeoutMs: WRITE_TIMEOUT_MS },
   );
 export const send = <T>(method: string, url: string, body: unknown, signal?: AbortSignal) =>
   sendRaw(method, url, body, signal).then((r) => parse<T>(r));

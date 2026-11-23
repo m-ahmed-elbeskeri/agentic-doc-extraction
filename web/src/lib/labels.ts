@@ -37,8 +37,14 @@ const fieldName = (vocabulary: Vocabulary, path: string): string =>
     .filter(Boolean)
     .join(" / ");
 
+/** What a check is called beside a field: its severity, or for a few codes what it is about. */
+const CHECK_NAMES: Record<string, string> = {
+  LOW_CONFIDENCE: "low confidence",
+  // A critical value mixing look-alike letters and digits (O and 0, l and 1): a person must read it.
+  GLYPH_AMBIGUOUS: "look-alike characters",
+};
 export const severityLabel = (issue: Pick<Issue, "code" | "severity">): string =>
-  issue.code === "LOW_CONFIDENCE" ? "low confidence" : issue.severity;
+  CHECK_NAMES[issue.code] ?? issue.severity;
 
 /** Field naming: `groupOf` (section or record), `labelOf` (within it), `fieldTitle` ("Donor: Surname"). */
 export interface Labels {

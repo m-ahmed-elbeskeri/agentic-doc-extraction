@@ -635,9 +635,9 @@
           "btinternet.com",
           "sky.com",
           "aol.com",
-          "protonmail.com",
-          "example.com"
+          "protonmail.com"
         ],
+        "extra_email_domains": [],
         "email_domain_min_similarity": 0.8
       },
       "validation": {

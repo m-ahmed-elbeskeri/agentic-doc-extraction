@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { focusPageTitle, useTitleFocus } from "@/hooks/titleFocus";
+
 import { ApiError } from "./api/client";
 import { metaProblem } from "./api/metaProblem";
 import { queries } from "./api/queries";
@@ -9,11 +11,11 @@ import { AppProviders } from "./components/AppProviders";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { PageLoading } from "./components/feedback";
 import { Sidebar } from "./components/Sidebar";
-import { focusPageTitle, useTitleFocus } from "./components/titleFocus";
 import { TokenDialog } from "./components/TokenDialog";
 import { useAddress, useRoute } from "./hooks/useAddress";
 import { useRetry } from "./hooks/useRetry";
 import { cx } from "./lib/format";
+import { installLeaveGuards } from "./lib/leaveGuards";
 import { ROUTES } from "./lib/routes";
 import { readStored, writeStored } from "./lib/storage";
 import { STORAGE_KEYS } from "./lib/storageKeys";
@@ -22,6 +24,7 @@ import { CurrentPage } from "./pages";
 const SIDEBAR_KEY = STORAGE_KEYS.sidebar;
 
 export function App() {
+  useState(installLeaveGuards); // once, before any URL listener the app adds
   const route = useRoute();
   const address = useAddress();
   const { data: meta, error, failure, reload, refreshing } = useApi(queries.meta());
@@ -59,8 +62,9 @@ export function App() {
         Skip to content
       </a>
       <TokenDialog />
-      <Sidebar open={sidebarOpen} onOpen={setSidebar} view={route.view} meta={meta} />
+      {/* Inside the providers, as its links show which jobs are running. */}
       <AppProviders meta={meta} titleFocus={titleFocus}>
+        <Sidebar open={sidebarOpen} onOpen={setSidebar} view={route.view} meta={meta} />
         <main className="main" ref={main} tabIndex={-1}>
           {/* Meta held but failing to reload: the page stays, under the problem. */}
           {meta && error && <Alert onRetry={reload}>{metaProblem(failure, error)}</Alert>}

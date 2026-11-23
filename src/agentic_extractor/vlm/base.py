@@ -132,17 +132,23 @@ class VlmClient(ABC):
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
 
+def _no_constant(name: str) -> float:
+    raise VlmError(f"model returned {name}, which is not JSON (a number must be finite)")
+
+
 def parse_json_object(text: str) -> dict[str, Any]:
-    """Parse a JSON object, tolerating markdown fences or prose around it."""
+    """Parse a JSON object, tolerating markdown fences or prose around it. ``NaN`` and
+    ``Infinity`` (which Python's parser accepts) are refused: no value or confidence may be one,
+    and a report holding one cannot be sent as JSON."""
     cleaned = _FENCE.sub("", text.strip())
     try:
-        data = json.loads(cleaned)
+        data = json.loads(cleaned, parse_constant=_no_constant)
     except json.JSONDecodeError:
         start, end = cleaned.find("{"), cleaned.rfind("}")
         if start < 0 or end <= start:
             raise VlmError(f"model did not return JSON: {text[:200]!r}") from None
         try:
-            data = json.loads(cleaned[start : end + 1])
+            data = json.loads(cleaned[start : end + 1], parse_constant=_no_constant)
         except json.JSONDecodeError as exc:
             raise VlmError(f"model returned malformed JSON: {exc}") from exc
     if not isinstance(data, dict):

@@ -1,36 +1,127 @@
 {
   "dataset_name": "aj-bell-bare-trust",
   "strategy": "rules",
+  "config": {
+    "name": "Defaults",
+    "description": "",
+    "strategy": "rules",
+    "gate": "rules",
+    "provider": "anthropic",
+    "model": null,
+    "effort": null,
+    "tracing": false
+  },
   "passed": true,
+  "gated": true,
   "cases": [
     {
       "id": "full-scanned-form",
       "input": "DataExtraction.pdf",
       "strategy": "rules",
       "passed": true,
+      "gate": "rules",
+      "thresholds": {
+        "min_f1": 0.85,
+        "min_critical_accuracy": 0.85,
+        "require_schema_valid": true,
+        "max_silent_errors": 3,
+        "max_silent_critical": 0,
+        "min_not_flagged": 0.55
+      },
       "failures": [],
       "regressions": [],
       "metrics": {
-        "precision": 0.8889,
+        "precision": 0.9091,
         "recall": 0.8511,
-        "f1": 0.8696,
+        "f1": 0.8791,
         "critical_accuracy": 0.8889,
-        "mean_char_similarity": 0.9486,
+        "mean_char_similarity": 0.929,
         "expected_fields": 47,
         "correct": 40,
-        "wrong": 5,
-        "missing": 2,
+        "wrong": 4,
+        "missing": 3,
         "unexpected": 0
       },
       "schema_valid": true,
       "schema_errors": [],
       "issue_counts": {
-        "error": 2,
-        "warning": 6,
-        "info": 6
+        "error": 4,
+        "warning": 24,
+        "info": 0
       },
-      "elapsed_s": 1.08,
+      "elapsed_s": 1.3,
       "vlm_usage": {},
+      "ops": {
+        "latency": {
+          "total_s": 1.3,
+          "per_page_s": 0.16,
+          "pages_per_minute": 368.5,
+          "slowest_agent": {
+            "agent": "ocr",
+            "s": 1.22
+          }
+        },
+        "pages": {
+          "total": 8,
+          "ocr": 8,
+          "text_layer": 0
+        },
+        "cost": {
+          "model_requests": 0,
+          "cached_requests": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "usd": 0.0,
+          "usd_per_page": 0.0,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 46,
+          "fields_flagged": 15,
+          "straight_through_rate": 0.674,
+          "mean_confidence": 0.847,
+          "repaired_fields": 7,
+          "flagged_paths": [
+            "beneficiary_details.country",
+            "beneficiary_details.date_of_birth",
+            "beneficiary_details.email_address",
+            "beneficiary_details.surname",
+            "data_privacy_statement.trustee_signatures[0].signature",
+            "donor_details.country_of_nationality",
+            "donor_details.date_of_birth",
+            "donor_details.forenames",
+            "donor_details.national_insurance_number",
+            "nominated_bank_account.account_holder_name",
+            "nominated_bank_account.sort_code",
+            "trustee_details[0].country",
+            "trustee_details[0].date_of_birth",
+            "trustee_details[0].email_address",
+            "trustee_details[0].national_insurance_number",
+            "trustee_details[0].permanent_residential_address",
+            "trustee_details[0].surname"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 7,
+        "errors_flagged": 4,
+        "silent_errors": 3,
+        "silent_error_paths": [
+          "beneficiary_details.permanent_residential_address",
+          "security_information.security_questions.first_school_name",
+          "security_information.username"
+        ],
+        "silent_critical_errors": 0,
+        "error_detection_rate": 0.571,
+        "flag_precision": 0.25,
+        "auto_accept_accuracy": 0.903
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
       "fields": [
         {
           "path": "beneficiary_details.born_in_uk",
@@ -323,9 +414,9 @@
         {
           "path": "trustee_details[0].email_address",
           "expected": "jane.doe@example.com",
-          "predicted": "tan.doe@example.com",
-          "status": "wrong",
-          "similarity": 0.923,
+          "predicted": null,
+          "status": "missing",
+          "similarity": 0.0,
           "critical": false
         },
         {
@@ -415,6 +506,15 @@
       "input": "DataExtractionSmallForTest.pdf",
       "strategy": "rules",
       "passed": true,
+      "gate": "rules",
+      "thresholds": {
+        "min_f1": 1.0,
+        "min_critical_accuracy": 1.0,
+        "require_schema_valid": true,
+        "max_silent_errors": 0,
+        "max_silent_critical": 0,
+        "min_not_flagged": 0.7
+      },
       "failures": [],
       "regressions": [],
       "metrics": {
@@ -436,8 +536,61 @@
         "warning": 3,
         "info": 0
       },
-      "elapsed_s": 0.03,
+      "elapsed_s": 0.09,
       "vlm_usage": {},
+      "ops": {
+        "latency": {
+          "total_s": 0.09,
+          "per_page_s": 0.09,
+          "pages_per_minute": 664.1,
+          "slowest_agent": {
+            "agent": "ocr",
+            "s": 0.08
+          }
+        },
+        "pages": {
+          "total": 1,
+          "ocr": 0,
+          "text_layer": 1
+        },
+        "cost": {
+          "model_requests": 0,
+          "cached_requests": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "usd": 0.0,
+          "usd_per_page": 0.0,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 19,
+          "fields_flagged": 3,
+          "straight_through_rate": 0.842,
+          "mean_confidence": 0.998,
+          "repaired_fields": 0,
+          "flagged_paths": [
+            "donor_details.national_insurance_number",
+            "trustee_details[0].national_insurance_number",
+            "trustee_details[0].surname"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 0,
+        "errors_flagged": 0,
+        "silent_errors": 0,
+        "silent_error_paths": [],
+        "silent_critical_errors": 0,
+        "error_detection_rate": 1.0,
+        "flag_precision": 0.0,
+        "auto_accept_accuracy": 1.0
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
       "fields": [
         {
           "path": "donor_details.country_of_nationality",

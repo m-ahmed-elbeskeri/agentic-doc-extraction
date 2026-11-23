@@ -7,13 +7,13 @@
     "fields_extracted": 47,
     "issues": {
       "error": 0,
-      "warning": 6,
+      "warning": 7,
       "info": 0
     },
     "needs_human_review": true,
-    "blocking_issues": 6,
+    "blocking_issues": 7,
     "advisory_issues": 0,
-    "elapsed_s": 0.4
+    "elapsed_s": 0.81
   },
   "issues": [
     {
@@ -22,6 +22,13 @@
       "message": "sort_code repaired from what was read: check it against the page",
       "path": "nominated_bank_account.sort_code",
       "agent": "normalizer"
+    },
+    {
+      "severity": "warning",
+      "code": "GLYPH_AMBIGUOUS",
+      "message": "'URN-KLMN-9O7132': 'O' may be '0'; check it against the page",
+      "path": "trust_registration_details.HMRC_unique_reference_number",
+      "agent": "validation"
     },
     {
       "severity": "warning",
@@ -1365,11 +1372,11 @@
       "sender": "validation",
       "recipient": "synthesizer",
       "kind": "validated",
-      "summary": "0 errors, 6 warnings, 0 info; 4 field(s) queued for review",
+      "summary": "0 errors, 7 warnings, 0 info; 4 field(s) queued for review",
       "payload": {
         "counts": {
           "error": 0,
-          "warning": 6,
+          "warning": 7,
           "info": 0
         },
         "review_queue": [
@@ -1400,23 +1407,23 @@
     }
   ],
   "timings_s": {
-    "ocr": 0.354,
-    "layout": 0.009,
-    "rules_extractor": 0.033,
-    "normalizer": 0.0,
+    "ocr": 0.755,
+    "layout": 0.01,
+    "rules_extractor": 0.037,
+    "normalizer": 0.001,
     "reconciler": 0.0,
-    "validation": 0.001,
-    "synthesizer": 0.001
+    "validation": 0.002,
+    "synthesizer": 0.002
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 0.4,
-      "per_page_s": 0.05,
-      "pages_per_minute": 1199.5,
+      "total_s": 0.81,
+      "per_page_s": 0.1,
+      "pages_per_minute": 595.0,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 0.35
+        "s": 0.75
       }
     },
     "pages": {
@@ -1437,8 +1444,8 @@
     "review": {
       "needs_person": true,
       "fields_extracted": 47,
-      "fields_flagged": 5,
-      "straight_through_rate": 0.894,
+      "fields_flagged": 6,
+      "straight_through_rate": 0.872,
       "mean_confidence": 0.94,
       "repaired_fields": 1,
       "flagged_paths": [
@@ -1447,6 +1454,7 @@
         "donor_details.country_of_nationality",
         "donor_details.country_of_residence",
         "nominated_bank_account.sort_code",
+        "trust_registration_details.HMRC_unique_reference_number",
         "trustee_details[0].country"
       ]
     }
@@ -1562,9 +1570,9 @@
         "btinternet.com",
         "sky.com",
         "aol.com",
-        "protonmail.com",
-        "example.com"
+        "protonmail.com"
       ],
+      "extra_email_domains": [],
       "email_domain_min_similarity": 0.8
     },
     "validation": {

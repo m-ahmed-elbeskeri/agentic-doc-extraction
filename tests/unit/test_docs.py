@@ -102,7 +102,7 @@ def test_no_text_still_says_api_meta_is_open_without_the_token() -> None:
 # Normaliser examples the docs quote, as (kind, written, what the docs say it becomes).
 DOCUMENTED = [
     ("email", "jose@example.org", "jose@example.org"),
-    ("email", "j.doe@examle.(om", "j.doe@example.com"),
+    ("email", "j.doe@gmai1.com", "j.doe@gmail.com"),
 ]
 
 

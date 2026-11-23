@@ -64,13 +64,13 @@
     "cases": [
       {
         "id": "heldout-patel",
-        "f1": 0.8913,
+        "f1": 0.9011,
         "critical_accuracy": 0.9444,
         "elapsed_s": 1.0,
         "usd": 0.0,
         "silent_errors": 3,
         "trace_url": null,
-        "straight_through": 0.851,
+        "straight_through": 0.787,
         "needs_person": true,
         "errors": 6,
         "errors_flagged": 3
@@ -81,12 +81,12 @@
         "critical_accuracy": 0.9444,
         "elapsed_s": 1.0,
         "usd": 0.0,
-        "silent_errors": 1,
+        "silent_errors": 0,
         "trace_url": null,
-        "straight_through": 0.915,
+        "straight_through": 0.872,
         "needs_person": true,
         "errors": 1,
-        "errors_flagged": 0
+        "errors_flagged": 1
       },
       {
         "id": "heldout-murphy",
@@ -96,7 +96,7 @@
         "usd": 0.0,
         "silent_errors": 2,
         "trace_url": null,
-        "straight_through": 0.826,
+        "straight_through": 0.804,
         "needs_person": true,
         "errors": 6,
         "errors_flagged": 4
@@ -108,39 +108,48 @@
     "baseline": true,
     "strategy": "rules",
     "dataset_name": "aj-bell-bare-trust",
-    "config": {},
+    "config": {
+      "name": "Defaults",
+      "description": "",
+      "strategy": "rules",
+      "gate": "rules",
+      "provider": "anthropic",
+      "model": null,
+      "effort": null,
+      "tracing": false
+    },
     "passed": true,
     "gated": true,
     "elapsed_s": 1.0,
-    "usd": null,
+    "usd": 0.0,
     "usd_estimated": false,
     "created": "2000-01-01T00:00:00",
     "cases": [
       {
         "id": "full-scanned-form",
-        "f1": 0.8696,
+        "f1": 0.8791,
         "critical_accuracy": 0.8889,
         "elapsed_s": 1.0,
-        "usd": null,
-        "silent_errors": null,
+        "usd": 0.0,
+        "silent_errors": 3,
         "trace_url": null,
-        "straight_through": null,
-        "needs_person": null,
-        "errors": null,
-        "errors_flagged": null
+        "straight_through": 0.674,
+        "needs_person": true,
+        "errors": 7,
+        "errors_flagged": 4
       },
       {
         "id": "small-digital-form",
         "f1": 1.0,
         "critical_accuracy": 1.0,
         "elapsed_s": 1.0,
-        "usd": null,
-        "silent_errors": null,
+        "usd": 0.0,
+        "silent_errors": 0,
         "trace_url": null,
-        "straight_through": null,
-        "needs_person": null,
-        "errors": null,
-        "errors_flagged": null
+        "straight_through": 0.842,
+        "needs_person": true,
+        "errors": 0,
+        "errors_flagged": 0
       }
     ]
   }

@@ -5,6 +5,8 @@ import type { Meta } from "@/api/types";
 import { cx } from "@/lib/format";
 import type { View } from "@/lib/routes";
 import { href, pageHref, ROUTES } from "@/lib/routes";
+import { useJobs } from "@/session/jobs";
+import { useTask } from "@/session/task";
 
 import styles from "./Sidebar.module.css";
 
@@ -19,6 +21,12 @@ export function Sidebar({
   view: View;
   meta: Meta | null;
 }) {
+  const jobs = useJobs();
+  // A job keeps running while its page is away, so its link says so.
+  const running: Partial<Record<View, boolean>> = {
+    playground: useTask(jobs.extraction).running,
+    evaluate: useTask(jobs.evaluation).running,
+  };
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
   // After a toggle the control that now does the opposite takes focus, once it renders.
@@ -55,10 +63,16 @@ export function Sidebar({
               href={pageHref(r.id)}
               className={styles["rail-link"]}
               aria-current={view === r.id ? "page" : undefined}
-              title={r.label}
+              title={running[r.id] ? `${r.label}, running` : r.label}
             >
               <span aria-hidden="true">{r.label[0]}</span>
               <span className="sr-only">{r.label}</span>
+              {running[r.id] && (
+                <>
+                  <span className={styles["rail-dot"]} aria-hidden="true" />
+                  <span className="sr-only">, running</span>
+                </>
+              )}
             </a>
           ))}
         </nav>
@@ -90,6 +104,14 @@ export function Sidebar({
             aria-current={view === r.id ? "page" : undefined}
           >
             {r.label}
+            {running[r.id] && (
+              <>
+                <span className={styles["badge"]} aria-hidden="true">
+                  running
+                </span>
+                <span className="sr-only">, running</span>
+              </>
+            )}
           </a>
         ))}
       </nav>

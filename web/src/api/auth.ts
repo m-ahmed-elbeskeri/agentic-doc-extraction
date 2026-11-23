@@ -3,7 +3,7 @@
 
 import { STORAGE_KEYS } from "@/lib/storageKeys";
 
-import { fetchWithin, netFetch } from "./timeout";
+import { fetchWithin, netFetch, READ_TIMEOUT_MS } from "./timeout";
 
 const KEY = STORAGE_KEYS.token;
 
@@ -53,11 +53,12 @@ const bearer = (init: RequestInit | undefined, value: string): RequestInit => {
 };
 const withToken = (init: RequestInit | undefined): RequestInit => (token ? bearer(init, token) : (init ?? {}));
 
-/** Sets the image cookie. False only on a 401: a network failure is not a refusal. */
+/** Sets the image cookie. False only on a 401: a network failure or timeout is not a refusal. */
 export async function startSession(value: string | null = token): Promise<boolean> {
   if (!value) return false;
   try {
-    return (await fetch("/api/session", bearer({ method: "POST" }, value))).status !== 401;
+    // Timed: the token prompt waits on this answer.
+    return (await fetchWithin("/api/session", bearer({ method: "POST" }, value), READ_TIMEOUT_MS)).status !== 401;
   } catch {
     return true;
   }

@@ -15,7 +15,8 @@ export const TIPS = {
   needsPerson:
     "Whether a blocking issue is left, so a person must look at the document before it is used. Advisory issues (worth a note, such as a name that looks unusual) do not count. Over several cases: how many documents.",
   flagged: "Of the values that are wrong or missing, how many the review queue flags for a person.",
-  silent: "Wrong or missing values that no check flagged, so they would reach the output unseen.",
+  silent:
+    'Wrong or missing values that no check flagged, so they would reach the output unseen. Those in critical fields are counted apart ("1 critical"), and a dataset can allow none of them (silent critical ≤ 0).',
   time: "Wall time to extract every case in the run, added up. Scanned pages are mostly OCR time.",
   cost: "Model (API) cost of the run at list prices. The offline pipeline costs nothing.",
   estimated:

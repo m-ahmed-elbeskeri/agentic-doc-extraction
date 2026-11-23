@@ -27,8 +27,10 @@ cases:
     # it runs) holds `rules`, `cross-check` and `cascade`. Each is a bar the product must clear,
     # with room below what it measures; a field that regresses is caught separately, by the
     # field-level baseline (evals/baselines/rules.json, `--baseline`).
-    #   rules        F1 and critical >= 0.85 (measured 0.870, 0.889); at most 3 silent errors,
+    #   rules        F1 and critical >= 0.85 (measured 0.879, 0.889); at most 3 silent errors,
     #                what an offline read of a hand leaves: the cross-check is what removes them.
+    #                None of them in a critical field (max_silent_critical: 0, measured 0 here
+    #                and on the held-out set).
     #   cross-check  the same accuracy bars and no silent errors: on the one real scan, every
     #                misread must reach a person. That is the profile's whole claim.
     #   hybrid, vlm  a model reviewing or reading should clear 0.95 / 0.90 with at most one
@@ -42,7 +44,7 @@ cases:
     #   gate also needs that share of fields left for nobody to check (measured 67% rules, 48%
     #   cross-check, 68-85% hybrid, 91% vlm, 85% cascade, 77% live; the bars sit below).
     thresholds:
-      rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, min_not_flagged: 0.55}
+      rules:  {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 3, max_silent_critical: 0, min_not_flagged: 0.55}
       hybrid: {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.55}
       vlm:    {min_f1: 0.90, min_critical_accuracy: 0.90, require_schema_valid: true, max_silent_errors: 1, min_not_flagged: 0.80}
       cross-check: {min_f1: 0.85, min_critical_accuracy: 0.85, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.40}
@@ -57,7 +59,7 @@ cases:
     # Read from the PDF's text layer, not by OCR: nothing excuses a miss, so the bars are 1.0
     # (a model reading the page image, `vlm`, gets 0.95).
     thresholds:
-      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
+      rules:  {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, max_silent_critical: 0, min_not_flagged: 0.70}
       hybrid: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
       vlm:    {min_f1: 0.95, min_critical_accuracy: 0.95, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}
       cross-check: {min_f1: 1.0, min_critical_accuracy: 1.0, require_schema_valid: true, max_silent_errors: 0, min_not_flagged: 0.70}

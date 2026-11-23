@@ -9,7 +9,7 @@ import { DiffValue } from "@/components/FieldMarks";
 import { PageViewer } from "@/components/PageViewer";
 import { SafeButton } from "@/components/SafeButton";
 import { Segmented } from "@/components/Segmented";
-import { useGlobalKeys } from "@/hooks/useKeys";
+import { useKeysWithin } from "@/hooks/useKeys";
 import { useLabels } from "@/hooks/useLabels";
 import { flashRow, rowFor } from "@/lib/a11y";
 import { quarantinedPaths, withGaps } from "@/lib/fields";
@@ -61,8 +61,10 @@ export function CaseOnPage({
     const next = stepFrom(located, focus, d);
     if (next) onFocus(next);
   };
-  useGlobalKeys((e) => {
-    if (e.key !== "j" && e.key !== "k") return;
+  // J and K step only while focus is inside this view (WCAG 2.1.4: a single-key shortcut must not
+  // fire from anywhere on the page, where a speech or typing user may press it by accident).
+  const stepKeys = useKeysWithin((e) => {
+    if ((e.key !== "j" && e.key !== "k") || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     step(e.key === "j" ? 1 : -1);
   });
@@ -94,7 +96,7 @@ export function CaseOnPage({
   const elsewhere = unplacedMistakes(evalCase.fields, where);
 
   return (
-    <div className="case-page">
+    <div className="case-page" ref={stepKeys}>
       <div className={styles["case-page-steps"]}>
         <SafeButton type="button" onClick={() => step(-1)} off={!located.length}>
           ← Previous mistake
@@ -109,7 +111,7 @@ export function CaseOnPage({
         <SafeButton type="button" onClick={() => step(1)} off={!located.length}>
           Next mistake →
         </SafeButton>
-        <span className="small faint">J and K step too</span>
+        <span className="small faint">J and K step too, from inside this view</span>
         {current && (
           <span className={cx(styles["case-page-current"], "small")}>
             <b>{fieldTitle(current.path)}</b>{" "}

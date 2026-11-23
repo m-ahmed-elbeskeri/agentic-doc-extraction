@@ -246,13 +246,15 @@ def test_a_settings_error_does_not_echo_the_values_given(client: TestClient, pro
 
 
 def test_a_cascade_profile_is_ready_only_with_both_models_credentials(settings: Settings) -> None:
-    """`ready` asks about every model a run calls: the escalation model's too."""
-    from agentic_extractor.server.routes.meta import _models
-
+    """`ready` asks about every model a run calls: the escalation model's too, with its own
+    prices (``Settings.model_configs``, which the pipeline's credential check uses as well)."""
     settings.pipeline.strategy = "hybrid"
     settings.vlm.model = "claude-haiku-5-5"
-    assert [c.model for c in _models(settings)] == ["claude-haiku-5-5"]
+    assert [c.model for c in settings.model_configs()] == ["claude-haiku-5-5"]
     settings.vlm.escalate_model = "claude-sonnet-5-5"
-    assert [c.model for c in _models(settings)] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    settings.vlm.escalate_price_input_per_mtok = 7.0
+    main, stronger = settings.model_configs()
+    assert (main.model, stronger.model) == ("claude-haiku-5-5", "claude-sonnet-5-5")
+    assert stronger.price_input_per_mtok == 7.0 and main.price_input_per_mtok is None
     settings.pipeline.strategy = "vlm"  # only a hybrid run escalates
-    assert len(_models(settings)) == 1
+    assert len(settings.model_configs()) == 1

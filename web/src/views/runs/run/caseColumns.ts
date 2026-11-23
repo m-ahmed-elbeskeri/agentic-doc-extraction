@@ -97,7 +97,9 @@ export const CASE_METRICS: CaseMetric[] = [
     tip: TIPS.silent,
     better: "down",
     value: (t) => t.silent,
-    format: (t) => (t.silent === null ? null : String(t.silent)),
+    // "2 (1 critical)": the critical ones are the costliest to miss, and may have a bar of their own.
+    format: (t) =>
+      t.silent === null ? null : t.silentCritical ? `${t.silent} (${t.silentCritical} critical)` : String(t.silent),
     tone: (t) => (t.silent === null ? undefined : t.silent ? "tone-bad" : "tone-good"),
     change: "count",
   },

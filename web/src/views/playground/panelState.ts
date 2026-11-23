@@ -49,17 +49,18 @@ export const INITIAL_VIEW: PanelView = {
   openNote: null,
 };
 
-/** A new result opens on the first page with a field needing review, else with values, on Fields. */
+/** A new result opens on the first page with a field needing review, else with values, on Fields,
+ *  with nothing selected (a field of the old result may not exist in it). Only the scope is kept. */
 export function openOn(view: PanelView, result: ExtractResponse): PanelView {
   const { fields, metrics } = result.report;
   const first = metrics.review.flagged_paths
     .map((p) => fields.find((f) => f.path === p)?.page)
     .find((p): p is number => !!p);
   return {
-    ...view,
+    ...INITIAL_VIEW,
+    scope: view.scope,
     page: first ?? fields.find((f) => f.page)?.page ?? 1,
     openNote: first ? "first page with a field to review" : null,
-    tab: "fields",
   };
 }
 

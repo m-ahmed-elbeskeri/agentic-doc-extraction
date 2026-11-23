@@ -192,6 +192,12 @@ else reach it (another `--host`, a different port mapping, a reverse proxy), set
   `AGX_COOKIE_SECURE=1` there (`0` never marks it). Forwarded headers are not trusted.
 - **Refused requests** get `401` (with `WWW-Authenticate: Bearer`) and a `detail` saying
   whether the token was missing or wrong, before anything is run, written or read.
+- **Rate-limit `POST /api/session` at the proxy.** The server does not limit how often a
+  token may be tried: on any address other people can reach, limit that route (and the
+  `401`s of the others) at the reverse proxy, for example a few requests a minute per client
+  address (nginx `limit_req`, Caddy's `rate_limit`, a cloud load balancer's rules). A long
+  random token (`openssl rand -hex 32`) makes guessing hopeless anyway; the limit keeps the
+  attempts out of the log.
 - **The web app's contract.** On any `401` (the first is usually `/api/meta`, as the app
   starts) it asks the user for the token, calls
   `POST /api/session` with `Authorization: Bearer <token>`, and retries the request. It

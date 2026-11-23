@@ -30,12 +30,13 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
   const { result } = extraction.task;
 
   // A result that has not been opened yet opens on its first page. A new result has to reset panel
-  // choices the user made, which no value derived from props can do, so the reset happens during
-  // render (adjusting state when a prop changes; see RunsTable).
+  // and agent choices the user made, which no value derived from props can do, so the reset happens
+  // during render (adjusting state when a prop changes; see RunsTable).
   const [openedFor, setOpenedFor] = useState(() => store.openedRun());
   if (result && result.run_id !== openedFor) {
     setOpenedFor(result.run_id);
     setView((v) => openOn(v, result));
+    setAgent(null);
   }
   useEffect(() => {
     if (result) store.markOpened(result.run_id);

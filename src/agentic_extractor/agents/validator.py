@@ -8,6 +8,7 @@ low-confidence candidate) are queued for the VLM reviewer in hybrid mode.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Any
 
@@ -15,10 +16,32 @@ from pydantic import ValidationError
 
 from agentic_extractor.agents.base import Agent
 from agentic_extractor.core.document import build_document
+from agentic_extractor.core.paths import matches_any
 from agentic_extractor.core.records import IssueCode, Severity, count_by_severity
 from agentic_extractor.core.schema import pydantic_error_path, validate_document
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.forms import RuleInputs
+
+# OCR's look-alikes: a letter that may be a digit, and a digit that may be a letter.
+LOOK_ALIKE_DIGIT = {"O": "0", "o": "0", "I": "1", "l": "1", "S": "5", "B": "8", "Z": "2"}
+LOOK_ALIKE_LETTER = {"0": "O", "1": "I", "5": "S", "8": "B", "2": "Z"}
+# One between two digits ("9O7"), or one between two letters ("K1M").
+_LETTER_AMONG_DIGITS = re.compile(rf"(?<=\d)[{''.join(LOOK_ALIKE_DIGIT)}](?=\d)")
+_DIGIT_AMONG_LETTERS = re.compile(rf"(?<=[A-Za-z])[{''.join(LOOK_ALIKE_LETTER)}](?=[A-Za-z])")
+
+
+def look_alikes(value: str) -> list[tuple[str, str]]:
+    """Each character of ``value`` that sits among the other kind (a letter among digits, a
+    digit among letters) and has a look-alike there, with that look-alike, in order."""
+    found = [
+        (m.start(), m.group(), LOOK_ALIKE_DIGIT[m.group()])
+        for m in _LETTER_AMONG_DIGITS.finditer(value)
+    ]
+    found += [
+        (m.start(), m.group(), LOOK_ALIKE_LETTER[m.group()])
+        for m in _DIGIT_AMONG_LETTERS.finditer(value)
+    ]
+    return [(ch, other) for _, ch, other in sorted(found)]
 
 
 class ValidationAgent(Agent):
@@ -39,6 +62,7 @@ class ValidationAgent(Agent):
             )
         self._domain_model(state, doc)
         self._field_rules(state)
+        self._look_alike_glyphs(state)
         self._cross_field_rules(state, doc)
         self._confidence(state)
         self._queue_reviews(state)
@@ -71,6 +95,25 @@ class ValidationAgent(Agent):
                     f"{err['msg']} (got {err.get('input')!r})",
                     path,
                     reviewable=path in state.candidates,
+                )
+
+    def _look_alike_glyphs(self, state: DocumentState) -> None:
+        """A critical value that may hold a look-alike glyph (``URN-KLMN-9O7132``: the O may be
+        a 0) is for a person to check, however confident the reading: every check passes it.
+        Not sent to a model (``FOR_A_PERSON``): a model's reading of the crop settles nothing
+        about which glyph the writer meant that it would not settle anyway."""
+        for path, cand in state.candidates.items():
+            if not isinstance(cand.value, str) or not matches_any(path, state.form.critical_fields):
+                continue
+            if found := look_alikes(cand.value):
+                which = ", ".join(f"{ch!r} may be {other!r}" for ch, other in found)
+                self.issue(
+                    state,
+                    Severity.WARNING,
+                    IssueCode.GLYPH_AMBIGUOUS,
+                    f"{cand.value!r}: {which}; check it against the page",
+                    path,
+                    reviewable=False,
                 )
 
     def _field_rules(self, state: DocumentState) -> None:

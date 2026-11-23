@@ -238,6 +238,24 @@ def test_parse_json_object_is_tolerant(text: str) -> None:
     assert parse_json_object(text) == {"a": 1}
 
 
+@pytest.mark.parametrize(
+    "text", ['{"confidence": NaN}', '{"a": Infinity}', 'Here: {"a": -Infinity}']
+)
+def test_parse_json_object_refuses_numbers_json_does_not_have(text: str) -> None:
+    """Python's parser takes NaN and Infinity; a model's answer may not hold them."""
+    with pytest.raises(VlmError, match="not JSON"):
+        parse_json_object(text)
+
+
+def test_a_section_confidence_that_is_not_a_number_counts_as_unsure() -> None:
+    from agentic_extractor.agents.vlm_extractor import section_confidence
+
+    assert section_confidence({"confidence": float("nan")}) == 0.0
+    assert section_confidence({"confidence": float("inf")}) == 0.0
+    assert section_confidence({"confidence": 0.7}) == 0.7
+    assert section_confidence({}) == 0.9  # none given: the fixed default
+
+
 def test_parse_json_object_rejects_garbage() -> None:
     with pytest.raises(VlmError):
         parse_json_object("no json here")

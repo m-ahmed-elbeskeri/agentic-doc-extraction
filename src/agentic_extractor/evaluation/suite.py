@@ -19,6 +19,8 @@ class Thresholds(BaseModel):
     require_schema_valid: bool = True
     # Wrong values nobody is asked to check: the figure to keep at zero. None: not gated.
     max_silent_errors: int | None = None
+    # Of those, in the critical fields (identity, bank, consent): none is the bar where set.
+    max_silent_critical: int | None = None
     # The least share of fields left unflagged: flagging everything would meet every other bar
     # (no silent errors), so a gate also asks that a person not be sent the whole form.
     min_not_flagged: float | None = None

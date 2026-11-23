@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   forget,
+  IDLE,
   invalidate,
   invalidateAll,
   MAX_UNWATCHED,
@@ -47,18 +48,36 @@ describe("apiCache", () => {
     expect(readKey("dataset:a.yaml")).toMatchObject({ data: "again", fetching: false });
   });
 
-  it("forgets what was deleted: no request for it, even while it is still on screen", async () => {
+  it("forgets what was deleted: no request for it while still on screen, and its data goes with the page", async () => {
     const load = vi.fn(() => Promise.resolve("old"));
-    subscribeKey("dataset:gone.yaml", () => {}, load); // still shown
+    const leave = subscribeKey("dataset:gone.yaml", () => {}, load); // still shown
     const stop = subscribeKey("dataset:gone.yaml:case:a", () => {}, load);
     await settle();
     stop(); // no longer shown
     forget("dataset:gone.yaml");
+    invalidateAll(); // nor does a later invalidation reload it under the leaving page
     await settle();
     expect(load).toHaveBeenCalledTimes(2); // the first loads only
-    expect(readKey("dataset:gone.yaml")).toMatchObject({ data: "old" }); // kept until the page goes
+    expect(readKey("dataset:gone.yaml")).toMatchObject({ data: "old" }); // the leaving page still shows it
     subscribeKey("dataset:gone.yaml:case:a", () => {}, load); // shown again: it loads afresh
     expect(load).toHaveBeenCalledTimes(3);
+    leave(); // the page goes: so does the deleted dataset's data
+    expect(readKey("dataset:gone.yaml")).toBe(IDLE);
+    load.mockImplementationOnce(() => Promise.reject(new Error("not found")));
+    subscribeKey("dataset:gone.yaml", () => {}, load); // Back to it: only the server's answer is shown
+    expect(load).toHaveBeenCalledTimes(4);
+    await settle();
+    expect(readKey("dataset:gone.yaml")).toMatchObject({ data: null, error: "not found" });
+  });
+
+  it("starts a deleted key afresh for a new view even while the leaving page still shows it", async () => {
+    const load = vi.fn(() => Promise.resolve("old"));
+    subscribeKey("dataset:twice.yaml", () => {}, load);
+    await settle();
+    forget("dataset:twice.yaml");
+    subscribeKey("dataset:twice.yaml", () => {}, load);
+    expect(readKey("dataset:twice.yaml")).toMatchObject({ data: null, fetching: true });
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it("sends one request for a key however many views show it, and keeps the answer", async () => {

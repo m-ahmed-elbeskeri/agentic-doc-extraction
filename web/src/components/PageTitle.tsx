@@ -3,9 +3,8 @@
 import type { ReactNode } from "react";
 import { useContext, useEffect, useLayoutEffect, useRef } from "react";
 
+import { APP_NAME, TitleFocus } from "@/hooks/titleFocus";
 import { cx } from "@/lib/format";
-
-import { APP_NAME, TitleFocus } from "./titleFocus";
 
 export function PageTitle({ children, className }: { children: ReactNode; className?: string }) {
   const focus = useContext(TitleFocus);

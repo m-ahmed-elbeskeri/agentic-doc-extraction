@@ -6,6 +6,9 @@ import { profileOf } from "@/lib/lookups";
 /** Fallback when AGX_CONFIG is unset: needs no API key. */
 const OFFLINE = "offline.yaml";
 
+/** No setting changes, one object so effects that depend on it do not rerun each render. */
+const NONE: TunableValues = {};
+
 /** A profile the picker offers: tracing ones are listed under Settings, not in the picker
  *  (lib/pickerRules), so a choice of one would show as nothing chosen. */
 const offered = (meta: Meta, file: string | null | undefined): boolean =>
@@ -19,13 +22,17 @@ export const startProfile = (meta: Meta): string =>
 /** Choosing another profile drops the setting changes, made against the old one's values. `initial` is
  *  restored unless the server no longer offers its profile. */
 export function usePipelineChoice(meta: Meta, initial?: { profile: string; overrides: TunableValues } | null) {
-  const restored = initial && offered(meta, initial.profile) ? initial : null;
-  const [profile, choose] = useState(() => restored?.profile ?? startProfile(meta));
-  const [overrides, setOverrides] = useState<TunableValues>(() => restored?.overrides ?? {});
+  const [choice, choose] = useState<string | null>(initial?.profile ?? null);
+  // Setting changes belong to the profile they were made against.
+  const [tuned, setTuned] = useState(() => ({ for: initial?.profile ?? null, values: initial?.overrides ?? {} }));
+  // Checked on every render, as meta can reload without the chosen profile.
+  const profile = choice && offered(meta, choice) ? choice : startProfile(meta);
+  const overrides = tuned.for === profile ? tuned.values : NONE;
   const setProfile = (file: string) => {
     choose(file);
-    setOverrides({});
+    setTuned({ for: file, values: {} });
   };
+  const setOverrides = (values: TunableValues) => setTuned({ for: profile, values });
   const chosen = profileOf(meta, profile);
   return {
     profile,

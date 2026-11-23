@@ -6,14 +6,14 @@
   "summary": {
     "fields_extracted": 46,
     "issues": {
-      "error": 2,
+      "error": 4,
       "warning": 24,
       "info": 0
     },
     "needs_human_review": true,
-    "blocking_issues": 24,
+    "blocking_issues": 26,
     "advisory_issues": 2,
-    "elapsed_s": 1.59
+    "elapsed_s": 2.5
   },
   "issues": [
     {
@@ -59,9 +59,9 @@
       "agent": "normalizer"
     },
     {
-      "severity": "warning",
-      "code": "VALUE_REPAIRED",
-      "message": "email repaired from what was read: check it against the page",
+      "severity": "error",
+      "code": "INVALID_FORMAT",
+      "message": "email value 'tan.doe@examle.(om' is not valid after normalisation",
       "path": "trustee_details[0].email_address",
       "agent": "normalizer"
     },
@@ -98,6 +98,13 @@
       "code": "SCHEMA_VIOLATION",
       "message": "'1/2015' is not a 'date'",
       "path": "beneficiary_details.date_of_birth",
+      "agent": "validation"
+    },
+    {
+      "severity": "error",
+      "code": "DOMAIN_VALIDATION",
+      "message": "String should match pattern '^[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}$' (got 'tan.doe@examle.(om')",
+      "path": "trustee_details[0].email_address",
       "agent": "validation"
     },
     {
@@ -159,7 +166,7 @@
     {
       "severity": "warning",
       "code": "LOW_CONFIDENCE",
-      "message": "confidence 0.731 below 0.75",
+      "message": "confidence 0.430 below 0.75",
       "path": "trustee_details[0].email_address",
       "agent": "validation"
     },
@@ -194,8 +201,15 @@
     {
       "severity": "warning",
       "code": "QUARANTINED",
-      "message": "left out of the output: '1/2015' does not conform to the schema (kept in the run report for a human)",
+      "message": "left out of the output: '1/2015' does not conform to the schema or the form's model (kept in the run report for a human)",
       "path": "beneficiary_details.date_of_birth",
+      "agent": "synthesizer"
+    },
+    {
+      "severity": "warning",
+      "code": "QUARANTINED",
+      "message": "left out of the output: 'tan.doe@examle.(om' does not conform to the schema or the form's model (kept in the run report for a human)",
+      "path": "trustee_details[0].email_address",
       "agent": "synthesizer"
     }
   ],
@@ -822,9 +836,9 @@
     },
     {
       "path": "trustee_details[0].email_address",
-      "value": "tan.doe@example.com",
+      "value": "tan.doe@examle.(om",
       "raw": "Tan.doe@examle.(om",
-      "confidence": 0.731,
+      "confidence": 0.43,
       "source": "rules_extractor",
       "page": 3,
       "bbox": [
@@ -834,11 +848,8 @@
         0.0979
       ],
       "kind": "email",
-      "notes": [
-        "domain 'examle.(om' -> 'example.com' (closest known domain)",
-        "identity value repaired: check it against the page"
-      ],
-      "repairs": 1
+      "notes": [],
+      "repairs": 0
     },
     {
       "path": "trustee_details[0].existing_account_number",
@@ -1514,10 +1525,10 @@
       "sender": "normalizer",
       "recipient": "reconciler",
       "kind": "normalized",
-      "summary": "normalised 49 candidates; 6 OCR repairs, 1 still invalid",
+      "summary": "normalised 49 candidates; 5 OCR repairs, 2 still invalid",
       "payload": {
-        "repaired": 6,
-        "invalid": 1
+        "repaired": 5,
+        "invalid": 2
       }
     },
     {
@@ -1537,23 +1548,23 @@
       "sender": "validation",
       "recipient": "synthesizer",
       "kind": "validated",
-      "summary": "2 errors, 23 warnings, 0 info; 11 field(s) queued for review",
+      "summary": "4 errors, 22 warnings, 0 info; 11 field(s) queued for review",
       "payload": {
         "counts": {
-          "error": 2,
-          "warning": 23,
+          "error": 4,
+          "warning": 22,
           "info": 0
         },
         "review_queue": [
           "donor_details.date_of_birth",
           "trustee_details[0].date_of_birth",
+          "trustee_details[0].email_address",
           "beneficiary_details.date_of_birth",
           "trustee_details[0].surname",
           "nominated_bank_account.account_holder_name",
           "donor_details.forenames",
           "donor_details.country_of_nationality",
           "trustee_details[0].country",
-          "trustee_details[0].email_address",
           "beneficiary_details.country",
           "beneficiary_details.email_address"
         ]
@@ -1563,7 +1574,7 @@
       "sender": "synthesizer",
       "recipient": "orchestrator",
       "kind": "document_ready",
-      "summary": "assembled 7 sections from 45 values; quarantined 1 invalid value(s)",
+      "summary": "assembled 7 sections from 44 values; quarantined 2 invalid value(s)",
       "payload": {
         "sections": [
           "trust_registration_details",
@@ -1575,29 +1586,30 @@
           "data_privacy_statement"
         ],
         "quarantined": [
-          "beneficiary_details.date_of_birth"
+          "beneficiary_details.date_of_birth",
+          "trustee_details[0].email_address"
         ]
       }
     }
   ],
   "timings_s": {
-    "ocr": 1.422,
-    "layout": 0.02,
-    "rules_extractor": 0.108,
+    "ocr": 2.411,
+    "layout": 0.019,
+    "rules_extractor": 0.056,
     "normalizer": 0.002,
     "reconciler": 0.0,
-    "validation": 0.028,
-    "synthesizer": 0.004
+    "validation": 0.01,
+    "synthesizer": 0.003
   },
   "vlm_usage": {},
   "metrics": {
     "latency": {
-      "total_s": 1.59,
-      "per_page_s": 0.2,
-      "pages_per_minute": 302.5,
+      "total_s": 2.5,
+      "per_page_s": 0.31,
+      "pages_per_minute": 191.8,
       "slowest_agent": {
         "agent": "ocr",
-        "s": 1.42
+        "s": 2.41
       }
     },
     "pages": {
@@ -1620,8 +1632,8 @@
       "fields_extracted": 46,
       "fields_flagged": 15,
       "straight_through_rate": 0.674,
-      "mean_confidence": 0.853,
-      "repaired_fields": 8,
+      "mean_confidence": 0.847,
+      "repaired_fields": 7,
       "flagged_paths": [
         "beneficiary_details.country",
         "beneficiary_details.date_of_birth",
@@ -1754,9 +1766,9 @@
         "btinternet.com",
         "sky.com",
         "aol.com",
-        "protonmail.com",
-        "example.com"
+        "protonmail.com"
       ],
+      "extra_email_domains": [],
       "email_domain_min_similarity": 0.8
     },
     "validation": {

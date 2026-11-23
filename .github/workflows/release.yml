@@ -21,6 +21,13 @@ jobs:
       UV_FROZEN: "1"
     steps:
       - uses: actions/checkout@v4
+      - name: The tag is the package's version (vX.Y.Z = pyproject.toml's version)
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match pyproject.toml's version ${version} (expected v${version})"
+            exit 1
+          fi
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"

@@ -49,9 +49,9 @@ export function useExtraction(meta: Meta): Extraction {
   const [file, chooseFile] = useState<File | null>(saved?.file ?? null);
   // A PDF chosen before a reload, which the browser does not keep: named until another choice.
   const [lostFile, setLostFile] = useState(saved?.lostFile ?? null);
-  const [sample, chooseSample] = useState(() =>
-    saved && meta.samples.includes(saved.sample) ? saved.sample : firstSample(meta),
-  );
+  const [chosenSample, chooseSample] = useState(saved?.sample ?? null);
+  // Checked on every render, as meta can reload without the chosen sample.
+  const sample = chosenSample && meta.samples.includes(chosenSample) ? chosenSample : firstSample(meta);
   const pipeline = usePipelineChoice(meta, saved);
   const { profile, overrides } = pipeline;
   useEffect(() => store.writeSetup({ file, sample, profile, overrides }), [store, file, sample, profile, overrides]);

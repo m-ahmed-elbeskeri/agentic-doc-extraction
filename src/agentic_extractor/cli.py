@@ -137,11 +137,11 @@ def cmd_eval(args: argparse.Namespace) -> int:
         to_markdown,
         write_reports,
     )
-    from agentic_extractor.pipeline import ExtractionPipeline
+    from agentic_extractor.pipeline import require_credentials
 
     settings = _settings(args)
     _configure_logging(settings, args.verbose)
-    ExtractionPipeline(settings).require_credentials()  # not case after case: exit 2 now
+    require_credentials(settings)  # not case after case: exit 2 now
     if args.update_baseline and args.case and not args.force:
         # A baseline from some cases would stop CI comparing the others.
         print(
