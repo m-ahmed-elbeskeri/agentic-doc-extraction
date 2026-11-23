@@ -1,0 +1,1787 @@
+{
+  "dataset_name": "aj-bell-bare-trust",
+  "strategy": "vlm",
+  "config": {
+    "name": "Claude reads everything",
+    "description": "Claude extracts every section from page images, one parallel request per section.",
+    "strategy": "vlm",
+    "gate": "vlm",
+    "provider": "anthropic",
+    "model": "claude-opus-5-5",
+    "effort": null,
+    "tracing": false,
+    "repeats": 10
+  },
+  "passed": false,
+  "gated": true,
+  "cases": [
+    {
+      "id": "full-scanned-form",
+      "input": "DataExtraction.pdf",
+      "strategy": "vlm",
+      "passed": false,
+      "gate": "vlm",
+      "thresholds": {
+        "min_f1": 0.9,
+        "min_critical_accuracy": 0.9,
+        "require_schema_valid": true,
+        "max_silent_errors": 1,
+        "max_silent_critical": null,
+        "min_not_flagged": 0.8
+      },
+      "failures": [
+        "repeat 1: fields not flagged 0.553 < min_not_flagged 0.80",
+        "repeat 2: fields not flagged 0.362 < min_not_flagged 0.80",
+        "repeat 3: fields not flagged 0.553 < min_not_flagged 0.80",
+        "repeat 4: fields not flagged 0.064 < min_not_flagged 0.80",
+        "repeat 5: fields not flagged 0.362 < min_not_flagged 0.80",
+        "repeat 6: fields not flagged 0.362 < min_not_flagged 0.80",
+        "repeat 7: fields not flagged 0.362 < min_not_flagged 0.80",
+        "repeat 8: fields not flagged 0.553 < min_not_flagged 0.80",
+        "repeat 9: fields not flagged 0.553 < min_not_flagged 0.80",
+        "repeat 10: fields not flagged 0.362 < min_not_flagged 0.80"
+      ],
+      "regressions": [],
+      "metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "critical_accuracy": 1.0,
+        "mean_char_similarity": 1.0,
+        "expected_fields": 47,
+        "correct": 47,
+        "wrong": 0,
+        "missing": 0,
+        "unexpected": 0
+      },
+      "schema_valid": true,
+      "schema_errors": [],
+      "issue_counts": {
+        "error": 0,
+        "warning": 24,
+        "info": 0
+      },
+      "elapsed_s": 29.13,
+      "vlm_usage": {
+        "vlm_extractor": {
+          "requests": 7,
+          "cached": 0,
+          "input_tokens": 52039,
+          "output_tokens": 2020,
+          "billed_input_tokens": 52039,
+          "billed_output_tokens": 2020,
+          "model": "claude-opus-5-5",
+          "price_input_per_mtok": 4.0,
+          "price_output_per_mtok": 20.0
+        }
+      },
+      "ops": {
+        "latency": {
+          "total_s": 29.13,
+          "per_page_s": 3.64,
+          "pages_per_minute": 16.5,
+          "slowest_agent": {
+            "agent": "vlm_extractor",
+            "s": 27.58
+          }
+        },
+        "pages": {
+          "total": 8,
+          "ocr": 8,
+          "text_layer": 0
+        },
+        "cost": {
+          "model_requests": 7,
+          "cached_requests": 0,
+          "input_tokens": 52039,
+          "output_tokens": 2020,
+          "usd": 0.2486,
+          "usd_per_page": 0.0311,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 47,
+          "fields_flagged": 21,
+          "straight_through_rate": 0.553,
+          "mean_confidence": 0.885,
+          "repaired_fields": 0,
+          "flagged_paths": [
+            "beneficiary_details.surname",
+            "data_privacy_statement.trustee_signatures[0].signature",
+            "donor_details.national_insurance_number",
+            "security_information.security_questions.first_school_name",
+            "security_information.security_questions.mother_maiden_name",
+            "security_information.username",
+            "trust_registration_details.HMRC_unique_reference_number",
+            "trust_registration_details.proof_of_registration_attached",
+            "trustee_details[0].born_in_uk",
+            "trustee_details[0].country",
+            "trustee_details[0].date_of_birth",
+            "trustee_details[0].email_address",
+            "trustee_details[0].existing_account_number",
+            "trustee_details[0].existing_aj_bell_account",
+            "trustee_details[0].forenames",
+            "trustee_details[0].national_insurance_number",
+            "trustee_details[0].permanent_residential_address",
+            "trustee_details[0].postcode",
+            "trustee_details[0].solely_uk_citizen",
+            "trustee_details[0].surname",
+            "trustee_details[0].telephone_number",
+            "trustee_details[0].title"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 0,
+        "errors_flagged": 0,
+        "silent_errors": 0,
+        "silent_error_paths": [],
+        "silent_critical_errors": 0,
+        "error_detection_rate": 1.0,
+        "flag_precision": 0.0,
+        "auto_accept_accuracy": 1.0
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
+      "fields": [
+        {
+          "path": "beneficiary_details.born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.date_of_birth",
+          "expected": "2015-01-01",
+          "predicted": "2015-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.email_address",
+          "expected": "j.doe@example.com",
+          "predicted": "j.doe@example.com",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.forenames",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.permanent_residential_address",
+          "expected": "678 Bridge Street",
+          "predicted": "678 Bridge Street",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.postcode",
+          "expected": "M12 4CD",
+          "predicted": "M12 4CD",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.surname",
+          "expected": "Janice",
+          "predicted": "Janice",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "beneficiary_details.telephone_number",
+          "expected": "01234789234",
+          "predicted": "01234789234",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "beneficiary_details.title",
+          "expected": "Ms",
+          "predicted": "Ms",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.communication_preference_consent",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.fraud_prevention_checks_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.identity_verification_consent",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].date",
+          "expected": "2025-02-13",
+          "predicted": "2025-02-13",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "data_privacy_statement.trustee_signatures[0].name",
+          "expected": "Jane Doe",
+          "predicted": "Jane Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_nationality",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_residence",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.date_of_birth",
+          "expected": "1980-01-01",
+          "predicted": "1980-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.deceased",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.forenames",
+          "expected": "John",
+          "predicted": "John",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.national_insurance_number",
+          "expected": "NI324567A",
+          "predicted": "NI324567A",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.permanent_residential_address",
+          "expected": "123 Main Rd",
+          "predicted": "123 Main Rd",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.postcode",
+          "expected": "L12 3AB",
+          "predicted": "L12 3AB",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.surname",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.title",
+          "expected": "Mr",
+          "predicted": "Mr",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "nominated_bank_account.account_holder_name",
+          "expected": "Jane Doe",
+          "predicted": "Jane Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.account_number",
+          "expected": "02088765",
+          "predicted": "02088765",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "nominated_bank_account.sort_code",
+          "expected": "01-02-03",
+          "predicted": "01-02-03",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "security_information.security_questions.first_school_name",
+          "expected": "St. Paul Primary School, Liverpool",
+          "predicted": "St. Paul Primary School, Liverpool",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "security_information.security_questions.mother_maiden_name",
+          "expected": "Lucy Doe",
+          "predicted": "Lucy Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "security_information.username",
+          "expected": "Janedoetrustee",
+          "predicted": "Janedoetrustee",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trust_registration_details.HMRC_unique_reference_number",
+          "expected": "URN-ABCD-123456",
+          "predicted": "URN-ABCD-123456",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trust_registration_details.proof_of_registration_attached",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].born_in_uk",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].date_of_birth",
+          "expected": "1990-01-01",
+          "predicted": "1990-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].email_address",
+          "expected": "jane.doe@example.com",
+          "predicted": "jane.doe@example.com",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_account_number",
+          "expected": "AJB123456",
+          "predicted": "AJB123456",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].existing_aj_bell_account",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].forenames",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].national_insurance_number",
+          "expected": "NI456789B",
+          "predicted": "NI456789B",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].permanent_residential_address",
+          "expected": "456 Main Street",
+          "predicted": "456 Main Street",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].postcode",
+          "expected": "M12 3BC",
+          "predicted": "M12 3BC",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].solely_uk_citizen",
+          "expected": true,
+          "predicted": true,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].surname",
+          "expected": "Jane",
+          "predicted": "Jane",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].telephone_number",
+          "expected": "01234567891",
+          "predicted": "01234567891",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].title",
+          "expected": "Miss",
+          "predicted": "Miss",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        }
+      ],
+      "repeats": 10,
+      "shown_repeat": 1,
+      "per_repeat": [
+        {
+          "repeat": 1,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.553 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 2020,
+            "usd": 0.2486,
+            "usd_per_page": 0.0311,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 29.13,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r1.output.json",
+            "report": "outputs/full-scanned-form.r1.report.json"
+          }
+        },
+        {
+          "repeat": 2,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.362 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 2023,
+            "usd": 0.2486,
+            "usd_per_page": 0.0311,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 17.7,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r2.output.json",
+            "report": "outputs/full-scanned-form.r2.report.json"
+          }
+        },
+        {
+          "repeat": 3,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.553 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 1940,
+            "usd": 0.247,
+            "usd_per_page": 0.0309,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 17.71,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r3.output.json",
+            "report": "outputs/full-scanned-form.r3.report.json"
+          }
+        },
+        {
+          "repeat": 4,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.064 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 2019,
+            "usd": 0.2485,
+            "usd_per_page": 0.0311,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 17.96,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r4.output.json",
+            "report": "outputs/full-scanned-form.r4.report.json"
+          }
+        },
+        {
+          "repeat": 5,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.362 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 2002,
+            "usd": 0.2482,
+            "usd_per_page": 0.031,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 16.01,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r5.output.json",
+            "report": "outputs/full-scanned-form.r5.report.json"
+          }
+        },
+        {
+          "repeat": 6,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.362 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 2039,
+            "usd": 0.2489,
+            "usd_per_page": 0.0311,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 18.56,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r6.output.json",
+            "report": "outputs/full-scanned-form.r6.report.json"
+          }
+        },
+        {
+          "repeat": 7,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.362 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 1954,
+            "usd": 0.2472,
+            "usd_per_page": 0.0309,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 20.56,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r7.output.json",
+            "report": "outputs/full-scanned-form.r7.report.json"
+          }
+        },
+        {
+          "repeat": 8,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.553 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 2021,
+            "usd": 0.2486,
+            "usd_per_page": 0.0311,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 17.77,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r8.output.json",
+            "report": "outputs/full-scanned-form.r8.report.json"
+          }
+        },
+        {
+          "repeat": 9,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.553 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 1949,
+            "usd": 0.2471,
+            "usd_per_page": 0.0309,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 15.22,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r9.output.json",
+            "report": "outputs/full-scanned-form.r9.report.json"
+          }
+        },
+        {
+          "repeat": 10,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.362 < min_not_flagged 0.80"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 47,
+            "correct": 47,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 7,
+            "cached_requests": 0,
+            "input_tokens": 52039,
+            "output_tokens": 2191,
+            "usd": 0.252,
+            "usd_per_page": 0.0315,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 23.21,
+          "outputs": {
+            "output": "outputs/full-scanned-form.r10.output.json",
+            "report": "outputs/full-scanned-form.r10.report.json"
+          }
+        }
+      ],
+      "summary": {
+        "f1": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "critical_accuracy": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "silent_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "silent_critical_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "not_flagged": {
+          "mean": 0.4086,
+          "min": 0.064,
+          "max": 0.553
+        },
+        "usd": {
+          "mean": 0.2485,
+          "min": 0.247,
+          "max": 0.252
+        },
+        "elapsed_s": {
+          "mean": 19.3843,
+          "min": 15.2228,
+          "max": 29.1323
+        },
+        "all_critical_right": 10,
+        "passed": 0,
+        "identical": true
+      }
+    },
+    {
+      "id": "small-digital-form",
+      "input": "DataExtractionSmallForTest.pdf",
+      "strategy": "vlm",
+      "passed": false,
+      "gate": "vlm",
+      "thresholds": {
+        "min_f1": 0.95,
+        "min_critical_accuracy": 0.95,
+        "require_schema_valid": true,
+        "max_silent_errors": 0,
+        "max_silent_critical": null,
+        "min_not_flagged": 0.7
+      },
+      "failures": [
+        "repeat 1: fields not flagged 0.474 < min_not_flagged 0.70",
+        "repeat 3: fields not flagged 0.474 < min_not_flagged 0.70",
+        "repeat 4: fields not flagged 0.474 < min_not_flagged 0.70",
+        "repeat 5: fields not flagged 0.474 < min_not_flagged 0.70",
+        "repeat 7: fields not flagged 0.474 < min_not_flagged 0.70",
+        "repeat 8: fields not flagged 0.474 < min_not_flagged 0.70",
+        "repeat 9: fields not flagged 0.474 < min_not_flagged 0.70",
+        "repeat 10: fields not flagged 0.474 < min_not_flagged 0.70"
+      ],
+      "regressions": [],
+      "metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "critical_accuracy": 1.0,
+        "mean_char_similarity": 1.0,
+        "expected_fields": 19,
+        "correct": 19,
+        "wrong": 0,
+        "missing": 0,
+        "unexpected": 0
+      },
+      "schema_valid": true,
+      "schema_errors": [],
+      "issue_counts": {
+        "error": 0,
+        "warning": 12,
+        "info": 0
+      },
+      "elapsed_s": 6.49,
+      "vlm_usage": {
+        "vlm_extractor": {
+          "requests": 2,
+          "cached": 0,
+          "input_tokens": 9884,
+          "output_tokens": 689,
+          "billed_input_tokens": 9884,
+          "billed_output_tokens": 689,
+          "model": "claude-opus-5-5",
+          "price_input_per_mtok": 4.0,
+          "price_output_per_mtok": 20.0
+        }
+      },
+      "ops": {
+        "latency": {
+          "total_s": 6.49,
+          "per_page_s": 6.49,
+          "pages_per_minute": 9.2,
+          "slowest_agent": {
+            "agent": "vlm_extractor",
+            "s": 6.41
+          }
+        },
+        "pages": {
+          "total": 1,
+          "ocr": 0,
+          "text_layer": 1
+        },
+        "cost": {
+          "model_requests": 2,
+          "cached_requests": 0,
+          "input_tokens": 9884,
+          "output_tokens": 689,
+          "usd": 0.0533,
+          "usd_per_page": 0.0533,
+          "priced": true,
+          "estimated": false
+        },
+        "review": {
+          "needs_person": true,
+          "fields_extracted": 19,
+          "fields_flagged": 10,
+          "straight_through_rate": 0.474,
+          "mean_confidence": 0.903,
+          "repaired_fields": 0,
+          "flagged_paths": [
+            "donor_details.national_insurance_number",
+            "trustee_details[0].country",
+            "trustee_details[0].date_of_birth",
+            "trustee_details[0].forenames",
+            "trustee_details[0].national_insurance_number",
+            "trustee_details[0].permanent_residential_address",
+            "trustee_details[0].postcode",
+            "trustee_details[0].surname",
+            "trustee_details[0].telephone_number",
+            "trustee_details[0].title"
+          ]
+        }
+      },
+      "review_quality": {
+        "errors": 0,
+        "errors_flagged": 0,
+        "silent_errors": 0,
+        "silent_error_paths": [],
+        "silent_critical_errors": 0,
+        "error_detection_rate": 1.0,
+        "flag_precision": 0.0,
+        "auto_accept_accuracy": 1.0
+      },
+      "trace": {
+        "id": null,
+        "url": null
+      },
+      "fields": [
+        {
+          "path": "donor_details.country_of_nationality",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.country_of_residence",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.date_of_birth",
+          "expected": "1980-01-01",
+          "predicted": "1980-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.deceased",
+          "expected": false,
+          "predicted": false,
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.forenames",
+          "expected": "John",
+          "predicted": "John",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.national_insurance_number",
+          "expected": "NI234567A",
+          "predicted": "NI234567A",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.permanent_residential_address",
+          "expected": "123 Main Road",
+          "predicted": "123 Main Road",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.postcode",
+          "expected": "L12 3AB",
+          "predicted": "L12 3AB",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "donor_details.surname",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "donor_details.title",
+          "expected": "Mr",
+          "predicted": "Mr",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].country",
+          "expected": "United Kingdom",
+          "predicted": "United Kingdom",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].date_of_birth",
+          "expected": "1990-01-01",
+          "predicted": "1990-01-01",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].forenames",
+          "expected": "Doe",
+          "predicted": "Doe",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].national_insurance_number",
+          "expected": "NI456789B",
+          "predicted": "NI456789B",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].permanent_residential_address",
+          "expected": "456 Broad Street",
+          "predicted": "456 Broad Street",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].postcode",
+          "expected": "M12 3BC",
+          "predicted": "M12 3BC",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].surname",
+          "expected": "Jane",
+          "predicted": "Jane",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": true
+        },
+        {
+          "path": "trustee_details[0].telephone_number",
+          "expected": "01234567891",
+          "predicted": "01234567891",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        },
+        {
+          "path": "trustee_details[0].title",
+          "expected": "Ms",
+          "predicted": "Ms",
+          "status": "correct",
+          "similarity": 1.0,
+          "critical": false
+        }
+      ],
+      "repeats": 10,
+      "shown_repeat": 1,
+      "per_repeat": [
+        {
+          "repeat": 1,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.474 < min_not_flagged 0.70"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 689,
+            "usd": 0.0533,
+            "usd_per_page": 0.0533,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 6.49,
+          "outputs": {
+            "output": "outputs/small-digital-form.r1.output.json",
+            "report": "outputs/small-digital-form.r1.report.json"
+          }
+        },
+        {
+          "repeat": 2,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 739,
+            "usd": 0.0543,
+            "usd_per_page": 0.0543,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 5.11,
+          "outputs": {
+            "output": "outputs/small-digital-form.r2.output.json",
+            "report": "outputs/small-digital-form.r2.report.json"
+          }
+        },
+        {
+          "repeat": 3,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.474 < min_not_flagged 0.70"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 725,
+            "usd": 0.054,
+            "usd_per_page": 0.054,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 4.8,
+          "outputs": {
+            "output": "outputs/small-digital-form.r3.output.json",
+            "report": "outputs/small-digital-form.r3.report.json"
+          }
+        },
+        {
+          "repeat": 4,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.474 < min_not_flagged 0.70"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 705,
+            "usd": 0.0536,
+            "usd_per_page": 0.0536,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 4.56,
+          "outputs": {
+            "output": "outputs/small-digital-form.r4.output.json",
+            "report": "outputs/small-digital-form.r4.report.json"
+          }
+        },
+        {
+          "repeat": 5,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.474 < min_not_flagged 0.70"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 758,
+            "usd": 0.0547,
+            "usd_per_page": 0.0547,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 5.19,
+          "outputs": {
+            "output": "outputs/small-digital-form.r5.output.json",
+            "report": "outputs/small-digital-form.r5.report.json"
+          }
+        },
+        {
+          "repeat": 6,
+          "passed": true,
+          "failures": [],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 775,
+            "usd": 0.055,
+            "usd_per_page": 0.055,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 4.72,
+          "outputs": {
+            "output": "outputs/small-digital-form.r6.output.json",
+            "report": "outputs/small-digital-form.r6.report.json"
+          }
+        },
+        {
+          "repeat": 7,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.474 < min_not_flagged 0.70"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 708,
+            "usd": 0.0537,
+            "usd_per_page": 0.0537,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 4.33,
+          "outputs": {
+            "output": "outputs/small-digital-form.r7.output.json",
+            "report": "outputs/small-digital-form.r7.report.json"
+          }
+        },
+        {
+          "repeat": 8,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.474 < min_not_flagged 0.70"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 731,
+            "usd": 0.0542,
+            "usd_per_page": 0.0542,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 4.4,
+          "outputs": {
+            "output": "outputs/small-digital-form.r8.output.json",
+            "report": "outputs/small-digital-form.r8.report.json"
+          }
+        },
+        {
+          "repeat": 9,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.474 < min_not_flagged 0.70"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 685,
+            "usd": 0.0532,
+            "usd_per_page": 0.0532,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 5.23,
+          "outputs": {
+            "output": "outputs/small-digital-form.r9.output.json",
+            "report": "outputs/small-digital-form.r9.report.json"
+          }
+        },
+        {
+          "repeat": 10,
+          "passed": false,
+          "failures": [
+            "fields not flagged 0.474 < min_not_flagged 0.70"
+          ],
+          "regressions": [],
+          "metrics": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "critical_accuracy": 1.0,
+            "mean_char_similarity": 1.0,
+            "expected_fields": 19,
+            "correct": 19,
+            "wrong": 0,
+            "missing": 0,
+            "unexpected": 0
+          },
+          "review_quality": {
+            "errors": 0,
+            "errors_flagged": 0,
+            "silent_errors": 0,
+            "silent_error_paths": [],
+            "silent_critical_errors": 0,
+            "error_detection_rate": 1.0,
+            "flag_precision": 0.0,
+            "auto_accept_accuracy": 1.0
+          },
+          "cost": {
+            "model_requests": 2,
+            "cached_requests": 0,
+            "input_tokens": 9884,
+            "output_tokens": 710,
+            "usd": 0.0537,
+            "usd_per_page": 0.0537,
+            "priced": true,
+            "estimated": false
+          },
+          "elapsed_s": 4.4,
+          "outputs": {
+            "output": "outputs/small-digital-form.r10.output.json",
+            "report": "outputs/small-digital-form.r10.report.json"
+          }
+        }
+      ],
+      "summary": {
+        "f1": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "critical_accuracy": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "silent_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "silent_critical_errors": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "not_flagged": {
+          "mean": 0.5476,
+          "min": 0.474,
+          "max": 0.842
+        },
+        "usd": {
+          "mean": 0.054,
+          "min": 0.0532,
+          "max": 0.055
+        },
+        "elapsed_s": {
+          "mean": 4.9212,
+          "min": 4.3292,
+          "max": 6.4871
+        },
+        "all_critical_right": 10,
+        "passed": 2,
+        "identical": true
+      }
+    }
+  ]
+}

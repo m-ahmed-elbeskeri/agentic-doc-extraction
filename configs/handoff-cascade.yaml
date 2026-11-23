@@ -3,7 +3,7 @@
 # answers were written by Claude Code subagents standing in for those models, and are kept in
 # evals/handoff/; replaying them is the `cascade` gate, a regression snapshot, not a model
 # score. Cost is estimated from tokens without thinking: about $9.10 per 1,000 forms, where
-# three live runs (configs/hybrid-cascade.yaml) cost $26 on average. Scanned form: F1 1.000, no silent
+# ten live runs (configs/hybrid-cascade.yaml) cost $24 on average. Scanned form: F1 1.000, no silent
 # errors (experiments 12-19; thresholds picked on this scan).
 # Without the cross-check: F1 0.979, about $9.90 per 1,000. For Opus as the second opinion
 # (F1 0.979, about $22.10 per 1,000 without the cross-check; each model is priced at its list

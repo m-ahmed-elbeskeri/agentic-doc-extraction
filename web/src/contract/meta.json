@@ -422,7 +422,7 @@
     {
       "file": "hybrid-cascade-opus.yaml",
       "name": "Hybrid cascade, Claude (Opus)",
-      "description": "Offline first; Haiku rechecks flagged fields as image crops and passes the answers it is unsure of to Opus. Every critical field right in 3 of 3 live runs.",
+      "description": "Offline first; Haiku rechecks flagged fields as image crops and passes the answers it is unsure of to Opus. Every critical field right in 10 of 10 live runs.",
       "strategy": "hybrid",
       "provider": "anthropic",
       "model": "claude-haiku-5-5",

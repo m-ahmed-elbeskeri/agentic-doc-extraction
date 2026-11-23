@@ -88,9 +88,9 @@ In the best setup (`configs/hybrid-cascade-opus.yaml`) two agents call a languag
 there), two use a neural OCR model, and six are deterministic. That split is deliberate:
 
 * **Cost.** The models only see what the cheaper agents cannot vouch for: about 30 small crops
-  to Haiku and 10 to the second model per form, instead of every page. Measured live, three runs each,
-  the Haiku to Opus cascade costs about $53 per 1,000 forms against about $251 for Opus
-  reading every page, for the same 100% on the scan (README, Models and routes compared).
+  to Haiku and 10 to the second model per form, instead of every page. Measured live, ten
+  runs each, the Haiku to Opus cascade costs about $56 per 1,000 forms against about $249 for
+  Opus reading every page, for the same 100% on the scan (README, Models and routes compared).
 * **Each agent does what it is best at.** OCR and template rules are fast, free and exact on
   printed structure; the validator knows the business rules; the language models handle the
   handwriting that defeats OCR. The cross-check and the escalation exist because the two

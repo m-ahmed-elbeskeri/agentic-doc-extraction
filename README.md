@@ -8,9 +8,8 @@ It runs **offline** by default (OCR, layout rules, pixel checks). It can also ca
 **vision-language model**, to read every section or only to check the fields in doubt.
 Offline it gets 88% of the scan's fields exactly right and flags every one it gets wrong
 (with the cross-check). With models checking only the doubtful fields, the best setup got
-every field right in each of three live runs against the Anthropic API, at about 5 cents a
-form. [Results](#results) has
-the numbers and what they can and cannot tell you;
+every field right in each of ten live runs against the Anthropic API, at about 5.6 cents a
+form. [Results](#results) has the numbers and what they can and cannot tell you;
 [How it was built](#how-it-was-built-one-measured-step-at-a-time) tells how we got there.
 
 ## How a run works
@@ -115,10 +114,10 @@ setting ([CONFIGURATION](docs/CONFIGURATION.md)).
 |---|---|---|
 | No API key, nothing leaves the machine | `offline.yaml` | F1 0.879, 1 silent error, $0 |
 | No API key, and every misread answer flagged | `offline-crosscheck.yaml` | F1 0.879, all 7 mistakes flagged, $0 |
-| Every critical field right without a person | `hybrid-cascade-opus.yaml` (Haiku then Opus) | F1 1.000 and no silent errors in 3 of 3 live runs, $53 per 1,000 forms |
-| Cheaper, when a person checks flagged fields anyway | `hybrid-cascade.yaml` (Haiku then Sonnet) | F1 0.979-1.000, no silent errors in 3 live runs, $26 per 1,000 forms |
-| One model checking the flagged fields | `hybrid-claude.yaml` (Opus) | F1 1.000 in 3 of 3 live runs, $94 per 1,000 forms |
-| A model reads every page | `vlm-claude.yaml` (Opus; `--set vlm.model=...` for others) | F1 0.989-1.000, $7 (Haiku) to $251 (Opus) per 1,000 forms |
+| Every critical field right without a person | `hybrid-cascade-opus.yaml` (Haiku then Opus) | F1 1.000 and no silent errors in 10 of 10 live runs, $56 per 1,000 forms |
+| Cheaper, when a person checks flagged fields anyway | `hybrid-cascade.yaml` (Haiku then Sonnet) | F1 0.998 on average, no silent errors in 10 live runs, $24 per 1,000 forms |
+| One model checking the flagged fields | `hybrid-claude.yaml` (Opus) | F1 1.000 in 10 of 10 live runs, $80 per 1,000 forms |
+| A model reads every page | `vlm-claude.yaml` (Opus; `--set vlm.model=...` for others) | F1 0.983 (Haiku, $7) to 1.000 (Sonnet $123, Opus $249) per 1,000 forms |
 | Another provider or a local model | `litellm-*.yaml`, `baml-*.yaml`, `*-ollama.yaml` | not run live (fake clients only) |
 | To try a pipeline's model steps without an API key | `handoff-*.yaml` (see 4.) | accuracy only, no real cost or time |
 
@@ -257,55 +256,79 @@ came out right.
 
 ### Models and routes compared
 
-Every route below was run **three times, live, against the Anthropic API** (2026-11-22), on
-the same code, with each model at its own default effort and adaptive thinking, and with
-`example.com` still in the default list of known email domains (it is now only in the
-hand-off profiles). Rows are sorted by F1, then by cost. Where the three runs differ, F1 is their average and silent errors
-are listed run by run.
+Every route below was run **ten times, live, against the Anthropic API** (2026-11-23), as one
+combined run per route (`agx eval --repeat 10`), on the same code, with each model at its own
+default effort and adaptive thinking. Rows are sorted by average F1, then by cost. Where the
+ten runs differ, the lowest and highest are in brackets.
 
-| Route | Models | F1 | Critical fields | All critical fields right? | Silent errors | Fields not flagged | Cost per 1,000 forms | Seconds per form |
+| Route | Models | F1 | Critical fields correct | Every critical field right | Silent errors (runs with one) | Fields not flagged | Cost per 1,000 forms | Seconds per form |
 |---|---|---|---|---|---|---|---|---|
-| Offline + cross-check, then a **cascade**: Haiku checks the flagged fields, its unsure answers go to Opus (`hybrid-cascade-opus.yaml`) | Haiku 5.5 → Opus 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 79% | **$53** | 43 |
-| Offline + cross-check, then one model checks the flagged fields | Opus 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 80% | $94 | 35 |
-| A model reads every page | Sonnet 5.5 | **1.000** | 1.000 | **3 of 3 runs** | **0, 0, 0** | 92%* | $121 | 30 |
-| A model reads every page | Haiku 5.5 | 0.996 | 1.000 | 3 of 3 runs | 0, 0, 1 | 91%* | $7 | 35 |
-| A model reads every page | Opus 5.5 | 0.996 | 1.000 | 3 of 3 runs | 1, 0, 0 | 91%* | $251 | 29 |
-| Offline + cross-check, then a cascade (`hybrid-cascade.yaml`) | Haiku 5.5 → Sonnet 5.5 | 0.993 | 0.981 | 2 of 3 runs | 0, 0, 0 | 80% | $26 | 37 |
-| Offline + cross-check, then one model checks the flagged fields | Sonnet 5.5 | 0.989 | 1.000 | 3 of 3 runs | 1, 1, 1 | 83% | $38 | 25 |
-| Offline + cross-check, then one model checks the flagged fields | Haiku 5.5 | 0.979 | 0.944 | 0 of 3 runs | 0, 0, 0 | 54% | $3 | 35 |
-| Offline + cross-check (`offline-crosscheck.yaml`) | none | 0.879 | 0.889 | no | 0 | 33% | $0 | 1 (135 on a new scan) |
-| Offline (`offline.yaml`) | none | 0.879 | 0.889 | no | 1 | 44% | $0 | 1 (90 on a new scan) |
+| Cross-check, then a **cascade**: Haiku checks the flagged fields, its unsure answers go to Opus (`hybrid-cascade-opus.yaml`) | Haiku 5.5 → Opus 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 81% | **$56** ($40-71) | 39 |
+| Cross-check, then one model checks the flagged fields (`hybrid-claude.yaml`) | Opus 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 82% | $80 | 21 |
+| A model reads every page (`vlm-claude.yaml`) | Sonnet 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 63% (47-92%) | $123 | 20 |
+| A model reads every page | Opus 5.5 | **1.000** | **100%** | **10 of 10 runs** | **0 (0 of 10)** | 41% (6-55%) | $249 | 19 |
+| Cross-check, then a cascade (`hybrid-cascade.yaml`) | Haiku 5.5 → Sonnet 5.5 | 0.998 (0.979-1.000) | 99.4% | 9 of 10 runs | 0 (0 of 10) | 82% | $24 ($19-32) | 32 |
+| Cross-check, then one model checks the flagged fields | Sonnet 5.5 | 0.993 (0.989-1.000) | 100% | 10 of 10 runs | 0.7 (7 of 10) | 81% | $38 | 15 |
+| A model reads every page | Haiku 5.5 | 0.983 (0.957-1.000) | 98.9% | 8 of 10 runs | 1.2 (8 of 10) | 10% | $7 | 21 |
+| Cross-check, then one model checks the flagged fields | Haiku 5.5 | 0.972 (0.957-1.000) | 92.8% | 3 of 10 runs | 0 (0 of 10) | 57% | $3 | 27 |
+| Cross-check only (`offline-crosscheck.yaml`) | none | 0.879 | 88.9% | 0 of 10 runs | 0 (0 of 10) | 33% | $0 | 1 (135 on a new scan) |
+| Offline (`offline.yaml`) | none | 0.879 | 88.9% | 0 of 10 runs | 1 (10 of 10) | 44% | $0 | 1 (90 on a new scan) |
 
-\* In these runs, every value a model read from whole pages got the same fixed confidence
-(0.9), so whether a field was flagged depended on that constant, not on the model, and there
-is no second reading to catch its mistakes: that is where the page-reading routes' silent
-errors come from. Each section request now also asks the model how sure it is (one confidence
-per section, at most 0.95; 0.9 where none is given): not yet measured live.
+How to read the new columns:
+
+* **Critical fields correct** is the average share of the critical fields that came out right
+  over the ten runs.
+* **Every critical field right** counts the runs in which *all* of them were right. This is
+  the number the 100% rule is judged on: a setup that is right on average but wrong in one run
+  out of ten would still get a critical value wrong on about one form in ten.
+* **Silent errors** is the average over the ten runs, with the number of runs that had any.
 
 Seconds are per scanned form. The bundled scans' OCR is read from `evals/ocr/`, so for the
 model routes the time is almost all model calls; a new scan adds about 90 seconds of OCR
 (about 135 with the cross-check) on an 8-core laptop. Cost is from the API's own token counts
-at list prices. The 24 runs cost $2.01 in all, and every one is kept in `evals/reports/`
-(`live-<route>-<model>-<run>`), so they are on the web app's **Runs** page.
+at list prices. The 80 live runs cost $6.60 in all. Each route is one run on the web app's
+**Runs** page (`evals/reports/live-<route>-<model>`), where every one of its ten repeats can be
+opened on its own.
 
 What the comparison shows:
 
-* **Every critical field right, every time, and never a silent error**: three setups managed
-  it. The cheapest is the cascade from Haiku to Opus, at about 5 cents a form; one model (Opus)
-  checking the flagged fields costs nearly twice that, and Sonnet reading every page more than
-  twice.
-* **The cheaper cascade, Haiku to Sonnet** (the current `hybrid-cascade.yaml`), never let a
-  mistake through unflagged, but in one of its three runs got a critical field wrong (flagged
-  for a person). At $26 per 1,000 it suits a team that checks flagged fields anyway; where
-  critical fields must be right without a person, Haiku to Opus is the one to use
-  (`hybrid-cascade-opus.yaml`).
-* **Haiku reading every page** got every critical field right in all three runs for $7 per
-  1,000 forms, but one run let a mistake through unflagged, and nothing in that route checks a
-  model's reading. Cheap, but not safe on its own.
-* **The same setup does not always give the same answer.** The Haiku to Sonnet cascade scored
-  1.000 twice and 0.979 once; Opus reading every page let one mistake through once. That is why
-  every row has three runs, and why more runs on more forms come next.
-* **Speed is similar everywhere**: every model route took 25 to 43 seconds per form.
+* **Four setups got every field and every critical field right in all ten runs, with no
+  silent error.** The cheapest is the cascade from Haiku to Opus, at about 5.6 cents a form.
+  Opus alone checking the flagged fields costs about 8 cents and is the fastest of the four;
+  a model reading every page costs 12 cents (Sonnet) or 25 cents (Opus).
+* **The cheaper cascade, Haiku to Sonnet** (`hybrid-cascade.yaml`, about 2.4 cents a form),
+  never let a mistake through unflagged in ten runs, but in one run got a critical field wrong
+  (flagged for a person). It suits a team that checks flagged fields anyway; where critical
+  fields must be right without a person, use the Haiku to Opus cascade.
+* **Sonnet alone checking the flagged fields** got every critical field right every time, but
+  in seven of ten runs let one non-critical mistake through unflagged.
+* **Haiku on its own is not enough.** Reading every page, it got a critical field wrong in two
+  runs of ten and let mistakes through unflagged in eight; checking the flagged fields, it got
+  a critical field wrong in seven runs of ten (though always flagged).
+* **A model's own confidence is a weak signal.** When a model reads whole pages it now says
+  how sure it is of each section. The same model on the same form left anywhere from 6% to 55%
+  of fields unflagged (Opus) across ten runs, so its own confidence swings a lot. The second,
+  independent OCR read used by the cross-check routes is far steadier (79-85%).
+* **The same setup does not give the same answer every time**, and that includes cost: the
+  Haiku to Opus cascade cost between 4 and 7 cents a form depending on how many answers Haiku
+  passed on. That is why every route was run ten times (see below).
+
+### Why each document is run ten times
+
+There are only a handful of labelled forms, so each one counts for a lot, and a single run
+cannot tell a setup that is reliable from one that was lucky that time: language models do not
+always answer the same way twice, even with the same prompt and the same page. Running each
+document several times (`agx eval --repeat N`, or "Runs per document" on the Evaluate page)
+shows the average, the lowest and highest result, and how often every critical field came out
+right. Every repeat makes fresh model calls (the response cache is off), and each one is held
+to the gate on its own, so a document passes only if every run passes. The offline routes read
+the same way every time, so their ten runs are identical, and the report says so.
+
+Ten runs are enough to see which setups slip and roughly how often, not to measure a rare
+failure: a setup that is wrong on one form in a hundred will usually look perfect over ten
+runs of one form. More forms, and more runs of each, are the first item under
+[What I would do next](#what-i-would-do-next). More runs cost proportionally more: ten runs of
+every route here cost $6.60.
 
 On three **held-out** forms (the scan's answers re-written with new names, dates and addresses
 in a handwriting font, `evals/heldout.yaml`, never used to tune anything), the offline pipeline
@@ -318,8 +341,8 @@ with the cross-check 0, 0 and 1.
   (which fields count as doubtful, when to ask the stronger model) were chosen on that same
   form. It shows the approach works and how the trade-offs fall, not how it does across many
   forms.
-* **Three live runs per route.** Enough to see that results vary from run to run, not enough
-  to say how often a route slips.
+* **Ten live runs per route, on one form.** Enough to see which setups vary and roughly how
+  often, not to measure rare failures.
 * **The held-out forms are synthetic.** They test new values on the same layout, typed in a
   handwriting font, not new handwriting.
 
@@ -338,7 +361,7 @@ them. After that, every idea was treated as an experiment:
    so a change cannot fix one field and quietly break another.
 4. **Decide by the result**: keep it, remove it, or keep it switched off. Every result,
    including the failures, is written down in the
-   [experiment log](docs/EVALUATION.md#experiment-log) (28 entries).
+   [experiment log](docs/EVALUATION.md#experiment-log) (29 entries).
 
 What follows is that log as a story, in the order it happened.
 
@@ -411,8 +434,9 @@ could not: the real cost, about three times what their token counts suggested, b
 models also spend tokens thinking before they answer. Three held-out forms with new values
 then checked that the offline steps carry over to answers they were never tuned on.
 
-**Step 8: compare every route and model, live, three times each.** Eight setups (three
-routes, three models) were each run three times through the API: the
+**Step 8: compare every route and model, live, ten times each.** Eight setups (three
+routes, three models) were first run three times each through the API, then ten times each
+as one combined run per setup, once the eval could repeat a run and average it: the
 [table above](#models-and-routes-compared). The first attempt found a bug no test had: when a
 model reads whole pages, the API refused three of the four section requests, because the
 schema we send it broke two of its rules (a "pick one of these titles, or nothing" field
@@ -420,7 +444,8 @@ written in a form it does not accept, and more "may be empty" fields than it all
 request). Every earlier test had used fake clients, which accept anything. The schema now
 writes a blank as an empty string, a test checks every section against both rules, and the
 page-reading runs were done again. The repeats also showed that the same setup can give a
-different answer on a different run, which one run could never have shown.
+different answer on a different run, which one run could never have shown; that is why the
+eval can now repeat each document (`--repeat`) and the final comparison uses ten runs each.
 
 ### Run your own experiment
 
@@ -476,9 +501,9 @@ The method, the experiment log and the full model results are in
 **About the VLM paths.** The Anthropic, LiteLLM and BAML providers, and the `vlm` and `hybrid`
 strategies, are implemented and covered by tests against fake clients that check the exact
 request shape and response handling. The Claude (Anthropic) path has been run live: once on
-2026-11-21 for the `hybrid-cascade` profile, then 24 times on 2026-11-22 (three routes, three
-models, three runs each; [the comparison](#models-and-routes-compared), every run kept in
-[`evals/reports/`](evals/reports/)). The LiteLLM and BAML paths were only tested against fake
+2026-11-21 for the `hybrid-cascade` profile, three times per setup on 2026-11-22, then ten
+times per setup on 2026-11-23 (three routes, three models; [the
+comparison](#models-and-routes-compared), every run kept in [`evals/reports/`](evals/reports/)). The LiteLLM and BAML paths were only tested against fake
 clients here. `.github/workflows/llm-eval.yml` runs the live
 eval on demand once an `ANTHROPIC_API_KEY` secret is set. The stand-in runs used to compare
 designs (step 4 of [How it was built](#how-it-was-built-one-measured-step-at-a-time)) are
@@ -525,8 +550,8 @@ before more engineering.
    providers through LiteLLM (only tested against fake clients so far), and different
    thinking and effort settings, live through the API, many times over the larger set. Record
    for each: F1, silent errors, seconds per form and real cost per 1,000 forms, and pick the
-   cheapest, fastest setup that keeps silent errors at zero. Today each setup has three live
-   runs on one form: enough to see that runs differ, not to say how often a setup slips.
+   cheapest, fastest setup that keeps silent errors at zero. Today each setup has ten live
+   runs on one form: enough to see which setups slip, not to measure rare failures.
 4. **Find out how it fits the current workflow.** Where do these forms arrive today (post,
    email, an upload portal), who checks them, and what system do the results go into? Decide
    how the JSON and the list of fields a person must check reach that team, for example as a
