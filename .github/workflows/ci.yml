@@ -36,7 +36,7 @@ jobs:
         run: uv run mypy
       - name: Generated BAML client matches baml_src/
         run: |
-          uv run baml-cli generate
+          uv run python scripts/baml_generate.py
           git diff --exit-code -- src/agentic_extractor/vlm/baml_client \
             || (echo "::error::baml_client is stale - run 'make baml' and commit"; exit 1)
 

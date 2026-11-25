@@ -89,7 +89,7 @@ dev-web: ## Vite dev server with hot reload (run `make serve` alongside)
 	cd web && npm run dev
 
 baml: ## regenerate the typed BAML client from baml_src/
-	$(UV) run baml-cli generate
+	$(UV) run python scripts/baml_generate.py
 
 docker: ## build the image
 	docker build -t agentic-extractor .

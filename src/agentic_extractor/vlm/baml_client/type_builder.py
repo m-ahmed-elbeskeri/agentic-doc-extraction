@@ -1202,5 +1202,3 @@ class TrusteeSignatureProperties:
         return type_builder.ClassPropertyViewer(self.__bldr.property("signature"))
     
     
-
-
