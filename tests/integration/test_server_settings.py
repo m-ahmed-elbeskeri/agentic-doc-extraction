@@ -104,7 +104,11 @@ def test_folders_can_be_changed_from_settings(
     missing = client.put("/api/env/AGX_DATA_DIR", json={"value": "nowhere"})
     assert missing.status_code == 400 and missing.json()["detail"] == "nowhere does not exist"
     # The server's own folders are never named: the project by its name, paths inside it.
-    assert listing["root"] == project.name and str(project) not in json.dumps(listing)
+    assert listing["root"] == project.name
+    text = json.dumps(listing)
+    # The path as JSON writes it (Windows' backslashes doubled), and with forward slashes.
+    for written in (json.dumps(str(project))[1:-1], project.as_posix()):
+        assert written not in text, written
     other = project / "other-pdfs"
     other.mkdir()
     shutil.copy(project / "data" / "DataExtractionSmallForTest.pdf", other / "only-one.pdf")

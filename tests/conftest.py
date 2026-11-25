@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import shutil
+import sys
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
@@ -194,7 +195,7 @@ def _link_folder(source: Path, target: Path) -> None:
     link can be made."""
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        if os.name == "nt":
+        if sys.platform == "win32":  # the check mypy follows: elsewhere it skips this branch
             import _winapi
 
             _winapi.CreateJunction(str(source), str(target))  # no privilege needed
@@ -220,4 +221,8 @@ def project(tmp_path: Path) -> Path:
                 _link_or_copy(source, tmp_path / source.relative_to(ROOT))
     _link_or_copy(ROOT / "data" / "DataExtraction.pdf", tmp_path / "data" / "DataExtraction.pdf")
     shutil.copy(DATA / "DataExtractionSmallForTest.pdf", tmp_path / "data")
+    # The baselines carry no date of their own, so they are dated by their files. One time
+    # for all, as a fresh clone gives them, so the runs list is in the same order everywhere.
+    for baseline in (tmp_path / "evals" / "baselines").glob("*.json"):
+        os.utime(baseline, (1_700_000_000, 1_700_000_000))
     return tmp_path

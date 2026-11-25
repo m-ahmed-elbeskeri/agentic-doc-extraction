@@ -240,6 +240,8 @@ def describe(
         if "kind" in var and root is not None:
             effective = resolve(root, value or var["default"])
             item["effective"] = shown_path(effective, root)  # no server folder names
+            if value:  # nor in the value as set (an absolute path from the environment)
+                item["preview"] = shown_path(resolve(root, value), root)
             item["exists"] = effective.exists()
         out.append(item)
     return out

@@ -168,7 +168,10 @@ def list_runs(reports_dir: Path, baselines_dir: Path) -> list[dict[str, Any]]:
     out, so a corrupt or half-written file never hides the others."""
     files = [*reports_dir.glob(f"*/{RESULTS_FILE}"), *baselines_dir.glob("*.json")]
     runs = [summary for path in files if (summary := _summary(path)) is not None]
-    return sorted(runs, key=lambda r: r["created"], reverse=True)
+    # Runs made at the same second (or baselines dated by a fresh clone's files) by name, so
+    # the order does not depend on how the file system lists them.
+    by_name = sorted(runs, key=lambda r: r["name"])
+    return sorted(by_name, key=lambda r: r["created"], reverse=True)
 
 
 def _summary(path: Path) -> dict[str, Any] | None:
