@@ -9,7 +9,8 @@ It runs **offline** by default (OCR, layout rules, pixel checks). It can also ca
 Offline it gets 40 of the scan's 47 fields exactly right and flags every one it gets wrong
 (with the cross-check). With models checking only the doubtful fields, the best setup got
 every field right in each of ten live runs against the Anthropic API, at about 5.6 cents a
-form. [Results](#results) has the numbers and what they can and cannot tell you;
+form. [Results](#results) has the numbers, what they can and cannot tell you, and
+[screenshots of the evaluation tool](#see-the-results-in-the-app);
 [How it was built](#how-it-was-built-one-measured-step-at-a-time) tells how we got there.
 
 ## How a run works
@@ -179,7 +180,8 @@ label can be corrected in the app, checked against the form's schema before it i
 gates, descriptions and tags are edited in the dataset's YAML file) and
 **Settings** (keys, folders, profiles; editable only from the server's machine, and under
 `docker compose up` from the host, which sets `AGX_ENV_EDIT=1` because requests reach the
-container through Docker's bridge).
+container through Docker's bridge). Screenshots of the Runs page are in
+[See the results in the app](#see-the-results-in-the-app).
 
 The API is documented at `/api/docs`. Slow work goes through a bounded job queue (`POST
 /api/jobs`, `POST /api/eval`, then `GET /api/jobs/{id}`). With `AGX_API_TOKEN` set, every `/api`
@@ -321,6 +323,26 @@ What the comparison shows:
 * **The same setup does not give the same answer every time**, and that includes cost: the
   Haiku to Opus cascade cost between 4 and 7 cents a form depending on how many answers Haiku
   passed on. That is why every route was run ten times (see below).
+
+### See the results in the app
+
+Every run above can be opened in the web app (`make web && uv run agx serve`, then **Runs**).
+The Runs page puts them side by side, one row per route with its ten-run figures, and any
+two can be ticked and compared field by field:
+
+![The Runs page: every route's ten live runs side by side, with F1, critical fields, silent errors, time, cost and whether it passed its gate](docs/images/runs-page.png)
+
+The app's **Per 1,000 docs** column averages over both labelled documents, the scan and the
+small digital form. The digital form needs no model calls, so that column shows about half
+the per-scan cost in the table above.
+
+Opening a run and a document shows every value it read, boxed on the page: green where it
+matches the hand-made label, red where it does not. Beside the page
+is each mistake, what was expected, and whether the system flagged it for a person. Below is
+the offline cross-check run on page 5 of the scan: three mistakes, all three flagged, so none
+would slip through unseen.
+
+![A case in the Runs page: the scanned page with each read value boxed in green (right) or red (wrong), and the mistakes listed beside it with the expected value and the flag](docs/images/case-on-the-page.png)
 
 ### Why each document is run ten times
 
