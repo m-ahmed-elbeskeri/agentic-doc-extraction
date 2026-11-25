@@ -23,7 +23,7 @@ class StreamState(BaseModel, typing.Generic[StreamStateValueT]):
     value: StreamStateValueT
     state: typing_extensions.Literal["Pending", "Incomplete", "Complete"]
 # #########################################################################
-# Generated classes (12)
+# Generated classes (19)
 # #########################################################################
 
 class BeneficiaryDetails(BaseModel):
@@ -39,6 +39,10 @@ class BeneficiaryDetails(BaseModel):
     email_address: typing.Optional[str] = None
     born_in_uk: typing.Optional[bool] = None
     not_born_in_uk: typing.Optional["BeneficiaryNonUk"] = None
+
+class BeneficiaryDetailsReading(BaseModel):
+    beneficiary_details: typing.Optional["BeneficiaryDetails"] = None
+    confidence: typing.Optional[float] = Field(default=None, description='How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page')
 
 class BeneficiaryNonUk(BaseModel):
     country_of_birth: typing.Optional[str] = None
@@ -57,6 +61,10 @@ class DataPrivacyStatement(BaseModel):
     communication_preference_consent: typing.Optional[bool] = None
     trustee_signatures: typing.List["TrusteeSignature"]
 
+class DataPrivacyStatementReading(BaseModel):
+    data_privacy_statement: typing.Optional["DataPrivacyStatement"] = None
+    confidence: typing.Optional[float] = Field(default=None, description='How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page')
+
 class DonorDetails(BaseModel):
     title: typing.Optional[types.Title] = None
     surname: typing.Optional[str] = None
@@ -69,6 +77,10 @@ class DonorDetails(BaseModel):
     country_of_nationality: typing.Optional[str] = None
     deceased: typing.Optional[bool] = Field(default=None, description='the \'donor has passed away\' box is ticked')
 
+class DonorDetailsReading(BaseModel):
+    donor_details: typing.Optional["DonorDetails"] = None
+    confidence: typing.Optional[float] = Field(default=None, description='How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page')
+
 class FieldReview(BaseModel):
     path: typing.Optional[str] = None
     value: typing.Optional[str] = Field(default=None, description='value as written; \'true\'/\'false\' for tick boxes; null if blank')
@@ -80,9 +92,17 @@ class NominatedBankAccount(BaseModel):
     account_number: typing.Optional[str] = Field(default=None, description='digits only, keep leading zeros')
     sort_code: typing.Optional[str] = Field(default=None, description='NN-NN-NN')
 
+class NominatedBankAccountReading(BaseModel):
+    nominated_bank_account: typing.Optional["NominatedBankAccount"] = None
+    confidence: typing.Optional[float] = Field(default=None, description='How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page')
+
 class SecurityInformation(BaseModel):
     username: typing.Optional[str] = None
     security_questions: typing.Optional["SecurityQuestions"] = None
+
+class SecurityInformationReading(BaseModel):
+    security_information: typing.Optional["SecurityInformation"] = None
+    confidence: typing.Optional[float] = Field(default=None, description='How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page')
 
 class SecurityQuestions(BaseModel):
     mother_maiden_name: typing.Optional[str] = None
@@ -91,6 +111,10 @@ class SecurityQuestions(BaseModel):
 class TrustRegistrationDetails(BaseModel):
     HMRC_unique_reference_number: typing.Optional[str] = None
     proof_of_registration_attached: typing.Optional[bool] = Field(default=None, description='true only if a separate TRS proof-of-registration document is attached')
+
+class TrustRegistrationDetailsReading(BaseModel):
+    trust_registration_details: typing.Optional["TrustRegistrationDetails"] = None
+    confidence: typing.Optional[float] = Field(default=None, description='How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page')
 
 class TrusteeDetails(BaseModel):
     title: typing.Optional[types.Title] = None
@@ -108,6 +132,10 @@ class TrusteeDetails(BaseModel):
     born_in_uk: typing.Optional[bool] = None
     solely_uk_citizen: typing.Optional[bool] = None
     not_born_in_uk: typing.Optional["TrusteeNonUk"] = None
+
+class TrusteeDetailsReading(BaseModel):
+    trustee_details: typing.List["TrusteeDetails"]
+    confidence: typing.Optional[float] = Field(default=None, description='How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page')
 
 class TrusteeNonUk(BaseModel):
     country_of_birth: typing.Optional[str] = None
@@ -131,21 +159,28 @@ class TrusteeSignature(BaseModel):
 
 
 # #########################################################################
-# Model rebuilds (12)
+# Model rebuilds (19)
 # #########################################################################
 # Resolve string forward references now that every model above is defined so
 # class declaration order never breaks Pydantic construction (issue #793).
 # Recursive models are intentionally omitted (Pydantic resolves those lazily;
 # eagerly rebuilding them can recurse).
 BeneficiaryDetails.model_rebuild()
+BeneficiaryDetailsReading.model_rebuild()
 BeneficiaryNonUk.model_rebuild()
 DataPrivacyStatement.model_rebuild()
+DataPrivacyStatementReading.model_rebuild()
 DonorDetails.model_rebuild()
+DonorDetailsReading.model_rebuild()
 FieldReview.model_rebuild()
 NominatedBankAccount.model_rebuild()
+NominatedBankAccountReading.model_rebuild()
 SecurityInformation.model_rebuild()
+SecurityInformationReading.model_rebuild()
 SecurityQuestions.model_rebuild()
 TrustRegistrationDetails.model_rebuild()
+TrustRegistrationDetailsReading.model_rebuild()
 TrusteeDetails.model_rebuild()
+TrusteeDetailsReading.model_rebuild()
 TrusteeNonUk.model_rebuild()
 TrusteeSignature.model_rebuild()

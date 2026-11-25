@@ -1,7 +1,7 @@
 import type { Meta } from "@/api/types";
 import { PipelinePicker } from "@/components/domain/PipelinePicker";
 import { NoKeyHint, SetupFoot } from "@/components/domain/SetupFoot";
-import { queueLabel } from "@/lib/queueLabel";
+import { queueLabel } from "@/domain/queueLabel";
 
 import { Dropzone } from "./Dropzone";
 import type { Extraction } from "./useExtraction";

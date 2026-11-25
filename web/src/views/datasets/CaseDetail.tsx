@@ -6,12 +6,12 @@ import type { DatasetCase, DatasetDetail } from "@/api/types";
 import { JsonView } from "@/components/domain/JsonView";
 import { Alert } from "@/components/ui/Alert";
 import { Pager } from "@/components/ui/Pager";
+import { flatten } from "@/domain/fields";
+import { caseName } from "@/domain/labels";
 import { useFocusOnToggle } from "@/hooks/useFocusOnToggle";
 import { useImageStatus } from "@/hooks/useImageStatus";
 import { useLabels } from "@/hooks/useLabels";
-import { flatten } from "@/lib/fields";
 import { cx, fmtValue } from "@/lib/format";
-import { caseName } from "@/lib/labels";
 
 import styles from "./CaseDetail.module.css";
 import pageStyles from "./datasets.module.css";

@@ -13,6 +13,9 @@ coverage.xml
 junit.xml
 htmlcov/
 
+# What the README's Quick start writes (agx extract -o out/...)
+out/
+
 # App caches and generated reports
 .cache/
 .agx_handoff/

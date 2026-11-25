@@ -3,6 +3,10 @@ its pages, and what a request may ask for."""
 
 from __future__ import annotations
 
+import pytest
+
+pytest.importorskip("fastapi", reason="the server tests need the server extra")
+
 import json
 import os
 import threading
@@ -10,7 +14,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from agentic_extractor.errors import UnknownForm, VlmConfigError

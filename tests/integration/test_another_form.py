@@ -269,6 +269,7 @@ def test_the_default_profile_runs_a_suite_of_another_form(club_form: Path, tmp_p
 def test_the_cli_and_the_api_evaluate_a_suite_of_another_form(
     club_form: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    pytest.importorskip("fastapi", reason="needs the server extra")
     from fastapi.testclient import TestClient
 
     from agentic_extractor.cli import main

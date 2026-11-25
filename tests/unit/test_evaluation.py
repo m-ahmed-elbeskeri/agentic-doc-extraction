@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from agentic_extractor.config import RunStrategy, Settings
-from agentic_extractor.core.paths import glob_to_regex
+from agentic_extractor.core.field_paths import glob_to_regex
 from agentic_extractor.core.records import Kind
 from agentic_extractor.evaluation import (
     Status,

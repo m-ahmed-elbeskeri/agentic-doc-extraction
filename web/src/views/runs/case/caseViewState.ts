@@ -1,5 +1,5 @@
 import type { EvalCase, FieldResult, FieldStatus } from "@/api/types";
-import { STATUSES } from "@/lib/fields";
+import { STATUSES } from "@/domain/fields";
 import { toggle } from "@/lib/lists";
 
 import type { PageScope } from "./casePage";

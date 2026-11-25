@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
-from fastapi.testclient import TestClient
 
-from agentic_extractor.server import create_app
+if TYPE_CHECKING:  # the server extra: the pipeline and CLI tests here run without it
+    from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -24,5 +25,10 @@ def client(project: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClien
         "AGX__VLM__HANDOFF_DIR",
     ):
         monkeypatch.delenv(name, raising=False)
+    pytest.importorskip("fastapi", reason="the server tests need the server extra")
+    from fastapi.testclient import TestClient
+
+    from agentic_extractor.server import create_app
+
     with TestClient(create_app(project)) as running:
         yield running

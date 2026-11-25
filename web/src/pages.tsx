@@ -1,4 +1,5 @@
-/** A Record over View, so a page added to lib/routes' ROUTES without one here fails to compile. */
+/** Which page each route draws. PAGES is keyed by every View, so a page added to ROUTES (lib/routes)
+ *  without an entry here is a type error rather than a blank page. */
 import type { ReactNode } from "react";
 
 import type { Meta } from "@/api/types";
@@ -41,7 +42,8 @@ function NotFound({ unknown }: { unknown: string }) {
   );
 }
 
-/** Its own element, so a render error is thrown inside App's ErrorBoundary, not in App. */
+/** The page for the route. It is a component of its own so that an error while drawing a page is
+ *  thrown inside App's ErrorBoundary, which can show it, rather than in App itself. */
 export function CurrentPage(p: PageProps) {
   if (p.route.unknown !== undefined) return <NotFound unknown={p.route.unknown} />;
   return PAGES[p.route.view](p);

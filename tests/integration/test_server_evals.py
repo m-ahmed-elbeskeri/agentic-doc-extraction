@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import pytest
+
+pytest.importorskip("fastapi", reason="the server tests need the server extra")
+
 import json
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from tests.integration.server_support import (
@@ -198,3 +201,16 @@ def test_a_run_whose_results_cannot_be_read_is_a_404_not_a_500(
     case = client.get(f"/api/eval/runs/{run['name']}/cases/small-digital-form")
     assert case.status_code == 404
     assert client.get("/api/eval/runs").status_code == 200  # the listing skips it
+
+
+def test_an_eval_whose_pdf_is_missing_is_refused_naming_it_relative_to_the_project(
+    client: TestClient, project: Path
+) -> None:
+    """The client is told which file is missing, and no folder of the server's machine."""
+    (project / "data" / "DataExtractionSmallForTest.pdf").unlink()
+    resp = client.post("/api/eval", json={"strategy": "rules", "cases": ["small-digital-form"]})
+    assert resp.status_code == 400, resp.text
+    detail = resp.json()["detail"]
+    assert "DataExtractionSmallForTest.pdf" in detail
+    assert str(project) not in detail and str(project.resolve()) not in detail
+    assert str(project).replace("\\", "/") not in detail

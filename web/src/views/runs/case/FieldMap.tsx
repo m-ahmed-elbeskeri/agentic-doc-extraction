@@ -3,9 +3,9 @@ import { useId, useState } from "react";
 
 import type { EvalCase, FieldResult } from "@/api/types";
 import { StatusPill } from "@/components/domain/FieldMarks";
+import { STATUSES } from "@/domain/fields";
 import { useLabels } from "@/hooks/useLabels";
 import { rovingKeys } from "@/lib/a11y";
-import { STATUSES } from "@/lib/fields";
 import { cx, fmtValue } from "@/lib/format";
 
 import pageStyles from "./case.module.css";

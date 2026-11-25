@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from agentic_extractor.core.paths import flatten, get_path, parse_path, set_path
+from agentic_extractor.core.field_paths import flatten, get_path, parse_path, set_path
 from agentic_extractor.core.schema import (
     section_schema,
     to_llm_schema,

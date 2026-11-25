@@ -1,6 +1,6 @@
 /** EnvRow's words for a setting: its tag and its text box's placeholder. */
 import type { EnvVar } from "@/api/types";
-import type { TagTone } from "@/lib/verdict";
+import type { TagTone } from "@/domain/verdict";
 
 /** A folder or file setting is "changed" from its default or "default"; any other is "set" or "not set". */
 export function envTag(v: Pick<EnvVar, "kind" | "set">): { label: string; tone: TagTone } {

@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from agentic_extractor.core.paths import flatten
+from agentic_extractor.core.field_paths import flatten
 from agentic_extractor.errors import ConfigError, Conflict, Gone, NotFound
 from agentic_extractor.evaluation import Case, Suite
 from agentic_extractor.evaluation.suite_edit import new_suite, raw_cases

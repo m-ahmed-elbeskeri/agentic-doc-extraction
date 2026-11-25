@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { EvalCase, FieldResult } from "@/api/types";
-import { STATUSES } from "@/lib/fields";
+import { STATUSES } from "@/domain/fields";
 import { nth } from "@/test/nth";
 
 import {

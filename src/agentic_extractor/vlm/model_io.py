@@ -10,7 +10,7 @@ from agentic_extractor.core.records import Kind
 from agentic_extractor.core.schema import type_at
 from agentic_extractor.core.shapes import ModelUsage
 from agentic_extractor.core.state import DocumentState
-from agentic_extractor.vlm import VlmResponse
+from agentic_extractor.vlm.base import VlmResponse
 from agentic_extractor.vlm.prices import Prices, prices_for
 
 __all__ = ["Prices", "kind_for", "prompt", "record_usage"]

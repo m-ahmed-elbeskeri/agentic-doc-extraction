@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { describe, expect, it, vi } from "vitest";
 
 import type { ExtractResponse, FieldResult, Issue } from "@/api/types";
-import { strategyLabel } from "@/lib/labels";
+import { strategyLabel } from "@/domain/labels";
 import { makeExtract } from "@/test/fixtures";
 
 import { contextOf } from "./panelState";

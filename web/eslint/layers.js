@@ -1,25 +1,29 @@
 // The app's layers: each app import, however spelled ("../x", "@/x" = src/x), is resolved to its folder and checked
 // against what the importer may use. A bare non-package path ("lib/format") is refused as uncheckable. Bottom up:
-//   lib        pure helpers: lib only (plus api and React types; no React code)
+//   lib        generic helpers, of no use to this app alone (formats, storage, the URL): lib only
+//              (plus api and React types; no React code)
+//   domain     what the app's own things mean (fields, labels, verdicts, gates, run figures): lib
+//              (plus api types; no React code)
 //   api        the server's API: lib
-//   hooks      React hooks and contexts: lib, api
-//   session    App's whole-visit state (long-running jobs, kept Playground state): lib, api
-//   components shared UI: lib, api, hooks, session
+//   hooks      React hooks and contexts: lib, domain, api
+//   session    App's whole-visit state (long-running jobs, kept Playground state): lib, domain, api
+//   components shared UI: lib, domain, api, hooks, session
 //   views/X    one page: its own folder and everything shared, never another page's folder
 // Root files (App, pages, main) may use anything; tests may also use test/ and contract/.
 import { existsSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 
-const ORDER = ["lib", "api", "hooks", "session", "components"];
+const ORDER = ["lib", "domain", "api", "hooks", "session", "components"];
 const ALLOWED = {
   lib: ["lib"],
+  domain: ["domain", "lib"],
   api: ["api", "lib"],
-  hooks: ["hooks", "lib", "api"],
-  session: ["session", "lib", "api"],
-  components: ["components", "lib", "api", "hooks", "session"],
-  test: ["test", "lib", "api", "contract"],
-  contract: ["contract", "api", "lib", "test"],
+  hooks: ["hooks", "lib", "domain", "api"],
+  session: ["session", "lib", "domain", "api"],
+  components: ["components", "lib", "domain", "api", "hooks", "session"],
+  test: ["test", "lib", "domain", "api", "contract"],
+  contract: ["contract", "api", "lib", "domain", "test"],
 };
 
 /** Where a file sits: a shared layer, `views/<page>`, `root`, or null outside src/. */

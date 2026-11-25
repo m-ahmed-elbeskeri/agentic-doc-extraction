@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from jsonschema import Draft7Validator, FormatChecker
 from pydantic import ValidationError
 
-from agentic_extractor.core.paths import PathPart, format_path, parse_path
+from agentic_extractor.core.field_paths import PathPart, format_path, parse_path
 from agentic_extractor.core.records import Issue, IssueCode, Severity
 
 if TYPE_CHECKING:

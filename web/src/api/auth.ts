@@ -117,10 +117,15 @@ function askOnce(reason: string): Promise<string | null> {
         why = outcome === "refused" ? REFUSED : UNREACHABLE;
       }
     })();
-    void asking.finally(() => {
-      asking = null;
-      settled?.();
-    });
+    // Cleared however the asking ends. The promise is awaited by the requests that asked; this
+    // handler only tidies up, so it must not leave a rejection of its own unhandled.
+    asking
+      .catch(() => null)
+      .finally(() => {
+        asking = null;
+        settled?.();
+      })
+      .catch(() => {});
   }
   return asking;
 }

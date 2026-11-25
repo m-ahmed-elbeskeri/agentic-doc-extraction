@@ -5,11 +5,11 @@ import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
 import { LiveNote } from "@/components/ui/LiveNote";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { Tag } from "@/components/ui/Tag";
+import { inFolder } from "@/domain/metaLookups";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
 import { messageOf } from "@/lib/errors";
 import { cx } from "@/lib/format";
-import { inFolder } from "@/lib/lookups";
 
 import styles from "./EnvRow.module.css";
 import { envPlaceholder, envTag } from "./envRowText";

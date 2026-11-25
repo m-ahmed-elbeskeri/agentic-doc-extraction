@@ -2,11 +2,11 @@ import { useId } from "react";
 
 import type { Meta, Tunable, TunableValues } from "@/api/types";
 import { DraftInput } from "@/components/ui/DraftInput";
+import { strategyLabel } from "@/domain/labels";
+import { inFolder, profileOf } from "@/domain/metaLookups";
+import { knownModels, profileGroups, shownTunables, withOverride } from "@/domain/pickerRules";
 import { useFolders } from "@/hooks/useFolders";
 import { cx } from "@/lib/format";
-import { strategyLabel } from "@/lib/labels";
-import { inFolder, profileOf } from "@/lib/lookups";
-import { knownModels, profileGroups, shownTunables, withOverride } from "@/lib/pickerRules";
 
 import styles from "./PipelinePicker.module.css";
 

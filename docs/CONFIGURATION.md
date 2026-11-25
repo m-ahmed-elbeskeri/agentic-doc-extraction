@@ -45,7 +45,7 @@ later one, even if a re-check flags it again: its answer stands, and a doubt tha
 to a person (`core/review_ledger.py`).
 
 Environment variables the CLI and server read. The server takes them once, when it starts
-(after the project's `.env`), into its own store (`server/env.py`); the Settings page changes
+(after the project's `.env`), into its own store (`server/env_store.py`); the Settings page changes
 them for the running server, and in `.env` when asked to save. Provider keys it sets are also
 passed to the process environment, where the model SDKs read them.
 

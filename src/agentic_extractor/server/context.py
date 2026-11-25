@@ -3,7 +3,7 @@
 One :class:`AppContext` is created per app and kept on ``app.state``; routes receive it with
 ``ctx: Ctx`` (a FastAPI dependency). Folders are read from the environment on every use, so
 changing one on the Settings page takes effect at once; relative paths are relative to the
-project root, and the defaults are those of :data:`agentic_extractor.server.env.PATH_VARS`.
+project root, and the defaults are those of :data:`agentic_extractor.server.env_store.PATH_VARS`.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from agentic_extractor.loading import ENV_CONFIG_FILE, load_settings
 from agentic_extractor.pipeline import ExtractionResult
 from agentic_extractor.registries import check_settings
 from agentic_extractor.server.dataset_index import DatasetIndex
-from agentic_extractor.server.env import EnvStore, path_from_env, resolve
+from agentic_extractor.server.env_store import EnvStore, path_from_env, resolve
 from agentic_extractor.server.jobs import JobQueue
 from agentic_extractor.server.limits import Limits
 from agentic_extractor.server.pages import PageCache
@@ -77,7 +77,7 @@ class AppContext:
     runs: RunStore = field(default_factory=RunStore)
     limits: Limits = field(default_factory=Limits)  # read once at start-up (server/limits.py)
     pages: PageCache = field(default_factory=lambda: PageCache(Limits().page_cache_mb * 2**20))
-    # The server's variables, from the environment when it started (server/env.py).
+    # The server's variables, from the environment when it started (server/env_store.py).
     env: EnvStore = field(default_factory=lambda: EnvStore(dict(os.environ)))
     # _default_template's (key, template), replaced whole when the key changes.
     _template: tuple[Any, str] | None = field(default=None, repr=False)

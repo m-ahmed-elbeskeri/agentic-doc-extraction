@@ -4,12 +4,12 @@ import { NotRecorded, TraceLinkView } from "@/components/domain/RunMarks";
 import { PassTag, Tag, VerdictTag } from "@/components/ui/Tag";
 import type { ColumnNote } from "@/components/ui/Tip";
 import { ColumnGuide, Th } from "@/components/ui/Tip";
+import { gateWords } from "@/domain/gateWords";
+import { caseName } from "@/domain/labels";
+import type { Totals } from "@/domain/metrics/figures";
+import { caseFigures, totals } from "@/domain/metrics/figures";
 import { rowPick } from "@/lib/a11y";
 import { cx } from "@/lib/format";
-import { gateWords } from "@/lib/gateWords";
-import { caseName } from "@/lib/labels";
-import type { Totals } from "@/lib/metrics/figures";
-import { caseFigures, totals } from "@/lib/metrics/figures";
 import { go } from "@/lib/routes";
 
 import { thresholdsOf } from "../gates/gates";

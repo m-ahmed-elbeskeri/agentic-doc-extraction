@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from agentic_extractor.agents.rules_marks import SIGNATURE_PRESENT, MarkReaders
 from agentic_extractor.core.records import BBox, Page, TextLine, TextSource
 from agentic_extractor.core.state import DocumentState
+from agentic_extractor.reading.rules_marks import SIGNATURE_PRESENT, MarkReaders
 from tests.conftest import make_state
 from tests.unit.test_marks import PEN, PRINT, blank, draw_line
 

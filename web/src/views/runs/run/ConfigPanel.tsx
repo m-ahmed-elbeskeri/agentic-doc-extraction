@@ -1,8 +1,12 @@
 /** The Configuration tab: how a run was set up, and where its results are kept. */
+import { useState } from "react";
+
 import type { EvalResult } from "@/api/types";
+import { LiveNote } from "@/components/ui/LiveNote";
+import { runStrategyLabel } from "@/domain/labels";
+import { inFolder } from "@/domain/metaLookups";
+import { provenanceLine, shortHash } from "@/domain/provenance";
 import { useFolders } from "@/hooks/useFolders";
-import { runStrategyLabel } from "@/lib/labels";
-import { inFolder } from "@/lib/lookups";
 
 import styles from "./ConfigPanel.module.css";
 
@@ -11,8 +15,11 @@ export function ConfigPanel({ run, name, created }: { run: EvalResult; name: str
   const cfg = run.config ?? {};
   const method = runStrategyLabel(run);
   const overrides = Object.entries(cfg.overrides ?? {});
+  const provenance = provenanceLine(run);
   return (
     <div className="card">
+      {/* Where the run came from, when the server recorded it: nothing for an older run. */}
+      {provenance && <p className="small muted">{provenance}</p>}
       <dl className={styles["config-list"]}>
         <dt>Pipeline</dt>
         <dd>
@@ -69,7 +76,52 @@ export function ConfigPanel({ run, name, created }: { run: EvalResult; name: str
         )}
         <dt>Results</dt>
         <dd className="mono">{inFolder(folders.reports_dir, name)}/</dd>
+        {run.settings_sha && (
+          <>
+            <dt>Settings hash</dt>
+            <dd>
+              <Hash value={run.settings_sha} what="settings hash" />
+            </dd>
+          </>
+        )}
+        {run.suite_sha && (
+          <>
+            <dt>Dataset hash</dt>
+            <dd>
+              <Hash value={run.suite_sha} what="dataset hash" />
+            </dd>
+          </>
+        )}
       </dl>
     </div>
+  );
+}
+
+/** A hash cut to 12 characters to read; the whole of it is its title and what Copy puts on the clipboard. */
+function Hash({ value, what }: { value: string; what: string }) {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const clipboard = typeof navigator === "undefined" ? undefined : (navigator.clipboard as Clipboard | undefined);
+  const copy = () =>
+    clipboard?.writeText(value).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    );
+  return (
+    <>
+      <span className="mono" title={value}>
+        {shortHash(value)}
+      </span>
+      {clipboard && (
+        <>
+          {" "}
+          <button type="button" className="link small" onClick={() => void copy()} aria-label={`Copy the ${what}`}>
+            Copy
+          </button>
+        </>
+      )}
+      <LiveNote show={copied !== null} as="span">
+        {copied ? " Copied" : " Could not copy"}
+      </LiveNote>
+    </>
   );
 }

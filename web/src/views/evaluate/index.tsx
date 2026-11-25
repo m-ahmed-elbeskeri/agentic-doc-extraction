@@ -11,10 +11,10 @@ import { Alert } from "@/components/ui/Alert";
 import { Skeleton } from "@/components/ui/Feedback";
 import { LiveNote } from "@/components/ui/LiveNote";
 import { PageHead } from "@/components/ui/PageHead";
+import { defaultDataset, profileOf } from "@/domain/metaLookups";
+import { queueLabel } from "@/domain/queueLabel";
 import { useElapsed } from "@/hooks/useElapsed";
 import { cx } from "@/lib/format";
-import { defaultDataset, profileOf } from "@/lib/lookups";
-import { queueLabel } from "@/lib/queueLabel";
 import { href } from "@/lib/routes";
 
 import { DatasetPicker } from "./DatasetPicker";
@@ -67,7 +67,7 @@ export function EvaluatePage({ meta }: { meta: Meta }) {
             <span className="muted small">No datasets yet.</span>
           )}
           <a className="small" href={datasetChoice.file ? href.dataset(datasetChoice.file) : href.datasets()}>
-            View this dataset
+            {datasetChoice.file ? "View this dataset" : "View the datasets"}
           </a>
           <div className={styles["run-fields"]}>
             <label className="stack-field">

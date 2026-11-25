@@ -3,11 +3,11 @@ import type { KeyboardEvent } from "react";
 import type { Field, FieldResult, Issue } from "@/api/types";
 import { ConfidenceBar, DiffValue } from "@/components/domain/FieldMarks";
 import { Tag } from "@/components/ui/Tag";
+import { CONFIDENCE, issueKey } from "@/domain/fields";
+import { agentName, severityLabel } from "@/domain/labels";
 import { useLabels } from "@/hooks/useLabels";
 import { activate } from "@/lib/a11y";
-import { CONFIDENCE, issueKey } from "@/lib/fields";
 import { cx, fmtValue, plural } from "@/lib/format";
-import { agentName, severityLabel } from "@/lib/labels";
 import { keyed } from "@/lib/lists";
 
 import styles from "./FieldEntry.module.css";

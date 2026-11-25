@@ -39,6 +39,11 @@ export class ErrorBoundary extends Component<Props, { error: unknown; key: strin
         <div className="alert confirm" role="alert">
           <span className="mono">{messageOf(this.state.error)}</span>
           <span className="row gap">
+            {/* Draws the page again in place (a fault that passed, a response that changed), keeping
+                everything the app holds; Reload starts the whole app afresh. */}
+            <button type="button" onClick={() => this.setState({ error: null })}>
+              Try again
+            </button>
             <button type="button" onClick={() => window.location.reload()}>
               Reload
             </button>

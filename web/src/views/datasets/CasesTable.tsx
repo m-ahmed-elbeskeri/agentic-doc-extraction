@@ -1,9 +1,9 @@
 /** A dataset's cases card: one row per case (pick one to see its pages and labels), and its critical-field patterns. */
 import type { DatasetCase } from "@/api/types";
 import { Empty } from "@/components/ui/Feedback";
+import { gateWords } from "@/domain/gateWords";
 import { rowPick } from "@/lib/a11y";
 import { cx } from "@/lib/format";
-import { gateWords } from "@/lib/gateWords";
 
 import pageStyles from "./datasets.module.css";
 

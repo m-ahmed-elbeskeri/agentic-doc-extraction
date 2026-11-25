@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from agentic_extractor.core.paths import parse_path, set_path
+from agentic_extractor.core.field_paths import parse_path, set_path
 from agentic_extractor.core.records import FieldCandidate
 from agentic_extractor.core.schema import node_at, resolved
 

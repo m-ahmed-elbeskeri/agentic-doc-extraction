@@ -1,7 +1,7 @@
 /** The run list's columns (components/RunsTable) and how runs sort by them; per-case columns are caseColumns. */
 import type { RunSummary } from "@/api/types";
+import { caseName } from "@/domain/labels";
 import { pct, per1000, perDoc, secs, usd } from "@/lib/format";
-import { caseName } from "@/lib/labels";
 
 import { allRunsLine, F1_MEANS, SCALE_NOTE, TIPS } from "./copy";
 import { meanF1, meanReview, mistakesFlagged, silentOf, worstF1 } from "./figures";

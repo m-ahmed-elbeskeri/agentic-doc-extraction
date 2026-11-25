@@ -17,7 +17,9 @@ export function useFocusOnToggle(
     focus(open);
   }, [open]);
   return (next: boolean) => {
-    asked.current = true;
+    // Only a real change renders with a new `open`; a call that changes nothing must not leave the
+    // request standing, or focus would jump at some later, unrelated toggle.
+    if (next !== open) asked.current = true;
     setOpen(next);
   };
 }

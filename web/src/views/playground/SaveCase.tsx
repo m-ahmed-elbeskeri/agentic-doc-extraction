@@ -10,9 +10,9 @@ import { SchemaErrors } from "@/components/domain/SchemaErrors";
 import { Alert } from "@/components/ui/Alert";
 import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
 import { LiveNote } from "@/components/ui/LiveNote";
+import { inFolder } from "@/domain/metaLookups";
 import { useFocusOnToggle } from "@/hooks/useFocusOnToggle";
 import { useFolders } from "@/hooks/useFolders";
-import { inFolder } from "@/lib/lookups";
 import { href } from "@/lib/routes";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 

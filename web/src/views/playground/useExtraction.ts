@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { ExtractResponse, JobStatus, Meta, Strategy } from "@/api/types";
+import { profileOf } from "@/domain/metaLookups";
 import { useElapsed } from "@/hooks/useElapsed";
 import type { PipelineChoice } from "@/hooks/usePipelineChoice";
 import { usePipelineChoice } from "@/hooks/usePipelineChoice";
 import { hashParams } from "@/lib/address";
-import { profileOf } from "@/lib/lookups";
 import type { ExtractionArgs } from "@/session/jobs";
 import { useJobs } from "@/session/jobs";
 import { usePlaygroundStore } from "@/session/playgroundStore";

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from agentic_extractor.agents.base import Agent
 from agentic_extractor.core.confidence import INVALID_CONFIDENCE_FACTOR, REPAIR_CONFIDENCE_FACTOR
-from agentic_extractor.core.paths import matches_any
+from agentic_extractor.core.field_paths import matches_any
 from agentic_extractor.core.records import (
     CandidateFlag,
     FieldCandidate,

@@ -53,7 +53,7 @@ class DocumentState:
     review: ReviewLedger = field(default_factory=ReviewLedger)  # see review_ledger.py
     output: dict[str, Any] = field(default_factory=dict)
     timings: dict[str, float] = field(default_factory=dict)
-    usage: dict[str, ModelUsage] = field(default_factory=dict)  # by agent (agents/model_io.py)
+    usage: dict[str, ModelUsage] = field(default_factory=dict)  # by agent (vlm/model_io.py)
     trace_id: str | None = None  # OpenTelemetry trace of this run, when tracing is on
     # The PDF's sha256 (set by the OCR agent): which document a model's answer is about, so a
     # recorded answer is never replayed for another document.

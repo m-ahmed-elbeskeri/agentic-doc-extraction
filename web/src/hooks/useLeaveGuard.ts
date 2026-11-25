@@ -9,7 +9,7 @@ import { leaveGuards } from "@/lib/leaveGuards";
 export function useLeaveGuard(dirty: boolean, question: string): () => boolean {
   useEffect(() => {
     if (!dirty) return;
-    return leaveGuards.add(() => !window.confirm(question));
+    return leaveGuards.add(question);
   }, [dirty, question]);
   return () => {
     if (dirty && !window.confirm(question)) return false;

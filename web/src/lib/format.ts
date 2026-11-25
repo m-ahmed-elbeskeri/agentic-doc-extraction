@@ -1,4 +1,4 @@
-/** Generic formatting; domain names (sections, agents, strategies) are in lib/labels.ts. */
+/** Generic formatting; domain names (sections, agents, strategies) are in domain/labels.ts. */
 
 export const pct = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`;
 
@@ -60,6 +60,15 @@ export const tokens = (n: number): string => (n >= 10000 ? `${(n / 1000).toFixed
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** "2026-03-01T14:05:09" -> "2026-03-01 14:05:09"; `minutes` drops seconds, `short` also the year ("03-01 14:05"). */
+/** A UTC time from the server ("2026-11-25T09:30:00", with or without its zone) in the reader's own
+ *  time zone and words: "25 Nov 2026, 10:30". */
+export const fmtLocalTime = (utcIso: string): string => {
+  const at = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(utcIso) ? utcIso : `${utcIso}Z`);
+  return Number.isNaN(at.getTime())
+    ? utcIso
+    : at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+};
+
 export const fmtDate = (iso: string, form: "full" | "minutes" | "short" = "full"): string => {
   const s = iso.replace("T", " ");
   return form === "full" ? s : form === "minutes" ? s.slice(0, 16) : s.slice(5, 16);

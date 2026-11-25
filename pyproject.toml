@@ -56,6 +56,14 @@ dev = [
   "httpx>=0.27",  # FastAPI TestClient
   "pytest-xdist>=3.8",  # make test runs the suite on up to 4 workers
   "psutil>=7.2",  # scripts/bench.py measures memory with it
+  # The server and tracing extras' packages too, so a development install (`uv sync`) runs
+  # every test and type-checks every module: the server, the API contract and the tracing
+  # tests need them. LiteLLM and BAML stay extras only; their few tests skip without them.
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "python-multipart>=0.0.9",
+  "opentelemetry-exporter-otlp-proto-http>=1.30",
+  "opentelemetry-sdk>=1.30",
 ]
 
 [build-system]
@@ -94,7 +102,8 @@ max-branches = 12
 max-statements = 50
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "PLC0415", "ARG"]
+# E402: a test file that needs an optional extra skips itself (importorskip) first.
+"tests/**" = ["S", "PLC0415", "ARG", "E402"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -111,7 +120,9 @@ exclude = ["src/agentic_extractor/vlm/baml_client/"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pymupdf.*", "fitz.*", "rapidocr_onnxruntime.*", "pytesseract.*", "litellm.*", "baml_py.*", "agentic_extractor.vlm.baml_client.*"]
+# Untyped, or optional (an extra a checkout may not have installed: tracing.py imports the
+# OpenTelemetry SDK only where it is used).
+module = ["pymupdf.*", "fitz.*", "rapidocr_onnxruntime.*", "pytesseract.*", "litellm.*", "baml_py.*", "agentic_extractor.vlm.baml_client.*", "opentelemetry.sdk.*", "opentelemetry.exporter.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

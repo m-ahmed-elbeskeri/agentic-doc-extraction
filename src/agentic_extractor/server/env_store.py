@@ -16,6 +16,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from agentic_extractor.config import folder_settings
 from agentic_extractor.environment import DOTENV_LINE, read_dotenv
 from agentic_extractor.files import write_text_atomic
 from agentic_extractor.folders import shown_path
@@ -81,27 +82,19 @@ PATH_VARS: list[dict[str, Any]] = [
         "must_exist": False,
         "help": "Where eval runs are saved and listed from (created when needed).",
     },
-    {
-        "name": "AGX__VLM__CACHE_DIR",
-        "kind": "dir",
-        "default": ".cache/vlm",
-        "must_exist": False,
-        "help": "Model response cache: identical requests are never sent twice.",
-    },
-    {
-        "name": "AGX__OCR__CACHE_DIR",
-        "kind": "dir",
-        "default": ".cache/ocr",
-        "must_exist": False,
-        "help": "OCR result cache.",
-    },
-    {
-        "name": "AGX__VLM__HANDOFF_DIR",
-        "kind": "dir",
-        "default": ".agx_handoff",
-        "must_exist": False,
-        "help": "Hand-off profiles: model requests are written here and answers read back.",
-    },
+    # Then the run's own folders the page offers: each folder setting that says so on its field
+    # (config.folder_settings), created when needed.
+    *(
+        {
+            "name": f.variable,
+            "kind": "dir",
+            "default": f.default,
+            "must_exist": False,
+            "help": f.settings_page,
+        }
+        for f in sorted(folder_settings(), key=lambda f: f.page_order)
+        if f.settings_page
+    ),
 ]
 # Shown but never written through the API: the API token guards the API itself.
 READ_ONLY = frozenset({"AGX_API_TOKEN"})
@@ -208,7 +201,21 @@ def check_path(root: Path, name: str, value: str, env: EnvStore) -> str | None:
         return f"{shown_path(path, root)} does not exist"
     if path.exists() and (path.is_dir() != (spec["kind"] == "dir")):
         return f"{shown_path(path, root)} is not a {'folder' if spec['kind'] == 'dir' else 'file'}"
+    if name == "AGX_SUITE" and not _loads_as_suite(path):
+        # Any YAML file in the project would otherwise do (a profile, the compose file), and
+        # every dataset page would then fail.
+        return f"{shown_path(path, root)} is not an eval suite (a name and its cases)"
     return None
+
+
+def _loads_as_suite(path: Path) -> bool:
+    from agentic_extractor.evaluation import Suite
+
+    try:
+        Suite.load(path)
+    except (OSError, ValueError, TypeError):  # ConfigError is a ValueError
+        return False
+    return True
 
 
 def describe(

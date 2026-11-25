@@ -60,8 +60,12 @@ const past = (name: string, dataset: string, elapsed: number, cases: RunSummary[
   });
 
 /** The Evaluate page over two datasets; `runs` is the runs list, or why it fails. */
-function renderEvaluate(runs: RunSummary[] | Error = [], store = createEvaluateStore()) {
-  vi.spyOn(api, "datasets").mockResolvedValue([info("suite.yaml", true), info("other.yaml", false)]);
+function renderEvaluate(
+  runs: RunSummary[] | Error = [],
+  store = createEvaluateStore(),
+  datasets = [info("suite.yaml", true), info("other.yaml", false)],
+) {
+  vi.spyOn(api, "datasets").mockResolvedValue(datasets);
   vi.spyOn(api, "dataset").mockImplementation(async (file) => {
     const found = DATASETS[file ?? "suite.yaml"];
     if (!found) throw new Error(`unknown dataset ${file}`);
@@ -332,6 +336,13 @@ describe("Evaluate", () => {
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await screen.findByText(/last run of this pipeline took 12/);
     expect(within(recent).queryByRole("alert")).toBeNull();
+  });
+
+  it('links to the datasets, not to "this dataset", while there is none to run', async () => {
+    renderEvaluate([], createEvaluateStore(), []);
+    const link = await screen.findByRole("link", { name: "View the datasets" });
+    expect(link).toHaveAttribute("href", "#/datasets");
+    expect(screen.queryByRole("link", { name: "View this dataset" })).toBeNull();
   });
 
   it("loads the runs again on each visit, for runs made from the command line", async () => {

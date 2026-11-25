@@ -255,6 +255,7 @@ def test_eval_finds_the_projects_suite_from_any_folder(
 def test_serve_sets_the_apps_default_profile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    pytest.importorskip("fastapi", reason="needs the server extra")
     import os
 
     import uvicorn
@@ -272,6 +273,7 @@ def test_serve_on_another_interface_needs_a_token_or_insecure(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """``--host 0.0.0.0`` puts an unauthenticated API on the network: refused unless asked."""
+    pytest.importorskip("fastapi", reason="needs the server extra")
     import uvicorn
 
     from agentic_extractor.environment import is_loopback
@@ -429,6 +431,7 @@ def test_a_missing_report_folder_is_named_before_anything_is_written(
 def test_serve_logs_as_its_profile_says(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The profile's logging section (level, JSON lines) and -v apply to the server and to
     uvicorn's own loggers, as to every other command."""
+    pytest.importorskip("fastapi", reason="needs the server extra")
     import logging
 
     import uvicorn

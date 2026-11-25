@@ -279,6 +279,7 @@ def test_credentials_detection(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 
 # ------------------------------------------------------------------ BAML provider
 def test_baml_adapter_calls_typed_function_with_runtime_client() -> None:
+    pytest.importorskip("baml_py", reason="needs the baml extra")
     from agentic_extractor.vlm.baml_adapter import BamlVlm
     from agentic_extractor.vlm.baml_client import types as baml_types
 
@@ -287,13 +288,15 @@ def test_baml_adapter_calls_typed_function_with_runtime_client() -> None:
     class FakeB:
         def ExtractDonorDetails(self, **kwargs: Any) -> Any:  # noqa: N802 - BAML naming
             calls.append(kwargs)
-            return baml_types.DonorDetails(title=baml_types.Title.Mr, surname="Doe")
+            donor = baml_types.DonorDetails(title=baml_types.Title.Mr, surname="Doe")
+            return baml_types.DonorDetailsReading(donor_details=donor, confidence=0.8)
 
     cfg = VlmConfig(provider="baml", baml_provider="anthropic", model="claude-opus-5-5")
     request = VlmRequest("sys", "ctx", REQUEST.images, {}, "extract_donor_details")
     resp = BamlVlm(cfg, FakeB()).complete_json(request)
     assert resp.data["donor_details"]["title"] == "Mr"
     assert resp.data["donor_details"]["surname"] == "Doe"
+    assert resp.data["confidence"] == 0.8  # the section's own, as the other providers give it
     assert resp.model == "anthropic/claude-opus-5-5"
     call = calls[0]
     assert call["system"] == "sys"
@@ -303,6 +306,7 @@ def test_baml_adapter_calls_typed_function_with_runtime_client() -> None:
 
 
 def test_baml_adapter_rejects_unknown_requests() -> None:
+    pytest.importorskip("baml_py", reason="needs the baml extra")
     from agentic_extractor.vlm.baml_adapter import BamlVlm
 
     cfg = VlmConfig(provider="baml")
@@ -311,6 +315,7 @@ def test_baml_adapter_rejects_unknown_requests() -> None:
 
 
 def test_every_extraction_group_has_a_baml_function() -> None:
+    pytest.importorskip("baml_py", reason="needs the baml extra")
     from agentic_extractor.forms import load_template
     from agentic_extractor.vlm.baml_adapter import baml_function
     from agentic_extractor.vlm.baml_client import b
@@ -450,6 +455,7 @@ def test_a_lazy_client_builds_the_registered_provider_once_on_first_use(tmp_path
 
 def test_litellm_is_imported_without_loading_a_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
     """LiteLLM's default mode loads the current folder's .env on import (API keys and all)."""
+    pytest.importorskip("litellm", reason="needs the litellm extra")
     from agentic_extractor.vlm.litellm_client import import_litellm
 
     monkeypatch.delenv("LITELLM_MODE", raising=False)

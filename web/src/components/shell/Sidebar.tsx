@@ -2,9 +2,9 @@
 import { useRef } from "react";
 
 import type { Meta } from "@/api/types";
+import { APP_NAME } from "@/domain/labels";
 import { useFocusOnToggle } from "@/hooks/useFocusOnToggle";
 import { cx } from "@/lib/format";
-import { APP_NAME } from "@/lib/labels";
 import type { View } from "@/lib/routes";
 import { href, pageHref, ROUTES } from "@/lib/routes";
 import { useJobs } from "@/session/jobs";

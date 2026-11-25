@@ -1,7 +1,6 @@
 /** A gate's limits in words, shared by the run pages and the dataset page. */
 import type { CaseThresholds } from "@/api/types";
-
-import { pct } from "./format";
+import { pct } from "@/lib/format";
 
 /** The limits in a few words ("F1 ≥ 95%, critical ≥ 100%, silent ≤ 0"), and in full. */
 export function gateWords(t: CaseThresholds): { short: string; full: string } {

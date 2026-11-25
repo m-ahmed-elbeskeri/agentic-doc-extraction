@@ -107,7 +107,7 @@ def test_no_module_imports_from_a_layer_above_its_own() -> None:
 INNER: dict[str, list[list[str]]] = {
     "server": [
         [
-            "env",
+            "env_store",
             "limits",
             "jobs",
             "pages",
@@ -126,6 +126,7 @@ INNER: dict[str, list[list[str]]] = {
     ],
     "vlm": [
         ["base", "models", "prices", "baml_client"],  # baml_client: generated, used by baml_adapter
+        ["model_io"],
         ["cache", "traced", "handoff", "anthropic_client", "litellm_client", "baml_adapter"],
     ],
     "evaluation": [
@@ -135,16 +136,20 @@ INNER: dict[str, list[list[str]]] = {
         ["report"],
     ],
     "agents": [
-        ["base", "model_io", "regions", "rules_marks"],
+        ["base", "regions"],
         ["review", "layout", "ocr", "rules_extractor", "normalizer", "reconciler"],
         ["cross_check", "validator", "vlm_extractor", "synthesizer"],
     ],
     "core": [
-        ["confidence", "paths", "records", "shapes", "review_ledger"],
+        ["confidence", "field_paths", "records", "shapes", "review_ledger"],
         ["schema", "template"],
         ["document", "state"],
     ],
-    "reading": [["glyphs", "pdf", "marks", "derived_rules"], ["dates", "kinds"], ["normalize"]],
+    "reading": [
+        ["glyphs", "pdf", "marks", "derived_rules"],
+        ["dates", "kinds", "rules_marks"],
+        ["normalize"],
+    ],
 }
 # Within a layer the routes are siblings that never import one another (a route's helper that
 # another route needs belongs a layer down, in server/queued.py or server/datasets.py).

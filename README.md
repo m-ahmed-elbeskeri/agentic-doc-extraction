@@ -34,7 +34,7 @@ form. [Results](#results) has the numbers and what they can and cannot tell you;
 
 ```sh
 uv sync                                                       # Python 3.11-3.12, uv: the offline core
-uv run agx extract data/DataExtraction.pdf -o out.json -r out.report.json
+mkdir -p out && uv run agx extract data/DataExtraction.pdf -o out/scan.json -r out/scan.report.json
 uv run agx eval --strategy rules                              # scorecard + quality gates
 uv sync --extra server && make web && uv run agx serve        # web app on http://127.0.0.1:8000
 docker compose up --build                                     # or all of it in Docker, on :8000
@@ -63,6 +63,7 @@ every optional extra.
 | Its run report: provenance per field, issues, agent trace | [`output/DataExtraction.report.json`](output/DataExtraction.report.json) |
 | JSON output from the full agent team (`configs/handoff-cascade.yaml`, the kept stand-in answers) | [`output/DataExtraction.cascade.json`](output/DataExtraction.cascade.json) |
 | Its run report | [`output/DataExtraction.cascade.report.json`](output/DataExtraction.cascade.report.json) |
+| JSON output from the live API (`hybrid-cascade-opus.yaml`, Haiku then Opus, run 1 of 10 on 2026-11-23; recorded, not produced again) and its run report | [`output/DataExtraction.live.json`](output/DataExtraction.live.json), [`output/DataExtraction.live.report.json`](output/DataExtraction.live.report.json) |
 | The live API comparison (8 setups, 10 runs each) and the offline and held-out runs | [`evals/reports/`](evals/reports/) |
 | Golden dataset, labelling evidence, held-out re-fills | [`evals/golden/`](evals/golden/), [`evals/heldout.yaml`](evals/heldout.yaml) |
 | Design, agents and assumptions | [`docs/DESIGN.md`](docs/DESIGN.md) |

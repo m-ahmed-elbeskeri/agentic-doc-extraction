@@ -47,6 +47,10 @@ describe("the layers rule", () => {
     ["lib/format.ts", "../hooks/useLabels"],
     ["lib/format.ts", "../api/client"],
     ["lib/format.ts", "../components/Tag"],
+    ["lib/format.ts", "../domain/labels"], // generic helpers know nothing of the app's own things
+    ["domain/labels.ts", "../hooks/useLabels"],
+    ["domain/fields.ts", "@/components/ui/Tag"],
+    ["api/cache.ts", "@/domain/labels"],
     ["api/cache.ts", "../components/Alert"],
     ["api/cache.ts", "../session/jobs"],
     ["hooks/useLabels.tsx", "../components/Tag"],
@@ -71,7 +75,10 @@ describe("the layers rule", () => {
     ["hooks/useAddress.ts", "../lib/address"],
     ["api/cache.ts", "../lib/format"],
     ["App.tsx", "./views/runs"],
-    ["lib/fields.test.ts", "../test/fixtures"],
+    ["domain/fields.test.ts", "../test/fixtures"],
+    ["domain/labels.ts", "../lib/format"],
+    ["hooks/useLabels.ts", "@/domain/labels"],
+    ["components/RunsTable.tsx", "@/domain/metrics/runColumns"],
     ["views/runs/run/RunDetail.tsx", "@/components/ui/Tag"],
     ["views/runs/run/RunDetail.tsx", "@/lib/format"],
     ["components/RunsTable.tsx", "@/lib/format"],
@@ -90,7 +97,9 @@ describe("the layers rule", () => {
     },
   );
 
-  it("lets lib describe the API's shapes, as types only", async () => {
+  it("lets lib and domain describe the API's shapes, as types only", async () => {
+    expect(await fired("domain/fields.ts", "@/api/types", true)).toEqual([]);
+    expect(await fired("domain/fields.ts", "@/api/types")).not.toEqual([]);
     expect(await fired("lib/fields.ts", "../api/types", true)).toEqual([]);
     expect(await fired("lib/fields.ts", "../api/types")).not.toEqual([]);
     expect(await fired("lib/fields.ts", "@/api/types", true)).toEqual([]);

@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
 import type { Meta, Strategy, TunableValues } from "@/api/types";
-import { profileOf } from "@/lib/lookups";
+import { profileOf } from "@/domain/metaLookups";
 
 /** Fallback when AGX_CONFIG is unset: needs no API key. */
 const OFFLINE = "offline.yaml";
@@ -10,7 +10,7 @@ const OFFLINE = "offline.yaml";
 const NONE: TunableValues = {};
 
 /** A profile the picker offers: tracing ones are listed under Settings, not in the picker
- *  (lib/pickerRules), so a choice of one would show as nothing chosen. */
+ *  (domain/pickerRules), so a choice of one would show as nothing chosen. */
 const offered = (meta: Meta, file: string | null | undefined): boolean =>
   Boolean(file) && meta.profiles.some((p) => p.file === file && !p.tracing);
 

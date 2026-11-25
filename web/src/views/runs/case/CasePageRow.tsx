@@ -3,8 +3,8 @@
 import type { Field, FieldResult } from "@/api/types";
 import { StatusPill } from "@/components/domain/FieldMarks";
 import { ReadValue } from "@/components/domain/FieldValue";
+import { isMistake } from "@/domain/fields";
 import { activate } from "@/lib/a11y";
-import { isMistake } from "@/lib/fields";
 import { cx, fmtValue } from "@/lib/format";
 
 import styles from "./CasePageRow.module.css";

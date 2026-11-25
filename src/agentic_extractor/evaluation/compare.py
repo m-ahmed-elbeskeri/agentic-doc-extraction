@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from agentic_extractor.core.paths import flatten, glob_to_regex
+from agentic_extractor.core.field_paths import flatten, glob_to_regex
 from agentic_extractor.core.records import Kind
 from agentic_extractor.core.shapes import ReviewQuality
 from agentic_extractor.core.template import FormTemplate

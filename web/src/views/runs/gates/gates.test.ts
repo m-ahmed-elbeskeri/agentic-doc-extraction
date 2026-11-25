@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { gateWords } from "@/lib/gateWords";
+import { gateWords } from "@/domain/gateWords";
 import { makeEvalCase, makeRunMetrics } from "@/test/fixtures";
 
 import { gateChecks, thresholdsOf } from "./gates";

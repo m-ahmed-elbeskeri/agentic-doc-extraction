@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
+
+pytest.importorskip("fastapi", reason="the server tests need the server extra")
+
 import threading
 from pathlib import Path
-
-import pytest
 
 from agentic_extractor.server.pages import PageCache
 

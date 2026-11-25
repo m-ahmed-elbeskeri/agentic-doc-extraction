@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, model_validator
 
 from agentic_extractor.errors import ConfigError
 from agentic_extractor.files import FileVersion, file_version
@@ -59,6 +59,12 @@ class Suite(BaseModel):
     # None: the form's own (FormContract.critical_fields); see critical_for().
     critical_fields: list[str] | None = None
     cases: list[Case]
+    _source: Path | None = PrivateAttr(default=None)  # the file it was loaded from
+
+    @property
+    def source(self) -> Path | None:
+        """The suite file it was loaded from (None: made in code)."""
+        return self._source
 
     @model_validator(mode="after")
     def _unique_ids(self) -> Suite:
@@ -83,6 +89,7 @@ class Suite(BaseModel):
         for case in suite.cases:
             case.input = (base / case.input).resolve()
             case.golden = (base / case.golden).resolve()
+        suite._source = path.resolve()
         if check_files:
             suite.check_files()
         return suite

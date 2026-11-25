@@ -1,7 +1,7 @@
 import type { DatasetInfo } from "@/api/types";
+import { inFolder } from "@/domain/metaLookups";
 import { useFolders } from "@/hooks/useFolders";
 import { cx, plural } from "@/lib/format";
-import { inFolder } from "@/lib/lookups";
 
 import styles from "./DatasetPicker.module.css";
 

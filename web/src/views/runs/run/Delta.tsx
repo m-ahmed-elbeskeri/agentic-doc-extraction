@@ -1,9 +1,9 @@
 /** How a figure changed against B: a signed difference, a cost ratio or a time ratio. */
 import { useContext } from "react";
 
+import type { Totals } from "@/domain/metrics/figures";
+import type { Metric } from "@/domain/metrics/metric";
 import { cx, secs, usd } from "@/lib/format";
-import type { Totals } from "@/lib/metrics/figures";
-import type { Metric } from "@/lib/metrics/metric";
 
 import type { CaseMetric } from "./caseColumns";
 import styles from "./Delta.module.css";

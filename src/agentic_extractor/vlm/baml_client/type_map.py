@@ -19,14 +19,23 @@ type_map = {
     "types.BeneficiaryDetails": types.BeneficiaryDetails,
     "stream_types.BeneficiaryDetails": stream_types.BeneficiaryDetails,
 
+    "types.BeneficiaryDetailsReading": types.BeneficiaryDetailsReading,
+    "stream_types.BeneficiaryDetailsReading": stream_types.BeneficiaryDetailsReading,
+
     "types.BeneficiaryNonUk": types.BeneficiaryNonUk,
     "stream_types.BeneficiaryNonUk": stream_types.BeneficiaryNonUk,
 
     "types.DataPrivacyStatement": types.DataPrivacyStatement,
     "stream_types.DataPrivacyStatement": stream_types.DataPrivacyStatement,
 
+    "types.DataPrivacyStatementReading": types.DataPrivacyStatementReading,
+    "stream_types.DataPrivacyStatementReading": stream_types.DataPrivacyStatementReading,
+
     "types.DonorDetails": types.DonorDetails,
     "stream_types.DonorDetails": stream_types.DonorDetails,
+
+    "types.DonorDetailsReading": types.DonorDetailsReading,
+    "stream_types.DonorDetailsReading": stream_types.DonorDetailsReading,
 
     "types.FieldReview": types.FieldReview,
     "stream_types.FieldReview": stream_types.FieldReview,
@@ -34,8 +43,14 @@ type_map = {
     "types.NominatedBankAccount": types.NominatedBankAccount,
     "stream_types.NominatedBankAccount": stream_types.NominatedBankAccount,
 
+    "types.NominatedBankAccountReading": types.NominatedBankAccountReading,
+    "stream_types.NominatedBankAccountReading": stream_types.NominatedBankAccountReading,
+
     "types.SecurityInformation": types.SecurityInformation,
     "stream_types.SecurityInformation": stream_types.SecurityInformation,
+
+    "types.SecurityInformationReading": types.SecurityInformationReading,
+    "stream_types.SecurityInformationReading": stream_types.SecurityInformationReading,
 
     "types.SecurityQuestions": types.SecurityQuestions,
     "stream_types.SecurityQuestions": stream_types.SecurityQuestions,
@@ -43,8 +58,14 @@ type_map = {
     "types.TrustRegistrationDetails": types.TrustRegistrationDetails,
     "stream_types.TrustRegistrationDetails": stream_types.TrustRegistrationDetails,
 
+    "types.TrustRegistrationDetailsReading": types.TrustRegistrationDetailsReading,
+    "stream_types.TrustRegistrationDetailsReading": stream_types.TrustRegistrationDetailsReading,
+
     "types.TrusteeDetails": types.TrusteeDetails,
     "stream_types.TrusteeDetails": stream_types.TrusteeDetails,
+
+    "types.TrusteeDetailsReading": types.TrusteeDetailsReading,
+    "stream_types.TrusteeDetailsReading": stream_types.TrusteeDetailsReading,
 
     "types.TrusteeNonUk": types.TrusteeNonUk,
     "stream_types.TrusteeNonUk": stream_types.TrusteeNonUk,

@@ -1,11 +1,11 @@
 /** The case-by-case table's columns (ResultsTable); the run list's are runColumns. */
 import type { CaseThresholds } from "@/api/types";
+import { allRunsLine, F1_MEANS, TIPS } from "@/domain/metrics/copy";
+import type { Totals } from "@/domain/metrics/figures";
+import { costPer1000 } from "@/domain/metrics/figures";
+import type { Metric } from "@/domain/metrics/metric";
+import { orNull } from "@/domain/metrics/metric";
 import { pct, perDoc, secs } from "@/lib/format";
-import { allRunsLine, F1_MEANS, TIPS } from "@/lib/metrics/copy";
-import type { Totals } from "@/lib/metrics/figures";
-import { costPer1000 } from "@/lib/metrics/figures";
-import type { Metric } from "@/lib/metrics/metric";
-import { orNull } from "@/lib/metrics/metric";
 
 type Minimums = Pick<CaseThresholds, "min_f1" | "min_critical_accuracy" | "min_not_flagged">;
 

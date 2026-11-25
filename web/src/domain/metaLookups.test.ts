@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeDatasetInfo, makeMeta, makeProfile } from "@/test/fixtures";
 
-import { defaultDataset, profileOf } from "./lookups";
+import { defaultDataset, profileOf } from "./metaLookups";
 
 describe("lookups", () => {
   it("starts on the server's default dataset, else the first, else none", () => {

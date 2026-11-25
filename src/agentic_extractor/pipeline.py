@@ -110,7 +110,11 @@ class ExtractionPipeline:
         strategy = self.settings.pipeline.strategy
         if strategy != "auto":
             return strategy
-        if self._vlm_client is not None or credentials_available(self.settings.vlm):
+        # Hybrid only with every model it would call (the cascade's stronger one too): a key
+        # missing for the escalation model would fail half-way through, after paying for some.
+        if self._vlm_client is not None or all(
+            map(credentials_available, self.settings.model_configs())
+        ):
             vlm = self.settings.vlm
             log.warning(
                 "strategy auto: credentials found, so crops of the flagged fields go to %s "

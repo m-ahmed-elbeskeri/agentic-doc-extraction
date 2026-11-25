@@ -24,7 +24,7 @@ interface Entry {
   load: (signal: AbortSignal) => Promise<unknown>; // any subscriber's will do: the key fixes the request
   inFlight: AbortController | null;
   listeners: Set<() => void>;
-  round: number; // an older round's answer is dropped
+  requestNumber: number; // counts the requests made for the key; an answer to an older one is dropped
   stale: boolean; // load again when next shown
   gone: boolean; // deleted on the server (forget): dropped when its last view leaves, never shown again
 }
@@ -45,7 +45,7 @@ const set = (entry: Entry, patch: Partial<Snapshot>) => {
 /** Also clears `fetching` (else nothing would ever load the key again), telling the views unless
  *  `quiet` (the caller sets the snapshot right after). */
 function dropRequest(entry: Entry, quiet = false): void {
-  entry.round++;
+  entry.requestNumber++;
   const had = entry.inFlight;
   entry.inFlight = null;
   had?.abort();
@@ -57,13 +57,13 @@ function dropRequest(entry: Entry, quiet = false): void {
 function fetchNow(key: string, entry: Entry): void {
   const load = entry.load;
   dropRequest(entry, true);
-  const round = entry.round;
+  const thisRequest = entry.requestNumber;
   const controller = new AbortController();
   entry.inFlight = controller;
   entry.stale = false;
   set(entry, { fetching: true });
   // A slow, older request never overwrites a newer answer.
-  const latest = () => entries.get(key) === entry && entry.round === round;
+  const latest = () => entries.get(key) === entry && entry.requestNumber === thisRequest;
   const done = () => {
     if (entry.inFlight === controller) entry.inFlight = null;
   };
@@ -97,7 +97,15 @@ export function subscribeQuery<T>(query: Query<T>, listener: () => void, refetch
   let entry = entries.get(key);
   // A deleted key starts afresh: its old data must never reach a new view.
   if (!entry || entry.gone) {
-    entry = { snap: IDLE, load: query.load, listeners: new Set(), round: 0, stale: false, gone: false, inFlight: null };
+    entry = {
+      snap: IDLE,
+      load: query.load,
+      listeners: new Set(),
+      requestNumber: 0,
+      stale: false,
+      gone: false,
+      inFlight: null,
+    };
     entries.set(key, entry);
   }
   entry.load = query.load;

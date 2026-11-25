@@ -114,6 +114,44 @@ class DataPrivacyStatement {
   trustee_signatures TrusteeSignature[]
 }
 
+// What a section's function returns: its values, and how sure the model is of them (one
+// confidence a section, as the other providers' answers give it). A reading without one
+// leaves every value of the section for a person to check (CONFIDENCE_MISSING).
+class TrustRegistrationDetailsReading {
+  trust_registration_details TrustRegistrationDetails
+  confidence float? @description("How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page")
+}
+
+class DonorDetailsReading {
+  donor_details DonorDetails
+  confidence float? @description("How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page")
+}
+
+class TrusteeDetailsReading {
+  trustee_details TrusteeDetails[]
+  confidence float? @description("How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page")
+}
+
+class BeneficiaryDetailsReading {
+  beneficiary_details BeneficiaryDetails
+  confidence float? @description("How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page")
+}
+
+class NominatedBankAccountReading {
+  nominated_bank_account NominatedBankAccount
+  confidence float? @description("How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page")
+}
+
+class SecurityInformationReading {
+  security_information SecurityInformation
+  confidence float? @description("How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page")
+}
+
+class DataPrivacyStatementReading {
+  data_privacy_statement DataPrivacyStatement
+  confidence float? @description("How sure you are, from 0 to 1, that every value in this section is exactly what is written on the page")
+}
+
 class FieldReview {
   path string
   value string? @description("value as written; 'true'/'false' for tick boxes; null if blank")

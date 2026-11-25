@@ -139,3 +139,23 @@ def test_a_refused_setting_names_the_profile_it_is_in(tmp_path: Path) -> None:
     profile.write_text("pipeline: [unclosed\n", encoding="utf-8")
     with pytest.raises(ConfigError, match=r"bad.yaml is not valid YAML"):
         load_settings(profile, environ={})
+
+
+def test_auto_counts_the_escalation_model_among_the_models_it_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`auto` becomes hybrid only with a key for every model the cascade calls: one for the
+    escalation model missing would stop the run half-way, after paying for some of it."""
+    from agentic_extractor.pipeline import ExtractionPipeline
+
+    for var in ("OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    cascade = {"provider": "litellm", "model": "gpt-4.1", "escalate_model": "gemini/gemini-2.5-pro"}
+    settings = load_settings(
+        overrides={"pipeline": {"strategy": "auto"}, "vlm": cascade}, environ={}
+    )
+    assert [c.model for c in settings.model_configs()] == ["gpt-4.1", "gemini/gemini-2.5-pro"]
+    assert ExtractionPipeline(settings).resolve_strategy() == "rules"
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    assert ExtractionPipeline(settings).resolve_strategy() == "hybrid"

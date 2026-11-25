@@ -1,6 +1,6 @@
 import type { FieldStatus } from "@/api/types";
+import { confidenceBand } from "@/domain/fields";
 import { diffParts } from "@/lib/diff";
-import { confidenceBand } from "@/lib/fields";
 import { cx } from "@/lib/format";
 
 export function ConfidenceBar({ value }: { value: number }) {

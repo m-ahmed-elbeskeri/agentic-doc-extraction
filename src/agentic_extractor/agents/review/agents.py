@@ -13,11 +13,11 @@ requests that failed.
 from __future__ import annotations
 
 from agentic_extractor.agents.base import ReviewAgent
-from agentic_extractor.agents.model_io import Prices
 from agentic_extractor.agents.review.reader import CropReader
 from agentic_extractor.core.records import IssueCode, Severity
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.vlm import VlmClient
+from agentic_extractor.vlm.model_io import Prices
 
 
 class VlmReviewAgent(ReviewAgent):

@@ -16,9 +16,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from agentic_extractor import __version__
 from agentic_extractor.environment import load_dotenv, project_root
 from agentic_extractor.errors import SERVER_ERRORS, USER_MISTAKES, http_status, one_line
+from agentic_extractor.folders import without_root
 from agentic_extractor.server import auth
 from agentic_extractor.server.context import AppContext, RunStore
-from agentic_extractor.server.env import EnvStore
+from agentic_extractor.server.env_store import EnvStore
 from agentic_extractor.server.guards import (
     HOSTS_VAR,
     CrossSiteGuard,
@@ -38,7 +39,7 @@ def create_app(
 ) -> FastAPI:
     project = (root or project_root()).resolve()
     load_dotenv(project / ".env")  # first: its values count for the limits below
-    env = EnvStore(dict(os.environ))  # what the server reads from now on (server/env.py)
+    env = EnvStore(dict(os.environ))  # what the server reads from now on (server/env_store.py)
     limits = Limits.from_env(env.snapshot())  # a bad value stops the server, naming it
     context = AppContext(
         root=project,
@@ -47,7 +48,8 @@ def create_app(
             max_queued=max_queued or limits.job_queue,
             keep=limits.jobs_keep,
             keep_bytes=limits.jobs_keep_mb * 2**20,
-            describe_failure=route_failure_message,  # with the routes' HTTP errors
+            # With the routes' HTTP errors, naming files relative to the project.
+            describe_failure=lambda exc: without_root(route_failure_message(exc), project),
         ),
         runs=RunStore(limits.jobs_keep),
         limits=limits,
@@ -92,9 +94,11 @@ def create_app(
     return app
 
 
-async def _user_mistake(_: Request, exc: Exception) -> JSONResponse:
+async def _user_mistake(request: Request, exc: Exception) -> JSONResponse:
     """The API's answer to a user's mistake (``errors.USER_MISTAKES``): 400, or 422 for a
-    refused setting, with what went wrong in one line."""
+    refused setting, with what went wrong in one line, files named relative to the project
+    (the client is told no folder of the server's machine)."""
     retry = getattr(exc, "retry_after_s", None)
     headers = {"Retry-After": str(retry)} if retry is not None else None
-    return JSONResponse({"detail": one_line(exc)}, status_code=http_status(exc), headers=headers)
+    detail = without_root(one_line(exc), request.app.state.context.root)
+    return JSONResponse({"detail": detail}, status_code=http_status(exc), headers=headers)

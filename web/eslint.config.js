@@ -97,7 +97,7 @@ export default defineConfig(
   // The API's public face is api/client (and the cache's modules): ApiError and the calls come from there.
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/api/**", "src/lib/**"],
+    ignores: ["src/api/**", "src/lib/**", "src/domain/**"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
@@ -105,13 +105,15 @@ export default defineConfig(
       ],
     },
   },
-  // lib is plain functions: React may be named there only for its types (an event handler's).
+  // lib and domain are plain functions: React may be named there only for its types (an event handler's).
   {
-    files: ["src/lib/**/*.{ts,tsx}"],
+    files: ["src/lib/**/*.{ts,tsx}", "src/domain/**/*.{ts,tsx}"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
-        { paths: [{ name: "react", allowTypeImports: true, message: "lib holds no React code: types only." }] },
+        {
+          paths: [{ name: "react", allowTypeImports: true, message: "lib and domain hold no React code: types only." }],
+        },
       ],
     },
   },

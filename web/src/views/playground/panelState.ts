@@ -1,5 +1,5 @@
 import type { ExtractResponse, Field, FieldResult, Issue } from "@/api/types";
-import { bySeverity, flaggedPaths, quarantinedPaths } from "@/lib/fields";
+import { bySeverity, flaggedPaths, quarantinedPaths } from "@/domain/fields";
 
 export type Tab = "fields" | "issues" | "json" | "golden";
 export const TABS: Tab[] = ["fields", "issues", "json", "golden"];

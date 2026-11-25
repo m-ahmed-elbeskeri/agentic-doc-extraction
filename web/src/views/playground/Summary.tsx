@@ -5,10 +5,10 @@ import { DiffValue } from "@/components/domain/FieldMarks";
 import { MetricStrip } from "@/components/domain/MetricStrip";
 import { TraceLinkView } from "@/components/domain/RunMarks";
 import { Tag } from "@/components/ui/Tag";
+import { bySeverity } from "@/domain/fields";
+import { severityLabel, strategyLabel } from "@/domain/labels";
 import { useLabels } from "@/hooks/useLabels";
-import { bySeverity } from "@/lib/fields";
 import { cx, fmtValue, pct, plural, secs, tokens, usd } from "@/lib/format";
-import { severityLabel, strategyLabel } from "@/lib/labels";
 
 import type { Context } from "./panelState";
 import pageStyles from "./playground.module.css";

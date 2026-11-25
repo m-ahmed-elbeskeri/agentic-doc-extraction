@@ -10,12 +10,12 @@ import { Crumb } from "@/components/ui/Crumb";
 import { Empty, PageLoading } from "@/components/ui/Feedback";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { Tabs } from "@/components/ui/Tabs";
+import { runTitle } from "@/domain/labels";
+import { F1_MEANS } from "@/domain/metrics/copy";
+import { mistakesIn, totals } from "@/domain/metrics/figures";
 import { useHashParams } from "@/hooks/useAddress";
 import { writeParams } from "@/lib/address";
 import { cx, fmtDate } from "@/lib/format";
-import { runTitle } from "@/lib/labels";
-import { F1_MEANS } from "@/lib/metrics/copy";
-import { mistakesIn, totals } from "@/lib/metrics/figures";
 import { href } from "@/lib/routes";
 
 import { CaseReport } from "../case/CaseReport";

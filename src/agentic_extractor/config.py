@@ -4,6 +4,7 @@ profile, ``AGX__`` variables, ``--set``) is :mod:`agentic_extractor.loading`."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -32,6 +33,7 @@ class PipelineConfig(_Section):
     template: str = Field(
         "aj_bell_bare_trust",
         description="Packaged form template name, or a path to a template YAML file.",
+        json_schema_extra={"folder": "if_file"},  # a path only when it names a YAML file
     )
     max_review_rounds: int = Field(
         1,
@@ -77,9 +79,14 @@ class OcrConfig(_Section):
         description="ONNX Runtime threads per OCR worker. Null = physical cores / workers, "
         "which measured fastest (scripts/bench.py; docs/DEPLOYMENT.md).",
     )
-    cache_dir: str | None = ".cache/ocr"
+    cache_dir: str | None = Field(
+        ".cache/ocr",
+        description="The OCR result cache; null disables it.",
+        json_schema_extra={"folder": "dir", "settings_page": "OCR result cache.", "page_order": 2},
+    )
     kept_results: list[str] = Field(
         default_factory=lambda: ["evals/ocr"],
+        json_schema_extra={"folder": "dirs"},
         description="Read-only folders of OCR results kept with the project (laid out as "
         "cache_dir), read before the cache and before OCR runs: the bundled PDFs' results are "
         "kept in evals/ocr, so every platform reads the same text from them (`make keep-ocr`).",
@@ -163,15 +170,29 @@ class VlmConfig(_Section):
         "keys (baml_provider, litellm_options, handoff_dir, ...).",
     )
     handoff_dir: str = Field(
-        ".agx_handoff", description="handoff provider: where requests and answers are kept."
+        ".agx_handoff",
+        description="handoff provider: where requests and answers are kept.",
+        json_schema_extra={
+            "folder": "dir",
+            "settings_page": "Hand-off profiles: model requests are written here and answers "
+            "read back.",
+            "page_order": 3,
+        },
     )
     handoff_answers: list[str] = Field(
         default_factory=list,
+        json_schema_extra={"folder": "dirs"},
         description="handoff provider: folders of kept answers, searched before handoff_dir "
         "and never written to (evals/handoff holds the published ones).",
     )
     cache_dir: str | None = Field(
-        ".cache/vlm", description="Response cache: identical requests are never re-billed."
+        ".cache/vlm",
+        description="Response cache: identical requests are never re-billed.",
+        json_schema_extra={
+            "folder": "dir",
+            "settings_page": "Model response cache: identical requests are never sent twice.",
+            "page_order": 1,
+        },
     )
     # Cost reporting. Null: the model's price from vlm/prices.py (unpriced if it is not
     # there); a number overrides it (0 for a local model).
@@ -328,6 +349,25 @@ class TracingConfig(_Section):
     )
 
 
+@dataclass(frozen=True)
+class FolderSetting:
+    """A setting that names a folder of the project (or, ``kind`` "if_file", a YAML file): made
+    absolute under the project root for a run, shown relative to it in a report; with
+    ``settings_page``, also a folder variable the web app's Settings page offers
+    (``AGX__<SECTION>__<KEY>``)."""
+
+    section: str
+    key: str
+    kind: str  # "dir" | "dirs" (a list of folders) | "if_file"
+    default: Any
+    settings_page: str | None = None
+    page_order: int = 0  # where the Settings page lists it among the others
+
+    @property
+    def variable(self) -> str:
+        return f"AGX__{self.section}__{self.key}".upper()
+
+
 class Settings(_Section):
     profile: ProfileConfig = Field(default_factory=ProfileConfig)
     pipeline: PipelineConfig = Field(default_factory=PipelineConfig)
@@ -342,7 +382,35 @@ class Settings(_Section):
 
     def model_configs(self) -> list[VlmConfig]:
         """The model configs a run calls: the main one, and the escalation model's when the
-        strategy is hybrid (the only one with a cascade). For credentials and the web app's
-        "ready" check; an offline run calls none of them."""
-        stronger = self.vlm.escalation() if self.pipeline.strategy == "hybrid" else None
+        strategy is hybrid (the only one with a cascade), or auto (which may become hybrid).
+        For credentials and the web app's "ready" check; an offline run calls none of them."""
+        cascade = self.pipeline.strategy in ("hybrid", "auto")
+        stronger = self.vlm.escalation() if cascade else None
         return [self.vlm] if stronger is None else [self.vlm, stronger]
+
+
+def folder_settings() -> list[FolderSetting]:
+    """Every folder setting, from the fields that say they are one (``json_schema_extra``'s
+    ``folder``): the one list resolve_paths, shown_paths and the Settings page read."""
+    out: list[FolderSetting] = []
+    for section, info in Settings.model_fields.items():
+        model = info.annotation
+        if not (isinstance(model, type) and issubclass(model, BaseModel)):
+            continue
+        for key, field_info in model.model_fields.items():
+            extra = field_info.json_schema_extra
+            if not isinstance(extra, dict) or "folder" not in extra:
+                continue
+            page = extra.get("settings_page")
+            order = extra.get("page_order", 0)
+            out.append(
+                FolderSetting(
+                    section,
+                    key,
+                    str(extra["folder"]),
+                    field_info.get_default(call_default_factory=True),
+                    str(page) if page else None,
+                    order if isinstance(order, int) else 0,
+                )
+            )
+    return out

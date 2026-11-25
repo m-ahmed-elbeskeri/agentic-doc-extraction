@@ -1,5 +1,6 @@
 """An eval run's results: as they are made (:class:`CaseResult`, :class:`SuiteResult`) and as
-they are saved (``eval_results.json``, :class:`EvalResults`).
+they are saved (``eval_results.json``, :class:`EvalResults`), with where they come from
+(:class:`Provenance`: when, from which commit and version, with which settings and dataset).
 
 The saved file is typed and versioned. :func:`load_results` is the one way to read it: it
 upgrades an older version through :data:`MIGRATIONS`, one version at a time, and refuses a file
@@ -10,9 +11,13 @@ answers from the model (:func:`served`), so what the web app gets is what the mo
 
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
+import subprocess
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,10 +28,18 @@ from agentic_extractor.evaluation.compare import CaseScore
 from agentic_extractor.evaluation.repeats import repeat_summary
 from agentic_extractor.evaluation.suite import Case, Suite, Thresholds
 
-RESULTS_VERSION = 1
-# Each takes a results file of one version (its key) to the next. None yet: version 1 is the
-# first that says its version, and every saved run is of it.
-MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {}
+RESULTS_VERSION = 2
+
+PROVENANCE_KEYS = ("created_at", "git_sha", "package_version", "settings_sha", "suite_sha")
+
+
+def _v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
+    """Version 2 adds where a run comes from; a version 1 file does not say (each null)."""
+    return {**data, **dict.fromkeys(PROVENANCE_KEYS)}
+
+
+# Each takes a results file of one version (its key) to the next.
+MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {1: _v1_to_v2}
 
 
 class _Saved(BaseModel):
@@ -108,6 +121,12 @@ class EvalResults(_Saved):
     """``eval_results.json``."""
 
     schema_version: int = RESULTS_VERSION
+    # Where the run comes from (:class:`Provenance`); null in a file saved before version 2.
+    created_at: str | None = None  # when it was made, UTC, ISO 8601
+    git_sha: str | None = None  # the commit of the code that made it ("+dirty": with changes)
+    package_version: str | None = None
+    settings_sha: str | None = None  # of the effective settings, as the run used them
+    suite_sha: str | None = None  # of the suite file and every golden file it names
     dataset_name: str
     strategy: str
     config: dict[str, Any]
@@ -245,12 +264,76 @@ class CaseResult:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class Provenance:
+    created_at: str | None = None
+    git_sha: str | None = None
+    package_version: str | None = None
+    settings_sha: str | None = None
+    suite_sha: str | None = None
+
+    @classmethod
+    def of_run(cls, settings_json: str, suite: Suite) -> Provenance:
+        """This run's: now, the checkout's commit, the package's version, and the digests of
+        the settings and of the dataset it was scored against."""
+        from agentic_extractor._version import __version__
+
+        return cls(
+            created_at=datetime.now(UTC).isoformat(timespec="seconds"),
+            git_sha=git_sha(Path(__file__).resolve().parent),
+            package_version=__version__,
+            settings_sha=hashlib.sha256(settings_json.encode()).hexdigest(),
+            suite_sha=suite_sha(suite),
+        )
+
+    @classmethod
+    def of(cls, results: EvalResults) -> Provenance:
+        return cls(**{k: getattr(results, k) for k in PROVENANCE_KEYS})
+
+
+def git_sha(folder: Path) -> str | None:
+    """The commit the code in ``folder`` is checked out at, ``+dirty`` when it has changes;
+    None outside a git checkout (an installed package) or without git."""
+    git = shutil.which("git")
+    if git is None:
+        return None
+
+    def ask(*args: str) -> str:
+        done = subprocess.run(  # noqa: S603 - git itself, fixed arguments, no shell
+            [git, *args], cwd=folder, capture_output=True, text=True, timeout=5, check=True
+        )
+        return done.stdout.strip()
+
+    try:
+        sha = ask("rev-parse", "HEAD")
+        dirty = ask("status", "--porcelain", "--untracked-files=no")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return f"{sha}+dirty" if dirty else sha or None
+
+
+def suite_sha(suite: Suite) -> str | None:
+    """A digest of the suite file and of each golden file its cases name (in case order);
+    None for a suite not loaded from a file, or one whose files cannot be read."""
+    if suite.source is None:
+        return None
+    digest = hashlib.sha256()
+    try:
+        digest.update(suite.source.read_bytes())
+        for case in suite.cases:
+            digest.update(case.id.encode() + b"\0" + case.golden.read_bytes())
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
 @dataclass(slots=True)
 class SuiteResult:
     suite: Suite
     strategy: str
     cases: list[CaseResult]
     config: dict[str, Any] = field(default_factory=dict)
+    provenance: Provenance = field(default_factory=Provenance)
 
     @property
     def passed(self) -> bool:
@@ -265,6 +348,11 @@ class SuiteResult:
     def results(self) -> EvalResults:
         """What the run's ``eval_results.json`` holds."""
         return EvalResults(
+            created_at=self.provenance.created_at,
+            git_sha=self.provenance.git_sha,
+            package_version=self.provenance.package_version,
+            settings_sha=self.provenance.settings_sha,
+            suite_sha=self.provenance.suite_sha,
             dataset_name=self.suite.name,
             strategy=self.strategy,
             config=self.config,

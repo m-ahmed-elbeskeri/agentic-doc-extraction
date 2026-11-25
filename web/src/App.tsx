@@ -33,7 +33,8 @@ export function App() {
     writeStored(SIDEBAR_KEY, open ? "open" : "closed");
   };
 
-  // Scroll to the top and focus the title on a new route, not on a change of its params.
+  // A new page opens at the top with its title focused, as a page load would. A change of the
+  // current page's params (another tab, another case) keeps the scroll and the focus where they are.
   const page = `${route.view}/${route.arg ?? ""}`;
   const titleFocus = useTitleFocus(page);
   const main = useRef<HTMLElement>(null);
@@ -48,7 +49,8 @@ export function App() {
 
   return (
     <div className={cx("shell", sidebarOpen ? "has-sidebar" : "has-rail")}>
-      {/* First in the tab order. Its address is the page's own (a "#main" link would be a route). It sits
+      {/* The first thing Tab reaches. Its address is the current page's own, because with hash routes a
+          "#main" link would be read as a page called "main". It sits
           in a small landmark of its own, so all of the page is inside one, as screen readers list them. */}
       <nav className="skip-nav" aria-label="Skip link">
         <a
@@ -63,7 +65,7 @@ export function App() {
         </a>
       </nav>
       <TokenDialog />
-      {/* Inside the providers, as its links show which jobs are running. */}
+      {/* The sidebar sits inside the providers because its links show which jobs are running. */}
       <AppProviders meta={meta} titleFocus={titleFocus}>
         <Sidebar
           open={sidebarOpen}
@@ -72,12 +74,14 @@ export function App() {
           meta={meta}
         />
         <main className="main" ref={main} tabIndex={-1}>
-          {/* Meta held but failing to reload: the page stays, under the problem. */}
+          {/* The server's description of itself (meta) failed to load again: the page stays as it was,
+              with the problem said above it. */}
           {meta && error && <Alert onRetry={reload}>{metaProblem(failure, error)}</Alert>}
           {!meta && (
             <PageLoading crumb={null} title={title} error={error && metaProblem(failure, error)} onRetry={reload} />
           )}
-          {/* A page that throws shows its error here; any other address tries again. */}
+          {/* A page that throws while drawing shows its error here instead of a blank app; going to
+              another address draws again. */}
           <ErrorBoundary resetKey={address}>{meta && <CurrentPage meta={meta} route={route} />}</ErrorBoundary>
         </main>
       </AppProviders>

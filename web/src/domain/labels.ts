@@ -1,7 +1,6 @@
 /** Display names for form sections and fields (/api/meta `template`, via useLabels), agents, strategies, runs. */
 import type { Issue, Strategy } from "@/api/types";
-
-import { humanize } from "./format";
+import { humanize } from "@/lib/format";
 
 /** The app's name: the sidebar's brand and the browser tab title's suffix ("Runs · Agentic Extractor"). */
 export const APP_NAME = "Agentic Extractor";
@@ -45,6 +44,8 @@ const CHECK_NAMES: Record<string, string> = {
   LOW_CONFIDENCE: "low confidence",
   // A critical value mixing look-alike letters and digits (O and 0, l and 1): a person must read it.
   GLYPH_AMBIGUOUS: "look-alike characters",
+  // A model reading that came back without its confidence for the section: it cannot be trusted as sure.
+  CONFIDENCE_MISSING: "no confidence given",
 };
 export const severityLabel = (issue: Pick<Issue, "code" | "severity">): string =>
   CHECK_NAMES[issue.code] ?? issue.severity;

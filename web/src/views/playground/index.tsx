@@ -5,10 +5,10 @@ import { JobProblem } from "@/components/domain/JobProblem";
 import { Empty, Skeleton } from "@/components/ui/Feedback";
 import { LiveNote } from "@/components/ui/LiveNote";
 import { PageHead } from "@/components/ui/PageHead";
+import { withGaps } from "@/domain/fields";
+import { profileOf } from "@/domain/metaLookups";
 import { usePageKeys } from "@/hooks/useKeys";
-import { withGaps } from "@/lib/fields";
 import { cx, plural, secs } from "@/lib/format";
-import { profileOf } from "@/lib/lookups";
 import { usePlaygroundStore } from "@/session/playgroundStore";
 
 import { contextOf, INITIAL_VIEW, locate, openOn, turnTo } from "./panelState";
@@ -31,7 +31,7 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
   const shown = useResultAddress(extraction);
   const result = shown.kind === "problem" ? null : shown.result;
   // The task's run is what the page shows only while the result shown is the task's.
-  const running = shown.kind === "own" && extraction.task.running;
+  const running = shown.kind === "thisTabsRun" && extraction.task.running;
 
   // A result that has not been opened yet opens on its first page. A new result has to reset panel
   // and agent choices the user made, which no value derived from props can do, so the reset happens
@@ -87,11 +87,11 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
 
       <Setup meta={meta} extraction={extraction} onRun={extract} />
       {/* The task's own outcome; a linked job's ending is said below in its own words. */}
-      {shown.kind === "own" && (
+      {shown.kind === "thisTabsRun" && (
         <JobProblem error={extraction.task.error} lost={extraction.task.lost} onCancelLost={extraction.cancelLost} />
       )}
       <LiveNote show={shown.kind === "problem"}>{shown.kind === "problem" && shown.text}</LiveNote>
-      <LiveNote show={shown.kind === "own" && extraction.task.cancelled}>
+      <LiveNote show={shown.kind === "thisTabsRun" && extraction.task.cancelled}>
         Cancelled: the extraction stopped before it finished.
       </LiveNote>
       <LiveNote show={shown.kind === "linked" && shown.waiting}>
@@ -119,7 +119,7 @@ export function PlaygroundPage({ meta }: { meta: Meta }) {
         />
       )}
 
-      {!result && !running && shown.kind === "own" && (
+      {!result && !running && shown.kind === "thisTabsRun" && (
         <Empty title="No extraction yet">Choose a document and a pipeline, then press Extract.</Empty>
       )}
 

@@ -43,6 +43,9 @@ export interface CaseSave {
 
 const NOT_SAVED: CaseSave = { pending: false, saved: null, failure: null };
 
+/** How many results' save-as-case forms are kept for the visit. */
+const KEPT_CASE_FORMS = 10;
+
 export interface PlaygroundStore {
   readSetup: () => (PlaygroundSetup & { lostFile: string | null }) | null;
   writeSetup: (setup: PlaygroundSetup) => void;
@@ -56,17 +59,25 @@ export interface PlaygroundStore {
   subscribeCaseSave: (listener: () => void) => () => void;
   /** The task's last result (its job) the page has dealt with: put in the URL, or left out because
    *  a link opened meanwhile named another job. A newer result is still to be dealt with. */
-  seenResult: () => string | null;
-  markSeen: (job: string) => void;
+  lastHandledResult: () => string | null;
+  markResultHandled: (job: string) => void;
 }
 
 export function createPlaygroundStore(): PlaygroundStore {
   let setup: PlaygroundSetup | null = null;
   const keptSetup = sessionValue(SETUP, SETUP_VERSION, isKeptSetup);
   let opened: string | null = null;
-  let form: { runId: string; form: CaseForm | null; save: CaseSave } | null = null;
+  // Each result's save-as-case form and its save, by run: a save of one result that ends while another's
+  // form is being filled in touches only its own. The oldest are dropped past a few (results come and go).
+  const caseForms = new Map<string, { form: CaseForm | null; save: CaseSave }>();
+  const caseEntry = (runId: string) => caseForms.get(runId) ?? { form: null, save: NOT_SAVED };
+  const keepEntry = (runId: string, entry: { form: CaseForm | null; save: CaseSave }) => {
+    caseForms.delete(runId);
+    caseForms.set(runId, entry);
+    for (const old of caseForms.keys()) if (caseForms.size > KEPT_CASE_FORMS) caseForms.delete(old);
+  };
   const saveListeners = new Set<() => void>();
-  let seen: string | null = null;
+  let lastHandled: string | null = null;
   return {
     readSetup: () => {
       if (setup) return { ...setup, lostFile: null };
@@ -84,24 +95,22 @@ export function createPlaygroundStore(): PlaygroundStore {
     markOpened: (runId) => {
       opened = runId;
     },
-    caseForm: (runId) => (form?.runId === runId ? form.form : null),
-    keepCaseForm: (runId, next) => {
-      form = { runId, form: next, save: form?.runId === runId ? form.save : NOT_SAVED };
-    },
-    caseSave: (runId) => (form?.runId === runId ? form.save : NOT_SAVED),
+    caseForm: (runId) => caseEntry(runId).form,
+    keepCaseForm: (runId, next) => keepEntry(runId, { form: next, save: caseEntry(runId).save }),
+    caseSave: (runId) => caseEntry(runId).save,
     setCaseSave: (runId, save) => {
-      const kept = form?.runId === runId ? form.form : null;
-      // A save that ends closes the form, wherever it was left.
-      form = { runId, form: kept && save.saved ? { ...kept, open: false } : kept, save };
+      const kept = caseEntry(runId).form;
+      // A save that ends closes its form, wherever it was left.
+      keepEntry(runId, { form: kept && save.saved ? { ...kept, open: false } : kept, save });
       for (const listener of saveListeners) listener();
     },
     subscribeCaseSave: (listener) => {
       saveListeners.add(listener);
       return () => saveListeners.delete(listener);
     },
-    seenResult: () => seen,
-    markSeen: (job) => {
-      seen = job;
+    lastHandledResult: () => lastHandled,
+    markResultHandled: (job) => {
+      lastHandled = job;
     },
   };
 }

@@ -1,6 +1,6 @@
 """The JSON records one module writes and others read, as typed dictionaries.
 
-* :class:`ModelUsage`: one agent's model requests, tokens and prices (``agents/model_io.py``
+* :class:`ModelUsage`: one agent's model requests, tokens and prices (``vlm/model_io.py``
   writes it into ``DocumentState.usage``; ``metrics.py`` prices it).
 * :class:`RunMetrics`: a run's latency, pages, cost and review load (``metrics.run_metrics``).
 * :class:`ReviewQuality`: how the review queue lined up with the real errors

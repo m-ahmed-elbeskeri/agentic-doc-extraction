@@ -84,7 +84,7 @@ class BamlAsyncClient:
 
     async def ExtractBeneficiaryDetails(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> types.BeneficiaryDetails:
+    ) -> types.BeneficiaryDetailsReading:
         # Check if on_tick is provided
         if 'on_tick' in baml_options:
             # Use streaming internally when on_tick is provided
@@ -96,10 +96,10 @@ class BamlAsyncClient:
             __result__ = await self.__options.merge_options(baml_options).call_function_async(function_name="ExtractBeneficiaryDetails", args={
                 "system": system,"pages": pages,"context": context,
             })
-            return typing.cast(types.BeneficiaryDetails, __result__.cast_to(types, types, stream_types, False, __runtime__))
+            return typing.cast(types.BeneficiaryDetailsReading, __result__.cast_to(types, types, stream_types, False, __runtime__))
     async def ExtractDataPrivacyStatement(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> types.DataPrivacyStatement:
+    ) -> types.DataPrivacyStatementReading:
         # Check if on_tick is provided
         if 'on_tick' in baml_options:
             # Use streaming internally when on_tick is provided
@@ -111,10 +111,10 @@ class BamlAsyncClient:
             __result__ = await self.__options.merge_options(baml_options).call_function_async(function_name="ExtractDataPrivacyStatement", args={
                 "system": system,"pages": pages,"context": context,
             })
-            return typing.cast(types.DataPrivacyStatement, __result__.cast_to(types, types, stream_types, False, __runtime__))
+            return typing.cast(types.DataPrivacyStatementReading, __result__.cast_to(types, types, stream_types, False, __runtime__))
     async def ExtractDonorDetails(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> types.DonorDetails:
+    ) -> types.DonorDetailsReading:
         # Check if on_tick is provided
         if 'on_tick' in baml_options:
             # Use streaming internally when on_tick is provided
@@ -126,10 +126,10 @@ class BamlAsyncClient:
             __result__ = await self.__options.merge_options(baml_options).call_function_async(function_name="ExtractDonorDetails", args={
                 "system": system,"pages": pages,"context": context,
             })
-            return typing.cast(types.DonorDetails, __result__.cast_to(types, types, stream_types, False, __runtime__))
+            return typing.cast(types.DonorDetailsReading, __result__.cast_to(types, types, stream_types, False, __runtime__))
     async def ExtractNominatedBankAccount(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> types.NominatedBankAccount:
+    ) -> types.NominatedBankAccountReading:
         # Check if on_tick is provided
         if 'on_tick' in baml_options:
             # Use streaming internally when on_tick is provided
@@ -141,10 +141,10 @@ class BamlAsyncClient:
             __result__ = await self.__options.merge_options(baml_options).call_function_async(function_name="ExtractNominatedBankAccount", args={
                 "system": system,"pages": pages,"context": context,
             })
-            return typing.cast(types.NominatedBankAccount, __result__.cast_to(types, types, stream_types, False, __runtime__))
+            return typing.cast(types.NominatedBankAccountReading, __result__.cast_to(types, types, stream_types, False, __runtime__))
     async def ExtractSecurityInformation(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> types.SecurityInformation:
+    ) -> types.SecurityInformationReading:
         # Check if on_tick is provided
         if 'on_tick' in baml_options:
             # Use streaming internally when on_tick is provided
@@ -156,10 +156,10 @@ class BamlAsyncClient:
             __result__ = await self.__options.merge_options(baml_options).call_function_async(function_name="ExtractSecurityInformation", args={
                 "system": system,"pages": pages,"context": context,
             })
-            return typing.cast(types.SecurityInformation, __result__.cast_to(types, types, stream_types, False, __runtime__))
+            return typing.cast(types.SecurityInformationReading, __result__.cast_to(types, types, stream_types, False, __runtime__))
     async def ExtractTrustRegistrationDetails(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> types.TrustRegistrationDetails:
+    ) -> types.TrustRegistrationDetailsReading:
         # Check if on_tick is provided
         if 'on_tick' in baml_options:
             # Use streaming internally when on_tick is provided
@@ -171,10 +171,10 @@ class BamlAsyncClient:
             __result__ = await self.__options.merge_options(baml_options).call_function_async(function_name="ExtractTrustRegistrationDetails", args={
                 "system": system,"pages": pages,"context": context,
             })
-            return typing.cast(types.TrustRegistrationDetails, __result__.cast_to(types, types, stream_types, False, __runtime__))
+            return typing.cast(types.TrustRegistrationDetailsReading, __result__.cast_to(types, types, stream_types, False, __runtime__))
     async def ExtractTrusteeDetails(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> typing.List["types.TrusteeDetails"]:
+    ) -> types.TrusteeDetailsReading:
         # Check if on_tick is provided
         if 'on_tick' in baml_options:
             # Use streaming internally when on_tick is provided
@@ -186,7 +186,7 @@ class BamlAsyncClient:
             __result__ = await self.__options.merge_options(baml_options).call_function_async(function_name="ExtractTrusteeDetails", args={
                 "system": system,"pages": pages,"context": context,
             })
-            return typing.cast(typing.List["types.TrusteeDetails"], __result__.cast_to(types, types, stream_types, False, __runtime__))
+            return typing.cast(types.TrusteeDetailsReading, __result__.cast_to(types, types, stream_types, False, __runtime__))
     async def ReviewFields(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
     ) -> typing.List["types.FieldReview"]:
@@ -213,86 +213,86 @@ class BamlStreamClient:
 
     def ExtractBeneficiaryDetails(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> baml_py.BamlStream[stream_types.BeneficiaryDetails, types.BeneficiaryDetails]:
+    ) -> baml_py.BamlStream[stream_types.BeneficiaryDetailsReading, types.BeneficiaryDetailsReading]:
         __ctx__, __result__ = self.__options.merge_options(baml_options).create_async_stream(function_name="ExtractBeneficiaryDetails", args={
             "system": system,"pages": pages,"context": context,
         })
-        return baml_py.BamlStream[stream_types.BeneficiaryDetails, types.BeneficiaryDetails](
+        return baml_py.BamlStream[stream_types.BeneficiaryDetailsReading, types.BeneficiaryDetailsReading](
           __result__,
-          lambda x: typing.cast(stream_types.BeneficiaryDetails, x.cast_to(types, types, stream_types, True, __runtime__)),
-          lambda x: typing.cast(types.BeneficiaryDetails, x.cast_to(types, types, stream_types, False, __runtime__)),
+          lambda x: typing.cast(stream_types.BeneficiaryDetailsReading, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.BeneficiaryDetailsReading, x.cast_to(types, types, stream_types, False, __runtime__)),
           __ctx__,
         )
     def ExtractDataPrivacyStatement(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> baml_py.BamlStream[stream_types.DataPrivacyStatement, types.DataPrivacyStatement]:
+    ) -> baml_py.BamlStream[stream_types.DataPrivacyStatementReading, types.DataPrivacyStatementReading]:
         __ctx__, __result__ = self.__options.merge_options(baml_options).create_async_stream(function_name="ExtractDataPrivacyStatement", args={
             "system": system,"pages": pages,"context": context,
         })
-        return baml_py.BamlStream[stream_types.DataPrivacyStatement, types.DataPrivacyStatement](
+        return baml_py.BamlStream[stream_types.DataPrivacyStatementReading, types.DataPrivacyStatementReading](
           __result__,
-          lambda x: typing.cast(stream_types.DataPrivacyStatement, x.cast_to(types, types, stream_types, True, __runtime__)),
-          lambda x: typing.cast(types.DataPrivacyStatement, x.cast_to(types, types, stream_types, False, __runtime__)),
+          lambda x: typing.cast(stream_types.DataPrivacyStatementReading, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.DataPrivacyStatementReading, x.cast_to(types, types, stream_types, False, __runtime__)),
           __ctx__,
         )
     def ExtractDonorDetails(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> baml_py.BamlStream[stream_types.DonorDetails, types.DonorDetails]:
+    ) -> baml_py.BamlStream[stream_types.DonorDetailsReading, types.DonorDetailsReading]:
         __ctx__, __result__ = self.__options.merge_options(baml_options).create_async_stream(function_name="ExtractDonorDetails", args={
             "system": system,"pages": pages,"context": context,
         })
-        return baml_py.BamlStream[stream_types.DonorDetails, types.DonorDetails](
+        return baml_py.BamlStream[stream_types.DonorDetailsReading, types.DonorDetailsReading](
           __result__,
-          lambda x: typing.cast(stream_types.DonorDetails, x.cast_to(types, types, stream_types, True, __runtime__)),
-          lambda x: typing.cast(types.DonorDetails, x.cast_to(types, types, stream_types, False, __runtime__)),
+          lambda x: typing.cast(stream_types.DonorDetailsReading, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.DonorDetailsReading, x.cast_to(types, types, stream_types, False, __runtime__)),
           __ctx__,
         )
     def ExtractNominatedBankAccount(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> baml_py.BamlStream[stream_types.NominatedBankAccount, types.NominatedBankAccount]:
+    ) -> baml_py.BamlStream[stream_types.NominatedBankAccountReading, types.NominatedBankAccountReading]:
         __ctx__, __result__ = self.__options.merge_options(baml_options).create_async_stream(function_name="ExtractNominatedBankAccount", args={
             "system": system,"pages": pages,"context": context,
         })
-        return baml_py.BamlStream[stream_types.NominatedBankAccount, types.NominatedBankAccount](
+        return baml_py.BamlStream[stream_types.NominatedBankAccountReading, types.NominatedBankAccountReading](
           __result__,
-          lambda x: typing.cast(stream_types.NominatedBankAccount, x.cast_to(types, types, stream_types, True, __runtime__)),
-          lambda x: typing.cast(types.NominatedBankAccount, x.cast_to(types, types, stream_types, False, __runtime__)),
+          lambda x: typing.cast(stream_types.NominatedBankAccountReading, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.NominatedBankAccountReading, x.cast_to(types, types, stream_types, False, __runtime__)),
           __ctx__,
         )
     def ExtractSecurityInformation(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> baml_py.BamlStream[stream_types.SecurityInformation, types.SecurityInformation]:
+    ) -> baml_py.BamlStream[stream_types.SecurityInformationReading, types.SecurityInformationReading]:
         __ctx__, __result__ = self.__options.merge_options(baml_options).create_async_stream(function_name="ExtractSecurityInformation", args={
             "system": system,"pages": pages,"context": context,
         })
-        return baml_py.BamlStream[stream_types.SecurityInformation, types.SecurityInformation](
+        return baml_py.BamlStream[stream_types.SecurityInformationReading, types.SecurityInformationReading](
           __result__,
-          lambda x: typing.cast(stream_types.SecurityInformation, x.cast_to(types, types, stream_types, True, __runtime__)),
-          lambda x: typing.cast(types.SecurityInformation, x.cast_to(types, types, stream_types, False, __runtime__)),
+          lambda x: typing.cast(stream_types.SecurityInformationReading, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.SecurityInformationReading, x.cast_to(types, types, stream_types, False, __runtime__)),
           __ctx__,
         )
     def ExtractTrustRegistrationDetails(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> baml_py.BamlStream[stream_types.TrustRegistrationDetails, types.TrustRegistrationDetails]:
+    ) -> baml_py.BamlStream[stream_types.TrustRegistrationDetailsReading, types.TrustRegistrationDetailsReading]:
         __ctx__, __result__ = self.__options.merge_options(baml_options).create_async_stream(function_name="ExtractTrustRegistrationDetails", args={
             "system": system,"pages": pages,"context": context,
         })
-        return baml_py.BamlStream[stream_types.TrustRegistrationDetails, types.TrustRegistrationDetails](
+        return baml_py.BamlStream[stream_types.TrustRegistrationDetailsReading, types.TrustRegistrationDetailsReading](
           __result__,
-          lambda x: typing.cast(stream_types.TrustRegistrationDetails, x.cast_to(types, types, stream_types, True, __runtime__)),
-          lambda x: typing.cast(types.TrustRegistrationDetails, x.cast_to(types, types, stream_types, False, __runtime__)),
+          lambda x: typing.cast(stream_types.TrustRegistrationDetailsReading, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.TrustRegistrationDetailsReading, x.cast_to(types, types, stream_types, False, __runtime__)),
           __ctx__,
         )
     def ExtractTrusteeDetails(self, system: str,pages: typing.List[baml_py.Image],context: str,
         baml_options: BamlCallOptions = {},
-    ) -> baml_py.BamlStream[typing.List["stream_types.TrusteeDetails"], typing.List["types.TrusteeDetails"]]:
+    ) -> baml_py.BamlStream[stream_types.TrusteeDetailsReading, types.TrusteeDetailsReading]:
         __ctx__, __result__ = self.__options.merge_options(baml_options).create_async_stream(function_name="ExtractTrusteeDetails", args={
             "system": system,"pages": pages,"context": context,
         })
-        return baml_py.BamlStream[typing.List["stream_types.TrusteeDetails"], typing.List["types.TrusteeDetails"]](
+        return baml_py.BamlStream[stream_types.TrusteeDetailsReading, types.TrusteeDetailsReading](
           __result__,
-          lambda x: typing.cast(typing.List["stream_types.TrusteeDetails"], x.cast_to(types, types, stream_types, True, __runtime__)),
-          lambda x: typing.cast(typing.List["types.TrusteeDetails"], x.cast_to(types, types, stream_types, False, __runtime__)),
+          lambda x: typing.cast(stream_types.TrusteeDetailsReading, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.TrusteeDetailsReading, x.cast_to(types, types, stream_types, False, __runtime__)),
           __ctx__,
         )
     def ReviewFields(self, system: str,pages: typing.List[baml_py.Image],context: str,

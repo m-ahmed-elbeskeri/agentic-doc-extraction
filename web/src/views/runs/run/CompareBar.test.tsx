@@ -2,8 +2,8 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { runTitle } from "@/domain/labels";
 import { writeParams } from "@/lib/address";
-import { runTitle } from "@/lib/labels";
 import { makeEvalResult, makeRunSummary } from "@/test/fixtures";
 
 import { CompareBar } from "./CompareBar";

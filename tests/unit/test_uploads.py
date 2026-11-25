@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import pytest
+
+pytest.importorskip("fastapi", reason="the server tests need the server extra")
+
 import os
 from pathlib import Path
 from typing import Any
-
-import pytest
 
 from agentic_extractor.server.uploads import PRUNE_EVERY_S, UploadStore
 

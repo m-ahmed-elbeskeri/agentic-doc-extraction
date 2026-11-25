@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import pytest
+
+pytest.importorskip("fastapi", reason="the server tests need the server extra")
+
 import json
 import shutil
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from agentic_extractor.config import Settings
@@ -313,3 +316,15 @@ def test_the_default_form_is_found_by_many_requests_at_once(
     for t in threads:
         t.join()
     assert errors == []
+
+
+def test_the_suite_setting_takes_only_a_file_that_loads_as_a_suite(
+    client: TestClient, project: Path
+) -> None:
+    """Any YAML file in the project would otherwise do, and every dataset page then fails."""
+    server_env(client).set("AGX_ENV_EDIT", "1")
+    for not_a_suite in ("configs/offline.yaml", "evals/golden/DataExtraction.annotations.yaml"):
+        resp = client.put("/api/env/AGX_SUITE", json={"value": not_a_suite})
+        assert resp.status_code == 400 and "is not an eval suite" in resp.text, not_a_suite
+        assert str(project) not in resp.text  # named relative to the project, not the machine
+    assert client.put("/api/env/AGX_SUITE", json={"value": "evals/smoke.yaml"}).status_code == 200

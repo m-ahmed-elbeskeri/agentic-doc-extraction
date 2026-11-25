@@ -1,7 +1,9 @@
 name: LLM eval
 
-# Live evaluation of the VLM-backed strategies. Costs money, so it never runs on push:
-# trigger it manually, or weekly. Skips cleanly when the ANTHROPIC_API_KEY secret is unset.
+# Live evaluation of the VLM-backed strategies. Costs money, so it never runs on push: trigger
+# it manually (Actions > LLM eval > Run workflow). The weekly schedule runs only once the
+# repository variable LLM_EVAL_WEEKLY is set to "true" (Settings > Secrets and variables >
+# Actions > Variables). Skips cleanly when the ANTHROPIC_API_KEY secret is unset.
 on:
   workflow_dispatch:
     inputs:
@@ -18,6 +20,8 @@ permissions:
 
 jobs:
   eval:
+    # A scheduled run is opt-in (a paid run every week otherwise); a manual one always runs.
+    if: github.event_name == 'workflow_dispatch' || vars.LLM_EVAL_WEEKLY == 'true'
     runs-on: ubuntu-latest
     env:
       UV_FROZEN: "1"

@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from agentic_extractor.agents.base import Agent
 from agentic_extractor.core.document import build_document
-from agentic_extractor.core.paths import matches_any
+from agentic_extractor.core.field_paths import matches_any
 from agentic_extractor.core.records import IssueCode, Severity, count_by_severity
 from agentic_extractor.core.schema import pydantic_error_path, validate_document
 from agentic_extractor.core.state import DocumentState

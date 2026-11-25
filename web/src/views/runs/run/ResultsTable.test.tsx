@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { EvalCase } from "@/api/types";
-import { gateWords } from "@/lib/gateWords";
+import { gateWords } from "@/domain/gateWords";
 import { makeEvalCase, makeEvalResult, makeRunMetrics } from "@/test/fixtures";
 
 import { CASE_METRICS } from "./caseColumns";

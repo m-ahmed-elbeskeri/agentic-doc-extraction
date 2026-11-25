@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from agentic_extractor.core.paths import get_path
+from agentic_extractor.core.field_paths import get_path
 from agentic_extractor.forms.aj_bell_bare_trust.settings import BareTrustSettings
 
 Record = dict[str, Any]

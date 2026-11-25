@@ -1,7 +1,7 @@
 /** Summary tab opening: each case against its gate (failing ones link to it), then how the run was made. */
 import type { EvalResult } from "@/api/types";
+import { caseName, runStrategyLabel } from "@/domain/labels";
 import { plural } from "@/lib/format";
-import { caseName, runStrategyLabel } from "@/lib/labels";
 
 import { GateFigures } from "../gates/GateChecks";
 import styles from "./RunVerdict.module.css";

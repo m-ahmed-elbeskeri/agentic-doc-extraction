@@ -7,8 +7,8 @@ import { Alert } from "@/components/ui/Alert";
 import { Skeleton } from "@/components/ui/Feedback";
 import { PageHead } from "@/components/ui/PageHead";
 import { Tag } from "@/components/ui/Tag";
+import { strategyRank } from "@/domain/labels";
 import { cx } from "@/lib/format";
-import { strategyRank } from "@/lib/labels";
 
 import { EnvRow } from "./EnvRow";
 import { DestinationsTable, ProfilesTable } from "./ProfileTables";

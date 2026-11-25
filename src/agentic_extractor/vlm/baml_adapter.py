@@ -122,11 +122,12 @@ class BamlVlm(VlmClient):
             )
         except Exception as exc:  # BAML raises its own validation / client error types
             raise provider_error(exc, f"BAML {name}") from exc
-        data = _plain(result)
-        key = "reviews" if name == "ReviewFields" else request.schema_name.removeprefix("extract_")
+        # A review answers a list; a section's function its values and its confidence (a
+        # ``<Section>Reading``), as the other providers' answers have them.
+        data = {"reviews": _plain(result)} if name == "ReviewFields" else _plain(result)
         usage = getattr(getattr(collector, "last", None), "usage", None)
         tokens = {
             "input_tokens": int(getattr(usage, "input_tokens", 0) or 0),
             "output_tokens": int(getattr(usage, "output_tokens", 0) or 0),
         }
-        return VlmResponse({key: data}, self.model, tokens)
+        return VlmResponse(data, self.model, tokens)

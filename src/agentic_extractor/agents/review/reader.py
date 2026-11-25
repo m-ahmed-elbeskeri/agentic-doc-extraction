@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from string import Template
 
 from agentic_extractor.agents.base import Agent
-from agentic_extractor.agents.model_io import Prices, kind_for, prompt, record_usage
 from agentic_extractor.agents.review.answers import (
     ReviewAnswer,
     Verdict,
@@ -34,6 +33,7 @@ from agentic_extractor.reading.glyphs import Normalized
 from agentic_extractor.reading.normalize import normalize
 from agentic_extractor.vlm import VlmClient, VlmError, VlmImage, VlmRequest
 from agentic_extractor.vlm.base import prompt_hash
+from agentic_extractor.vlm.model_io import Prices, kind_for, prompt, record_usage
 
 # Issues that are not another check doubting a value: the review's own, and low confidence
 # (the reason a field was sent at all).
@@ -54,9 +54,12 @@ REQUEST_OUTCOMES = frozenset(
 )
 # What a review agent wrote about a field's value: hidden from an independent second opinion.
 REVIEW_NOTES = frozenset({IssueCode.REVIEW_DISAGREES})
-# For a person only: a repair the normaliser made, or a look-alike glyph in a critical value,
-# says nothing a model reading the crop needs (and a model's question must not depend on it).
-FOR_A_PERSON = frozenset({IssueCode.VALUE_REPAIRED, IssueCode.GLYPH_AMBIGUOUS})
+# For a person only: a repair the normaliser made, a look-alike glyph in a critical value, or
+# a model's reading that came with no confidence says nothing a model reading the crop needs
+# (and a model's question must not depend on it).
+FOR_A_PERSON = frozenset(
+    {IssueCode.VALUE_REPAIRED, IssueCode.GLYPH_AMBIGUOUS, IssueCode.CONFIDENCE_MISSING}
+)
 
 
 def review_crop(box: BBox, g: Defaults) -> BBox:

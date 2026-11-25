@@ -201,3 +201,26 @@ def test_an_app_run_that_never_finished_is_removed_once_it_is_a_day_old(tmp_path
     os.utime(dead, (old, old))
     history.prune_runs(reports, keep=10)
     assert going.exists() and not dead.exists()
+
+
+def test_a_run_is_dated_by_when_it_says_it_was_made_not_by_its_files_time(
+    tmp_path: Path,
+) -> None:
+    """A fresh clone's files are all as old as the clone; a run that says when it was made is
+    dated by that (in local time, as a file's time is shown)."""
+    from datetime import datetime
+
+    reports, baselines = tmp_path / "reports", tmp_path / "baselines"
+    (reports / "dated").mkdir(parents=True)
+    (reports / "undated").mkdir()
+    baselines.mkdir()
+    made = "2026-11-23T09:30:00+00:00"
+    dated = {**results(case("a", 0.0)), "schema_version": 2, "created_at": made}
+    (reports / "dated" / "eval_results.json").write_text(json.dumps(dated), encoding="utf-8")
+    undated = reports / "undated" / "eval_results.json"
+    undated.write_text(json.dumps(results(case("a", 0.0))), encoding="utf-8")
+    os.utime(undated, (1_000, 1_000))
+    runs = {r["name"]: r["created"] for r in list_runs(reports, baselines)}
+    local = datetime.fromisoformat(made).astimezone().replace(tzinfo=None)
+    assert runs["dated"] == local.isoformat(timespec="seconds")
+    assert runs["undated"] == datetime.fromtimestamp(1_000).isoformat(timespec="seconds")

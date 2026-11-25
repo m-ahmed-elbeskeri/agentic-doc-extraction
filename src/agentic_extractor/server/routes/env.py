@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from agentic_extractor.environment import is_loopback
 from agentic_extractor.server.context import Ctx, get_context
-from agentic_extractor.server.env import check_path, describe, write
+from agentic_extractor.server.env_store import check_path, describe, write
 from agentic_extractor.server.models import EnvListing
 from agentic_extractor.server.schemas import EnvBody
 

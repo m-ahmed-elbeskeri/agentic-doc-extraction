@@ -3,8 +3,8 @@ import { useId } from "react";
 
 import type { EvalCase } from "@/api/types";
 import { Tabs } from "@/components/ui/Tabs";
+import { caseName } from "@/domain/labels";
 import { cx, pct } from "@/lib/format";
-import { caseName } from "@/lib/labels";
 
 import styles from "../runs.module.css";
 

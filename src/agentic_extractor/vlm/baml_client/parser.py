@@ -25,45 +25,45 @@ class LlmResponseParser:
 
     def ExtractBeneficiaryDetails(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> types.BeneficiaryDetails:
+    ) -> types.BeneficiaryDetailsReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractBeneficiaryDetails", llm_response=llm_response, mode="request")
-        return typing.cast(types.BeneficiaryDetails, __result__)
+        return typing.cast(types.BeneficiaryDetailsReading, __result__)
 
     def ExtractDataPrivacyStatement(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> types.DataPrivacyStatement:
+    ) -> types.DataPrivacyStatementReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractDataPrivacyStatement", llm_response=llm_response, mode="request")
-        return typing.cast(types.DataPrivacyStatement, __result__)
+        return typing.cast(types.DataPrivacyStatementReading, __result__)
 
     def ExtractDonorDetails(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> types.DonorDetails:
+    ) -> types.DonorDetailsReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractDonorDetails", llm_response=llm_response, mode="request")
-        return typing.cast(types.DonorDetails, __result__)
+        return typing.cast(types.DonorDetailsReading, __result__)
 
     def ExtractNominatedBankAccount(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> types.NominatedBankAccount:
+    ) -> types.NominatedBankAccountReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractNominatedBankAccount", llm_response=llm_response, mode="request")
-        return typing.cast(types.NominatedBankAccount, __result__)
+        return typing.cast(types.NominatedBankAccountReading, __result__)
 
     def ExtractSecurityInformation(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> types.SecurityInformation:
+    ) -> types.SecurityInformationReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractSecurityInformation", llm_response=llm_response, mode="request")
-        return typing.cast(types.SecurityInformation, __result__)
+        return typing.cast(types.SecurityInformationReading, __result__)
 
     def ExtractTrustRegistrationDetails(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> types.TrustRegistrationDetails:
+    ) -> types.TrustRegistrationDetailsReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractTrustRegistrationDetails", llm_response=llm_response, mode="request")
-        return typing.cast(types.TrustRegistrationDetails, __result__)
+        return typing.cast(types.TrustRegistrationDetailsReading, __result__)
 
     def ExtractTrusteeDetails(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> typing.List["types.TrusteeDetails"]:
+    ) -> types.TrusteeDetailsReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractTrusteeDetails", llm_response=llm_response, mode="request")
-        return typing.cast(typing.List["types.TrusteeDetails"], __result__)
+        return typing.cast(types.TrusteeDetailsReading, __result__)
 
     def ReviewFields(
         self, llm_response: str, baml_options: BamlCallOptions = {},
@@ -81,45 +81,45 @@ class LlmStreamParser:
 
     def ExtractBeneficiaryDetails(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> stream_types.BeneficiaryDetails:
+    ) -> stream_types.BeneficiaryDetailsReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractBeneficiaryDetails", llm_response=llm_response, mode="stream")
-        return typing.cast(stream_types.BeneficiaryDetails, __result__)
+        return typing.cast(stream_types.BeneficiaryDetailsReading, __result__)
 
     def ExtractDataPrivacyStatement(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> stream_types.DataPrivacyStatement:
+    ) -> stream_types.DataPrivacyStatementReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractDataPrivacyStatement", llm_response=llm_response, mode="stream")
-        return typing.cast(stream_types.DataPrivacyStatement, __result__)
+        return typing.cast(stream_types.DataPrivacyStatementReading, __result__)
 
     def ExtractDonorDetails(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> stream_types.DonorDetails:
+    ) -> stream_types.DonorDetailsReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractDonorDetails", llm_response=llm_response, mode="stream")
-        return typing.cast(stream_types.DonorDetails, __result__)
+        return typing.cast(stream_types.DonorDetailsReading, __result__)
 
     def ExtractNominatedBankAccount(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> stream_types.NominatedBankAccount:
+    ) -> stream_types.NominatedBankAccountReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractNominatedBankAccount", llm_response=llm_response, mode="stream")
-        return typing.cast(stream_types.NominatedBankAccount, __result__)
+        return typing.cast(stream_types.NominatedBankAccountReading, __result__)
 
     def ExtractSecurityInformation(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> stream_types.SecurityInformation:
+    ) -> stream_types.SecurityInformationReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractSecurityInformation", llm_response=llm_response, mode="stream")
-        return typing.cast(stream_types.SecurityInformation, __result__)
+        return typing.cast(stream_types.SecurityInformationReading, __result__)
 
     def ExtractTrustRegistrationDetails(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> stream_types.TrustRegistrationDetails:
+    ) -> stream_types.TrustRegistrationDetailsReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractTrustRegistrationDetails", llm_response=llm_response, mode="stream")
-        return typing.cast(stream_types.TrustRegistrationDetails, __result__)
+        return typing.cast(stream_types.TrustRegistrationDetailsReading, __result__)
 
     def ExtractTrusteeDetails(
         self, llm_response: str, baml_options: BamlCallOptions = {},
-    ) -> typing.List["stream_types.TrusteeDetails"]:
+    ) -> stream_types.TrusteeDetailsReading:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ExtractTrusteeDetails", llm_response=llm_response, mode="stream")
-        return typing.cast(typing.List["stream_types.TrusteeDetails"], __result__)
+        return typing.cast(stream_types.TrusteeDetailsReading, __result__)
 
     def ReviewFields(
         self, llm_response: str, baml_options: BamlCallOptions = {},

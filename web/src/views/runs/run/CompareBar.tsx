@@ -2,11 +2,11 @@
 import { Fragment } from "react";
 
 import type { EvalResult, RunSummary } from "@/api/types";
+import { runStrategyLabel, runTitle, strategyLabel } from "@/domain/labels";
+import { verdictOf } from "@/domain/verdict";
 import { useHashParams } from "@/hooks/useAddress";
 import { cx, fmtDate } from "@/lib/format";
-import { runStrategyLabel, runTitle, strategyLabel } from "@/lib/labels";
 import { go, href } from "@/lib/routes";
-import { verdictOf } from "@/lib/verdict";
 
 import { configDiff } from "./compare";
 import styles from "./CompareBar.module.css";

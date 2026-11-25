@@ -148,6 +148,7 @@ class IssueCode(StrEnum):
     QUARANTINED = "QUARANTINED"
     VALUE_REPAIRED = "VALUE_REPAIRED"
     GLYPH_AMBIGUOUS = "GLYPH_AMBIGUOUS"
+    CONFIDENCE_MISSING = "CONFIDENCE_MISSING"
 
 
 # What each code means, in words with no values in them. The run report shows an issue's own
@@ -179,6 +180,7 @@ MEANING: dict[str, str] = {  # IssueCode -> meaning (a code is a str)
     IssueCode.VALUE_REPAIRED: "a value was repaired from what was read",
     IssueCode.GLYPH_AMBIGUOUS: "a critical identifier has a letter among digits, or a digit "
     "among letters, that may be its look-alike (O and 0, I or l and 1, S and 5, B and 8, Z and 2)",
+    IssueCode.CONFIDENCE_MISSING: "a model read a value without saying how sure it is",
 }
 
 

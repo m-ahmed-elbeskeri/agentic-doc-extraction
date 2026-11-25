@@ -3,13 +3,16 @@ cancelling, and waiting on a job from the event loop."""
 
 from __future__ import annotations
 
+import pytest
+
+pytest.importorskip("fastapi", reason="the server tests need the server extra")
+
 import asyncio
 import threading
 import time
 from collections.abc import Callable
 from typing import Any
 
-import pytest
 from fastapi import HTTPException
 
 from agentic_extractor.core.state import RunStopped

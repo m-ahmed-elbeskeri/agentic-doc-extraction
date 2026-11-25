@@ -1,7 +1,7 @@
 import type { Issue } from "@/api/types";
 import { Empty } from "@/components/ui/Feedback";
+import { bySeverity, issueKey } from "@/domain/fields";
 import { useLabels } from "@/hooks/useLabels";
-import { bySeverity, issueKey } from "@/lib/fields";
 import { cx, plural } from "@/lib/format";
 import { keyed } from "@/lib/lists";
 

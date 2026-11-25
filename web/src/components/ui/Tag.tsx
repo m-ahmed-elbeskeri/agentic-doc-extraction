@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
+import type { TagTone } from "@/domain/verdict";
+import { passWord, verdictOf, verdictTone } from "@/domain/verdict";
 import { cx } from "@/lib/format";
-import type { TagTone } from "@/lib/verdict";
-import { passWord, verdictOf, verdictTone } from "@/lib/verdict";
 
 export function Tag({ children, tone = "neutral" }: { children: ReactNode; tone?: TagTone }) {
   return <span className={cx("tag", tone !== "neutral" && `tag-${tone}`)}>{children}</span>;

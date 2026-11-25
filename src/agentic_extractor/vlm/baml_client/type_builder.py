@@ -20,7 +20,7 @@ from .globals import DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIM
 class TypeBuilder(type_builder.TypeBuilder):
     def __init__(self):
         super().__init__(classes=set(
-          ["BeneficiaryDetails","BeneficiaryNonUk","DataPrivacyStatement","DonorDetails","FieldReview","NominatedBankAccount","SecurityInformation","SecurityQuestions","TrustRegistrationDetails","TrusteeDetails","TrusteeNonUk","TrusteeSignature",]
+          ["BeneficiaryDetails","BeneficiaryDetailsReading","BeneficiaryNonUk","DataPrivacyStatement","DataPrivacyStatementReading","DonorDetails","DonorDetailsReading","FieldReview","NominatedBankAccount","NominatedBankAccountReading","SecurityInformation","SecurityInformationReading","SecurityQuestions","TrustRegistrationDetails","TrustRegistrationDetailsReading","TrusteeDetails","TrusteeDetailsReading","TrusteeNonUk","TrusteeSignature",]
         ), enums=set(
           ["Title",]
         ), runtime=DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIME)
@@ -35,12 +35,16 @@ class TypeBuilder(type_builder.TypeBuilder):
 
 
     # #########################################################################
-    # Generated classes 12
+    # Generated classes 19
     # #########################################################################
 
     @property
     def BeneficiaryDetails(self) -> "BeneficiaryDetailsViewer":
         return BeneficiaryDetailsViewer(self)
+
+    @property
+    def BeneficiaryDetailsReading(self) -> "BeneficiaryDetailsReadingViewer":
+        return BeneficiaryDetailsReadingViewer(self)
 
     @property
     def BeneficiaryNonUk(self) -> "BeneficiaryNonUkViewer":
@@ -51,8 +55,16 @@ class TypeBuilder(type_builder.TypeBuilder):
         return DataPrivacyStatementViewer(self)
 
     @property
+    def DataPrivacyStatementReading(self) -> "DataPrivacyStatementReadingViewer":
+        return DataPrivacyStatementReadingViewer(self)
+
+    @property
     def DonorDetails(self) -> "DonorDetailsViewer":
         return DonorDetailsViewer(self)
+
+    @property
+    def DonorDetailsReading(self) -> "DonorDetailsReadingViewer":
+        return DonorDetailsReadingViewer(self)
 
     @property
     def FieldReview(self) -> "FieldReviewViewer":
@@ -63,8 +75,16 @@ class TypeBuilder(type_builder.TypeBuilder):
         return NominatedBankAccountViewer(self)
 
     @property
+    def NominatedBankAccountReading(self) -> "NominatedBankAccountReadingViewer":
+        return NominatedBankAccountReadingViewer(self)
+
+    @property
     def SecurityInformation(self) -> "SecurityInformationViewer":
         return SecurityInformationViewer(self)
+
+    @property
+    def SecurityInformationReading(self) -> "SecurityInformationReadingViewer":
+        return SecurityInformationReadingViewer(self)
 
     @property
     def SecurityQuestions(self) -> "SecurityQuestionsViewer":
@@ -75,8 +95,16 @@ class TypeBuilder(type_builder.TypeBuilder):
         return TrustRegistrationDetailsViewer(self)
 
     @property
+    def TrustRegistrationDetailsReading(self) -> "TrustRegistrationDetailsReadingViewer":
+        return TrustRegistrationDetailsReadingViewer(self)
+
+    @property
     def TrusteeDetails(self) -> "TrusteeDetailsViewer":
         return TrusteeDetailsViewer(self)
+
+    @property
+    def TrusteeDetailsReading(self) -> "TrusteeDetailsReadingViewer":
+        return TrusteeDetailsReadingViewer(self)
 
     @property
     def TrusteeNonUk(self) -> "TrusteeNonUkViewer":
@@ -152,7 +180,7 @@ class TitleValues:
 
 
 # #########################################################################
-# Generated classes 12
+# Generated classes 19
 # #########################################################################
 
 class BeneficiaryDetailsAst:
@@ -234,6 +262,49 @@ class BeneficiaryDetailsProperties:
     @property
     def not_born_in_uk(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("not_born_in_uk"))
+    
+    
+
+
+class BeneficiaryDetailsReadingAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("BeneficiaryDetailsReading")
+        self._properties: typing.Set[str] = set([  "beneficiary_details",  "confidence",  ])
+        self._props = BeneficiaryDetailsReadingProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "BeneficiaryDetailsReadingProperties":
+        return self._props
+
+
+class BeneficiaryDetailsReadingViewer(BeneficiaryDetailsReadingAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class BeneficiaryDetailsReadingProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def beneficiary_details(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("beneficiary_details"))
+    
+    @property
+    def confidence(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("confidence"))
     
     
 
@@ -360,6 +431,49 @@ class DataPrivacyStatementProperties:
     
 
 
+class DataPrivacyStatementReadingAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("DataPrivacyStatementReading")
+        self._properties: typing.Set[str] = set([  "data_privacy_statement",  "confidence",  ])
+        self._props = DataPrivacyStatementReadingProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "DataPrivacyStatementReadingProperties":
+        return self._props
+
+
+class DataPrivacyStatementReadingViewer(DataPrivacyStatementReadingAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class DataPrivacyStatementReadingProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def data_privacy_statement(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("data_privacy_statement"))
+    
+    @property
+    def confidence(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("confidence"))
+    
+    
+
+
 class DonorDetailsAst:
     def __init__(self, tb: type_builder.TypeBuilder):
         _tb = tb._tb # type: ignore (we know how to use this private attribute)
@@ -431,6 +545,49 @@ class DonorDetailsProperties:
     @property
     def deceased(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("deceased"))
+    
+    
+
+
+class DonorDetailsReadingAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("DonorDetailsReading")
+        self._properties: typing.Set[str] = set([  "donor_details",  "confidence",  ])
+        self._props = DonorDetailsReadingProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "DonorDetailsReadingProperties":
+        return self._props
+
+
+class DonorDetailsReadingViewer(DonorDetailsReadingAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class DonorDetailsReadingProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def donor_details(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("donor_details"))
+    
+    @property
+    def confidence(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("confidence"))
     
     
 
@@ -533,6 +690,49 @@ class NominatedBankAccountProperties:
     
 
 
+class NominatedBankAccountReadingAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("NominatedBankAccountReading")
+        self._properties: typing.Set[str] = set([  "nominated_bank_account",  "confidence",  ])
+        self._props = NominatedBankAccountReadingProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "NominatedBankAccountReadingProperties":
+        return self._props
+
+
+class NominatedBankAccountReadingViewer(NominatedBankAccountReadingAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class NominatedBankAccountReadingProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def nominated_bank_account(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("nominated_bank_account"))
+    
+    @property
+    def confidence(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("confidence"))
+    
+    
+
+
 class SecurityInformationAst:
     def __init__(self, tb: type_builder.TypeBuilder):
         _tb = tb._tb # type: ignore (we know how to use this private attribute)
@@ -572,6 +772,49 @@ class SecurityInformationProperties:
     @property
     def security_questions(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("security_questions"))
+    
+    
+
+
+class SecurityInformationReadingAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("SecurityInformationReading")
+        self._properties: typing.Set[str] = set([  "security_information",  "confidence",  ])
+        self._props = SecurityInformationReadingProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "SecurityInformationReadingProperties":
+        return self._props
+
+
+class SecurityInformationReadingViewer(SecurityInformationReadingAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class SecurityInformationReadingProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def security_information(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("security_information"))
+    
+    @property
+    def confidence(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("confidence"))
     
     
 
@@ -658,6 +901,49 @@ class TrustRegistrationDetailsProperties:
     @property
     def proof_of_registration_attached(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("proof_of_registration_attached"))
+    
+    
+
+
+class TrustRegistrationDetailsReadingAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("TrustRegistrationDetailsReading")
+        self._properties: typing.Set[str] = set([  "trust_registration_details",  "confidence",  ])
+        self._props = TrustRegistrationDetailsReadingProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "TrustRegistrationDetailsReadingProperties":
+        return self._props
+
+
+class TrustRegistrationDetailsReadingViewer(TrustRegistrationDetailsReadingAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class TrustRegistrationDetailsReadingProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def trust_registration_details(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("trust_registration_details"))
+    
+    @property
+    def confidence(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("confidence"))
     
     
 
@@ -753,6 +1039,49 @@ class TrusteeDetailsProperties:
     @property
     def not_born_in_uk(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("not_born_in_uk"))
+    
+    
+
+
+class TrusteeDetailsReadingAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("TrusteeDetailsReading")
+        self._properties: typing.Set[str] = set([  "trustee_details",  "confidence",  ])
+        self._props = TrusteeDetailsReadingProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "TrusteeDetailsReadingProperties":
+        return self._props
+
+
+class TrusteeDetailsReadingViewer(TrusteeDetailsReadingAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class TrusteeDetailsReadingProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def trustee_details(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("trustee_details"))
+    
+    @property
+    def confidence(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("confidence"))
     
     
 

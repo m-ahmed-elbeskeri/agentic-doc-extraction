@@ -2,9 +2,9 @@
  *  focused hands focus to the next title, never to the body. Also names the browser tab. */
 import { useContext, useEffect, useLayoutEffect, useRef } from "react";
 
+import { APP_NAME } from "@/domain/labels";
 import { TitleFocus } from "@/hooks/titleFocus";
 import { cx } from "@/lib/format";
-import { APP_NAME } from "@/lib/labels";
 
 export function PageTitle({ children, className }: { children: string; className?: string }) {
   const focus = useContext(TitleFocus);

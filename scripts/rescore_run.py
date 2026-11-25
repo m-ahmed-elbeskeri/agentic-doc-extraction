@@ -38,6 +38,7 @@ from agentic_extractor.evaluation.report import write_reports
 from agentic_extractor.evaluation.results import (
     CaseResult,
     EvalResults,
+    Provenance,
     RepeatRecord,
     SavedCase,
     SuiteResult,
@@ -160,7 +161,7 @@ def rescore(run_dir: Path, suite_path: Path | None) -> None:
         if len(runs) > 1:
             share_identical(run_dir, runs)
         cases.append(one_of_repeats(runs))
-    result = SuiteResult(suite, strategy, cases, config)
+    result = SuiteResult(suite, strategy, cases, config, Provenance.of(before))  # as it was
     write_reports(result, run_dir)
     removed = remove_unused(run_dir, after_results=result.results())
     if removed:

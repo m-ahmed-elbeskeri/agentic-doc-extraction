@@ -8,10 +8,10 @@ from __future__ import annotations
 import numpy as np
 
 from agentic_extractor.agents import RulesExtractionAgent
-from agentic_extractor.agents.rules_marks import MarkReaders
 from agentic_extractor.core.records import BBox, IssueCode, TextLine, TextSource
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.core.template import FieldSpec
+from agentic_extractor.reading.rules_marks import MarkReaders
 from tests.conftest import issue_codes, make_state
 
 PRINT = (60, 60, 60)

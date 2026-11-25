@@ -158,7 +158,8 @@ jobs:
             cat "$report" >> "$GITHUB_STEP_SUMMARY" || true
           done
       - name: End-to-end test on the scanned PDF
-        run: uv run pytest -m slow
+        # Only the slow test's own file: the core install (uv sync, no extras) is what it tests.
+        run: uv run pytest -m slow tests/integration/test_pipeline.py
       - if: always()
         uses: actions/upload-artifact@v4
         with:

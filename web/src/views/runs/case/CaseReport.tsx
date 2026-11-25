@@ -4,13 +4,13 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import type { EvalCase, FieldResult } from "@/api/types";
 import { NeedsPerson, TraceLinkView } from "@/components/domain/RunMarks";
 import { Alert } from "@/components/ui/Alert";
+import { bySection, flaggedPaths, STATUSES } from "@/domain/fields";
+import { gateWords } from "@/domain/gateWords";
+import { caseName } from "@/domain/labels";
 import { useHashParams } from "@/hooks/useAddress";
 import { useLabels } from "@/hooks/useLabels";
 import { flashRow, rowFor } from "@/lib/a11y";
-import { bySection, flaggedPaths, STATUSES } from "@/lib/fields";
 import { cx } from "@/lib/format";
-import { gateWords } from "@/lib/gateWords";
-import { caseName } from "@/lib/labels";
 
 import { GateChecks } from "../gates/GateChecks";
 import { thresholdsOf } from "../gates/gates";
@@ -33,7 +33,7 @@ import { useSectionSpy } from "./useSectionSpy";
 /** Shared by a case report's tables, field map and page view; built once by CaseReport. */
 export interface CaseLens {
   silent: ReadonlySet<string>; // mistakes no check flagged
-  flagged: ReadonlySet<string>; // fields a check sent for review (lib/fields flaggedPaths)
+  flagged: ReadonlySet<string>; // fields a check sent for review (domain/fields flaggedPaths)
   focus: string | null;
   inB?: ReadonlyMap<string, FieldResult>; // B's result by path, when comparing
   bTitle?: string; // B's name, for its column

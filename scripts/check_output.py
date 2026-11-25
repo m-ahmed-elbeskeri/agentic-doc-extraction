@@ -7,6 +7,12 @@
 The third argument names the committed pair (``output/<name>.json`` and
 ``output/<name>.report.json``): ``DataExtraction`` by default, the offline deliverable.
 
+    uv run python scripts/check_output.py --recorded DataExtraction.live
+
+checks a recorded pair instead (a live API run's, which no command here produces again
+without a key and money): its document passes both contract layers and its report is the
+report of that document (the same values, field by field).
+
 Compares the document exactly, and the run report's essentials (each field's value and source,
 each issue's code and path, the issue counts), leaving out what varies by machine. Exits 1
 with the first difference, so CI fails when a change to the code is not followed by
@@ -85,5 +91,38 @@ def main(document: str, report: str, name: str = "DataExtraction") -> int:
     return 0
 
 
+def check_recorded(name: str) -> int:
+    """A recorded pair: kept as it was recorded, so not compared with a fresh run; its document
+    must pass both contract layers and match its report's fields."""
+    from agentic_extractor.core.field_paths import flatten
+    from agentic_extractor.core.schema import validation_report
+    from agentic_extractor.forms import form_contract, load_template
+
+    document = json.loads((OUTPUT / f"{name}.json").read_text(encoding="utf-8"))
+    report = json.loads((OUTPUT / f"{name}.report.json").read_text(encoding="utf-8"))
+    form = form_contract(load_template(report["template"]).id)
+    if errors := validation_report(document, form)["errors"]:
+        first = errors[0]
+        print(
+            f"output/{name}.json fails its contract ({first['source']}): {first['path']}: "
+            f"{first['message']} ({len(errors)} error(s))",
+            file=sys.stderr,
+        )
+        return 1
+    written = {p: v for p, v in flatten(document) if v is not None}
+    reported = {f["path"]: f.get("value") for f in report["fields"]}
+    if (diff := first_difference(reported, {p: written.get(p) for p in reported})) is not None:
+        print(f"output/{name}.json is not its report's document: {diff}", file=sys.stderr)
+        return 1
+    print(
+        f"output/{name}.* (recorded: {report['strategy']}, {report['config']['vlm']['model']}) "
+        "passes both contract layers and matches its report",
+        file=sys.stderr,
+    )
+    return 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--recorded"]:
+        sys.exit(check_recorded(sys.argv[2]))
     sys.exit(main(*sys.argv[1:4]))

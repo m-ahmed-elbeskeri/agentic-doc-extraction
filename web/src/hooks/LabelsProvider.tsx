@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 
-import type { Vocabulary } from "@/lib/labels";
-import { makeLabels } from "@/lib/labels";
+import type { Vocabulary } from "@/domain/labels";
+import { makeLabels } from "@/domain/labels";
 
 import { LabelsContext } from "./useLabels";
 

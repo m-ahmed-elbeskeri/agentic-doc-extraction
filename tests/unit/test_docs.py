@@ -67,6 +67,7 @@ def _resolves(dotted: str) -> bool:
 
 
 def test_docstring_cross_references_name_code_that_exists() -> None:
+    pytest.importorskip("fastapi", reason="needs the server extra")
     refs = {
         (path.relative_to(SRC).as_posix(), ref)
         for path in SRC.rglob("*.py")

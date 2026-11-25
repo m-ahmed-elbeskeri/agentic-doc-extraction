@@ -1,6 +1,6 @@
 import type { ProfileInfo } from "@/api/types";
+import { strategyLabel } from "@/domain/labels";
 import { cx } from "@/lib/format";
-import { strategyLabel } from "@/lib/labels";
 
 import styles from "./ProfileTables.module.css";
 

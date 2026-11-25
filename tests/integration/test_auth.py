@@ -3,17 +3,20 @@
 
 from __future__ import annotations
 
+import pytest
+
+pytest.importorskip("fastapi", reason="the server tests need the server extra")
+
 import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from agentic_extractor.server import create_app
 from agentic_extractor.server.auth import COOKIE, session_valid, session_value
-from agentic_extractor.server.env import EnvStore
+from agentic_extractor.server.env_store import EnvStore
 
 ROOT = Path(__file__).resolve().parents[2]
 SMALL = "DataExtractionSmallForTest.pdf"

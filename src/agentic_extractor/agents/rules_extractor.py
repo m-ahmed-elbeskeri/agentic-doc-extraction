@@ -11,12 +11,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from agentic_extractor.agents.base import Agent
-from agentic_extractor.agents.rules_marks import MarkReaders, MarkReading
 from agentic_extractor.core.confidence import BLANK_BOX_CONFIDENCE
 from agentic_extractor.core.records import BBox, FieldCandidate, Severity, TextLine
 from agentic_extractor.core.state import DocumentState
 from agentic_extractor.core.template import FieldSpec, FormTemplate, Match
 from agentic_extractor.reading.derived_rules import derived_rule
+from agentic_extractor.reading.rules_marks import MarkReaders, MarkReading
 
 
 class RulesExtractionAgent(Agent):

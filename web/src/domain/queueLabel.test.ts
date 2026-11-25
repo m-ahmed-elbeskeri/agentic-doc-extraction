@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { duration } from "@/lib/format";
 import { makeJob } from "@/test/fixtures";
 
-import { duration } from "./format";
 import { queueLabel } from "./queueLabel";
 
 describe("queueLabel", () => {

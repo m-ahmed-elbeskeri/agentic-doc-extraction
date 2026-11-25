@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 
-from agentic_extractor.core.paths import get_path
+from agentic_extractor.core.field_paths import get_path
 from agentic_extractor.core.records import IssueCode, Severity
 from agentic_extractor.forms.aj_bell_bare_trust.codes import BareTrustCode
 from agentic_extractor.forms.aj_bell_bare_trust.context import (

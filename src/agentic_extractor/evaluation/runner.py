@@ -15,13 +15,15 @@ from typing import Any
 from agentic_extractor.config import MAX_EVAL_REPEATS, PipelineConfig, Settings
 from agentic_extractor.core.schema import validate_document
 from agentic_extractor.core.state import RunStopped
+from agentic_extractor.environment import project_root
 from agentic_extractor.errors import USER_MISTAKES, ConfigError
 from agentic_extractor.evaluation.compare import compare_documents, field_kinds, review_quality
 from agentic_extractor.evaluation.gates import apply_gates, regressions
 from agentic_extractor.evaluation.outputs import KeptReading, clear_outputs, keep_outputs
 from agentic_extractor.evaluation.repeats import one_of_repeats
-from agentic_extractor.evaluation.results import CaseResult, SuiteResult
+from agentic_extractor.evaluation.results import CaseResult, Provenance, SuiteResult
 from agentic_extractor.evaluation.suite import Case, Suite
+from agentic_extractor.folders import shown_paths
 from agentic_extractor.forms import form_contract, load_template
 from agentic_extractor.pipeline import ExtractionPipeline, ExtractionResult
 from agentic_extractor.tracing import span, tracing
@@ -126,7 +128,13 @@ def run_suite(
                 result.regressions = regressions(result.score, baseline[case.id])
             runs.append(result)
         results.append(one_of_repeats(runs))
-    return SuiteResult(suite, strategy, results, _run_config(settings, strategy, repeats))
+    # The settings as the run used them, its folders named relative to the project: the same
+    # settings on another machine (or in another checkout) give the same digest.
+    used = shown_paths(settings.model_dump(mode="json"), project_root())
+    provenance = Provenance.of_run(json.dumps(used, sort_keys=True), suite)
+    return SuiteResult(
+        suite, strategy, results, _run_config(settings, strategy, repeats), provenance
+    )
 
 
 def _run_case(

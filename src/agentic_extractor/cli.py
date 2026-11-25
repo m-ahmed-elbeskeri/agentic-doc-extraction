@@ -127,7 +127,9 @@ def paid_run_notice(settings: Settings) -> str | None:
     project's .env included), so a run that costs money never looks like an offline one."""
     from agentic_extractor.vlm import credentials_available
 
-    if settings.pipeline.strategy != "auto" or not credentials_available(settings.vlm):
+    if settings.pipeline.strategy != "auto" or not all(
+        map(credentials_available, settings.model_configs())
+    ):
         return None
     vlm = settings.vlm
     second = f", then {vlm.escalate_model}" if vlm.escalate_model else ""

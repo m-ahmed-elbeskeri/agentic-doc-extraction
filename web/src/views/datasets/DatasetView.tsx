@@ -10,15 +10,15 @@ import { Crumb } from "@/components/ui/Crumb";
 import { PageLoading, Skeleton } from "@/components/ui/Feedback";
 import { PageHead } from "@/components/ui/PageHead";
 import { Tag } from "@/components/ui/Tag";
+import { caseName } from "@/domain/labels";
+import { inFolder } from "@/domain/metaLookups";
 import { useAction } from "@/hooks/useAction";
 import { useHashParams } from "@/hooks/useAddress";
 import { useFolders } from "@/hooks/useFolders";
 import { writeParams } from "@/lib/address";
 import { messageOf } from "@/lib/errors";
 import { plural } from "@/lib/format";
-import { caseName } from "@/lib/labels";
 import { leaveGuards } from "@/lib/leaveGuards";
-import { inFolder } from "@/lib/lookups";
 import { go, href } from "@/lib/routes";
 
 import { CaseDetail } from "./CaseDetail";

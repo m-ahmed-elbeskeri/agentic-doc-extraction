@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from agentic_extractor.server.env import EnvStore
+from agentic_extractor.server.env_store import EnvStore
 
 
 def server_env(client: TestClient) -> EnvStore:

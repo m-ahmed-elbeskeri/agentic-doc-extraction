@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import type { Totals } from "@/lib/metrics/figures";
-import { costPer1000 } from "@/lib/metrics/figures";
+import type { Totals } from "@/domain/metrics/figures";
+import { costPer1000 } from "@/domain/metrics/figures";
 
 import { CASE_METRICS } from "./caseColumns";
 

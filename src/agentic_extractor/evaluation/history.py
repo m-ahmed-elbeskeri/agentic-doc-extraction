@@ -186,9 +186,17 @@ def _cached_summary(version: FileVersion) -> dict[str, Any] | None:
     when it cannot be read or is not a results file."""
     path, mtime_ns, _ = version
     file = Path(path)
-    created = datetime.fromtimestamp(mtime_ns / 1e9).isoformat(timespec="seconds")
     try:
-        return summarize_run(run_name(file), load_results(file), created)
+        results = load_results(file)
+        # When the run was made, as it says (local time, as the file's time is shown); a run
+        # saved before it said is dated by its file (a fresh clone's are all its checkout's).
+        made = (
+            datetime.fromisoformat(results.created_at).astimezone()
+            if results.created_at
+            else datetime.fromtimestamp(mtime_ns / 1e9)
+        )
+        created = made.replace(tzinfo=None).isoformat(timespec="seconds")
+        return summarize_run(run_name(file), results, created)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         log.warning(
             "left out of the runs: %s cannot be read (%s: %s)", path, type(exc).__name__, exc

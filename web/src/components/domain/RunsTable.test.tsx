@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { RunSummary } from "@/api/types";
-import { RUN_METRICS } from "@/lib/metrics/runColumns";
+import { RUN_METRICS } from "@/domain/metrics/runColumns";
 
 import { RunsTable } from "./RunsTable";
 

@@ -6,13 +6,13 @@ import { Empty, Skeleton } from "@/components/ui/Feedback";
 import { VerdictTag } from "@/components/ui/Tag";
 import type { ColumnNote } from "@/components/ui/Tip";
 import { ColumnGuide, Th } from "@/components/ui/Tip";
+import { runTitle, strategyLabel } from "@/domain/labels";
+import type { RunSortKey } from "@/domain/metrics/runColumns";
+import { RUN_METRICS, sortRuns } from "@/domain/metrics/runColumns";
 import { useFolders } from "@/hooks/useFolders";
 import { rowPick } from "@/lib/a11y";
 import { cx, fmtDate } from "@/lib/format";
-import { runTitle, strategyLabel } from "@/lib/labels";
 import { toggle } from "@/lib/lists";
-import type { RunSortKey } from "@/lib/metrics/runColumns";
-import { RUN_METRICS, sortRuns } from "@/lib/metrics/runColumns";
 import { go, href } from "@/lib/routes";
 
 import { NotRecorded } from "./RunMarks";

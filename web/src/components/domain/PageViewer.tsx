@@ -3,11 +3,11 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Field, FieldResult, PageInfo } from "@/api/types";
 import { Pager } from "@/components/ui/Pager";
 import { Segmented } from "@/components/ui/Segmented";
+import { boxLook, isMistake } from "@/domain/fields";
 import { useImageStatus } from "@/hooks/useImageStatus";
 import { usePageKeys } from "@/hooks/useKeys";
 import { useLabels } from "@/hooks/useLabels";
 import { activate, rovingKeys, rowFor } from "@/lib/a11y";
-import { boxLook, isMistake } from "@/lib/fields";
 import { cx, fmtValue, plural } from "@/lib/format";
 
 import styles from "./PageViewer.module.css";

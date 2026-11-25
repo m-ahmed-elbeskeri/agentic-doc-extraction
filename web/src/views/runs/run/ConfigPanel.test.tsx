@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { RunConfig } from "@/api/types";
+import type { EvalResult, RunConfig } from "@/api/types";
 import { FoldersProvider } from "@/hooks/useFolders";
 import { makeEvalResult } from "@/test/fixtures";
 
@@ -46,5 +46,36 @@ describe("ConfigPanel", () => {
     expect(entry("Results")).toBe("evals/reports/old-run/");
     for (const term of ["Profile", "Dataset", "Model", "Tracing", "Ran"])
       expect(screen.queryByText(term, { selector: "dt" })).toBeNull();
+  });
+});
+
+describe("ConfigPanel, where the run came from", () => {
+  const made = (extra: Partial<EvalResult>) =>
+    render(
+      <ConfigPanel
+        run={{ ...makeEvalResult({ name: "r", dataset_name: "Scans", strategy: "rules", cases: [] }), ...extra }}
+        name="r"
+      />,
+    );
+
+  it("says when and from what it was made, and shows the two hashes cut short, whole in their title", () => {
+    made({
+      created_at: "2026-11-25T09:30:00",
+      git_sha: "abc1234def5678+dirty",
+      package_version: "1.4.0",
+      settings_sha: "0123456789abcdef0123",
+      suite_sha: "fedcba9876543210fedc",
+    });
+    screen.getByText(/^Made .* from commit abc1234 \(with uncommitted changes\), version 1\.4\.0$/);
+    expect(entry("Settings hash")).toMatch(/^0123456789ab/);
+    expect(screen.getByText("0123456789ab")).toHaveAttribute("title", "0123456789abcdef0123");
+    expect(entry("Dataset hash")).toMatch(/^fedcba987654/);
+  });
+
+  it("shows none of it for a run saved before it was recorded", () => {
+    made({ created_at: null, git_sha: null, package_version: null, settings_sha: null, suite_sha: null });
+    expect(screen.queryByText(/^Made |from commit/)).toBeNull();
+    expect(screen.queryByText("Settings hash")).toBeNull();
+    expect(screen.queryByText("Dataset hash")).toBeNull();
   });
 });

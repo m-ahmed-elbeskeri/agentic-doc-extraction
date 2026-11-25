@@ -78,6 +78,16 @@ threshold of 0.9 (4 at 0.75). The silent one is `Janedoetrusfee`, a username tha
 plausible to every check and was read with high confidence; at 0.75, `Bxidge` and the garbled
 school name were silent too.
 
+## What a run's results file records
+
+`eval_results.json` is typed and versioned (`evaluation/results.py`; version 2). Besides the
+cases and their figures it says where the run comes from: `created_at` (UTC), `git_sha` (the
+commit, `+dirty` with uncommitted changes), `package_version`, `settings_sha` (a digest of the
+effective settings the run used) and `suite_sha` (of the suite file and every golden file it
+names). Two runs with the same digests were scored against the same dataset with the same
+settings. A version 1 file (every run kept in `evals/reports/` before this) reads with each of
+these null; the Runs page dates a run by `created_at`, else by its file's time.
+
 ## Repeats
 
 A model can answer the same question differently from one run to the next, and the labelled
@@ -228,6 +238,7 @@ rows 26 and 29 every route live (three runs each, then ten).
 | 27 | Three changes for critical fields and shipped defaults. A critical identifier with a look-alike glyph among the other kind (`URN-KLMN-9O7132`: an O among digits) raises `GLYPH_AMBIGUOUS`, a warning for a person that is not sent to a model; the offline gate holds no silent error in a critical field (`max_silent_critical: 0`). The test form's email domain `example.com` left the default known domains for the hand-off profiles (`normalization.extra_email_domains`). The synthesiser leaves out a value either contract layer refuses (the JSON Schema or the form's typed model; before, only the schema), so every output passes `agx validate` | **0.879** | 40 / 47 | Every kept hand-off answer replays; the model and cascade runs are unchanged. On the scan the trustee's email is now read as `tan.doe@examle.(om` (no known domain is close), which the typed model refuses: it is left out (quarantined, flagged), where `tan.doe@example.com` was emitted wrong. Held-out patel's 8-character NI number `JK54321D` is quarantined too (flagged before and after). Wrong to missing raises precision: scan F1 0.870 to 0.879, precision 0.889 to 0.909; patel F1 0.891 to 0.901, precision 0.911 to 0.932, offline and with the cross-check; recall, critical accuracy, silent errors and fields not flagged unchanged. Held-out okafor: its wrong reference number is now flagged, silent errors 1 to 0, fields not flagged 89.4% to 87.2%, flag precision 0.0 to 0.167 |
 | 28 | The default review threshold is 0.9, as the review profiles have had since experiment 10, not 0.75: a reading below it is flagged offline (and sent for review in hybrid). Every hand-off profile sets its own, so no model's question and no review queue changed | **0.879** | 40 / 47 | The hand-off, model and cascade runs are identical. Offline, more fields are flagged and fewer errors are silent. Scan: silent errors 3 to 1 (only `Janedoetrusfee` is left), fields not flagged 67.4% to 43.5%, flag precision 0.250 to 0.222. With the cross-check: fields not flagged 47.8% to 32.6%, still no silent error. Held-out (offline): patel's silent errors 3 to 2, fields not flagged 78.7%, 87.2% and 80.4% to 68.1%, 80.9% and 69.6%; with the cross-check 46.8%, 51.1% and 37.0% to 42.6%, 44.7% and 32.6%. F1 and critical accuracy unchanged. The `min_not_flagged` bars were lowered to sit below the new figures (scan 0.35 and 0.25, held-out 0.55 and 0.25) |
 | 29 | Every route and model live again, ten times each as one combined run per setup (`agx eval --repeat 10`, 2026-11-23, cache off, each repeat gated on its own); the page-reading route now asks each section's confidence | 0.972-**1.000** (averages) | - | Four setups got every field and every critical field right with no silent error in all ten runs: the Haiku to Opus cascade ($56 per 1,000 forms, $40-71 across runs), Opus checking the flagged fields ($80), Sonnet ($123) and Opus ($249) reading every page. The Haiku to Sonnet cascade ($24) had no silent error in ten runs but a critical field wrong (flagged) in one; Sonnet checking the flagged fields let one non-critical mistake through unflagged in seven runs of ten; Haiku alone got a critical field wrong in two (every page) or seven (flagged fields) runs of ten. A model's own section confidence swings widely (Opus left 6-55% of fields unflagged across ten runs) while the cross-check routes stay at 79-85%. The 80 runs cost $6.60; they replace the 24 three-run records of experiment 26 in `evals/reports/` |
+| 30 | A value a model read without saying how sure it was raises `CONFIDENCE_MISSING`: the fixed confidence such a value gets (0.9) is the review threshold, so it was never flagged. A warning for a person, not sent to a model and not part of any model's question; BAML's section functions now return a confidence too | 0.879 | 40 / 47 | Every value, every field's status and every kept hand-off answer's key unchanged; the offline, hybrid and cascade runs identical. The stand-in `vlm` runs (whose recorded answers give no confidence) now flag every field they read: fields not flagged 91.5% to 0% on the scan (Haiku 91.3% to 0%) and 84.2% to 0% on the digital form; F1, critical fields and silent errors unchanged (Haiku's one silent error is a field it left out, which no flag reaches). The live runs, which give a confidence, are not affected |
 
 ## Pixel heuristics, measured
 
@@ -361,6 +372,11 @@ that constant, not on the model. Each section request's schema now also asks for
 confidence for the section (`agents/vlm_extractor.py`, at most 0.95). The schema is not part
 of a recorded answer's key, so the kept stand-in answers, which give none, still replay with
 the fixed 0.9; what a live model's confidence does to the review load is not yet measured.
+Because that fixed 0.9 is the review threshold itself, a value read without a confidence was
+never flagged by it; every such value now raises `CONFIDENCE_MISSING`, a warning for a person
+(not sent to a model, and never part of a model's question), so the stand-in `vlm` runs now
+leave no field unflagged (experiment 30). Their F1, critical fields and silent errors are
+unchanged, and so is every recorded answer's key.
 
 **Costs are estimates.** The hand-off provider counts what each request would send and receive:
 about one token per 750 image pixels plus about four characters per token of prompt, schema

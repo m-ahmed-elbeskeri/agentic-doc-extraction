@@ -3,10 +3,10 @@ import type { EvalResult } from "@/api/types";
 import { Crumb } from "@/components/ui/Crumb";
 import { PageTitle } from "@/components/ui/PageTitle";
 import { Tag } from "@/components/ui/Tag";
+import { runStrategyLabel, runTitle, strategyLabel } from "@/domain/labels";
+import { verdictOf, verdictTone } from "@/domain/verdict";
 import { plural } from "@/lib/format";
-import { runStrategyLabel, runTitle, strategyLabel } from "@/lib/labels";
 import { href } from "@/lib/routes";
-import { verdictOf, verdictTone } from "@/lib/verdict";
 
 import styles from "./RunHeader.module.css";
 

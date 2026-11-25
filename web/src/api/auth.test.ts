@@ -169,3 +169,15 @@ describe("the API token", () => {
     expect(kept()).toBe("s3cret");
   });
 });
+
+describe("the API token prompt, when it fails", () => {
+  it("passes the failure to the request that asked, and leaves no rejection unhandled", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => refused()),
+    );
+    setTokenPrompt(() => Promise.reject(new Error("the dialog could not open")));
+    await expect(api.datasets()).rejects.toThrow("the dialog could not open");
+    await new Promise((resolve) => setTimeout(resolve, 0)); // an unhandled rejection would surface here
+  });
+});

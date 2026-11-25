@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agentic_extractor.config import Settings
+from agentic_extractor.config import Settings, folder_settings
 
 
 def resolve_paths(given: Settings, root: Path) -> Settings:
@@ -20,20 +20,32 @@ def resolve_paths(given: Settings, root: Path) -> Settings:
         path = Path(value).expanduser()
         return str(path if path.is_absolute() else root / path)
 
-    for section in (settings.ocr, settings.vlm):
-        if section.cache_dir:
-            section.cache_dir = under_root(section.cache_dir)
-    settings.ocr.kept_results = [under_root(p) for p in settings.ocr.kept_results]
-    settings.vlm.handoff_dir = under_root(settings.vlm.handoff_dir)
-    settings.vlm.handoff_answers = [under_root(p) for p in settings.vlm.handoff_answers]
-    if is_template_file(settings.pipeline.template):  # a form id is left as it is
-        settings.pipeline.template = under_root(settings.pipeline.template)
+    for folder in folder_settings():
+        section = getattr(settings, folder.section)
+        value = getattr(section, folder.key)
+        if folder.kind == "dirs":
+            setattr(section, folder.key, [under_root(p) for p in value])
+        elif value and (folder.kind == "dir" or is_template_file(value)):  # a form id: as it is
+            setattr(section, folder.key, under_root(value))
     return settings
 
 
 def is_template_file(template: str) -> bool:
     """Whether ``pipeline.template`` names a YAML file rather than a registered form's id."""
     return Path(template).suffix in {".yaml", ".yml"}
+
+
+def without_root(text: str, root: Path) -> str:
+    """``text`` (a message that may name files) with the project folder's own path taken out
+    of the paths in it: ``<root>/data/x.pdf`` reads ``data/x.pdf``. For what an API client is
+    told, which names no folder of the server's machine."""
+    named = {str(root), str(root.resolve())}
+    spellings = {form for path in named for form in (path, path.replace("\\", "/"))}
+    for base in sorted(spellings, key=len, reverse=True):  # the longest first
+        for sep in ("\\", "/"):
+            text = text.replace(base + sep, "")
+        text = text.replace(base, root.name)
+    return text
 
 
 def shown_path(path: Path, root: Path) -> str:
@@ -57,15 +69,10 @@ def shown_paths(dump: dict[str, Any], root: Path) -> dict[str, Any]:
         return value
 
     out = {k: dict(v) if isinstance(v, dict) else v for k, v in dump.items()}
-    for section, key in (
-        ("ocr", "cache_dir"),
-        ("vlm", "cache_dir"),
-        ("vlm", "handoff_dir"),
-        ("pipeline", "template"),
-    ):
-        if isinstance(out.get(section), dict) and key in out[section]:
-            out[section][key] = shown(out[section][key])
-    for section, key in (("vlm", "handoff_answers"), ("ocr", "kept_results")):
-        if isinstance(out.get(section), dict) and isinstance(out[section].get(key), list):
-            out[section][key] = [shown(p) for p in out[section][key]]
+    for folder in folder_settings():
+        section = out.get(folder.section)
+        if not isinstance(section, dict) or folder.key not in section:
+            continue
+        value = section[folder.key]
+        section[folder.key] = [shown(p) for p in value] if isinstance(value, list) else shown(value)
     return out

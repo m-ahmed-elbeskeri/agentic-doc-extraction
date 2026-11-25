@@ -179,8 +179,8 @@ def test_every_saved_run_names_the_not_flagged_share_as_the_code_reads_it() -> N
 
 def test_a_response_another_model_gave_is_priced_at_that_models_prices() -> None:
     """A refusal fallback answers with another model: its tokens are that model's to price."""
-    from agentic_extractor.agents.model_io import record_usage
     from agentic_extractor.vlm import VlmResponse
+    from agentic_extractor.vlm.model_io import record_usage
     from tests.conftest import make_state
 
     state = make_state({})

@@ -1,6 +1,6 @@
 import type { ProfilePlan, Strategy } from "@/api/types";
-import type { AgentKey } from "@/lib/labels";
-import { AGENT_NAMES } from "@/lib/labels";
+import type { AgentKey } from "@/domain/labels";
+import { AGENT_NAMES } from "@/domain/labels";
 
 /** Every drawn agent plus the document in and out; the experimental OCR re-reader is not drawn. */
 export type AgentId = "input" | "output" | Exclude<AgentKey, "ocr_refiner">;

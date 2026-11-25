@@ -11,6 +11,7 @@ import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
 import { Crumb } from "@/components/ui/Crumb";
 import { Skeleton } from "@/components/ui/Feedback";
 import { PageHead } from "@/components/ui/PageHead";
+import { defaultDataset, inFolder } from "@/domain/metaLookups";
 import { useAction } from "@/hooks/useAction";
 import { useFolders } from "@/hooks/useFolders";
 import { useLeaveGuard } from "@/hooks/useLeaveGuard";
@@ -18,7 +19,6 @@ import { messageOf } from "@/lib/errors";
 import { cx, plural } from "@/lib/format";
 import { leaveGuards } from "@/lib/leaveGuards";
 import { toggle } from "@/lib/lists";
-import { defaultDataset, inFolder } from "@/lib/lookups";
 import { go, href } from "@/lib/routes";
 
 import styles from "./DatasetForm.module.css";

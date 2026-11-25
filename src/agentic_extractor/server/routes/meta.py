@@ -25,7 +25,7 @@ from agentic_extractor.loading import ENV_CONFIG_FILE, load_settings
 from agentic_extractor.pipeline import ExtractionPipeline
 from agentic_extractor.registries import check_settings
 from agentic_extractor.server.context import AppContext, Ctx
-from agentic_extractor.server.env import resolve
+from agentic_extractor.server.env_store import resolve
 from agentic_extractor.server.models import Meta, Profile
 from agentic_extractor.server.tunables import TRACING, TUNABLES, setting_value, tunables
 from agentic_extractor.vlm import credentials_available

@@ -10,34 +10,41 @@ const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const c of cleanups.splice(0)) c();
 });
-const guard = (stay: () => boolean) => cleanups.push(guardLeaving(stay));
+const guard = (question: string) => cleanups.push(guardLeaving(question));
+/** The user's answer to the prompt: true leaves, false stays. */
+const answer = (leave: boolean) => vi.spyOn(window, "confirm").mockReturnValue(leave);
 
 describe("leaveGuards", () => {
-  it("lets the app leave with no guard set", () => {
+  it("lets the app leave with no guard set, asking nothing", () => {
+    const confirm = answer(false);
     expect(mayLeave()).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
   });
 
-  it("asks every guard set, and stays when any says so", () => {
-    const first = vi.fn(() => false);
-    const second = vi.fn(() => true);
-    guard(first);
-    guard(second);
+  it("asks once for every part with changes, all their questions in one prompt", () => {
+    const confirm = answer(false);
+    guard("Discard your changes to this dataset?");
+    guard("Discard your changes to this label?");
+    guard("Discard your changes to this label?"); // the same question from another part: once
     expect(mayLeave()).toBe(false);
-    expect(first).toHaveBeenCalledTimes(1);
-    expect(second).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith(
+      "Discard your changes to this dataset?\n\nDiscard your changes to this label?",
+    );
   });
 
   it("forgets a guard once it is cleaned up, leaving the others", () => {
-    const stays = vi.fn(() => true);
-    const done = guardLeaving(stays);
-    guard(() => false);
+    const confirm = answer(true);
+    const done = guardLeaving("Discard the first?");
+    guard("Discard the second?");
     done();
     expect(mayLeave()).toBe(true);
-    expect(stays).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledWith("Discard the second?");
   });
 
-  it("keeps a link in the app from being followed while a guard says stay", () => {
-    guard(() => true);
+  it("keeps a link in the app from being followed when the answer is stay", () => {
+    answer(false);
+    guard("Discard?");
     const link = document.body.appendChild(Object.assign(document.createElement("a"), { href: "#/runs" }));
     const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
     link.dispatchEvent(event);
@@ -46,39 +53,40 @@ describe("leaveGuards", () => {
   });
 
   it("puts back the page's URL as it was last written when Back is answered with stay", () => {
+    answer(false);
     history.replaceState(null, "", "/#/datasets/a.yaml");
     history.pushState(null, "", "/#/datasets/a.yaml?case=x");
-    guard(() => true);
+    guard("Discard?");
     writeParams({ edit: "1" }); // the form changes the URL after the guard was set
     history.replaceState(null, "", "/#/datasets/a.yaml"); // Back has moved
     window.dispatchEvent(new PopStateEvent("popstate"));
     expect(window.location.hash).toBe("#/datasets/a.yaml?case=x&edit=1");
   });
 
-  it("asks a guard once per navigation: go() asks, and the move it makes is not asked about again", async () => {
+  it("asks once per navigation: go() asks, and the move it makes is not asked about again", async () => {
+    const confirm = answer(true);
     history.replaceState(null, "", "/#/datasets/new");
-    const stay = vi.fn(() => false);
-    guard(stay);
+    guard("Discard?");
     go("#/datasets");
     await new Promise((r) => setTimeout(r, 0)); // the hash change and its popstate
     expect(window.location.hash).toBe("#/datasets");
-    expect(stay).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledTimes(1);
     // A later Back is a navigation of its own: asked again.
     history.replaceState(null, "", "/#/datasets/new");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    expect(stay).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledTimes(2);
   });
 
   it("does not ask after allowLeaving(), for one navigation of any kind", () => {
+    const confirm = answer(false);
     history.replaceState(null, "", "/#/datasets/new?edit=1");
-    const stay = vi.fn(() => true);
-    guard(stay);
+    guard("Discard?");
     allowLeaving(); // the form asked itself, or saved
     history.replaceState(null, "", "/#/datasets/new"); // as history.back() lands
     window.dispatchEvent(new PopStateEvent("popstate"));
     expect(window.location.hash).toBe("#/datasets/new"); // not put back
-    expect(stay).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
     expect(mayLeave("#/runs")).toBe(false); // the next one asks again
-    expect(stay).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledTimes(1);
   });
 });

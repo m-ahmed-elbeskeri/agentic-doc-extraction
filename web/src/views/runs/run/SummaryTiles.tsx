@@ -1,10 +1,10 @@
 /** The Summary tab's six tiles, each with its change against B; silent errors and review load open Fields. */
 import type { EvalCase, EvalResult } from "@/api/types";
 import { MetricStrip } from "@/components/domain/MetricStrip";
+import { caseName } from "@/domain/labels";
+import { allRunsLine, TIPS } from "@/domain/metrics/copy";
+import { costPer1000, lowestNotFlagged, totals, worstCases } from "@/domain/metrics/figures";
 import { cx, pct, plural, secs, usd } from "@/lib/format";
-import { caseName } from "@/lib/labels";
-import { allRunsLine, TIPS } from "@/lib/metrics/copy";
-import { costPer1000, lowestNotFlagged, totals, worstCases } from "@/lib/metrics/figures";
 
 import type { GateCheck } from "../gates/gates";
 import { gateChecks, thresholdsOf } from "../gates/gates";

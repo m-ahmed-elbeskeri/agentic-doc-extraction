@@ -14,6 +14,10 @@ When the API changes on purpose, rewrite the files and check the web app against
 
 from __future__ import annotations
 
+import pytest
+
+pytest.importorskip("fastapi", reason="the server tests need the server extra")
+
 import json
 import os
 import re
@@ -23,11 +27,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from agentic_extractor.server import create_app
-from agentic_extractor.server.env import allowed
+from agentic_extractor.server.env_store import allowed
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "web" / "src" / "contract"
@@ -61,7 +64,14 @@ IMAGES = {"/api/runs/{}/pages/{}", "/api/documents/{}/pages/{}"}
 # Called for what it does, its answer unread: POST /api/session sets the token's cookie.
 UNREAD = {"/api/session"}
 # Keys whose text changes from release to release or from run to run.
-VOLATILE_TEXT = {"version": "<version>"}
+VOLATILE_TEXT = {
+    "version": "<version>",
+    # A run's provenance: the commit, the version and the digests change with the code.
+    "git_sha": "<git-sha>",
+    "package_version": "<version>",
+    "settings_sha": "<sha256>",
+    "suite_sha": "<sha256>",
+}
 ISO_TIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:?\d{2}|Z)?")
 
 

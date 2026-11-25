@@ -488,3 +488,55 @@ def test_every_bundled_extraction_passes_both_contract_layers(
     result = ExtractionPipeline(settings).run(Path(__file__).resolve().parents[2] / "data" / pdf)
     report = validation_report(result.document, result.state.form)
     assert report["valid"], report["errors"]
+
+
+def test_a_refused_key_stops_the_sections_not_yet_sent(settings: Settings, small_pdf: Any) -> None:
+    """A setup mistake fails every request alike: after the first, no other section is sent
+    (each would be billed), and the run stops with that one error."""
+    from agentic_extractor.vlm import VlmResponse
+    from tests.conftest import FakeVlm
+
+    sent: list[str] = []
+
+    class Refusing(FakeVlm):
+        def complete_json(self, request: VlmRequest) -> VlmResponse:
+            sent.append(request.schema_name)
+            raise VlmConfigError("anthropic call failed: 401 invalid x-api-key")
+
+    settings.pipeline.strategy = "vlm"
+    settings.vlm.max_concurrency = 1  # the small form has two sections: one is sent, one waits
+    with pytest.raises(VlmConfigError, match="401"):
+        ExtractionPipeline(settings, vlm_client=Refusing(lambda r: {})).run(small_pdf)
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize("confidence", [None, 0.93])
+def test_a_section_read_without_a_confidence_leaves_its_values_for_a_person(
+    settings: Settings, small_pdf: Any, small_golden: Any, confidence: float | None
+) -> None:
+    """The default confidence is the review threshold itself, so a reading that says nothing
+    of how sure it is would otherwise pass unflagged."""
+    from agentic_extractor.agents.review.reader import FOR_A_PERSON
+    from agentic_extractor.metrics import flagged_paths
+    from tests.conftest import FakeVlm
+
+    def responder(request: VlmRequest) -> dict[str, Any]:
+        key = request.schema["required"][0]
+        answer: dict[str, Any] = {key: small_golden.get(key)}
+        if confidence is not None:
+            answer["confidence"] = confidence
+        return answer
+
+    settings.pipeline.strategy = "vlm"
+    result = ExtractionPipeline(settings, vlm_client=FakeVlm(responder)).run(small_pdf)
+    missing = {i.path for i in result.state.issues if i.code == IssueCode.CONFIDENCE_MISSING}
+    if confidence is not None:
+        assert missing == set()
+        return
+    read = {p for p, c in result.state.candidates.items() if c.source.startswith("vlm_extractor")}
+    assert missing and missing <= read
+    assert missing <= set(flagged_paths(result.state))  # each one for a person to check
+    assert all(
+        not i.reviewable for i in result.state.issues if i.code == IssueCode.CONFIDENCE_MISSING
+    )
+    assert IssueCode.CONFIDENCE_MISSING in FOR_A_PERSON  # never part of a model's question

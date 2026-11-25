@@ -9,10 +9,10 @@ import { PageViewer } from "@/components/domain/PageViewer";
 import { AriaDisabledButton } from "@/components/ui/AriaDisabledButton";
 import { Skeleton } from "@/components/ui/Feedback";
 import { Segmented } from "@/components/ui/Segmented";
+import { quarantinedPaths, withGaps } from "@/domain/fields";
 import { useKeysWithin } from "@/hooks/useKeys";
 import { useLabels } from "@/hooks/useLabels";
 import { flashRow, rowFor } from "@/lib/a11y";
-import { quarantinedPaths, withGaps } from "@/lib/fields";
 import { cx, fmtValue, plural } from "@/lib/format";
 
 import styles from "./CaseOnPage.module.css";

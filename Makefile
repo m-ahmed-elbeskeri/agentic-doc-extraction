@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 UV ?= uv
 
-.PHONY: help install lint format typecheck test test-unit test-all eval eval-gates baseline extract keep-ocr web serve dev-web baml docker docker-run check check-py clean
+.PHONY: help install lint lint-py format typecheck typecheck-py test test-py test-unit test-all eval eval-gates baseline extract keep-ocr web serve dev-web baml docker docker-run check check-py clean
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -12,25 +12,31 @@ install: ## Python env (all extras + dev) and web deps
 	$(UV) sync --all-extras
 	cd web && npm ci
 
-lint: ## ruff, ESLint + Stylelint, and both format checks (as CI)
+lint: lint-py ## ruff, ESLint + Stylelint, and both format checks (as CI)
+	cd web && npm run lint && npm run format:check
+
+lint-py: ## ruff and its format check
 	$(UV) run ruff check src tests scripts
 	$(UV) run ruff format --check src tests scripts
-	cd web && npm run lint && npm run format:check
 
 format: ## auto-format and fix
 	$(UV) run ruff format src tests scripts
 	$(UV) run ruff check --fix src tests scripts
 
-typecheck: ## mypy --strict + tsc
-	$(UV) run mypy
+typecheck: typecheck-py ## mypy --strict + tsc
 	cd web && npm run typecheck
+
+typecheck-py: ## mypy --strict
+	$(UV) run mypy
 
 # The fast tests across up to 4 processes (pytest-xdist): about 89 s here, against 107-143 s
 # in one; more workers measured slower, each importing the stack again. PARALLEL= runs one.
 PARALLEL ?= -n auto --maxprocesses 4
-test: ## fast tests (no full-scan OCR) + web unit tests (with the coverage floor)
-	$(UV) run pytest -m "not slow" $(PARALLEL)
+test: test-py ## fast tests (no full-scan OCR) + web unit tests (with the coverage floor)
 	cd web && npm run coverage
+
+test-py: ## the fast Python tests (no full-scan OCR)
+	$(UV) run pytest -m "not slow" $(PARALLEL)
 
 test-unit: ## unit tests only (tests/unit, about 20 s): a quick check while editing
 	$(UV) run pytest tests/unit -m "not slow" $(PARALLEL)
@@ -52,6 +58,7 @@ eval-gates: ## every gate CI and a release hold (CI: CHECK_DIR=eval-report); out
 	$(UV) run python scripts/check_output.py $(CHECK_DIR)/DataExtraction.json $(CHECK_DIR)/DataExtraction.report.json
 	$(UV) run agx extract data/DataExtraction.pdf -c configs/handoff-cascade.yaml -o $(CHECK_DIR)/cascade.json -r $(CHECK_DIR)/cascade.report.json
 	$(UV) run python scripts/check_output.py $(CHECK_DIR)/cascade.json $(CHECK_DIR)/cascade.report.json DataExtraction.cascade
+	$(UV) run python scripts/check_output.py --recorded DataExtraction.live
 	$(UV) run agx handoff -c configs/handoff-cascade.yaml --check
 
 baseline: ## accept the current offline evals (scan, held-out) as the field-level baselines
@@ -92,12 +99,7 @@ docker-run: ## run the web app from the image (on this machine only: 127.0.0.1:8
 
 check: lint typecheck test eval-gates ## what CI runs, except docker, the slow OCR test and the browser e2e
 
-check-py: ## the Python side only (no Node): ruff, format check, mypy, fast tests, the gated evals
-	$(UV) run ruff check src tests scripts
-	$(UV) run ruff format --check src tests scripts
-	$(UV) run mypy
-	$(UV) run pytest -m "not slow" $(PARALLEL)
-	$(MAKE) eval-gates
+check-py: lint-py typecheck-py test-py eval-gates ## the Python side only (no Node)
 
 clean: ## remove caches and build output (not the reference runs committed in evals/reports)
 	rm -rf .cache evals/reports/latest evals/reports/check evals/reports/app-* .mypy_cache .ruff_cache .pytest_cache htmlcov coverage.xml web/dist src/agentic_extractor/server/static

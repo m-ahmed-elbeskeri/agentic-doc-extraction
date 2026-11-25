@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import pytest
+
+pytest.importorskip("opentelemetry.sdk", reason="tracing tests need the tracing extra")
+
 from typing import Any
 
-import pytest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -134,6 +137,11 @@ class _Provider:
         self.shut.append(self.name)
 
 
+def _fake(name: str, shut: list[str], flushes: list[int]) -> Any:
+    """A stand-in provider, typed as any provider (it is not an SDK TracerProvider)."""
+    return _Provider(name, shut, flushes)
+
+
 @pytest.fixture
 def fresh_providers(monkeypatch: pytest.MonkeyPatch) -> Any:
     from collections import OrderedDict
@@ -153,9 +161,9 @@ def test_only_the_most_recently_used_destinations_keep_a_provider(fresh_provider
         for i in range(fresh_providers.MAX_PROVIDERS + 1)
     ]
     for cfg in configs[:-1]:
-        register_provider(cfg, _Provider(cfg.endpoint, shut, []))  # type: ignore[arg-type]
+        register_provider(cfg, _fake(cfg.endpoint, shut, []))
     assert fresh_providers._provider_for(configs[0]).name == "memory://0"
-    register_provider(configs[-1], _Provider(configs[-1].endpoint, shut, []))  # type: ignore[arg-type]
+    register_provider(configs[-1], _fake(configs[-1].endpoint, shut, []))
     # The first was used again, so the second is the oldest: shut down, its spans flushed.
     assert shut == ["memory://1"]
     assert len(fresh_providers._providers) == fresh_providers.MAX_PROVIDERS
@@ -169,11 +177,11 @@ def test_a_provider_a_run_still_traces_to_is_shut_down_only_when_the_run_ends(
     shut: list[str] = []
     flushes: list[int] = []
     running = TracingConfig(enabled=True, endpoint="memory://running", flush_timeout_s=0.5)
-    register_provider(running, _Provider("running", shut, flushes))  # type: ignore[arg-type]
+    register_provider(running, _fake("running", shut, flushes))
     with tracing(running):
         for i in range(fresh_providers.MAX_PROVIDERS):  # other destinations push it out
             cfg = TracingConfig(enabled=True, endpoint=f"memory://{i}")
-            register_provider(cfg, _Provider(cfg.endpoint, shut, flushes))  # type: ignore[arg-type]
+            register_provider(cfg, _fake(cfg.endpoint, shut, flushes))
         assert running.endpoint not in {k[0] for k in fresh_providers._providers}
         assert shut == []  # dropped from the cache, still exporting this run's spans
     assert shut == ["running"]

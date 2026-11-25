@@ -6,10 +6,10 @@ import { ExpandText } from "@/components/ui/ExpandText";
 import { Empty, Skeleton } from "@/components/ui/Feedback";
 import { PageHead } from "@/components/ui/PageHead";
 import { Tag } from "@/components/ui/Tag";
+import { inFolder } from "@/domain/metaLookups";
 import { useFolders } from "@/hooks/useFolders";
 import { rowPick } from "@/lib/a11y";
 import { cx, fmtDate } from "@/lib/format";
-import { inFolder } from "@/lib/lookups";
 import { go, href } from "@/lib/routes";
 
 import styles from "./DatasetList.module.css";

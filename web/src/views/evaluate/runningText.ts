@@ -1,7 +1,7 @@
 import type { EvalRequest } from "@/api/client";
 import type { DatasetInfo, Meta } from "@/api/types";
+import { defaultDataset, profileOf } from "@/domain/metaLookups";
 import { plural } from "@/lib/format";
-import { defaultDataset, profileOf } from "@/lib/lookups";
 
 /** "Running Offline on smoke with 2 settings changed, each document 3 times, labelled "night"". */
 export function runningText(request: EvalRequest, meta: Meta, datasets: DatasetInfo[] | null): string {

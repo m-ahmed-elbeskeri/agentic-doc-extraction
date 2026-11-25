@@ -2,9 +2,9 @@ import type { ExtractResponse, FieldStatus } from "@/api/types";
 import { StatusPill } from "@/components/domain/FieldMarks";
 import { ReadValue } from "@/components/domain/FieldValue";
 import { Empty } from "@/components/ui/Feedback";
+import { STATUSES } from "@/domain/fields";
 import { useLabels } from "@/hooks/useLabels";
 import { rowPick } from "@/lib/a11y";
-import { STATUSES } from "@/lib/fields";
 import { cx, fmtValue, pct } from "@/lib/format";
 
 import styles from "./GoldenDiff.module.css";

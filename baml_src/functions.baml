@@ -14,37 +14,37 @@ template_string Conversation(system: string, pages: image[], context: string) #"
   {{ ctx.output_format }}
 "#
 
-function ExtractTrustRegistrationDetails(system: string, pages: image[], context: string) -> TrustRegistrationDetails {
+function ExtractTrustRegistrationDetails(system: string, pages: image[], context: string) -> TrustRegistrationDetailsReading {
   client Claude
   prompt #"{{ Conversation(system, pages, context) }}"#
 }
 
-function ExtractDonorDetails(system: string, pages: image[], context: string) -> DonorDetails {
+function ExtractDonorDetails(system: string, pages: image[], context: string) -> DonorDetailsReading {
   client Claude
   prompt #"{{ Conversation(system, pages, context) }}"#
 }
 
-function ExtractTrusteeDetails(system: string, pages: image[], context: string) -> TrusteeDetails[] {
+function ExtractTrusteeDetails(system: string, pages: image[], context: string) -> TrusteeDetailsReading {
   client Claude
   prompt #"{{ Conversation(system, pages, context) }}"#
 }
 
-function ExtractBeneficiaryDetails(system: string, pages: image[], context: string) -> BeneficiaryDetails {
+function ExtractBeneficiaryDetails(system: string, pages: image[], context: string) -> BeneficiaryDetailsReading {
   client Claude
   prompt #"{{ Conversation(system, pages, context) }}"#
 }
 
-function ExtractNominatedBankAccount(system: string, pages: image[], context: string) -> NominatedBankAccount {
+function ExtractNominatedBankAccount(system: string, pages: image[], context: string) -> NominatedBankAccountReading {
   client Claude
   prompt #"{{ Conversation(system, pages, context) }}"#
 }
 
-function ExtractSecurityInformation(system: string, pages: image[], context: string) -> SecurityInformation {
+function ExtractSecurityInformation(system: string, pages: image[], context: string) -> SecurityInformationReading {
   client Claude
   prompt #"{{ Conversation(system, pages, context) }}"#
 }
 
-function ExtractDataPrivacyStatement(system: string, pages: image[], context: string) -> DataPrivacyStatement {
+function ExtractDataPrivacyStatement(system: string, pages: image[], context: string) -> DataPrivacyStatementReading {
   client Claude
   prompt #"{{ Conversation(system, pages, context) }}"#
 }
