@@ -123,7 +123,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/e2e-reports"
           AGX_REPORTS_DIR="$RUNNER_TEMP/e2e-reports" uv run agx serve --port 8000 > serve.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8000/api/health > /dev/null && break; sleep 2; done
-      - name: Smoke test (offline profile: Playground, Evaluate, the run)
+      - name: "Smoke test (offline profile: Playground, Evaluate, the run)"
         working-directory: web
         env:
           AGX_URL: http://127.0.0.1:8000
